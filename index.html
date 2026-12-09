@@ -1,1 +1,82 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reto VR · Egibide Eguna</title>
+  <style>
+    body {
+      font-family: system-ui, sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+      text-align: center;
+      padding: 25px 15px;
+      margin: 0;
+    }
+    h1 { color: #38bdf8; margin-bottom: 6px; font-size: 2rem; }
+    p.sub { color: #cbd5e1; font-size: 1.1rem; margin-bottom: 25px; }
+    .nivel {
+      background: #1e293b;
+      border-radius: 14px;
+      padding: 18px;
+      margin: 16px auto;
+      max-width: 780px;
+      border: 2px solid #334155;
+    }
+    h2 { margin: 0 0 14px 0; font-size: 1.3rem; }
+    .n1 h2 { color: #4ade80; }
+    .n2 h2 { color: #facc15; }
+    .n3 h2 { color: #f87171; }
+    .grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      justify-content: center;
+    }
+    a.btn {
+      display: inline-block;
+      padding: 16px 24px;
+      font-size: 1.1rem;
+      font-weight: bold;
+      text-decoration: none;
+      color: #0f172a;
+      background: #e2e8f0;
+      border-radius: 10px;
+      min-width: 190px;
+    }
+    a.btn:hover { background: #38bdf8; }
+  </style>
+</head>
+<body>
 
+  <h1>🎄 RETO VR · EGIBIDE EGUNA 🎄</h1>
+  <p class="sub">Tienes <strong>5 MINUTOS</strong> para superar todas las salas que puedas.</p>
+
+  <div class="nivel n1">
+    <h2>🟢 NIVEL 1 · Calentamiento</h2>
+    <div class="grid">
+      <a class="btn" href="sala1.html">Sala 1 · Automoción</a>
+      <a class="btn" href="sala2.html">Sala 2 · Soldadura</a>
+      <a class="btn" href="sala3.html">Sala 3 · Electromecánica</a>
+    </div>
+  </div>
+
+  <div class="nivel n2">
+    <h2>🟡 NIVEL 2 · Taller Intermedio</h2>
+    <div class="grid">
+      <a class="btn" href="sala4.html">Sala 4 · Automoción</a>
+      <a class="btn" href="sala5.html">Sala 5 · Soldadura</a>
+      <a class="btn" href="sala6.html">Sala 6 · Electromecánica</a>
+    </div>
+  </div>
+
+  <div class="nivel n3">
+    <h2>🔴 NIVEL 3 · Maestro de Taller</h2>
+    <div class="grid">
+      <a class="btn" href="sala7.html">Sala 7 · Reto Final A</a>
+      <a class="btn" href="sala8.html">Sala 8 · Reto Final B</a>
+    </div>
+  </div>
+
+</body>
+</html>
