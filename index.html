@@ -17,16 +17,20 @@
     header img { max-height: 64px; margin-bottom: 10px; }
     h1 { color: #facc15; margin: 0 0 6px 0; font-size: 2rem; }
     p.sub { color: #cbd5e1; font-size: 1.1rem; margin: 0 0 14px 0; }
-    button.refresh {
+    .acciones { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+    button.accion {
       background: #334155;
       color: #f8fafc;
       border: 1px solid #475569;
-      padding: 8px 16px;
+      padding: 10px 16px;
       border-radius: 8px;
       font-size: 0.95rem;
+      font-weight: bold;
       cursor: pointer;
     }
-    button.refresh:hover { background: #475569; }
+    button.accion:hover { background: #475569; }
+    button.reset { background: #7f1d1d; border-color: #b91c1c; }
+    button.reset:hover { background: #991b1b; }
     #estado { color: #fbbf24; font-size: 0.95rem; margin-top: 10px; min-height: 1.2em; }
     .clase {
       background: rgba(30, 41, 59, 0.9);
@@ -63,6 +67,10 @@
       min-width: 170px;
     }
     a.btn:hover { background: #facc15; }
+    a.btn.completada {
+      background: #22c55e;
+      color: #052e16;
+    }
     .vacio { color: #94a3b8; font-style: italic; margin: 6px 0; }
   </style>
 </head>
@@ -71,8 +79,11 @@
   <header>
     <img src="logo-egibide.png" alt="Egibide" onerror="this.style.display='none'">
     <h1>🎄 ESCAPE ROOM VR · NAVIDAD EGIBIDE 🎄</h1>
-    <p class="sub">Elige un taller y comprueba cuántos retos consigues superar en <strong>5 minutos</strong>.</p>
-    <button class="refresh" onclick="cargarSalas(true)">🔄 Actualizar lista de salas</button>
+    <p class="sub">Elige un taller y supera todas las salas seguidas que puedas en <strong>5 minutos</strong>.</p>
+    <div class="acciones">
+      <button class="accion" onclick="cargarSalas(true)">🔄 Actualizar lista de salas</button>
+      <button class="accion reset" onclick="nuevoJugador()">🧹 Nuevo jugador (reiniciar marcas)</button>
+    </div>
     <div id="estado"></div>
   </header>
 
@@ -102,13 +113,13 @@
     const RAMA = 'main';
     const CARPETAS = ['automocion', 'soldadura', 'electromecanica'];
     const CACHE_KEY = 'egibide_vr_tree_v2';
+    const RUTAS_KEY = 'egibide_vr_rutas_v1';
+    const COMPLETADAS_KEY = 'egibide_vr_completadas_v1';
     const CACHE_MS = 3 * 60 * 1000;
+    let ultimoTree = null;
 
     function normalizar(texto) {
-      return texto
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .toLowerCase();
+      return texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     }
 
     function formatearNombre(rutaRelativa) {
@@ -124,8 +135,20 @@
       return path.split('/').map(encodeURIComponent).join('/');
     }
 
+    function obtenerCompletadas() {
+      try { return JSON.parse(localStorage.getItem(COMPLETADAS_KEY) || '[]'); }
+      catch { return []; }
+    }
+
+    function nuevoJugador() {
+      localStorage.removeItem(COMPLETADAS_KEY);
+      if (ultimoTree) pintarSalas(ultimoTree);
+    }
+
     function pintarSalas(tree) {
+      ultimoTree = tree;
       const grupos = { automocion: [], soldadura: [], electromecanica: [], otros: [] };
+      const completadas = obtenerCompletadas().map(c => c.toLowerCase());
 
       const htmlFiles = tree
         .filter(item =>
@@ -151,6 +174,18 @@
         }
       });
 
+      // Guarda el orden exacto para que egibide-core.js enlace cada sala con la siguiente
+      localStorage.setItem(RUTAS_KEY, JSON.stringify(grupos));
+
+      const crearBoton = (sala) => {
+        const estaHecha = completadas.includes(sala.path.toLowerCase());
+        const enlace = document.createElement('a');
+        enlace.className = estaHecha ? 'btn completada' : 'btn';
+        enlace.href = codificarRuta(sala.path);
+        enlace.textContent = (estaHecha ? '✅ ' : '') + sala.etiqueta;
+        return enlace;
+      };
+
       CARPETAS.forEach(carpeta => {
         const contenedor = document.getElementById('grid-' + carpeta);
         contenedor.innerHTML = '';
@@ -158,13 +193,7 @@
           contenedor.innerHTML = '<p class="vacio">Todavía no hay retos subidos en este taller.</p>';
           return;
         }
-        grupos[carpeta].forEach(sala => {
-          const enlace = document.createElement('a');
-          enlace.className = 'btn';
-          enlace.href = codificarRuta(sala.path);
-          enlace.textContent = sala.etiqueta;
-          contenedor.appendChild(enlace);
-        });
+        grupos[carpeta].forEach(sala => contenedor.appendChild(crearBoton(sala)));
       });
 
       const secOtros = document.getElementById('seccion-otros');
@@ -172,18 +201,47 @@
       gridOtros.innerHTML = '';
       if (grupos.otros.length > 0) {
         secOtros.style.display = 'block';
-        grupos.otros.forEach(sala => {
-          const enlace = document.createElement('a');
-          enlace.className = 'btn';
-          enlace.href = codificarRuta(sala.path);
-          enlace.textContent = sala.etiqueta;
-          gridOtros.appendChild(enlace);
-        });
+        grupos.otros.forEach(sala => gridOtros.appendChild(crearBoton(sala)));
       } else {
         secOtros.style.display = 'none';
       }
 
       const estado = document.getElementById('estado');
-      if (htmlFiles.length === 0) {
-        const otrosArchivos = tree
-          .filter(item => item.type === 'blob'
+      estado.textContent = htmlFiles.length === 0 ? 'Todavía no se detectan archivos .html en las carpetas.' : '';
+    }
+
+    async function cargarSalas(forzar = false) {
+      const estado = document.getElementById('estado');
+      const cacheRaw = localStorage.getItem(CACHE_KEY);
+      const cache = cacheRaw ? JSON.parse(cacheRaw) : null;
+
+      if (!forzar && cache && (Date.now() - cache.hora < CACHE_MS)) {
+        pintarSalas(cache.tree);
+        return;
+      }
+
+      estado.textContent = 'Buscando salas en GitHub...';
+
+      try {
+        const url = `https://api.github.com/repos/${USUARIO}/${REPO}/git/trees/${RAMA}?recursive=1`;
+        const resp = await fetch(url, { cache: 'no-store' });
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+
+        const data = await resp.json();
+        localStorage.setItem(CACHE_KEY, JSON.stringify({ hora: Date.now(), tree: data.tree }));
+        pintarSalas(data.tree);
+      } catch (err) {
+        if (cache && cache.tree) {
+          pintarSalas(cache.tree);
+          estado.textContent = 'Mostrando última lista guardada (espera un minuto para refrescar).';
+        } else {
+          estado.textContent = 'No se pudo leer la lista de salas ahora mismo. Reintenta en unos segundos.';
+        }
+      }
+    }
+
+    cargarSalas();
+  </script>
+
+</body>
+</html>
