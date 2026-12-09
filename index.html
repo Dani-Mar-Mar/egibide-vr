@@ -3,30 +3,35 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Reto VR · Egibide Eguna</title>
+  <title>Escape Room VR · Navidad Egibide</title>
   <style>
     body {
       font-family: system-ui, sans-serif;
-      background: #0f172a;
+      background: radial-gradient(circle at top, #1e293b, #0f172a);
       color: #f8fafc;
       text-align: center;
-      padding: 25px 15px;
+      padding: 24px 16px;
       margin: 0;
     }
-    h1 { color: #38bdf8; margin-bottom: 6px; font-size: 2rem; }
-    p.sub { color: #cbd5e1; font-size: 1.1rem; margin-bottom: 25px; }
-    .nivel {
-      background: #1e293b;
-      border-radius: 14px;
-      padding: 18px;
-      margin: 16px auto;
-      max-width: 780px;
+    header { margin-bottom: 24px; }
+    header img { max-height: 64px; margin-bottom: 10px; }
+    h1 { color: #facc15; margin: 0 0 6px 0; font-size: 2rem; }
+    p.sub { color: #cbd5e1; font-size: 1.1rem; margin: 0; }
+    .clase {
+      background: rgba(30, 41, 59, 0.9);
+      border-radius: 16px;
+      padding: 20px;
+      margin: 18px auto;
+      max-width: 820px;
       border: 2px solid #334155;
     }
-    h2 { margin: 0 0 14px 0; font-size: 1.3rem; }
-    .n1 h2 { color: #4ade80; }
-    .n2 h2 { color: #facc15; }
-    .n3 h2 { color: #f87171; }
+    .clase h2 { margin: 0 0 14px 0; font-size: 1.4rem; }
+    .auto { border-color: #38bdf8; }
+    .auto h2 { color: #38bdf8; }
+    .solda { border-color: #fb923c; }
+    .solda h2 { color: #fb923c; }
+    .electro { border-color: #4ade80; }
+    .electro h2 { color: #4ade80; }
     .grid {
       display: flex;
       flex-wrap: wrap;
@@ -35,48 +40,56 @@
     }
     a.btn {
       display: inline-block;
-      padding: 16px 24px;
-      font-size: 1.1rem;
+      padding: 16px 22px;
+      font-size: 1.05rem;
       font-weight: bold;
       text-decoration: none;
       color: #0f172a;
       background: #e2e8f0;
       border-radius: 10px;
-      min-width: 190px;
+      min-width: 170px;
     }
-    a.btn:hover { background: #38bdf8; }
+    a.btn:hover { background: #facc15; }
   </style>
 </head>
 <body>
 
-  <h1>🎄 RETO VR · EGIBIDE EGUNA 🎄</h1>
-  <p class="sub">Tienes <strong>5 MINUTOS</strong> para superar todas las salas que puedas.</p>
+  <header>
+    <!-- Aparecerá cuando subas logo-egibide.png a la raíz del repositorio -->
+    <img src="logo-egibide.png" alt="Egibide" onerror="this.style.display='none'">
+    <h1>🎄 ESCAPE ROOM VR · NAVIDAD EGIBIDE 🎄</h1>
+    <p class="sub">Elige un taller y comprueba cuántos retos consigues superar en <strong>5 minutos</strong>.</p>
+  </header>
 
-  <div class="nivel n1">
-    <h2>🟢 NIVEL 1 · Calentamiento</h2>
+  <section class="clase auto">
+    <h2>🤖 Taller de Automatización</h2>
     <div class="grid">
-      <a class="btn" href="sala1.html">Sala 1 · Automoción</a>
-      <a class="btn" href="sala2.html">Sala 2 · Soldadura</a>
-      <a class="btn" href="sala3.html">Sala 3 · Electromecánica</a>
+      <a class="btn" href="automatizacion/nivel1.html">Nivel 1 · Reto A</a>
+      <a class="btn" href="automatizacion/nivel2.html">Nivel 2 · Reto B</a>
+      <a class="btn" href="automatizacion/nivel3.html">Nivel 3 · Reto C</a>
+      <a class="btn" href="automatizacion/nivel4.html">Nivel 4 · Reto D</a>
     </div>
-  </div>
+  </section>
 
-  <div class="nivel n2">
-    <h2>🟡 NIVEL 2 · Taller Intermedio</h2>
+  <section class="clase solda">
+    <h2>🔥 Taller de Soldadura</h2>
     <div class="grid">
-      <a class="btn" href="sala4.html">Sala 4 · Automoción</a>
-      <a class="btn" href="sala5.html">Sala 5 · Soldadura</a>
-      <a class="btn" href="sala6.html">Sala 6 · Electromecánica</a>
+      <a class="btn" href="soldadura/nivel1.html">Nivel 1 · Reto A</a>
+      <a class="btn" href="soldadura/nivel2.html">Nivel 2 · Reto B</a>
+      <a class="btn" href="soldadura/nivel3.html">Nivel 3 · Reto C</a>
+      <a class="btn" href="soldadura/nivel4.html">Nivel 4 · Reto D</a>
     </div>
-  </div>
+  </section>
 
-  <div class="nivel n3">
-    <h2>🔴 NIVEL 3 · Maestro de Taller</h2>
+  <section class="clase electro">
+    <h2>⚡ Taller de Electromecánica</h2>
     <div class="grid">
-      <a class="btn" href="sala7.html">Sala 7 · Reto Final A</a>
-      <a class="btn" href="sala8.html">Sala 8 · Reto Final B</a>
+      <a class="btn" href="electromecanica/nivel1.html">Nivel 1 · Reto A</a>
+      <a class="btn" href="electromecanica/nivel2.html">Nivel 2 · Reto B</a>
+      <a class="btn" href="electromecanica/nivel3.html">Nivel 3 · Reto C</a>
+      <a class="btn" href="electromecanica/nivel4.html">Nivel 4 · Reto D</a>
     </div>
-  </div>
+  </section>
 
 </body>
 </html>
