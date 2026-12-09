@@ -27,7 +27,7 @@
       cursor: pointer;
     }
     button.refresh:hover { background: #475569; }
-    #estado { color: #94a3b8; font-size: 0.9rem; margin-top: 8px; min-height: 1.2em; }
+    #estado { color: #fbbf24; font-size: 0.95rem; margin-top: 10px; min-height: 1.2em; }
     .clase {
       background: rgba(30, 41, 59, 0.9);
       border-radius: 16px;
@@ -43,6 +43,8 @@
     .solda h2 { color: #fb923c; }
     .electro { border-color: #4ade80; }
     .electro h2 { color: #4ade80; }
+    .otros { border-color: #c084fc; display: none; }
+    .otros h2 { color: #c084fc; }
     .grid {
       display: flex;
       flex-wrap: wrap;
@@ -89,93 +91,99 @@
     <div class="grid" id="grid-electromecanica"><p class="vacio">Cargando retos...</p></div>
   </section>
 
+  <section class="clase otros" id="seccion-otros">
+    <h2>📁 Otros retos detectados</h2>
+    <div class="grid" id="grid-otros"></div>
+  </section>
+
   <script>
     const USUARIO = 'Dani-Mar-Mar';
     const REPO = 'egibide-vr';
     const RAMA = 'main';
     const CARPETAS = ['automocion', 'soldadura', 'electromecanica'];
-    const CACHE_KEY = 'egibide_vr_tree_v1';
-    const CACHE_MS = 3 * 60 * 1000; // 3 minutos de caché para cuidar el límite de la API
+    const CACHE_KEY = 'egibide_vr_tree_v2';
+    const CACHE_MS = 3 * 60 * 1000;
 
-    function formatearNombre(archivo) {
-      return archivo
-        .replace(/\.html$/i, '')
-        .replace(/[-_]+/g, ' ')
+    function normalizar(texto) {
+      return texto
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase();
+    }
+
+    function formatearNombre(rutaRelativa) {
+      return rutaRelativa
+        .replace(/\/index\.html?$/i, '')
+        .replace(/\.html?$/i, '')
+        .replace(/[\/\-_]+/g, ' ')
         .trim()
-        .replace(/\b\w/g, letra => letra.toUpperCase());
+        .replace(/\b\w/g, l => l.toUpperCase());
+    }
+
+    function codificarRuta(path) {
+      return path.split('/').map(encodeURIComponent).join('/');
     }
 
     function pintarSalas(tree) {
+      const grupos = { automocion: [], soldadura: [], electromecanica: [], otros: [] };
+
+      const htmlFiles = tree
+        .filter(item =>
+          item.type === 'blob' &&
+          /\.html?$/i.test(item.path) &&
+          item.path.toLowerCase() !== 'index.html'
+        )
+        .sort((a, b) => a.path.localeCompare(b.path, 'es', { numeric: true }));
+
+      htmlFiles.forEach(item => {
+        const partes = item.path.split('/');
+        const carpetaNorm = partes.length >= 2 ? normalizar(partes[0]) : '';
+        if (CARPETAS.includes(carpetaNorm)) {
+          grupos[carpetaNorm].push({
+            path: item.path,
+            etiqueta: formatearNombre(partes.slice(1).join('/'))
+          });
+        } else {
+          grupos.otros.push({
+            path: item.path,
+            etiqueta: formatearNombre(item.path)
+          });
+        }
+      });
+
       CARPETAS.forEach(carpeta => {
         const contenedor = document.getElementById('grid-' + carpeta);
-        const prefijo = carpeta + '/';
-
-        const archivos = tree
-          .filter(item =>
-            item.type === 'blob' &&
-            item.path.startsWith(prefijo) &&
-            item.path.split('/').length === 2 &&
-            /\.html$/i.test(item.path)
-          )
-          .sort((a, b) => a.path.localeCompare(b.path, 'es', { numeric: true }));
-
         contenedor.innerHTML = '';
-
-        if (archivos.length === 0) {
+        if (grupos[carpeta].length === 0) {
           contenedor.innerHTML = '<p class="vacio">Todavía no hay retos subidos en este taller.</p>';
           return;
         }
-
-        archivos.forEach(item => {
-          const nombreArchivo = item.path.slice(prefijo.length);
+        grupos[carpeta].forEach(sala => {
           const enlace = document.createElement('a');
           enlace.className = 'btn';
-          enlace.href = carpeta + '/' + encodeURIComponent(nombreArchivo);
-          enlace.textContent = formatearNombre(nombreArchivo);
+          enlace.href = codificarRuta(sala.path);
+          enlace.textContent = sala.etiqueta;
           contenedor.appendChild(enlace);
         });
       });
-    }
 
-    async function cargarSalas(forzar = false) {
+      const secOtros = document.getElementById('seccion-otros');
+      const gridOtros = document.getElementById('grid-otros');
+      gridOtros.innerHTML = '';
+      if (grupos.otros.length > 0) {
+        secOtros.style.display = 'block';
+        grupos.otros.forEach(sala => {
+          const enlace = document.createElement('a');
+          enlace.className = 'btn';
+          enlace.href = codificarRuta(sala.path);
+          enlace.textContent = sala.etiqueta;
+          gridOtros.appendChild(enlace);
+        });
+      } else {
+        secOtros.style.display = 'none';
+      }
+
       const estado = document.getElementById('estado');
-      const cacheRaw = localStorage.getItem(CACHE_KEY);
-      const cache = cacheRaw ? JSON.parse(cacheRaw) : null;
-
-      if (!forzar && cache && (Date.now() - cache.hora < CACHE_MS)) {
-        pintarSalas(cache.tree);
-        estado.textContent = '';
-        return;
-      }
-
-      estado.textContent = 'Buscando salas en GitHub...';
-
-      try {
-        const url = `https://api.github.com/repos/${USUARIO}/${REPO}/git/trees/${RAMA}?recursive=1`;
-        const resp = await fetch(url);
-
-        if (!resp.ok) throw new Error('HTTP ' + resp.status);
-
-        const data = await resp.json();
-        localStorage.setItem(CACHE_KEY, JSON.stringify({
-          hora: Date.now(),
-          tree: data.tree
-        }));
-
-        pintarSalas(data.tree);
-        estado.textContent = '';
-      } catch (err) {
-        if (cache && cache.tree) {
-          pintarSalas(cache.tree);
-          estado.textContent = 'Mostrando última lista guardada (espera un minuto para refrescar).';
-        } else {
-          estado.textContent = 'No se pudo leer la lista de salas ahora mismo. Reintenta en unos segundos.';
-        }
-      }
-    }
-
-    cargarSalas();
-  </script>
-
-</body>
-</html>
+      if (htmlFiles.length === 0) {
+        const otrosArchivos = tree
+          .filter(item => item.type === 'blob'
