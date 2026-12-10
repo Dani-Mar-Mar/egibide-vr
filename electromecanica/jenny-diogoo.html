@@ -97,10 +97,31 @@
           this.tone(523.25, 0.18, 'sine', 0.15, 0.15);
           this.tone(783.99, 0.35, 'sine', 0.16, 0.32);
         },
-        reindeerBump() {
-          this.tone(240, 0.16, 'triangle', 0.14, 0);
-          this.tone(1250, 0.12, 'sine', 0.10, 0.05);
-          this.tone(1550, 0.14, 'sine', 0.10, 0.12);
+        grinchFly() {
+          // Efecto lanzamiento parabólico + cascabeles + risa traviesa del Grinch
+          this.init();
+          if (this.ctx) {
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(190, now);
+            osc.frequency.exponentialRampToValueAtTime(860, now + 0.45);
+            osc.frequency.exponentialRampToValueAtTime(220, now + 0.95);
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.exponentialRampToValueAtTime(0.18, now + 0.05);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.98);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 1.0);
+          }
+          // Cascabeles y risa "ja-ja-ja"
+          this.tone(1320, 0.12, 'sine', 0.10, 0.08);
+          this.tone(1620, 0.12, 'sine', 0.10, 0.18);
+          this.tone(240, 0.13, 'sawtooth', 0.11, 0.55);
+          this.tone(215, 0.13, 'sawtooth', 0.11, 0.72);
+          this.tone(190, 0.18, 'sawtooth', 0.11, 0.89);
         },
         victory() {
           const notes = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5];
@@ -161,7 +182,6 @@
       }
 
       function buildProceduralTextures() {
-        // Suelo hormigón industrial realista con juntas, marcas amarillas y manchas de taller
         const floorTex = makeCanvasTexture(1024, 1024, (ctx, w, h) => {
           ctx.fillStyle = '#475261';
           ctx.fillRect(0, 0, w, h);
@@ -172,7 +192,6 @@
             ctx.fillStyle = `rgb(${v},${v + 4},${v + 10})`;
             ctx.fillRect(x, y, 2, 2);
           }
-          // Manchas de aceite realistas bajo los 3 elevadores
           [[205, 290, 38], [512, 300, 42], [819, 285, 34]].forEach(([ox, oy, r]) => {
             const g = ctx.createRadialGradient(ox, oy, 2, ox, oy, r);
             g.addColorStop(0, 'rgba(15, 23, 42, 0.5)');
@@ -180,26 +199,20 @@
             ctx.fillStyle = g;
             ctx.beginPath(); ctx.arc(ox, oy, r, 0, Math.PI * 2); ctx.fill();
           });
-          // Juntas de hormigón
           ctx.strokeStyle = 'rgba(15,23,42,0.52)';
           ctx.lineWidth = 4;
           for (let g = 128; g < w; g += 128) {
             ctx.beginPath(); ctx.moveTo(g, 0); ctx.lineTo(g, h); ctx.stroke();
             ctx.beginPath(); ctx.moveTo(0, g); ctx.lineTo(w, g); ctx.stroke();
           }
-          // Zonas amarillas de elevadores
           ctx.strokeStyle = '#eab308';
           ctx.lineWidth = 10;
-          [205, 512, 819].forEach(cx => {
-            ctx.strokeRect(cx - 108, 108, 216, 315);
-          });
-          // Paso seguridad frente a salida
+          [205, 512, 819].forEach(cx => ctx.strokeRect(cx - 108, 108, 216, 315));
           ctx.fillStyle = 'rgba(234,179,8,0.88)';
           for (let x = 350; x <= 670; x += 55) ctx.fillRect(x, 955, 32, 60);
         }).tex;
         applyCanvasTexture(document.getElementById('workshop-floor'), floorTex, { roughness: 0.86, metalness: 0.08 });
 
-        // Paredes bloque industrial pintado
         const wallTex = makeCanvasTexture(512, 512, (ctx, w, h) => {
           ctx.fillStyle = '#cbd5e1';
           ctx.fillRect(0, 0, w, h);
@@ -215,7 +228,6 @@
         }, 4, 2).tex;
         document.querySelectorAll('.brick-wall').forEach(w => applyCanvasTexture(w, wallTex, { roughness: 0.88, metalness: 0.05 }));
 
-        // Metal cepillado industrial (elevadores, caja fuerte, paneles)
         const brushedMetalTex = makeCanvasTexture(256, 256, (ctx, w, h) => {
           ctx.fillStyle = '#64748b';
           ctx.fillRect(0, 0, w, h);
@@ -227,7 +239,6 @@
         }).tex;
         applyCanvasTexture(document.getElementById('code-box-body'), brushedMetalTex, { roughness: 0.35, metalness: 0.78 });
 
-        // Madera laminada banco de trabajo
         const woodTex = makeCanvasTexture(512, 512, (ctx, w, h) => {
           ctx.fillStyle = '#78350f';
           ctx.fillRect(0, 0, w, h);
@@ -241,7 +252,6 @@
         }).tex;
         applyCanvasTexture(document.getElementById('workbench-top'), woodTex, { roughness: 0.58, metalness: 0.14 });
 
-        // Tablero perforado con siluetas de herramientas en la pared del banco
         const pegTex = makeCanvasTexture(512, 256, (ctx, w, h) => {
           ctx.fillStyle = '#1e293b';
           ctx.fillRect(0, 0, w, h);
@@ -251,11 +261,9 @@
               ctx.beginPath(); ctx.arc(x, y, 3, 0, Math.PI * 2); ctx.fill();
             }
           }
-          // Siluetas de llaves fijas y destornilladores
           ctx.fillStyle = '#cbd5e1';
           [60, 110, 160, 210].forEach((x, idx) => {
-            const len = 140 - idx * 18;
-            ctx.fillRect(x - 6, 45, 12, len);
+            ctx.fillRect(x - 6, 45, 12, 140 - idx * 18);
             ctx.beginPath(); ctx.arc(x, 45, 14, 0, Math.PI * 2); ctx.fill();
           });
           ctx.fillStyle = '#ef4444';
@@ -268,7 +276,6 @@
         }).tex;
         applyCanvasTexture(document.getElementById('tool-pegboard'), pegTex, { roughness: 0.5, metalness: 0.45 });
 
-        // Asfalto calle nevada
         const asphaltTex = makeCanvasTexture(512, 512, (ctx, w, h) => {
           ctx.fillStyle = '#1e293b';
           ctx.fillRect(0, 0, w, h);
@@ -286,7 +293,6 @@
         }).tex;
         applyCanvasTexture(document.getElementById('street-asphalt'), asphaltTex, { roughness: 0.92, metalness: 0.04 });
 
-        // Cartel EGIBIDE texto
         const bannerTex = makeCanvasTexture(768, 256, (ctx, w, h) => {
           ctx.fillStyle = '#f8fafc';
           ctx.fillRect(0, 0, w, h);
@@ -300,7 +306,6 @@
         }).tex;
         applyFlatCanvasTexture(document.getElementById('egibide-banner-text'), bannerTex);
 
-        // Reloj digital 23 DIC · 02:15
         const clockTex = makeCanvasTexture(512, 256, (ctx, w, h) => {
           ctx.fillStyle = '#020617';
           ctx.fillRect(0, 0, w, h);
@@ -317,7 +322,6 @@
         }).tex;
         applyFlatCanvasTexture(document.getElementById('workshop-clock'), clockTex);
 
-        // Persiana cerrada
         const shutterTex = makeCanvasTexture(768, 256, (ctx, w, h) => {
           ctx.fillStyle = '#0f172a';
           ctx.fillRect(0, 0, w, h);
@@ -334,7 +338,6 @@
         }).tex;
         applyFlatCanvasTexture(document.getElementById('shutter-sign'), shutterTex);
 
-        // Etiqueta cerradura puerta
         const doorLockTex = makeCanvasTexture(256, 96, (ctx, w, h) => {
           ctx.fillStyle = '#0f172a';
           ctx.fillRect(0, 0, w, h);
@@ -345,7 +348,6 @@
         }).tex;
         applyFlatCanvasTexture(document.getElementById('door-lock-label'), doorLockTex);
 
-        // Botón Reiniciar Objetos
         const resetTex = makeCanvasTexture(512, 128, (ctx, w, h) => {
           ctx.fillStyle = '#0f172a';
           ctx.fillRect(0, 0, w, h);
@@ -356,7 +358,6 @@
         }).tex;
         applyFlatCanvasTexture(document.getElementById('reset-label'), resetTex);
 
-        // Título caja código
         const boxTitleTex = makeCanvasTexture(512, 100, (ctx, w, h) => {
           ctx.fillStyle = '#0f172a';
           ctx.fillRect(0, 0, w, h);
@@ -367,7 +368,6 @@
         }).tex;
         applyFlatCanvasTexture(document.getElementById('code-box-title'), boxTitleTex);
 
-        // Cartel Parking
         const parkingTex = makeCanvasTexture(768, 160, (ctx, w, h) => {
           ctx.fillStyle = '#14532d';
           ctx.fillRect(0, 0, w, h);
@@ -383,6 +383,23 @@
           ctx.fillText('Acércate a Papá Noel para irnos', w / 2, 126);
         }).tex;
         applyFlatCanvasTexture(document.getElementById('parking-sign-face'), parkingTex);
+
+        // Cartel del Grinch navideño al principio de los renos
+        const grinchSignTex = makeCanvasTexture(512, 192, (ctx, w, h) => {
+          ctx.fillStyle = '#14532d';
+          ctx.fillRect(0, 0, w, h);
+          ctx.strokeStyle = '#a3e635';
+          ctx.lineWidth = 8;
+          ctx.strokeRect(8, 8, w - 16, h - 16);
+          ctx.fillStyle = '#bef264';
+          ctx.font = 'bold 42px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('EL GRINCH NAVIDEÑO', w / 2, 74);
+          ctx.fillStyle = '#fef08a';
+          ctx.font = 'bold 28px system-ui, sans-serif';
+          ctx.fillText('¡Si tocas un reno, vuelas!', w / 2, 138);
+        }).tex;
+        applyFlatCanvasTexture(document.getElementById('grinch-sign-face'), grinchSignTex);
       }
 
       // =========================================================
@@ -396,6 +413,7 @@
         dialIndices: [0, 0, 0],
         dialAlphabet: ['A', 'D', 'I', 'M', 'R', 'T'],
         reindeerBumpCooldown: 0,
+        grinchLaughTimer: 0,
         carsData: [
           { id: 0, x: -3.6, color: '#dc2626', plate: 'EGI-01', letter: 'T', expectedKey: 'key-3' },
           { id: 1, x:  0.0, color: '#2563eb', plate: 'EGI-02', letter: 'D', expectedKey: 'key-1' },
@@ -409,11 +427,11 @@
           { id: 'key-5', num: '#5', fobColor: '#eab308', zOffset:  1.1 }
         ],
         surfaces: [
-          { minX: -5.85, maxX: -4.65, minZ:  0.05, maxZ: 3.55, y: 0.85 },  // Banco trabajo
-          { minX:  4.85, maxX:  5.85, minZ: -0.55, maxZ: 2.15, y: 1.965 }, // Estantería sup
-          { minX:  4.85, maxX:  5.85, minZ: -0.55, maxZ: 2.15, y: 1.265 }, // Estantería med
-          { minX:  4.85, maxX:  5.85, minZ: -0.55, maxZ: 2.15, y: 0.565 }, // Estantería inf
-          { minX:  1.75, maxX:  2.65, minZ:  4.50, maxZ: 5.30, y: 1.20 }   // Tope bandeja superior caja fuerte
+          { minX: -5.85, maxX: -4.65, minZ:  0.05, maxZ: 3.55, y: 0.85 },
+          { minX:  4.85, maxX:  5.85, minZ: -0.55, maxZ: 2.15, y: 1.965 },
+          { minX:  4.85, maxX:  5.85, minZ: -0.55, maxZ: 2.15, y: 1.265 },
+          { minX:  4.85, maxX:  5.85, minZ: -0.55, maxZ: 2.15, y: 0.565 },
+          { minX:  1.75, maxX:  2.65, minZ:  4.50, maxZ: 5.30, y: 1.20 }
         ]
       };
 
@@ -480,7 +498,7 @@
       }
 
       // =========================================================
-      // 4. CONSTRUCCIÓN DE ESCENARIO REALISTA EN JS
+      // 4. CONSTRUCCIÓN DE ESCENARIO EN JS
       // =========================================================
       function createEl(tag, attrs, parent) {
         const el = document.createElement(tag);
@@ -519,21 +537,18 @@
         GameState.carsData.forEach((car, idx) => {
           const bay = createEl('a-entity', { id: `car-bay-${idx}`, position: `${car.x} 0 -2.65` }, container);
 
-          // ELEVADOR HIDRÁULICO REALISTA DE 2 COLUMNAS
+          // Elevador hidráulico de 2 columnas
           createEl('a-box', { position: '-1.14 0.02 0', width: '0.48', height: '0.04', depth: '0.48', material: 'color: #0f172a; metalness: 0.85; roughness: 0.35' }, bay);
           createEl('a-box', { position: '1.14 0.02 0', width: '0.48', height: '0.04', depth: '0.48', material: 'color: #0f172a; metalness: 0.85; roughness: 0.35' }, bay);
           createEl('a-box', { position: '-1.14 1.48 0', width: '0.24', height: '2.96', depth: '0.28', material: 'color: #1d4ed8; metalness: 0.65; roughness: 0.32' }, bay);
           createEl('a-box', { position: '1.14 1.48 0', width: '0.24', height: '2.96', depth: '0.28', material: 'color: #1d4ed8; metalness: 0.65; roughness: 0.32' }, bay);
-          // Cilindros hidráulicos cromados visibles dentro de las columnas
           createEl('a-cylinder', { position: '-1.02 1.25 0', radius: '0.035', height: '2.1', material: 'color: #e2e8f0; metalness: 0.95; roughness: 0.12' }, bay);
           createEl('a-cylinder', { position: '1.02 1.25 0', radius: '0.035', height: '2.1', material: 'color: #e2e8f0; metalness: 0.95; roughness: 0.12' }, bay);
-          // Franjas seguridad amarillas y unidad hidráulica
           createEl('a-box', { position: '-1.14 0.95 0.145', width: '0.25', height: '0.24', depth: '0.02', material: 'color: #eab308' }, bay);
           createEl('a-box', { position: '1.14 0.95 0.145', width: '0.25', height: '0.24', depth: '0.02', material: 'color: #eab308' }, bay);
           createEl('a-box', { position: '-1.30 1.35 0', width: '0.18', height: '0.44', depth: '0.22', material: 'color: #0f172a; metalness: 0.7' }, bay);
           createEl('a-cylinder', { position: '-1.30 1.70 0', radius: '0.075', height: '0.26', material: 'color: #dc2626; metalness: 0.5' }, bay);
           createEl('a-box', { position: '0 2.98 0', width: '2.60', height: '0.16', depth: '0.24', material: 'color: #1e40af; metalness: 0.7' }, bay);
-          // Carros móviles y 4 brazos con tacos de goma
           createEl('a-box', { position: '-0.98 0.76 0', width: '0.18', height: '0.46', depth: '0.34', material: 'color: #334155; metalness: 0.8' }, bay);
           createEl('a-box', { position: '0.98 0.76 0', width: '0.18', height: '0.46', depth: '0.34', material: 'color: #334155; metalness: 0.8' }, bay);
           [[-0.56, 0.65, -28], [0.56, 0.65, 28], [-0.56, -0.65, 28], [0.56, -0.65, -28]].forEach(([ax, az, rot]) => {
@@ -541,28 +556,21 @@
             createEl('a-cylinder', { position: `${ax * 0.85} 0.78 ${az * 1.15}`, radius: '0.07', height: '0.05', material: 'color: #0f172a; roughness: 0.9' }, bay);
           });
 
-          // COCHE REALISTA SOBRE EL ELEVADOR (y = 0.80m)
+          // Coche sobre el elevador
           const carBody = createEl('a-entity', { id: `car-${idx}`, position: '0 0.80 0' }, bay);
-          // Bajos / chasis oscuro + tubos de escape traseros
           createEl('a-box', { position: '0 0.12 0', width: '1.38', height: '0.12', depth: '2.72', material: 'color: #111827; roughness: 0.85' }, carBody);
           createEl('a-cylinder', { position: '-0.38 0.11 -1.42', rotation: '90 0 0', radius: '0.04', height: '0.18', material: 'color: #cbd5e1; metalness: 0.92' }, carBody);
           createEl('a-cylinder', { position: '0.38 0.11 -1.42', rotation: '90 0 0', radius: '0.04', height: '0.18', material: 'color: #cbd5e1; metalness: 0.92' }, carBody);
-          // Carrocería principal + capó inclinado
           createEl('a-box', { position: '0 0.36 0', width: '1.48', height: '0.44', depth: '2.78', material: `color: ${car.color}; metalness: 0.62; roughness: 0.24` }, carBody);
           createEl('a-box', { position: '0 0.56 0.92', rotation: '6 0 0', width: '1.42', height: '0.12', depth: '0.92', material: `color: ${car.color}; metalness: 0.62; roughness: 0.24` }, carBody);
-          // Cabina + techo
           createEl('a-box', { position: '0 0.76 -0.16', width: '1.24', height: '0.40', depth: '1.36', material: `color: ${car.color}; metalness: 0.62; roughness: 0.24` }, carBody);
-          // Parabrisas delantero y trasero cristal reflectante
           createEl('a-box', { position: '0 0.73 0.56', rotation: '-36 0 0', width: '1.16', height: '0.42', depth: '0.05', material: 'color: #020617; metalness: 0.95; roughness: 0.08' }, carBody);
           createEl('a-box', { position: '0 0.73 -0.84', rotation: '34 0 0', width: '1.16', height: '0.40', depth: '0.05', material: 'color: #020617; metalness: 0.95; roughness: 0.08' }, carBody);
-          // Ventanillas laterales y retrovisores
           createEl('a-box', { position: '0 0.76 -0.16', width: '1.26', height: '0.26', depth: '1.04', material: 'color: #0f172a; metalness: 0.9; roughness: 0.1' }, carBody);
           createEl('a-box', { position: '-0.78 0.58 0.42', width: '0.16', height: '0.09', depth: '0.11', material: `color: ${car.color}; metalness: 0.6` }, carBody);
           createEl('a-box', { position: '0.78 0.58 0.42', width: '0.16', height: '0.09', depth: '0.11', material: `color: ${car.color}; metalness: 0.6` }, carBody);
-          // Manillas puertas
           createEl('a-box', { position: '-0.75 0.44 0.05', width: '0.03', height: '0.04', depth: '0.14', material: 'color: #0f172a' }, carBody);
           createEl('a-box', { position: '0.75 0.44 0.05', width: '0.03', height: '0.04', depth: '0.14', material: 'color: #0f172a' }, carBody);
-          // Parrilla delantera y matrícula
           createEl('a-box', { position: '0 0.28 1.40', width: '0.78', height: '0.20', depth: '0.04', material: 'color: #0f172a; metalness: 0.7' }, carBody);
           const plateEl = createEl('a-plane', { position: '0 0.15 1.425', width: '0.46', height: '0.12' }, carBody);
           const plateTex = makeCanvasTexture(256, 72, (ctx, w, h) => {
@@ -573,24 +581,20 @@
           }).tex;
           applyFlatCanvasTexture(plateEl, plateTex);
 
-          // 4 Ruedas con discos de freno y pinza roja
           [[-0.75, 0.88], [0.75, 0.88], [-0.75, -0.88], [0.75, -0.88]].forEach(([wx, wz]) => {
             createEl('a-cylinder', { position: `${wx} 0.08 ${wz}`, rotation: '0 0 90', radius: '0.28', height: '0.19', material: 'color: #111827; roughness: 0.92' }, carBody);
             createEl('a-cylinder', { position: `${wx > 0 ? wx + 0.06 : wx - 0.06} 0.08 ${wz}`, rotation: '0 0 90', radius: '0.17', height: '0.08', material: 'color: #cbd5e1; metalness: 0.92; roughness: 0.18' }, carBody);
             createEl('a-cylinder', { position: `${wx > 0 ? wx + 0.03 : wx - 0.03} 0.08 ${wz}`, rotation: '0 0 90', radius: '0.12', height: '0.09', material: 'color: #dc2626; metalness: 0.5' }, carBody);
           });
 
-          // Faros delanteros y pilotos traseros
           createEl('a-box', { id: `car-headlight-l-${idx}`, position: '-0.52 0.36 1.39', width: '0.24', height: '0.11', depth: '0.04', material: 'color: #cbd5e1; emissive: #334155; emissiveIntensity: 0.2' }, carBody);
           createEl('a-box', { id: `car-headlight-r-${idx}`, position: '0.52 0.36 1.39', width: '0.24', height: '0.11', depth: '0.04', material: 'color: #cbd5e1; emissive: #334155; emissiveIntensity: 0.2' }, carBody);
           createEl('a-box', { position: '-0.52 0.38 -1.39', width: '0.24', height: '0.10', depth: '0.04', material: 'color: #991b1b; emissive: #ef4444; emissiveIntensity: 0.35' }, carBody);
           createEl('a-box', { position: '0.52 0.38 -1.39', width: '0.24', height: '0.10', depth: '0.04', material: 'color: #991b1b; emissive: #ef4444; emissiveIntensity: 0.35' }, carBody);
 
-          // Gorro navideño en techo
           createEl('a-cone', { position: '0 1.14 -0.16', 'radius-bottom': '0.20', 'radius-top': '0.01', height: '0.38', material: 'color: #dc2626' }, carBody);
           createEl('a-sphere', { position: '0 1.34 -0.16', radius: '0.05', material: 'color: #ffffff' }, carBody);
 
-          // CONSOLA CERRADURA DEL COCHE (delante de cada elevador)
           const lockPedestal = createEl('a-entity', { position: '0 0 1.68' }, bay);
           createEl('a-cylinder', { position: '0 0.02 0', radius: '0.18', height: '0.04', material: 'color: #0f172a; metalness: 0.8' }, lockPedestal);
           createEl('a-cylinder', { position: '0 0.56 0', radius: '0.05', height: '1.12', material: 'color: #334155; metalness: 0.8' }, lockPedestal);
@@ -609,7 +613,6 @@
             <a-box width="0.42" height="0.38" depth="0.22" material="transparent: true; opacity: 0.0; depthWrite: false"></a-box>
           `;
 
-          // Letra oculta sobre el coche
           const letterBadge = createEl('a-entity', { id: `car-letter-${idx}`, position: '0 2.05 0.4', visible: 'false' }, bay);
           createEl('a-box', { width: '0.82', height: '0.82', depth: '0.06', material: 'color: #0f172a; emissive: #14532d; emissiveIntensity: 0.5' }, letterBadge);
           const letterFace = createEl('a-plane', { position: '0 0 0.035', width: '0.74', height: '0.74' }, letterBadge);
@@ -656,18 +659,15 @@
           applyFlatCanvasTexture(tagBot, tagTex);
         });
 
-        // LLAVE MAESTRA DEL TALLER (aparece claramente encima del cojín al abrir la caja con TDI)
         const masterKey = createEl('a-entity', {
           id: 'master-key',
           visible: 'false',
-          position: '2.2 1.25 4.9',
+          position: '2.2 1.24 4.9',
           rotation: '0 -145 0',
           'grabbable-physics': 'halfHeight: 0.04; type: master-key'
         }, container);
 
-        // Hitbox amplio invisible para cogerla/clicarla sin fallar jamás
         createEl('a-box', { width: '0.36', height: '0.24', depth: '0.46', material: 'transparent: true; opacity: 0.0; depthWrite: false' }, masterKey);
-        // Halo dorado sutil para verla perfectamente encima de la caja abierta
         createEl('a-torus', { position: '0 -0.02 0', rotation: '90 0 0', radius: '0.16', 'radius-tubular': '0.008', material: 'color: #facc15; emissive: #facc15; emissiveIntensity: 1.5; shader: flat' }, masterKey);
         createEl('a-box', { position: '0 0 0.11', width: '0.036', height: '0.016', depth: '0.20', material: 'color: #facc15; emissive: #ca8a04; emissiveIntensity: 0.45; metalness: 0.92; roughness: 0.14' }, masterKey);
         createEl('a-box', { position: '0.02 0 0.16', width: '0.020', height: '0.016', depth: '0.07', material: 'color: #facc15; metalness: 0.92' }, masterKey);
@@ -686,13 +686,13 @@
       function buildReindeerHerd() {
         const container = document.getElementById('reindeer-herd');
         const configs = [
-          { z:  8.5, speed: 1.35, phase: 0.0, amp: 3.4 },
-          { z: 10.4, speed: 1.75, phase: 2.0, amp: 3.6 },
-          { z: 12.3, speed: 1.50, phase: 4.1, amp: 3.2 },
-          { z: 14.2, speed: 1.95, phase: 1.2, amp: 3.5 },
-          { z: 16.0, speed: 1.65, phase: 3.4, amp: 3.3 },
-          { z: 17.8, speed: 2.05, phase: 5.1, amp: 3.1 },
-          { z: 19.3, speed: 1.80, phase: 0.7, amp: 3.2 }
+          { z:  8.8, speed: 1.35, phase: 0.0, amp: 3.4 },
+          { z: 10.6, speed: 1.75, phase: 2.0, amp: 3.6 },
+          { z: 12.4, speed: 1.50, phase: 4.1, amp: 3.2 },
+          { z: 14.3, speed: 1.95, phase: 1.2, amp: 3.5 },
+          { z: 16.1, speed: 1.65, phase: 3.4, amp: 3.3 },
+          { z: 17.9, speed: 2.05, phase: 5.1, amp: 3.1 },
+          { z: 19.4, speed: 1.80, phase: 0.7, amp: 3.2 }
         ];
         configs.forEach((cfg, i) => {
           const r = createEl('a-entity', {
@@ -776,7 +776,6 @@
           const lid = document.getElementById('code-box-lid');
           lid.setAttribute('animation', 'property: rotation; to: -110 0 0; dur: 700; easing: easeOutBack');
 
-          // Hacer aparecer la LLAVE DEL TALLER claramente sobre la plataforma roja superior de la caja (y=1.24)
           const masterKey = document.getElementById('master-key');
           masterKey.setAttribute('visible', 'true');
           masterKey.classList.add('grabbable');
@@ -817,7 +816,6 @@
         document.getElementById('scene').object3D.attach(keyEl.object3D);
         keyEl.object3D.position.copy(snapPos);
         keyEl.object3D.rotation.set(0, Math.PI, 0);
-        // Animación realista de giro de llave en el bombín
         keyEl.setAttribute('animation', 'property: rotation; to: 0 180 90; dur: 350; easing: easeOutQuad');
         const phys = keyEl.components['grabbable-physics'];
         if (phys) phys.locked = true;
@@ -864,7 +862,7 @@
         shutter.setAttribute('animation', 'property: position; to: 0 2.95 6.0; dur: 1700; easing: easeInOutQuad');
 
         spawnSparks(snapPos, '#38bdf8');
-        setPcStatus('¡Persiana abierta! Sal a la calle nevada, esquiva los renos y llega al trineo de Papá Noel.');
+        setPcStatus('¡Persiana abierta! Cuidado con el Grinch y sus renos: ¡si los tocas saldrás volando al principio!');
         updateMonitor();
       }
 
@@ -876,7 +874,7 @@
         document.getElementById('victory-light').setAttribute('light', 'intensity: 2.4');
         document.getElementById('ambient-light').setAttribute('light', 'color: #86efac; intensity: 0.9');
         SoundFX.victory();
-        setPcStatus('¡ENHORABUENA! Has llegado con Papá Noel.');
+        setPcStatus('¡ENHORABUENA! Has esquivado los renos del Grinch y llegado con Papá Noel.');
 
         const info = window.EgibideVR ? window.EgibideVR.registrarVictoria() : { haySiguiente: false };
 
@@ -1207,6 +1205,12 @@
           this.mouseRaycaster = new THREE.Raycaster();
           this.mouseRaycaster.far = 6.5;
 
+          // Estado de vuelo al tocar un reno
+          this.isFlying = false;
+          this.flyProgress = 0;
+          this.flyStart = new THREE.Vector3();
+          this.flyEnd = new THREE.Vector3(0, 0, 6.8);
+
           window.addEventListener('keydown', (e) => {
             SoundFX.init();
             this.keys[e.code] = true;
@@ -1272,7 +1276,6 @@
               const useCenter = (document.pointerLockElement === canvas);
               const hit = useCenter ? this.pickFromNDC(0, 0) : this.pickFromScreen(e.clientX, e.clientY);
 
-              // Si lleva la llave y pincha en el panel/cerradura de puerta o coche, probarla inmediatamente
               if (hit && hit.clickable) {
                 if (hit.clickable.id === 'santa-sleigh' || hit.clickable.id === 'santa-claus') {
                   if (GameState.doorOpened && this.el.object3D.position.z > 16.5) triggerVictory();
@@ -1283,18 +1286,15 @@
               }
 
               if (hit && hit.grabbable) {
-                if (this.pcHeldEl === hit.grabbable) {
-                  this.releasePcGrab();
-                } else {
+                if (this.pcHeldEl === hit.grabbable) this.releasePcGrab();
+                else {
                   if (this.pcHeldEl) this.releasePcGrab();
                   this.grabPc(hit.grabbable);
                 }
                 return;
               }
 
-              if (this.pcHeldEl) {
-                this.releasePcGrab();
-              }
+              if (this.pcHeldEl) this.releasePcGrab();
             });
           };
 
@@ -1381,6 +1381,25 @@
             cursor.setAttribute('material', centerHit ? 'color: #22c55e; shader: flat; opacity: 0.95' : 'color: #38bdf8; shader: flat; opacity: 0.85');
           }
 
+          const rigObj = this.el.object3D;
+          const p = rigObj.position;
+
+          // Vuelo parabólico al tocar un reno hasta el principio de los renos (z = 6.8) frente al Grinch
+          if (this.isFlying) {
+            this.flyProgress += dt / 1.15;
+            const u = Math.min(this.flyProgress, 1.0);
+            p.x = THREE.MathUtils.lerp(this.flyStart.x, this.flyEnd.x, u);
+            p.z = THREE.MathUtils.lerp(this.flyStart.z, this.flyEnd.z, u);
+            p.y = Math.sin(u * Math.PI) * 4.2;
+            if (u >= 1.0) {
+              p.copy(this.flyEnd);
+              this.isFlying = false;
+              GameState.reindeerBumpCooldown = 0.65;
+              SoundFX.drop();
+            }
+            return;
+          }
+
           let inX = this.joyMove.x;
           let inY = this.joyMove.y;
           if (this.keys['KeyA'] || this.keys['ArrowLeft'] || this.keys['a']) inX -= 1;
@@ -1388,7 +1407,6 @@
           if (this.keys['KeyW'] || this.keys['ArrowUp'] || this.keys['w']) inY -= 1;
           if (this.keys['KeyS'] || this.keys['ArrowDown'] || this.keys['s']) inY += 1;
 
-          const rigObj = this.el.object3D;
           if (inX !== 0 || inY !== 0) {
             const camEl = document.getElementById('camera');
             if (camEl) {
@@ -1405,12 +1423,11 @@
               if (move.length() > 1) move.normalize();
 
               const speed = 3.4;
-              rigObj.position.x += move.x * speed * dt;
-              rigObj.position.z += move.z * speed * dt;
+              p.x += move.x * speed * dt;
+              p.z += move.z * speed * dt;
             }
           }
 
-          const p = rigObj.position;
           if (!GameState.doorOpened) {
             p.x = THREE.MathUtils.clamp(p.x, -5.55, 5.55);
             p.z = THREE.MathUtils.clamp(p.z, -5.55, 5.55);
@@ -1421,15 +1438,20 @@
             p.z = THREE.MathUtils.clamp(p.z, -5.55, 23.5);
           }
 
-          if (GameState.doorOpened && !GameState.victoryTriggered && p.z > 7.2 && p.z < 20.5) {
+          // Colisión con los renos: ¡sales volando al principio de los renos donde se ríe el Grinch!
+          if (GameState.doorOpened && !GameState.victoryTriggered && GameState.reindeerBumpCooldown <= 0 && p.z > 7.5 && p.z < 20.5) {
             const herd = document.querySelectorAll('[reindeer-mover]');
             for (let i = 0; i < herd.length; i++) {
               const rp = herd[i].object3D.position;
-              if (Math.hypot(p.x - rp.x, p.z - rp.z) < 0.85 && GameState.reindeerBumpCooldown <= 0) {
-                GameState.reindeerBumpCooldown = 0.75;
-                SoundFX.reindeerBump();
-                p.z = Math.max(6.6, p.z - 0.95);
-                setPcStatus('¡Cuidado con el reno! Esquívalo para llegar al trineo.');
+              if (Math.hypot(p.x - rp.x, p.z - rp.z) < 0.92) {
+                this.isFlying = true;
+                this.flyProgress = 0;
+                this.flyStart.copy(p);
+                this.flyEnd.set(0, 0, 6.8);
+                GameState.grinchLaughTimer = 2.8;
+                SoundFX.grinchFly();
+                spawnSparks(new THREE.Vector3(p.x, 0.9, p.z), '#a3e635');
+                setPcStatus('¡BOING! ¡Has tocado un reno y sales volando al principio! Mira al Grinch navideño riéndose.');
                 break;
               }
             }
@@ -1527,9 +1549,23 @@
             });
           }
         },
-        tick(time) {
+        tick(time, dtMs) {
           const arm = document.getElementById('santa-waving-arm');
           if (arm) arm.object3D.rotation.z = THREE.MathUtils.degToRad(-135 + Math.sin(time * 0.005) * 22);
+
+          // Animación del Grinch navideño (salto y risa cuando un reno te lanza)
+          const grinchBody = document.getElementById('grinch-character');
+          const grinchArm = document.getElementById('grinch-waving-arm');
+          if (grinchBody) {
+            if (GameState.grinchLaughTimer > 0) {
+              GameState.grinchLaughTimer -= dtMs / 1000;
+              grinchBody.object3D.position.y = 0.25 + Math.abs(Math.sin(time * 0.015)) * 0.35;
+              if (grinchArm) grinchArm.object3D.rotation.z = THREE.MathUtils.degToRad(-135 + Math.sin(time * 0.022) * 35);
+            } else {
+              grinchBody.object3D.position.y = 0.25 + Math.sin(time * 0.003) * 0.04;
+              if (grinchArm) grinchArm.object3D.rotation.z = THREE.MathUtils.degToRad(-45 + Math.sin(time * 0.004) * 15);
+            }
+          }
         }
       });
     })();
@@ -1603,7 +1639,6 @@
       <a-box position="0 4.10 0" width="12" height="0.18" depth="0.22" material="color: #334155; metalness: 0.6"></a-box>
       <a-box position="0 4.10 3.2" width="12" height="0.18" depth="0.22" material="color: #334155; metalness: 0.6"></a-box>
 
-      <!-- Tubos fluorescentes emisivos -->
       <a-entity position="-3.2 4.12 -1.6">
         <a-box width="2.4" height="0.08" depth="0.24" material="color: #475569; metalness: 0.5"></a-box>
         <a-cylinder rotation="0 0 90" radius="0.035" height="2.2" position="0 -0.05 0.05" material="color: #ffffff; emissive: #e0f2fe; emissiveIntensity: 1.6; shader: flat"></a-cylinder>
@@ -1619,7 +1654,6 @@
         <a-cylinder rotation="0 0 90" radius="0.035" height="3.0" position="0 -0.05 0" material="color: #ffffff; emissive: #fef3c7; emissiveIntensity: 1.5; shader: flat"></a-cylinder>
       </a-entity>
 
-      <!-- Paredes con textura de bloque industrial + zócalo -->
       <a-box class="brick-wall" position="0 2.1 -6.05" width="12.2" height="4.2" depth="0.1"></a-box>
       <a-box position="0 0.6 -5.98" width="12.0" height="1.2" depth="0.04" material="color: #334155; metalness: 0.3; roughness: 0.7"></a-box>
       <a-box position="0 1.23 -5.97" width="12.0" height="0.08" depth="0.05" material="color: #eab308"></a-box>
@@ -1638,13 +1672,11 @@
       <a-box position="-3.85 0.6 5.98" width="4.3" height="1.2" depth="0.04" material="color: #334155"></a-box>
       <a-box position="3.85 0.6 5.98" width="4.3" height="1.2" depth="0.04" material="color: #334155"></a-box>
 
-      <!-- Marco persiana + baliza luminosa -->
       <a-box position="-1.74 1.46 5.98" width="0.10" height="2.92" depth="0.10" material="color: #eab308; roughness: 0.4"></a-box>
       <a-box position="1.74 1.46 5.98" width="0.10" height="2.92" depth="0.10" material="color: #eab308; roughness: 0.4"></a-box>
       <a-box position="0 2.95 5.98" width="3.58" height="0.12" depth="0.14" material="color: #eab308; roughness: 0.4"></a-box>
       <a-cylinder id="door-beacon" position="0 3.12 5.92" radius="0.08" height="0.14" material="color: #ef4444; emissive: #ef4444; emissiveIntensity: 1.4"></a-cylinder>
 
-      <!-- PERSIANA INDUSTRIAL DE SALIDA -->
       <a-entity id="shutter-door" position="0 0 6.0">
         <a-box position="0 1.45 0" width="3.38" height="2.90" depth="0.08" material="color: #475569; metalness: 0.78; roughness: 0.35"></a-box>
         <a-box position="0 0.5 0.045" width="3.30" height="0.08" depth="0.02" material="color: #64748b; metalness: 0.7"></a-box>
@@ -1655,7 +1687,6 @@
         <a-plane id="shutter-sign" position="0 1.75 -0.05" rotation="0 180 0" width="2.4" height="0.7"></a-plane>
       </a-entity>
 
-      <!-- CERRADURA PUERTA TALLER (con hitbox amplio clickable + snap-zone 0.9m) -->
       <a-entity id="door-lock-panel" position="-2.15 1.28 5.93" rotation="0 180 0">
         <a-box width="0.38" height="0.48" depth="0.07" material="color: #1e293b; metalness: 0.65; roughness: 0.35"></a-box>
         <a-cylinder id="door-lock-led" position="0 0.16 0.045" rotation="90 0 0" radius="0.038" height="0.02" material="color: #ef4444; emissive: #ef4444; emissiveIntensity: 1.5"></a-cylinder>
@@ -1671,14 +1702,12 @@
         </a-entity>
       </a-entity>
 
-      <!-- Extintor rojo realista junto a la puerta -->
       <a-entity position="-2.95 0 5.75">
         <a-cylinder position="0 0.45 0" radius="0.10" height="0.62" material="color: #dc2626; metalness: 0.45; roughness: 0.35"></a-cylinder>
         <a-cylinder position="0 0.82 0" radius="0.03" height="0.12" material="color: #0f172a"></a-cylinder>
         <a-box position="0.06 0.84 0" width="0.12" height="0.03" depth="0.03" material="color: #94a3b8; metalness: 0.8"></a-box>
       </a-entity>
 
-      <!-- CARTEL CORPORATIVO ILUMINADO EGIBIDE -->
       <a-entity id="egibide-sign" position="0 3.45 -5.92">
         <a-box width="4.4" height="0.95" depth="0.08" material="color: #f8fafc; roughness: 0.3; metalness: 0.1; emissive: #e2e8f0; emissiveIntensity: 0.25"></a-box>
         <a-box width="4.48" height="1.03" depth="0.05" position="0 0 -0.02" material="color: #0f172a; metalness: 0.7"></a-box>
@@ -1686,7 +1715,6 @@
         <a-plane id="egibide-banner-text" position="0.78 0 0.05" width="2.55" height="0.82"></a-plane>
       </a-entity>
 
-      <!-- RELOJ DIGITAL: 23 DIC · 02:15 -->
       <a-entity position="-3.55 3.45 -5.92">
         <a-box width="1.15" height="0.58" depth="0.08" material="color: #0f172a; metalness: 0.6"></a-box>
         <a-plane id="workshop-clock" position="0 0 0.045" width="1.06" height="0.50"></a-plane>
@@ -1695,7 +1723,6 @@
       <a-entity id="christmas-garlands"></a-entity>
       <a-entity id="car-bays"></a-entity>
 
-      <!-- BANCO DE TRABAJO SÓLIDO (ALTURA ERGONÓMICA 0.85m, X=-5.25) -->
       <a-entity id="workbench" position="-5.25 0 1.8">
         <a-box id="workbench-top" position="0 0.81 0" width="1.15" height="0.08" depth="3.45" material="roughness: 0.58; metalness: 0.14"></a-box>
         <a-box position="0.58 0.81 0" width="0.04" height="0.085" depth="3.46" material="color: #334155; metalness: 0.85"></a-box>
@@ -1716,14 +1743,12 @@
         </a-entity>
       </a-entity>
 
-      <!-- Panel perforado de herramientas + Monitor de taller -->
       <a-box id="tool-pegboard" position="-5.94 1.38 1.8" rotation="0 90 0" width="2.4" height="0.85" depth="0.04"></a-box>
       <a-entity position="-5.91 2.48 1.8" rotation="0 90 0">
         <a-box width="2.65" height="1.32" depth="0.08" material="color: #0f172a; metalness: 0.6"></a-box>
         <a-plane id="monitor-screen" position="0 0 0.045" width="2.52" height="1.20"></a-plane>
       </a-entity>
 
-      <!-- ESTANTERÍA METÁLICA DERECHA -->
       <a-entity id="metal-shelf" position="5.35 0 0.8">
         <a-box position="-0.42 1.25 -1.25" width="0.06" height="2.5" depth="0.06" material="color: #475569; metalness: 0.8"></a-box>
         <a-box position="0.42 1.25 -1.25" width="0.06" height="2.5" depth="0.06" material="color: #475569; metalness: 0.8"></a-box>
@@ -1743,7 +1768,6 @@
         <a-sphere position="0 2.41 0.55" radius="0.045" material="color: #facc15; emissive: #facc15; emissiveIntensity: 1.3"></a-sphere>
       </a-entity>
 
-      <!-- ÁRBOL DE NAVIDAD MECÁNICO -->
       <a-entity id="mechanic-christmas-tree" position="4.45 0 4.2">
         <a-cylinder position="0 0.16 0" radius="0.58" height="0.32" material="color: #166534; roughness: 0.75"></a-cylinder>
         <a-cylinder position="0 0.45 0" radius="0.46" height="0.26" material="color: #15803d; roughness: 0.72"></a-cylinder>
@@ -1759,7 +1783,6 @@
         <a-sphere position="0.16 1.65 0.18" radius="0.04" material="color: #facc15; emissive: #facc15; emissiveIntensity: 1.5"></a-sphere>
       </a-entity>
 
-      <!-- CORONA NAVIDEÑA CON VOLANTE -->
       <a-entity position="2.8 2.15 5.93" rotation="0 180 0">
         <a-torus radius="0.32" radius-tubular="0.055" material="color: #15803d; roughness: 0.7"></a-torus>
         <a-box width="0.58" height="0.045" depth="0.04" material="color: #334155; metalness: 0.8"></a-box>
@@ -1768,7 +1791,6 @@
         <a-box position="0 0.34 0.05" width="0.18" height="0.09" depth="0.04" material="color: #dc2626"></a-box>
       </a-entity>
 
-      <!-- BOTÓN ROJO EMERGENCIA ("REINICIAR OBJETOS") -->
       <a-entity id="reset-wall-panel" position="5.92 1.45 2.75" rotation="0 -90 0">
         <a-box width="0.60" height="0.42" depth="0.06" material="color: #1e293b; metalness: 0.6"></a-box>
         <a-cylinder
@@ -1783,11 +1805,9 @@
         <a-plane id="reset-label" position="0 -0.12 0.036" width="0.52" height="0.11"></a-plane>
       </a-entity>
 
-      <!-- CAJA DE CÓDIGO REALISTA (CON BANDEJA ROJA SUPERIOR PARA LA LLAVE DEL TALLER) -->
       <a-entity id="code-box-station" position="2.2 0 4.9" rotation="0 -145 0">
         <a-box position="0 0.45 0" width="0.72" height="0.90" depth="0.58" material="color: #334155; metalness: 0.65"></a-box>
         <a-box id="code-box-body" position="0 1.04 0" width="0.66" height="0.28" depth="0.48" material="metalness: 0.78; roughness: 0.35"></a-box>
-        <!-- Bandeja roja de terciopelo encima de la caja (y=1.19) visible cuando se abre la tapa -->
         <a-box position="0 1.19 0" width="0.54" height="0.02" depth="0.36" material="color: #991b1b; roughness: 0.9"></a-box>
         <a-entity id="code-box-lid" position="0 1.20 -0.24">
           <a-box position="0 0.03 0.24" width="0.68" height="0.06" depth="0.50" material="color: #b91c1c; metalness: 0.55"></a-box>
@@ -1815,7 +1835,7 @@
     <a-entity id="grabbable-items"></a-entity>
 
     <!-- ========================================================= -->
-    <!-- EXTERIOR: CALLE NEVADA, RENOS Y PAPÁ NOEL EN EL PARKING    -->
+    <!-- EXTERIOR: GRINCH NAVIDEÑO, RENOS VOLADORES Y PAPÁ NOEL     -->
     <!-- ========================================================= -->
     <a-entity id="exterior-street">
       <a-plane id="street-asphalt" position="0 0 15.2" rotation="-90 0 0" width="14" height="18.5" material="roughness: 0.92; metalness: 0.05"></a-plane>
@@ -1825,8 +1845,54 @@
       <a-box position="5.3 1.4 15.2" width="0.2" height="2.8" depth="18.5" material="color: #1e293b; roughness: 0.85"></a-box>
       <a-box position="0 1.6 24.4" width="11.0" height="3.2" depth="0.2" material="color: #1e293b; roughness: 0.85"></a-box>
 
-      <!-- Abetos nevados en las aceras -->
-      <a-entity position="-4.8 0.2 10.5">
+      <!-- EL GRINCH NAVIDEÑO AL PRINCIPIO DE LOS RENOS (visible justo al salir o al caer devuelto por un reno) -->
+      <a-entity id="grinch-station" position="-2.8 0 8.8" rotation="0 142 0">
+        <!-- Podio mecánico de neumáticos nevados -->
+        <a-cylinder position="0 0.12 0" radius="0.62" height="0.24" material="color: #111827; roughness: 0.9"></a-cylinder>
+        <a-cylinder position="0 0.24 0" radius="0.52" height="0.06" material="color: #e2e8f0; roughness: 0.85"></a-cylinder>
+        <!-- Cartel del Grinch -->
+        <a-box position="0 0.58 0.62" rotation="-18 0 0" width="1.35" height="0.52" depth="0.05" material="color: #052e16"></a-box>
+        <a-plane id="grinch-sign-face" position="0 0.58 0.65" rotation="-18 0 0" width="1.26" height="0.45"></a-plane>
+
+        <!-- Personaje Grinch Navideño animado -->
+        <a-entity id="grinch-character" position="0 0.25 0">
+          <!-- Piernas peludas verdes + botas rojas -->
+          <a-cylinder position="-0.14 0.16 0" radius="0.085" height="0.32" material="color: #65a30d; roughness: 0.85"></a-cylinder>
+          <a-cylinder position="0.14 0.16 0" radius="0.085" height="0.32" material="color: #65a30d; roughness: 0.85"></a-cylinder>
+          <a-box position="-0.14 0.05 0.04" width="0.16" height="0.10" depth="0.24" material="color: #dc2626"></a-box>
+          <a-box position="0.14 0.05 0.04" width="0.16" height="0.10" depth="0.24" material="color: #dc2626"></a-box>
+          <!-- Abrigo rojo de Santa con cinturón negro y hebilla dorada -->
+          <a-cylinder position="0 0.68 0" radius="0.30" height="0.78" material="color: #dc2626; roughness: 0.7"></a-cylinder>
+          <a-torus position="0 0.34 0" rotation="90 0 0" radius="0.29" radius-tubular="0.045" material="color: #ffffff"></a-torus>
+          <a-cylinder position="0 0.62 0" radius="0.31" height="0.10" material="color: #0f172a"></a-cylinder>
+          <a-box position="0 0.62 0.31" width="0.11" height="0.11" depth="0.03" material="color: #facc15; metalness: 0.85"></a-box>
+          <!-- Brazos verdes + llave robada en mano -->
+          <a-cylinder position="-0.36 0.82 0" rotation="0 0 28" radius="0.075" height="0.46" material="color: #dc2626"></a-cylinder>
+          <a-sphere position="-0.48 0.62 0" radius="0.075" material="color: #65a30d"></a-sphere>
+          <a-cylinder id="grinch-waving-arm" position="0.38 1.00 0" rotation="0 0 -135" radius="0.075" height="0.46" material="color: #dc2626"></a-cylinder>
+          <a-sphere position="0.54 1.18 0" radius="0.075" material="color: #65a30d"></a-sphere>
+          <!-- Cabeza verde peluda del Grinch, ojos amarillos traviesos, cejas fruncidas y sonrisa -->
+          <a-sphere position="0 1.28 0" radius="0.22" material="color: #65a30d; roughness: 0.75"></a-sphere>
+          <a-sphere position="0 1.22 0.16" radius="0.13" material="color: #84cc16; roughness: 0.75"></a-sphere>
+          <!-- Ojos amarillos brillantes -->
+          <a-sphere position="-0.07 1.32 0.19" radius="0.042" material="color: #fde047; emissive: #facc15; emissiveIntensity: 0.9"></a-sphere>
+          <a-sphere position="0.07 1.32 0.19" radius="0.042" material="color: #fde047; emissive: #facc15; emissiveIntensity: 0.9"></a-sphere>
+          <a-sphere position="-0.07 1.32 0.225" radius="0.018" material="color: #0f172a"></a-sphere>
+          <a-sphere position="0.07 1.32 0.225" radius="0.018" material="color: #0f172a"></a-sphere>
+          <!-- Cejas malvadas en V -->
+          <a-box position="-0.07 1.38 0.21" rotation="0 0 -22" width="0.09" height="0.024" depth="0.02" material="color: #1a2e05"></a-box>
+          <a-box position="0.07 1.38 0.21" rotation="0 0 22" width="0.09" height="0.024" depth="0.02" material="color: #1a2e05"></a-box>
+          <!-- Sonrisa pícara -->
+          <a-box position="0 1.20 0.26" width="0.14" height="0.028" depth="0.02" material="color: #1a2e05"></a-box>
+          <!-- Gorro de Papá Noel del Grinch -->
+          <a-torus position="0 1.43 0" rotation="90 0 0" radius="0.19" radius-tubular="0.042" material="color: #ffffff"></a-torus>
+          <a-cone position="0 1.62 -0.02" radius-bottom="0.19" radius-top="0.02" height="0.38" material="color: #dc2626"></a-cone>
+          <a-sphere position="0 1.81 -0.02" radius="0.05" material="color: #ffffff"></a-sphere>
+        </a-entity>
+      </a-entity>
+
+      <!-- Abetos nevados -->
+      <a-entity position="-4.8 0.2 12.5">
         <a-cylinder position="0 0.35 0" radius="0.12" height="0.7" material="color: #451a03"></a-cylinder>
         <a-cone position="0 1.25 0" radius-bottom="0.7" radius-top="0.05" height="1.5" material="color: #14532d"></a-cone>
         <a-cone position="0 2.0 0" radius-bottom="0.5" radius-top="0.02" height="1.1" material="color: #e2e8f0"></a-cone>
