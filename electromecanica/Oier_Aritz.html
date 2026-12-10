@@ -1,15 +1,25 @@
 <!-- JUGADOR (#rig) PICO NEO 3 PRO + PC -->
 <a-entity id="rig" position="0 0 2.05" rig-locomotion pc-interactor>
   <a-camera id="camera" position="0 1.6 0" look-controls="pointerLockEnabled: true">
-    <a-cursor id="pc-cursor" color="#38bdf8" fuse="false" raycaster="objects: .clickable, .grabbable; far: 3.4"
-      geometry="primitive: ring; radiusInner: 0.008; radiusOuter: 0.014" material="color: #38bdf8; shader: flat; opacity: 0.85"></a-cursor>
+    <!-- Retícula PC determinista -->
+    <a-entity id="pc-cursor" position="0 0 -1"
+      raycaster="objects: .clickable, .grabbable; far: 3.8"
+      geometry="primitive: ring; radiusInner: 0.008; radiusOuter: 0.015"
+      material="color: #38bdf8; shader: flat; opacity: 0.9"></a-entity>
     <a-entity id="pc-hold" position="0.14 -0.14 -0.52"></a-entity>
   </a-camera>
+
   <a-entity id="leftHand" hand-controls="hand: left; handModelStyle: lowPoly; color: #38bdf8" vr-hand-grab="hand: left">
-    <a-entity position="0 0 -0.02" rotation="-20 0 0" raycaster="objects: .clickable; far: 2.8; showLine: true; lineColor: #38bdf8; lineOpacity: 0.55"></a-entity>
+    <a-sphere radius="0.022" material="color: #38bdf8; opacity: 0.28; transparent: true; shader: flat"></a-sphere>
+    <a-entity position="0 0 -0.02" rotation="-20 0 0"
+      raycaster="objects: .clickable; far: 2.8; showLine: true"
+      line="color: #38bdf8; opacity: 0.55"></a-entity>
   </a-entity>
   <a-entity id="rightHand" hand-controls="hand: right; handModelStyle: lowPoly; color: #38bdf8" vr-hand-grab="hand: right">
-    <a-entity position="0 0 -0.02" rotation="-20 0 0" raycaster="objects: .clickable; far: 2.8; showLine: true; lineColor: #38bdf8; lineOpacity: 0.55"></a-entity>
+    <a-sphere radius="0.022" material="color: #38bdf8; opacity: 0.28; transparent: true; shader: flat"></a-sphere>
+    <a-entity position="0 0 -0.02" rotation="-20 0 0"
+      raycaster="objects: .clickable; far: 2.8; showLine: true"
+      line="color: #38bdf8; opacity: 0.55"></a-entity>
   </a-entity>
 </a-entity>
 
@@ -36,7 +46,7 @@
   <a-plane position="0 1.65 0.05" width="0.95" height="0.28" canvas-label="title: ENTRADA TALLER; sub: RESPONDE EN CONSOLA; bg: #1e293b; accent: #fbbf24; w: 512; h: 150"></a-plane>
 </a-entity>
 
-<!-- CARTEL CORPORATIVO EGIBIDE + MONITOR DE DIAGNÓSTICO -->
+<!-- CARTEL CORPORATIVO EGIBIDE + MONITOR -->
 <a-entity position="-0.75 2.38 -2.93">
   <a-box width="2.75" height="0.88" depth="0.06" material="color: #0f172a; metalness: 0.7; roughness: 0.3"></a-box>
   <a-box position="0 0.43 0.02" width="2.75" height="0.03" depth="0.04" material="color: #38bdf8; emissive: #38bdf8; emissiveIntensity: 1.5"></a-box>
@@ -108,9 +118,9 @@
   <a-entity position="0 1.30 -0.14" rotation="-18 0 0">
     <a-box width="0.88" height="0.62" depth="0.06" material="color: #0f172a; metalness: 0.7"></a-box>
     <a-plane id="quiz-screen" position="0 0 0.036" width="0.82" height="0.56"></a-plane>
-    <a-box id="quiz-btn-0" class="clickable" position="0 0.02 0.045" width="0.72" height="0.08" depth="0.03" material="color: #38bdf8; opacity: 0.18; transparent: true"></a-box>
-    <a-box id="quiz-btn-1" class="clickable" position="0 -0.08 0.045" width="0.72" height="0.08" depth="0.03" material="color: #38bdf8; opacity: 0.18; transparent: true"></a-box>
-    <a-box id="quiz-btn-2" class="clickable" position="0 -0.18 0.045" width="0.72" height="0.08" depth="0.03" material="color: #38bdf8; opacity: 0.18; transparent: true"></a-box>
+    <a-box id="quiz-btn-0" class="clickable" position="0 0.024 0.045" width="0.72" height="0.085" depth="0.03" material="color: #38bdf8; opacity: 0.16; transparent: true"></a-box>
+    <a-box id="quiz-btn-1" class="clickable" position="0 -0.070 0.045" width="0.72" height="0.085" depth="0.03" material="color: #38bdf8; opacity: 0.16; transparent: true"></a-box>
+    <a-box id="quiz-btn-2" class="clickable" position="0 -0.164 0.045" width="0.72" height="0.085" depth="0.03" material="color: #38bdf8; opacity: 0.16; transparent: true"></a-box>
   </a-entity>
   <a-entity id="delivery-trays" visible="false" position="0 0.96 0.12">
     <a-entity id="snap-martillo" position="-0.22 0.04 0" snap-zone="accept: martillo; radius: 0.24; active: false; lockItem: true; color: #f59e0b">
@@ -185,9 +195,9 @@
 </a-entity>
 
 <a-entity id="key-1" position="-1.82 0.92 -0.52" visible="false" grabbable-item="halfHeight: 0.035; enabled: false">
-  <a-torus position="0 0 -0.06" rotation="90 0 0" radius="0.032" radius-tubular="0.009" material="color: #facc15; emissive: #ca8a04; emissiveIntensity: 0.4; metalness: 0.85"></a-torus>
-  <a-cylinder position="0 0 0.01" rotation="90 0 0" radius="0.009" height="0.11" material="color: #facc15; metalness: 0.85"></a-cylinder>
-  <a-box position="0.015 0 0.05" width="0.025" height="0.01" depth="0.028" material="color: #facc15; metalness: 0.85"></a-box>
+  <a-torus position="0 0 -0.06" rotation="90 0 0" radius="0.034" radius-tubular="0.010" material="color: #facc15; emissive: #ca8a04; emissiveIntensity: 0.5; metalness: 0.85"></a-torus>
+  <a-cylinder position="0 0 0.01" rotation="90 0 0" radius="0.010" height="0.12" material="color: #facc15; metalness: 0.85"></a-cylinder>
+  <a-box position="0.016 0 0.055" width="0.028" height="0.012" depth="0.030" material="color: #facc15; metalness: 0.85"></a-box>
 </a-entity>
 
 <!-- ESTACIÓN 3: MOTOR Y TURBO (MECÁNICA) -->
@@ -223,9 +233,9 @@
 </a-entity>
 
 <a-entity id="key-2" position="0.05 0.96 -1.86" visible="false" grabbable-item="halfHeight: 0.035; enabled: false">
-  <a-torus position="0 0 -0.06" rotation="90 0 0" radius="0.032" radius-tubular="0.009" material="color: #38bdf8; emissive: #0284c7; emissiveIntensity: 0.55; metalness: 0.85"></a-torus>
-  <a-cylinder position="0 0 0.01" rotation="90 0 0" radius="0.009" height="0.11" material="color: #38bdf8; metalness: 0.85"></a-cylinder>
-  <a-box position="0.015 0 0.05" width="0.025" height="0.01" depth="0.028" material="color: #38bdf8; metalness: 0.85"></a-box>
+  <a-torus position="0 0 -0.06" rotation="90 0 0" radius="0.034" radius-tubular="0.010" material="color: #38bdf8; emissive: #0284c7; emissiveIntensity: 0.55; metalness: 0.85"></a-torus>
+  <a-cylinder position="0 0 0.01" rotation="90 0 0" radius="0.010" height="0.12" material="color: #38bdf8; metalness: 0.85"></a-cylinder>
+  <a-box position="0.016 0 0.055" width="0.028" height="0.012" depth="0.030" material="color: #38bdf8; metalness: 0.85"></a-box>
 </a-entity>
 
 <!-- ESTACIÓN 4: ESTANTERÍA, BIDÓN QUÍMICO Y ARMARIO ELÉCTRICO -->
@@ -276,10 +286,10 @@
   </a-entity>
 </a-entity>
 
-<a-entity id="key-3" position="2.76 0.92 1.05" visible="false" grabbable-item="halfHeight: 0.035; enabled: false">
-  <a-torus position="0 0 -0.06" rotation="90 0 0" radius="0.032" radius-tubular="0.009" material="color: #4ade80; emissive: #16a34a; emissiveIntensity: 0.55; metalness: 0.85"></a-torus>
-  <a-cylinder position="0 0 0.01" rotation="90 0 0" radius="0.009" height="0.11" material="color: #4ade80; metalness: 0.85"></a-cylinder>
-  <a-box position="0.015 0 0.05" width="0.025" height="0.01" depth="0.028" material="color: #4ade80; metalness: 0.85"></a-box>
+<a-entity id="key-3" position="2.70 0.92 1.05" visible="false" grabbable-item="halfHeight: 0.035; enabled: false">
+  <a-torus position="0 0 -0.06" rotation="90 0 0" radius="0.034" radius-tubular="0.010" material="color: #4ade80; emissive: #16a34a; emissiveIntensity: 0.55; metalness: 0.85"></a-torus>
+  <a-cylinder position="0 0 0.01" rotation="90 0 0" radius="0.010" height="0.12" material="color: #4ade80; metalness: 0.85"></a-cylinder>
+  <a-box position="0.016 0 0.055" width="0.028" height="0.012" depth="0.030" material="color: #4ade80; metalness: 0.85"></a-box>
 </a-entity>
 
 <!-- ESTACIÓN 5: ALMACÉN + MARTILLO APLANA CRISTALES + GRASA RUSA -->
