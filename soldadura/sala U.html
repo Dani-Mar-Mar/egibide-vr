@@ -1,0 +1,1636 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EGIBIDE · Taller de Soldadura de Navidad (WebXR)</title>
+  <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
+  <script src="https://dani-mar-mar.github.io/egibide-vr/egibide-core.js"></script>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0b1120;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+    #pcHud {
+      position: fixed;
+      left: 14px;
+      bottom: 14px;
+      z-index: 20;
+      background: rgba(15, 23, 42, 0.86);
+      color: #e2e8f0;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 13px;
+      line-height: 1.45;
+      pointer-events: none;
+      max-width: 440px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+    #pcHud b { color: #38bdf8; }
+    #pcToast {
+      position: fixed;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 25;
+      background: rgba(15, 23, 42, 0.92);
+      color: #fef08a;
+      border: 1px solid rgba(250, 204, 21, 0.55);
+      border-radius: 999px;
+      padding: 7px 18px;
+      font-size: 14px;
+      font-weight: 600;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+  </style>
+</head>
+<body>
+  <div id="pcHud">
+    <div><b>MODO PC:</b> <b>WASD</b> mover · <b>Arrastrar ratón</b> mirar · <b>Clic izq.</b> coger / usar / pulsar · <b>G</b> soltar</div>
+    <div id="pcHeldLabel" style="color:#a7f3d0;margin-top:2px;">Manos libres · Apunta con el círculo central</div>
+  </div>
+  <div id="pcToast"></div>
+
+  <a-scene
+    id="scene"
+    renderer="antialias: true; colorManagement: true"
+    background="color: #0b1220"
+    fog="type: exponential; color: #0f172a; density: 0.025"
+    vr-mode-ui="enabled: true"
+    webxr="referenceSpaceType: local-floor; optionalFeatures: hand-tracking"
+    workshop-game
+  >
+    <a-assets timeout="3000"></a-assets>
+
+    <!-- ILUMINACIÓN -->
+    <a-entity id="ambientLight" light="type: hemisphere; color: #dbeafe; groundColor: #1e293b; intensity: 0.95"></a-entity>
+    <a-entity id="mainLight" light="type: directional; color: #f8fafc; intensity: 0.85" position="1.2 3.0 1.5"></a-entity>
+    <a-entity id="warmTreeLight" light="type: point; color: #fbbf24; intensity: 0.85; distance: 4.5; decay: 2" position="-2.2 1.6 -2.2"></a-entity>
+    <a-entity id="benchLight" light="type: point; color: #e0f2fe; intensity: 0.95; distance: 4.5; decay: 2" position="0 2.6 -1.55"></a-entity>
+    <a-entity id="victoryLight" light="type: point; color: #22c55e; intensity: 0; distance: 9; decay: 1.5" position="0 2.5 0"></a-entity>
+
+    <!-- RIG DE JUGADOR (PICO NEO 3 PRO + MODO PC) -->
+    <a-entity id="rig" position="0 0 1.4" vr-pc-locomotion>
+      <a-camera
+        id="camera"
+        position="0 1.6 0"
+        look-controls="pointerLockEnabled: false; magicWindowTrackingEnabled: false"
+        wasd-controls="enabled: false"
+      >
+        <a-cursor
+          id="pcCursor"
+          fuse="false"
+          raycaster="objects: .clickable, .grabbable, .pc-interact; far: 3.6"
+          geometry="primitive: ring; radiusInner: 0.008; radiusOuter: 0.015"
+          material="color: #38bdf8; shader: flat; opacity: 0.92"
+        ></a-cursor>
+        <a-entity id="vrFeedback" position="0 -0.26 -0.85" visible="false">
+          <a-plane id="vrFeedbackPlane" width="0.66" height="0.11" material="shader: flat; transparent: true; opacity: 0.95"></a-plane>
+        </a-entity>
+      </a-camera>
+
+      <a-entity
+        id="leftHand"
+        hand-controls="hand: left; handModelStyle: lowPoly; color: #e2b89b"
+        raycaster="objects: .clickable; far: 3.0; showLine: true; lineColor: #38bdf8; lineOpacity: 0.65"
+        vr-hand="side: left"
+      >
+        <a-entity id="leftGloveMesh" visible="false">
+          <a-cylinder position="0 0 0.055" rotation="90 0 0" radius="0.052" height="0.13" color="#d97706" material="roughness: 0.85; metalness: 0.05"></a-cylinder>
+          <a-box position="0 0 -0.025" width="0.085" height="0.045" depth="0.095" color="#b45309" material="roughness: 0.85"></a-box>
+        </a-entity>
+      </a-entity>
+
+      <a-entity
+        id="rightHand"
+        hand-controls="hand: right; handModelStyle: lowPoly; color: #e2b89b"
+        raycaster="objects: .clickable; far: 3.0; showLine: true; lineColor: #38bdf8; lineOpacity: 0.65"
+        vr-hand="side: right"
+      >
+        <a-entity id="rightGloveMesh" visible="false">
+          <a-cylinder position="0 0 0.055" rotation="90 0 0" radius="0.052" height="0.13" color="#d97706" material="roughness: 0.85; metalness: 0.05"></a-cylinder>
+          <a-box position="0 0 -0.025" width="0.085" height="0.045" depth="0.095" color="#b45309" material="roughness: 0.85"></a-box>
+        </a-entity>
+      </a-entity>
+    </a-entity>
+
+    <!-- HABITACIÓN INDUSTRIAL CERRADA (6m x 6m x 3.2m de alto) -->
+    <a-entity id="room">
+      <a-plane position="0 0 0" rotation="-90 0 0" width="6" height="6" proc-tex="type: concrete; repeat: 2 2" material="roughness: 0.88; metalness: 0.08"></a-plane>
+      <a-plane position="0 0.004 -0.98" rotation="-90 0 0" width="3.0" height="0.07" color="#eab308" material="roughness: 0.6"></a-plane>
+      <a-plane position="-1.5 0.004 -1.65" rotation="-90 0 0" width="0.07" height="1.4" color="#eab308" material="roughness: 0.6"></a-plane>
+      <a-plane position="1.5 0.004 -1.65" rotation="-90 0 0" width="0.07" height="1.4" color="#eab308" material="roughness: 0.6"></a-plane>
+
+      <!-- Techo y fluorescentes emisivos -->
+      <a-plane position="0 3.2 0" rotation="90 0 0" width="6" height="6" color="#1e293b" material="roughness: 0.9"></a-plane>
+      <a-box position="0 3.12 -1.5" width="6" height="0.16" depth="0.18" color="#334155" material="metalness: 0.6; roughness: 0.5"></a-box>
+      <a-box position="0 3.12 0.8" width="6" height="0.16" depth="0.18" color="#334155" material="metalness: 0.6; roughness: 0.5"></a-box>
+
+      <a-entity position="-1.4 3.08 -1.5">
+        <a-box width="1.5" height="0.05" depth="0.22" color="#475569" material="metalness: 0.7; roughness: 0.4"></a-box>
+        <a-cylinder class="ceiling-tube" position="0 -0.035 -0.04" rotation="0 0 90" radius="0.022" height="1.4" color="#f8fafc" material="emissive: #e0f2fe; emissiveIntensity: 1.4"></a-cylinder>
+        <a-cylinder class="ceiling-tube" position="0 -0.035 0.04" rotation="0 0 90" radius="0.022" height="1.4" color="#f8fafc" material="emissive: #e0f2fe; emissiveIntensity: 1.4"></a-cylinder>
+      </a-entity>
+      <a-entity position="1.4 3.08 -1.5">
+        <a-box width="1.5" height="0.05" depth="0.22" color="#475569" material="metalness: 0.7; roughness: 0.4"></a-box>
+        <a-cylinder class="ceiling-tube" position="0 -0.035 -0.04" rotation="0 0 90" radius="0.022" height="1.4" color="#f8fafc" material="emissive: #e0f2fe; emissiveIntensity: 1.4"></a-cylinder>
+        <a-cylinder class="ceiling-tube" position="0 -0.035 0.04" rotation="0 0 90" radius="0.022" height="1.4" color="#f8fafc" material="emissive: #e0f2fe; emissiveIntensity: 1.4"></a-cylinder>
+      </a-entity>
+      <a-entity position="0 3.08 0.8">
+        <a-box width="1.8" height="0.05" depth="0.22" color="#475569" material="metalness: 0.7; roughness: 0.4"></a-box>
+        <a-cylinder class="ceiling-tube" position="0 -0.035 0" rotation="0 0 90" radius="0.025" height="1.7" color="#f8fafc" material="emissive: #e0f2fe; emissiveIntensity: 1.3"></a-cylinder>
+      </a-entity>
+
+      <!-- Paredes con zócalo industrial -->
+      <a-box position="0 2.1 -3.02" width="6" height="2.2" depth="0.05" proc-tex="type: wall; repeat: 3 1" material="roughness: 0.85"></a-box>
+      <a-box position="0 0.5 -3.0" width="6" height="1.0" depth="0.08" color="#1e3a5f" material="roughness: 0.7; metalness: 0.2"></a-box>
+      <a-box position="0 1.02 -2.98" width="6" height="0.05" depth="0.08" color="#eab308" material="roughness: 0.5"></a-box>
+
+      <a-box position="0 2.1 3.02" width="6" height="2.2" depth="0.05" proc-tex="type: wall; repeat: 3 1" material="roughness: 0.85"></a-box>
+      <a-box position="0 0.5 3.0" width="6" height="1.0" depth="0.08" color="#1e3a5f" material="roughness: 0.7; metalness: 0.2"></a-box>
+      <a-box position="0 1.02 2.98" width="6" height="0.05" depth="0.08" color="#eab308" material="roughness: 0.5"></a-box>
+      <a-entity position="0 1.05 2.94">
+        <a-box width="1.15" height="2.1" depth="0.06" color="#334155" material="metalness: 0.55; roughness: 0.45"></a-box>
+        <a-box position="0 0.45 -0.035" width="0.5" height="0.35" depth="0.01" color="#0f172a" material="metalness: 0.8; roughness: 0.2"></a-box>
+        <a-box position="-0.42 -0.05 -0.04" width="0.05" height="0.22" depth="0.04" color="#cbd5e1" material="metalness: 0.9; roughness: 0.2"></a-box>
+      </a-entity>
+
+      <a-box position="-3.02 2.1 0" width="0.05" height="2.2" depth="6" proc-tex="type: wall; repeat: 3 1" material="roughness: 0.85"></a-box>
+      <a-box position="-3.0 0.5 0" width="0.08" height="1.0" depth="6" color="#1e3a5f" material="roughness: 0.7; metalness: 0.2"></a-box>
+      <a-box position="-2.98 1.02 0" width="0.08" height="0.05" depth="6" color="#eab308" material="roughness: 0.5"></a-box>
+
+      <a-box position="3.02 2.1 0" width="0.05" height="2.2" depth="6" proc-tex="type: wall; repeat: 3 1" material="roughness: 0.85"></a-box>
+      <a-box position="3.0 0.5 0" width="0.08" height="1.0" depth="6" color="#1e3a5f" material="roughness: 0.7; metalness: 0.2"></a-box>
+      <a-box position="2.98 1.02 0" width="0.08" height="0.05" depth="6" color="#eab308" material="roughness: 0.5"></a-box>
+
+      <!-- Pilares esquinas -->
+      <a-box position="-2.92 1.6 -2.92" width="0.18" height="3.2" depth="0.18" color="#334155" material="metalness: 0.65; roughness: 0.4"></a-box>
+      <a-box position="2.92 1.6 -2.92" width="0.18" height="3.2" depth="0.18" color="#334155" material="metalness: 0.65; roughness: 0.4"></a-box>
+      <a-box position="-2.92 1.6 2.92" width="0.18" height="3.2" depth="0.18" color="#334155" material="metalness: 0.65; roughness: 0.4"></a-box>
+      <a-box position="2.92 1.6 2.92" width="0.18" height="3.2" depth="0.18" color="#334155" material="metalness: 0.65; roughness: 0.4"></a-box>
+
+      <!-- CARTEL CORPORATIVO ILUMINADO DE EGIBIDE -->
+      <a-entity id="egibideSign" position="0 2.52 -2.94">
+        <a-box width="2.75" height="0.62" depth="0.06" color="#0f172a" material="metalness: 0.5; roughness: 0.4"></a-box>
+        <a-box position="0 0 0.025" width="2.66" height="0.54" depth="0.02" color="#f8fafc" material="emissive: #e2e8f0; emissiveIntensity: 0.25; roughness: 0.35"></a-box>
+        <a-image
+          src="https://dani-mar-mar.github.io/egibide-vr/logo-egibide.png"
+          crossorigin="anonymous"
+          position="-0.85 0 0.042"
+          width="0.72"
+          height="0.42"
+        ></a-image>
+        <a-plane
+          position="0.44 0 0.042"
+          width="1.65"
+          height="0.44"
+          canvas-banner="title: EGIBIDE · TALLER DE NAVIDAD; sub: SOLDADURA · RETO DE OLENTZERO; bg: #0f172a; fg: #ffffff; accent: #38bdf8"
+          material="shader: flat"
+        ></a-plane>
+        <a-box position="0 0.32 0.03" width="2.75" height="0.025" depth="0.03" color="#fbbf24" material="emissive: #fbbf24; emissiveIntensity: 1.1"></a-box>
+      </a-entity>
+
+      <!-- MONITOR INDUSTRIAL DE INSTRUCCIONES Y PROGRESO -->
+      <a-entity id="workshopMonitor" position="0 1.68 -2.93">
+        <a-box width="2.05" height="0.74" depth="0.08" color="#1e293b" material="metalness: 0.7; roughness: 0.35"></a-box>
+        <a-box position="0 0 0.035" width="1.96" height="0.65" depth="0.02" color="#020617"></a-box>
+        <a-plane id="monitorScreen" position="0 0 0.05" width="1.92" height="0.61" material="shader: flat"></a-plane>
+        <a-sphere id="monitorLed" position="0.93 0.32 0.05" radius="0.022" color="#38bdf8" material="emissive: #38bdf8; emissiveIntensity: 1.2"></a-sphere>
+      </a-entity>
+
+      <a-entity id="garland"></a-entity>
+    </a-entity>
+
+    <!-- BANCO DE TRABAJO SÓLIDO (ALTURA 0.85m) -->
+    <a-entity id="workbench" position="0 0 -1.65">
+      <a-box position="0 0.815 0" width="2.6" height="0.07" depth="0.96" proc-tex="type: steel; repeat: 2 1" material="metalness: 0.72; roughness: 0.38"></a-box>
+      <a-box position="0 0.815 0.49" width="2.64" height="0.072" depth="0.03" proc-tex="type: wood; repeat: 2 1" material="roughness: 0.75"></a-box>
+      <a-box position="-1.22 0.39 -0.41" width="0.08" height="0.78" depth="0.08" color="#1e293b" material="metalness: 0.7; roughness: 0.4"></a-box>
+      <a-box position="1.22 0.39 -0.41" width="0.08" height="0.78" depth="0.08" color="#1e293b" material="metalness: 0.7; roughness: 0.4"></a-box>
+      <a-box position="-1.22 0.39 0.41" width="0.08" height="0.78" depth="0.08" color="#1e293b" material="metalness: 0.7; roughness: 0.4"></a-box>
+      <a-box position="1.22 0.39 0.41" width="0.08" height="0.78" depth="0.08" color="#1e293b" material="metalness: 0.7; roughness: 0.4"></a-box>
+      <a-box position="0 0.24 0" width="2.46" height="0.03" depth="0.82" color="#334155" material="metalness: 0.6; roughness: 0.5"></a-box>
+      <a-box position="0 0.74 0.41" width="2.4" height="0.05" depth="0.04" color="#b91c1c" material="metalness: 0.4; roughness: 0.5"></a-box>
+      <a-plane position="0 0.62 0.495" width="1.15" height="0.16" canvas-banner="title: MISION: MESA DE OLENTZERO; sub: Basajaun doblo la chapa y solto los tubos; bg: #7f1d1d; fg: #fef08a; accent: #f59e0b" material="shader: flat"></a-plane>
+      <a-box position="0 0.855 0" width="0.98" height="0.01" depth="0.62" color="#0f172a" material="metalness: 0.8; roughness: 0.4"></a-box>
+      <a-entity position="-0.75 0.38 0">
+        <a-box width="0.24" height="0.22" depth="0.24" color="#dc2626" material="roughness: 0.6"></a-box>
+        <a-box width="0.25" height="0.23" depth="0.04" color="#facc15" material="metalness: 0.3; roughness: 0.4"></a-box>
+        <a-box width="0.04" height="0.23" depth="0.25" color="#facc15" material="metalness: 0.3; roughness: 0.4"></a-box>
+      </a-entity>
+    </a-entity>
+
+    <!-- ESTANTERÍA METÁLICA IZQUIERDA -->
+    <a-entity id="metalShelf" position="-2.50 0 -0.25">
+      <a-box position="-0.28 0.9 -0.68" width="0.04" height="1.8" depth="0.04" color="#475569" material="metalness: 0.75; roughness: 0.35"></a-box>
+      <a-box position="0.28 0.9 -0.68" width="0.04" height="1.8" depth="0.04" color="#475569" material="metalness: 0.75; roughness: 0.35"></a-box>
+      <a-box position="-0.28 0.9 0.68" width="0.04" height="1.8" depth="0.04" color="#475569" material="metalness: 0.75; roughness: 0.35"></a-box>
+      <a-box position="0.28 0.9 0.68" width="0.04" height="1.8" depth="0.04" color="#475569" material="metalness: 0.75; roughness: 0.35"></a-box>
+      <a-box position="0 0.535 0" width="0.60" height="0.03" depth="1.40" proc-tex="type: steel; repeat: 1 2" material="metalness: 0.7; roughness: 0.4"></a-box>
+      <a-box position="0 1.035 0" width="0.60" height="0.03" depth="1.40" proc-tex="type: steel; repeat: 1 2" material="metalness: 0.7; roughness: 0.4"></a-box>
+      <a-box position="0 1.535 0" width="0.60" height="0.03" depth="1.40" proc-tex="type: steel; repeat: 1 2" material="metalness: 0.7; roughness: 0.4"></a-box>
+      <a-box position="0.06 1.06 -0.32" width="0.22" height="0.02" depth="0.34" color="#7c2d12" material="emissive: #ea580c; emissiveIntensity: 0.35"></a-box>
+      <a-box position="0.06 1.06 0.32" width="0.22" height="0.02" depth="0.34" color="#7c2d12" material="emissive: #ea580c; emissiveIntensity: 0.35"></a-box>
+      <a-plane position="0.305 1.18 0" rotation="0 90 0" width="0.88" height="0.16" canvas-banner="title: TUBOS CALIENTES; sub: Coger SOLO con PINZAS; bg: #7c2d12; fg: #fed7aa; accent: #f97316" material="shader: flat"></a-plane>
+      <a-entity position="0 1.59 -0.28">
+        <a-box width="0.18" height="0.08" depth="0.26" color="#b91c1c" material="metalness: 0.45; roughness: 0.4"></a-box>
+        <a-box position="0 0.045 0" width="0.19" height="0.015" depth="0.27" color="#991b1b"></a-box>
+        <a-box position="0.095 0.02 0" width="0.01" height="0.03" depth="0.08" color="#cbd5e1" material="metalness: 0.9"></a-box>
+      </a-entity>
+      <a-entity position="0.04 0.62 0.25">
+        <a-sphere radius="0.11" theta-length="90" color="#facc15" material="roughness: 0.3; metalness: 0.1"></a-sphere>
+        <a-cylinder position="0.08 0.01 0" radius="0.06" height="0.015" color="#eab308"></a-cylinder>
+      </a-entity>
+    </a-entity>
+
+    <!-- ÁRBOL DE NAVIDAD INDUSTRIAL DE TALLER -->
+    <a-entity id="christmasTree" position="-2.25 0 -2.25">
+      <a-cylinder position="0 0.04 0" radius="0.32" height="0.08" color="#334155" material="metalness: 0.8; roughness: 0.35"></a-cylinder>
+      <a-cylinder position="0 0.65 0" radius="0.045" height="1.25" color="#475569" material="metalness: 0.8; roughness: 0.3"></a-cylinder>
+      <a-cone position="0 0.56 0" radius-bottom="0.48" radius-top="0.08" height="0.58" color="#15803d" material="metalness: 0.35; roughness: 0.45"></a-cone>
+      <a-cone position="0 0.96 0" radius-bottom="0.38" radius-top="0.06" height="0.52" color="#16a34a" material="metalness: 0.35; roughness: 0.45"></a-cone>
+      <a-cone position="0 1.32 0" radius-bottom="0.26" radius-top="0.03" height="0.44" color="#22c55e" material="metalness: 0.35; roughness: 0.45"></a-cone>
+      <a-octahedron position="0 1.62 0" radius="0.10" color="#fde047" material="emissive: #facc15; emissiveIntensity: 1.2; metalness: 0.6"></a-octahedron>
+      <a-sphere position="0.32 0.48 0.18" radius="0.035" color="#ef4444" material="emissive: #ef4444; emissiveIntensity: 1.0"></a-sphere>
+      <a-sphere position="-0.25 0.52 0.25" radius="0.035" color="#fbbf24" material="emissive: #fbbf24; emissiveIntensity: 1.0"></a-sphere>
+      <a-sphere position="0.12 0.88 0.26" radius="0.032" color="#38bdf8" material="emissive: #38bdf8; emissiveIntensity: 1.0"></a-sphere>
+      <a-sphere position="-0.24 0.92 -0.14" radius="0.032" color="#ef4444" material="emissive: #ef4444; emissiveIntensity: 1.0"></a-sphere>
+      <a-sphere position="0.16 1.24 -0.10" radius="0.028" color="#fbbf24" material="emissive: #fbbf24; emissiveIntensity: 1.0"></a-sphere>
+      <a-box position="0.38 0.10 0.26" width="0.20" height="0.20" depth="0.20" color="#2563eb" material="roughness: 0.5"></a-box>
+      <a-box position="-0.36 0.08 0.32" width="0.16" height="0.16" depth="0.18" color="#dc2626" material="roughness: 0.5"></a-box>
+    </a-entity>
+
+    <!-- BOTÓN ROJO 3D: REINICIAR OBJETOS -->
+    <a-entity id="resetStation" position="-2.93 1.32 1.15" rotation="0 90 0">
+      <a-box width="0.46" height="0.38" depth="0.08" color="#1e293b" material="metalness: 0.65; roughness: 0.4"></a-box>
+      <a-plane position="0 0.09 0.045" width="0.40" height="0.11" canvas-banner="title: REINICIAR OBJETOS; sub: Recarga si cae una pieza; bg: #991b1b; fg: #ffffff; accent: #fca5a5" material="shader: flat"></a-plane>
+      <a-cylinder position="0 -0.08 0.05" rotation="90 0 0" radius="0.075" height="0.03" color="#facc15"></a-cylinder>
+      <a-cylinder id="btnResetObjects" class="clickable" position="0 -0.08 0.08" rotation="90 0 0" radius="0.055" height="0.05" color="#ef4444" material="emissive: #dc2626; emissiveIntensity: 0.6; roughness: 0.35"></a-cylinder>
+    </a-entity>
+
+    <!-- PANEL DECORATIVO PARED ESTE -->
+    <a-entity id="eastWallDecor" position="2.93 1.55 0.85" rotation="0 -90 0">
+      <a-box width="1.25" height="0.85" depth="0.04" color="#334155" material="metalness: 0.5; roughness: 0.5"></a-box>
+      <a-entity position="-0.38 0.10 0.04" rotation="0 0 18">
+        <a-box width="0.04" height="0.36" depth="0.015" color="#cbd5e1" material="metalness: 0.9; roughness: 0.25"></a-box>
+        <a-torus position="0 0.20 0" radius="0.045" radius-tubular="0.012" arc="270" rotation="0 0 45" color="#cbd5e1" material="metalness: 0.9"></a-torus>
+      </a-entity>
+      <a-entity position="0.34 0.08 0.06">
+        <a-box width="0.22" height="0.28" depth="0.10" color="#0f172a" material="roughness: 0.4"></a-box>
+        <a-box position="0 0.04 0.052" width="0.14" height="0.06" depth="0.01" color="#0284c7" material="metalness: 0.9; roughness: 0.1"></a-box>
+      </a-entity>
+      <a-plane position="0 -0.24 0.03" width="1.08" height="0.22" canvas-banner="title: DESAFIO DE BASAJAUN; sub: Apaga las maquinas y usa guantes para soldar!; bg: #064e3b; fg: #d1fae5; accent: #34d399" material="shader: flat"></a-plane>
+    </a-entity>
+
+    <!-- ESTACIÓN DERECHA: 2 MÁQUINAS APAGABLES + GUANTES + ELECTRODOS -->
+    <a-entity id="weldingStation" position="2.10 0 -1.35">
+      <a-box position="0 0.46 0" width="0.86" height="0.92" depth="1.48" color="#1e293b" material="metalness: 0.65; roughness: 0.45"></a-box>
+      <a-box position="0 0.905 0" width="0.90" height="0.03" depth="1.52" proc-tex="type: steel; repeat: 1 2" material="metalness: 0.7; roughness: 0.35"></a-box>
+
+      <!-- MÁQUINA 1 -->
+      <a-entity id="machine1" position="0.16 0.92 -0.46">
+        <a-box position="0 0.22 0" width="0.42" height="0.44" depth="0.34" color="#b91c1c" material="metalness: 0.45; roughness: 0.45"></a-box>
+        <a-box position="-0.215 0.22 0" width="0.02" height="0.38" depth="0.28" color="#0f172a"></a-box>
+        <a-cylinder position="0 0.46 0" rotation="90 0 0" radius="0.016" height="0.26" color="#cbd5e1" material="metalness: 0.85"></a-cylinder>
+        <a-cylinder id="beacon1" position="-0.12 0.48 -0.10" radius="0.035" height="0.07" color="#ef4444" material="emissive: #ef4444; emissiveIntensity: 1.5"></a-cylinder>
+        <a-entity position="-0.23 0.24 0" rotation="0 -90 0">
+          <a-plane position="0 0.10 0.01" width="0.28" height="0.07" canvas-banner="title: MAQUINA 1: SOLDADORA; sub: Pulsar para apagar; bg: #111827; fg: #fef08a; accent: #ef4444" material="shader: flat"></a-plane>
+          <a-box id="btnMachine1" class="clickable" position="0 -0.02 0.02" width="0.17" height="0.11" depth="0.04" color="#ef4444" material="emissive: #dc2626; emissiveIntensity: 0.8">
+            <a-plane id="lblMachine1" position="0 0 0.023" width="0.15" height="0.09" canvas-banner="title: ON; sub: APAGAR; bg: #991b1b; fg: #ffffff; accent: #fca5a5" material="shader: flat"></a-plane>
+          </a-box>
+        </a-entity>
+      </a-entity>
+
+      <!-- MÁQUINA 2 -->
+      <a-entity id="machine2" position="0.16 0.92 0.02">
+        <a-box position="0 0.22 0" width="0.42" height="0.44" depth="0.34" color="#c2410c" material="metalness: 0.45; roughness: 0.45"></a-box>
+        <a-box position="-0.215 0.22 0" width="0.02" height="0.38" depth="0.28" color="#0f172a"></a-box>
+        <a-cylinder position="0 0.46 0" rotation="90 0 0" radius="0.016" height="0.26" color="#cbd5e1" material="metalness: 0.85"></a-cylinder>
+        <a-cylinder id="beacon2" position="-0.12 0.48 0.10" radius="0.035" height="0.07" color="#ef4444" material="emissive: #ef4444; emissiveIntensity: 1.5"></a-cylinder>
+        <a-entity position="-0.23 0.24 0" rotation="0 -90 0">
+          <a-plane position="0 0.10 0.01" width="0.28" height="0.07" canvas-banner="title: MAQUINA 2: ESTUFA; sub: Pulsar para apagar; bg: #111827; fg: #fef08a; accent: #f97316" material="shader: flat"></a-plane>
+          <a-box id="btnMachine2" class="clickable" position="0 -0.02 0.02" width="0.17" height="0.11" depth="0.04" color="#ef4444" material="emissive: #dc2626; emissiveIntensity: 0.8">
+            <a-plane id="lblMachine2" position="0 0 0.023" width="0.15" height="0.09" canvas-banner="title: ON; sub: APAGAR; bg: #991b1b; fg: #ffffff; accent: #fca5a5" material="shader: flat"></a-plane>
+          </a-box>
+        </a-entity>
+      </a-entity>
+
+      <!-- BANDEJA GUANTES -->
+      <a-entity position="-0.14 0.925 0.50">
+        <a-box width="0.34" height="0.015" depth="0.34" color="#065f46"></a-box>
+        <a-plane position="-0.18 0.10 0" rotation="0 -90 0" width="0.34" height="0.11" canvas-banner="title: GUANTES ESPECIALES; sub: Toca o coge para poner; bg: #78350f; fg: #fef3c7; accent: #f59e0b" material="shader: flat"></a-plane>
+      </a-entity>
+
+      <!-- JAULA DE ELECTRODOS -->
+      <a-entity id="electrodeZone" position="-0.22 0.925 -0.22">
+        <a-box width="0.28" height="0.015" depth="0.42" color="#1e293b"></a-box>
+        <a-box position="0 0.04 -0.14" width="0.16" height="0.06" depth="0.09" color="#0284c7" material="roughness: 0.5"></a-box>
+        <a-cylinder position="0.03 0.075 -0.14" rotation="0 0 90" radius="0.004" height="0.18" color="#94a3b8"></a-cylinder>
+        <a-box id="electrodeShield" position="0 0.12 0.06" width="0.26" height="0.22" depth="0.28" color="#ef4444" material="transparent: true; opacity: 0.34; emissive: #dc2626; emissiveIntensity: 0.6"></a-box>
+      </a-entity>
+    </a-entity>
+
+    <!-- OBJETOS INTERACTIVOS DEL PUZZLE -->
+    <a-entity id="bentPlate" class="pc-interact" position="0 0.87 -1.65">
+      <a-entity id="plateHalfL" rotation="0 0 -32">
+        <a-box position="-0.22 0.015 0" width="0.44" height="0.022" depth="0.52" proc-tex="type: brushed; repeat: 1 1" material="metalness: 0.82; roughness: 0.32; color: #cbd5e1"></a-box>
+        <a-box position="-0.43 -0.005 0" width="0.02" height="0.04" depth="0.52" color="#94a3b8" material="metalness: 0.8"></a-box>
+      </a-entity>
+      <a-entity id="plateHalfR" rotation="0 0 32">
+        <a-box position="0.22 0.015 0" width="0.44" height="0.022" depth="0.52" proc-tex="type: brushed; repeat: 1 1" material="metalness: 0.82; roughness: 0.32; color: #cbd5e1"></a-box>
+        <a-box position="0.43 -0.005 0" width="0.02" height="0.04" depth="0.52" color="#94a3b8" material="metalness: 0.8"></a-box>
+      </a-entity>
+      <a-torus id="hammerTargetRing" position="0 0.16 0" rotation="90 0 0" radius="0.16" radius-tubular="0.01" color="#f59e0b" material="emissive: #f59e0b; emissiveIntensity: 1.1; transparent: true; opacity: 0.85"></a-torus>
+    </a-entity>
+
+    <a-entity id="hammer" class="grabbable" position="-0.88 0.89 -1.52" rotation="0 25 0" phys-item="halfHeight: 0.04">
+      <a-cylinder position="0 0 0.04" rotation="90 0 0" radius="0.016" height="0.28" proc-tex="type: wood; repeat: 1 2" material="roughness: 0.78"></a-cylinder>
+      <a-cylinder position="0 0 0.13" rotation="90 0 0" radius="0.019" height="0.11" color="#1e293b" material="roughness: 0.9"></a-cylinder>
+      <a-cylinder position="0 0 -0.09" rotation="90 0 0" radius="0.02" height="0.02" color="#94a3b8" material="metalness: 0.85"></a-cylinder>
+      <a-entity id="hammerHead" position="0 0 -0.12">
+        <a-box width="0.12" height="0.046" depth="0.046" color="#475569" material="metalness: 0.88; roughness: 0.28"></a-box>
+        <a-cylinder position="-0.068 0 0" rotation="0 0 90" radius="0.024" height="0.024" color="#cbd5e1" material="metalness: 0.92; roughness: 0.2"></a-cylinder>
+        <a-box position="0.072 0 0" rotation="0 0 -18" width="0.04" height="0.022" depth="0.042" color="#64748b" material="metalness: 0.88; roughness: 0.28"></a-box>
+      </a-entity>
+    </a-entity>
+
+    <a-entity id="tongs" class="grabbable" position="0.88 0.88 -1.52" rotation="0 -20 0" phys-item="halfHeight: 0.03">
+      <a-cylinder position="0 0 -0.03" radius="0.014" height="0.022" color="#94a3b8" material="metalness: 0.9; roughness: 0.2"></a-cylinder>
+      <a-box position="-0.022 0 0.08" rotation="0 -10 0" width="0.014" height="0.014" depth="0.18" color="#dc2626" material="roughness: 0.7"></a-box>
+      <a-box position="0.022 0 0.08" rotation="0 10 0" width="0.014" height="0.014" depth="0.18" color="#dc2626" material="roughness: 0.7"></a-box>
+      <a-box position="-0.018 0 -0.09" rotation="0 12 0" width="0.015" height="0.018" depth="0.12" color="#cbd5e1" material="metalness: 0.88; roughness: 0.25"></a-box>
+      <a-box position="0.018 0 -0.09" rotation="0 -12 0" width="0.015" height="0.018" depth="0.12" color="#cbd5e1" material="metalness: 0.88; roughness: 0.25"></a-box>
+      <a-entity id="tongsTip" position="0 0 -0.15"></a-entity>
+    </a-entity>
+
+    <a-entity id="tube1" class="grabbable" position="-2.44 1.11 -0.57" rotation="0 0 90" phys-item="halfHeight: 0.06; requiresTongs: true">
+      <a-cylinder position="0 0 -0.15" radius="0.022" height="0.44" color="#64748b" material="metalness: 0.85; roughness: 0.3"></a-cylinder>
+      <a-cylinder position="0 0 0.15" radius="0.022" height="0.44" color="#64748b" material="metalness: 0.85; roughness: 0.3"></a-cylinder>
+      <a-cylinder position="0 0.16 0" rotation="90 0 0" radius="0.018" height="0.32" color="#94a3b8" material="metalness: 0.85; roughness: 0.3"></a-cylinder>
+      <a-box position="0 -0.22 0" width="0.08" height="0.018" depth="0.38" color="#334155" material="metalness: 0.8"></a-box>
+      <a-torus class="hot-ring" position="0 0.04 0" rotation="90 0 0" radius="0.035" radius-tubular="0.006" color="#f97316" material="emissive: #ea580c; emissiveIntensity: 1.1"></a-torus>
+    </a-entity>
+
+    <a-entity id="tube2" class="grabbable" position="-2.44 1.11 0.07" rotation="0 0 90" phys-item="halfHeight: 0.06; requiresTongs: true">
+      <a-cylinder position="0 0 -0.15" radius="0.022" height="0.44" color="#64748b" material="metalness: 0.85; roughness: 0.3"></a-cylinder>
+      <a-cylinder position="0 0 0.15" radius="0.022" height="0.44" color="#64748b" material="metalness: 0.85; roughness: 0.3"></a-cylinder>
+      <a-cylinder position="0 0.16 0" rotation="90 0 0" radius="0.018" height="0.32" color="#94a3b8" material="metalness: 0.85; roughness: 0.3"></a-cylinder>
+      <a-box position="0 -0.22 0" width="0.08" height="0.018" depth="0.38" color="#334155" material="metalness: 0.8"></a-box>
+      <a-torus class="hot-ring" position="0 0.04 0" rotation="90 0 0" radius="0.035" radius-tubular="0.006" color="#f97316" material="emissive: #ea580c; emissiveIntensity: 1.1"></a-torus>
+    </a-entity>
+
+    <!-- ZONAS DE ENCAJE PARA TUBOS (con malla sólida traslúcida para clic fiable en PC) -->
+    <a-entity id="snapTube1" class="pc-interact" position="-0.36 1.10 -1.65" visible="false">
+      <a-box class="snap-wire" width="0.14" height="0.44" depth="0.38" color="#38bdf8" material="wireframe: true; emissive: #38bdf8; emissiveIntensity: 0.9"></a-box>
+      <a-box width="0.14" height="0.44" depth="0.38" color="#38bdf8" material="transparent: true; opacity: 0.15; emissive: #38bdf8; emissiveIntensity: 0.4"></a-box>
+      <a-cylinder position="0 -0.20 0" radius="0.09" height="0.01" color="#38bdf8" material="emissive: #38bdf8; emissiveIntensity: 1.1; transparent: true; opacity: 0.55"></a-cylinder>
+    </a-entity>
+    <a-entity id="snapTube2" class="pc-interact" position="0.36 1.10 -1.65" visible="false">
+      <a-box class="snap-wire" width="0.14" height="0.44" depth="0.38" color="#38bdf8" material="wireframe: true; emissive: #38bdf8; emissiveIntensity: 0.9"></a-box>
+      <a-box width="0.14" height="0.44" depth="0.38" color="#38bdf8" material="transparent: true; opacity: 0.15; emissive: #38bdf8; emissiveIntensity: 0.4"></a-box>
+      <a-cylinder position="0 -0.20 0" radius="0.09" height="0.01" color="#38bdf8" material="emissive: #38bdf8; emissiveIntensity: 1.1; transparent: true; opacity: 0.55"></a-cylinder>
+    </a-entity>
+
+    <a-entity id="weldingGloves" class="clickable grabbable" position="1.96 0.96 -0.85" rotation="0 -90 0">
+      <a-entity position="-0.075 0 0">
+        <a-box position="0 0 0.04" width="0.08" height="0.032" depth="0.12" color="#f59e0b" material="roughness: 0.85"></a-box>
+        <a-box position="0 0 -0.05" width="0.075" height="0.028" depth="0.09" color="#b45309" material="roughness: 0.85"></a-box>
+        <a-box position="0.045 0 -0.02" rotation="0 -25 0" width="0.025" height="0.024" depth="0.055" color="#b45309" material="roughness: 0.85"></a-box>
+      </a-entity>
+      <a-entity position="0.075 0 0">
+        <a-box position="0 0 0.04" width="0.08" height="0.032" depth="0.12" color="#f59e0b" material="roughness: 0.85"></a-box>
+        <a-box position="0 0 -0.05" width="0.075" height="0.028" depth="0.09" color="#b45309" material="roughness: 0.85"></a-box>
+        <a-box position="-0.045 0 -0.02" rotation="0 25 0" width="0.025" height="0.024" depth="0.055" color="#b45309" material="roughness: 0.85"></a-box>
+      </a-entity>
+    </a-entity>
+
+    <a-entity id="electrodeHolder" class="grabbable" position="1.88 0.965 -1.52" rotation="0 -90 0" phys-item="halfHeight: 0.04; isElectrode: true">
+      <a-cylinder position="0 0 0.07" rotation="90 0 0" radius="0.018" height="0.18" color="#0f172a" material="roughness: 0.8"></a-cylinder>
+      <a-cylinder position="0 0 0.01" rotation="90 0 0" radius="0.021" height="0.04" color="#ea580c" material="roughness: 0.6"></a-cylinder>
+      <a-box position="0 0 -0.045" width="0.03" height="0.03" depth="0.07" color="#d97706" material="metalness: 0.85; roughness: 0.25"></a-box>
+      <a-cylinder position="0 0.02 -0.15" rotation="75 0 0" radius="0.005" height="0.22" color="#38bdf8" material="metalness: 0.3; roughness: 0.6"></a-cylinder>
+      <a-entity id="electrodeTip" position="0 0.048 -0.25"></a-entity>
+    </a-entity>
+
+    <a-entity id="weldPoint1" class="pc-interact" position="-0.36 0.90 -1.65" visible="false">
+      <a-torus rotation="90 0 0" radius="0.07" radius-tubular="0.01" color="#38bdf8" material="emissive: #38bdf8; emissiveIntensity: 1.4"></a-torus>
+      <a-sphere radius="0.042" color="#60a5fa" material="emissive: #38bdf8; emissiveIntensity: 1.5; transparent: true; opacity: 0.72"></a-sphere>
+    </a-entity>
+    <a-entity id="weldPoint2" class="pc-interact" position="0.36 0.90 -1.65" visible="false">
+      <a-torus rotation="90 0 0" radius="0.07" radius-tubular="0.01" color="#38bdf8" material="emissive: #38bdf8; emissiveIntensity: 1.4"></a-torus>
+      <a-sphere radius="0.042" color="#60a5fa" material="emissive: #38bdf8; emissiveIntensity: 1.5; transparent: true; opacity: 0.72"></a-sphere>
+    </a-entity>
+
+    <!-- MESA FINAL SOLDADA CON REGALOS DE OLENTZERO -->
+    <a-entity id="finishedTableGroup" position="0 0.855 -1.65" visible="false">
+      <a-cylinder position="-0.36 0.22 -0.15" radius="0.022" height="0.44" color="#64748b" material="metalness: 0.85"></a-cylinder>
+      <a-cylinder position="-0.36 0.22 0.15" radius="0.022" height="0.44" color="#64748b" material="metalness: 0.85"></a-cylinder>
+      <a-cylinder position="0.36 0.22 -0.15" radius="0.022" height="0.44" color="#64748b" material="metalness: 0.85"></a-cylinder>
+      <a-cylinder position="0.36 0.22 0.15" radius="0.022" height="0.44" color="#64748b" material="metalness: 0.85"></a-cylinder>
+      <a-torus position="-0.36 0.43 0" rotation="90 0 0" radius="0.05" radius-tubular="0.01" color="#fbbf24" material="emissive: #f59e0b; emissiveIntensity: 0.8"></a-torus>
+      <a-torus position="0.36 0.43 0" rotation="90 0 0" radius="0.05" radius-tubular="0.01" color="#fbbf24" material="emissive: #f59e0b; emissiveIntensity: 0.8"></a-torus>
+      <a-box position="0 0.45 0" width="0.90" height="0.028" depth="0.54" proc-tex="type: brushed; repeat: 1 1" material="metalness: 0.85; roughness: 0.25; color: #e2e8f0"></a-box>
+      <a-entity position="-0.22 0.54 0.04" rotation="0 15 0">
+        <a-box width="0.16" height="0.15" depth="0.16" color="#dc2626"></a-box>
+        <a-box width="0.17" height="0.16" depth="0.03" color="#facc15"></a-box>
+        <a-box width="0.03" height="0.16" depth="0.17" color="#facc15"></a-box>
+      </a-entity>
+      <a-entity position="0.02 0.555 -0.05" rotation="0 -10 0">
+        <a-box width="0.18" height="0.18" depth="0.18" color="#16a34a"></a-box>
+        <a-box width="0.19" height="0.19" depth="0.035" color="#fef08a"></a-box>
+        <a-box width="0.035" height="0.19" depth="0.19" color="#fef08a"></a-box>
+      </a-entity>
+      <a-entity position="0.24 0.53 0.05" rotation="0 24 0">
+        <a-box width="0.14" height="0.13" depth="0.14" color="#2563eb"></a-box>
+        <a-box width="0.15" height="0.14" depth="0.028" color="#ffffff"></a-box>
+      </a-entity>
+    </a-entity>
+
+    <!-- CHISPAS -->
+    <a-entity id="fxBurst" visible="false">
+      <a-entity id="fxLight" light="type: point; color: #7dd3fc; intensity: 0; distance: 3.5; decay: 2"></a-entity>
+    </a-entity>
+
+    <!-- PANEL 3D DE VICTORIA -->
+    <a-entity id="victoryPanel" visible="false" position="0 1.55 -0.35">
+      <a-box width="1.36" height="0.84" depth="0.05" color="#0f172a" material="metalness: 0.5; roughness: 0.4"></a-box>
+      <a-box position="0 0 0.015" width="1.30" height="0.78" depth="0.03" color="#052e16" material="emissive: #14532d; emissiveIntensity: 0.35"></a-box>
+      <a-plane id="victoryHeader" position="0 0.22 0.036" width="1.20" height="0.28" material="shader: flat"></a-plane>
+      <a-box id="btnVictoryMain" class="clickable" position="0 -0.06 0.04" width="0.96" height="0.16" depth="0.04" color="#16a34a" material="emissive: #15803d; emissiveIntensity: 0.55">
+        <a-plane id="lblVictoryMain" position="0 0 0.023" width="0.92" height="0.13" material="shader: flat"></a-plane>
+      </a-box>
+      <a-box id="btnVictoryMenu" class="clickable" position="0 -0.27 0.04" width="0.62" height="0.11" depth="0.04" color="#2563eb" material="emissive: #1d4ed8; emissiveIntensity: 0.45">
+        <a-plane id="lblVictoryMenu" position="0 0 0.023" width="0.58" height="0.09" material="shader: flat"></a-plane>
+      </a-box>
+    </a-entity>
+  </a-scene>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const AudioFX = {
+        ctx: null,
+        ensure() {
+          if (!this.ctx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (Ctx) this.ctx = new Ctx();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+          return this.ctx;
+        },
+        playHammer(hitCount) {
+          const ctx = this.ensure();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const base = 260 + hitCount * 45;
+          [1, 1.52, 2.38].forEach((mult, idx) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = idx === 0 ? 'triangle' : 'sine';
+            osc.frequency.setValueAtTime(base * mult, now);
+            osc.frequency.exponentialRampToValueAtTime(base * mult * 0.72, now + 0.24);
+            gain.gain.setValueAtTime(0.22 / (idx + 1), now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+            osc.connect(gain).connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.27);
+          });
+        },
+        playSnap() {
+          const ctx = this.ensure();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(520, now);
+          osc.frequency.exponentialRampToValueAtTime(980, now + 0.09);
+          gain.gain.setValueAtTime(0.2, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+          osc.connect(gain).connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.17);
+        },
+        playSwitch(isOff) {
+          const ctx = this.ensure();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(isOff ? 280 : 180, now);
+          osc.frequency.exponentialRampToValueAtTime(isOff ? 110 : 320, now + 0.11);
+          gain.gain.setValueAtTime(0.14, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+          osc.connect(gain).connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.13);
+        },
+        playGloves() {
+          const ctx = this.ensure();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          [440, 660].forEach((f, i) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(f, now + i * 0.07);
+            gain.gain.setValueAtTime(0.16, now + i * 0.07);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.07 + 0.14);
+            osc.connect(gain).connect(ctx.destination);
+            osc.start(now + i * 0.07);
+            osc.stop(now + i * 0.07 + 0.15);
+          });
+        },
+        playError() {
+          const ctx = this.ensure();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(175, now);
+          osc.frequency.setValueAtTime(130, now + 0.09);
+          gain.gain.setValueAtTime(0.15, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+          osc.connect(gain).connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.23);
+        },
+        playWeld() {
+          const ctx = this.ensure();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const bufLen = Math.floor(ctx.sampleRate * 0.48);
+          const buf = ctx.createBuffer(1, bufLen, ctx.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < bufLen; i++) {
+            data[i] = (Math.random() * 2 - 1) * (Math.random() > 0.35 ? 1 : 0.25);
+          }
+          const src = ctx.createBufferSource();
+          src.buffer = buf;
+          const filter = ctx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.value = 2400;
+          filter.Q.value = 1.6;
+          const gain = ctx.createGain();
+          gain.gain.setValueAtTime(0.28, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+          src.connect(filter).connect(gain).connect(ctx.destination);
+          src.start(now);
+        },
+        playVictory() {
+          const ctx = this.ensure();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'triangle';
+            const t = now + i * 0.11;
+            osc.frequency.setValueAtTime(freq, t);
+            gain.gain.setValueAtTime(0.2, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
+            osc.connect(gain).connect(ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.47);
+          });
+        }
+      };
+
+      const TexGen = {
+        cache: {},
+        getTexture(type, rx, ry) {
+          const key = type + '_' + rx + '_' + ry;
+          if (this.cache[key]) return this.cache[key];
+          const canvas = document.createElement('canvas');
+          canvas.width = 512;
+          canvas.height = 512;
+          const ctx = canvas.getContext('2d');
+
+          if (type === 'concrete') {
+            ctx.fillStyle = '#475569';
+            ctx.fillRect(0, 0, 512, 512);
+            for (let i = 0; i < 4000; i++) {
+              const v = 55 + Math.floor(Math.random() * 45);
+              ctx.fillStyle = `rgb(${v},${v + 5},${v + 12})`;
+              ctx.fillRect(Math.random() * 512, Math.random() * 512, 3, 3);
+            }
+            ctx.strokeStyle = 'rgba(15,23,42,0.35)';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(1.5, 1.5, 509, 509);
+            ctx.beginPath();
+            ctx.moveTo(256, 0); ctx.lineTo(256, 512);
+            ctx.moveTo(0, 256); ctx.lineTo(512, 256);
+            ctx.stroke();
+          } else if (type === 'wall') {
+            ctx.fillStyle = '#cbd5e1';
+            ctx.fillRect(0, 0, 512, 512);
+            ctx.strokeStyle = 'rgba(100,116,139,0.22)';
+            ctx.lineWidth = 2;
+            for (let x = 0; x <= 512; x += 128) {
+              ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 512); ctx.stroke();
+            }
+          } else if (type === 'steel' || type === 'brushed') {
+            ctx.fillStyle = type === 'steel' ? '#334155' : '#94a3b8';
+            ctx.fillRect(0, 0, 512, 512);
+            for (let y = 0; y < 512; y += 2) {
+              const a = 0.04 + Math.random() * 0.08;
+              ctx.fillStyle = Math.random() > 0.5 ? `rgba(255,255,255,${a})` : `rgba(0,0,0,${a})`;
+              ctx.fillRect(0, y, 512, 1.5);
+            }
+          } else if (type === 'wood') {
+            ctx.fillStyle = '#78350f';
+            ctx.fillRect(0, 0, 512, 512);
+            for (let y = 0; y < 512; y += 4) {
+              ctx.fillStyle = y % 12 === 0 ? 'rgba(69,26,3,0.35)' : 'rgba(146,64,14,0.25)';
+              ctx.fillRect(0, y, 512, 3);
+            }
+          }
+
+          const tex = new THREE.CanvasTexture(canvas);
+          tex.wrapS = THREE.RepeatWrapping;
+          tex.wrapT = THREE.RepeatWrapping;
+          tex.repeat.set(rx || 1, ry || 1);
+          tex.colorSpace = THREE.SRGBColorSpace;
+          this.cache[key] = tex;
+          return tex;
+        },
+        createBannerTexture(title, sub, bg, fg, accent) {
+          const canvas = document.createElement('canvas');
+          canvas.width = 1024;
+          canvas.height = 256;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = bg || '#0f172a';
+          ctx.fillRect(0, 0, 1024, 256);
+          ctx.strokeStyle = accent || '#38bdf8';
+          ctx.lineWidth = 10;
+          ctx.strokeRect(8, 8, 1008, 240);
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = fg || '#ffffff';
+          ctx.font = 'bold 62px system-ui, Segoe UI, sans-serif';
+          ctx.fillText(title, 512, sub ? 94 : 128, 960);
+          if (sub) {
+            ctx.fillStyle = accent || '#7dd3fc';
+            ctx.font = '600 36px system-ui, Segoe UI, sans-serif';
+            ctx.fillText(sub, 512, 176, 960);
+          }
+          const tex = new THREE.CanvasTexture(canvas);
+          tex.colorSpace = THREE.SRGBColorSpace;
+          return tex;
+        }
+      };
+
+      AFRAME.registerComponent('proc-tex', {
+        schema: {
+          type: { type: 'string', default: 'concrete' },
+          repeat: { type: 'vec2', default: { x: 1, y: 1 } }
+        },
+        init() {
+          const apply = () => {
+            const mesh = this.el.getObject3D('mesh');
+            if (!mesh || !mesh.material) return;
+            mesh.material.map = TexGen.getTexture(this.data.type, this.data.repeat.x, this.data.repeat.y);
+            mesh.material.needsUpdate = true;
+          };
+          if (this.el.getObject3D('mesh')) apply();
+          this.el.addEventListener('object3dset', apply);
+        }
+      });
+
+      AFRAME.registerComponent('canvas-banner', {
+        schema: {
+          title: { type: 'string', default: '' },
+          sub: { type: 'string', default: '' },
+          bg: { type: 'string', default: '#0f172a' },
+          fg: { type: 'string', default: '#ffffff' },
+          accent: { type: 'string', default: '#38bdf8' }
+        },
+        init() {
+          this.apply = () => {
+            const mesh = this.el.getObject3D('mesh');
+            if (!mesh || !mesh.material) return;
+            const tex = TexGen.createBannerTexture(this.data.title, this.data.sub, this.data.bg, this.data.fg, this.data.accent);
+            if (mesh.material.map) mesh.material.map.dispose();
+            mesh.material.map = tex;
+            mesh.material.needsUpdate = true;
+          };
+          if (this.el.getObject3D('mesh')) this.apply();
+          this.el.addEventListener('object3dset', this.apply);
+        },
+        update() { if (this.el.getObject3D('mesh')) this.apply(); }
+      });
+
+      function findAncestorWithClass(el, cls) {
+        let cur = el;
+        while (cur && cur.tagName && cur.tagName !== 'A-SCENE') {
+          if (cur.classList && cur.classList.contains(cls)) return cur;
+          cur = cur.parentEl;
+        }
+        return null;
+      }
+
+      const _v1 = new THREE.Vector3();
+      const _v2 = new THREE.Vector3();
+      const _v3 = new THREE.Vector3();
+      const _q1 = new THREE.Quaternion();
+
+      const SOLID_SURFACES = [
+        { minX: -1.33, maxX: 1.33, minZ: -2.14, maxZ: -1.16, topY: 0.85 },
+        { minX: 1.65, maxX: 2.55, minZ: -2.10, maxZ: -0.60, topY: 0.92 },
+        { minX: -2.82, maxX: -2.18, minZ: -0.95, maxZ: 0.45, topY: 1.55 },
+        { minX: -2.82, maxX: -2.18, minZ: -0.95, maxZ: 0.45, topY: 1.05 },
+        { minX: -2.82, maxX: -2.18, minZ: -0.95, maxZ: 0.45, topY: 0.55 }
+      ];
+
+      AFRAME.registerComponent('phys-item', {
+        schema: {
+          halfHeight: { type: 'number', default: 0.04 },
+          requiresTongs: { type: 'boolean', default: false },
+          isElectrode: { type: 'boolean', default: false }
+        },
+        init() {
+          this.vel = new THREE.Vector3(0, 0, 0);
+          this.heldBy = null;
+          this.sleeping = true;
+        },
+        tick(t, dtMs) {
+          if (this.heldBy || this.sleeping) return;
+          const dt = Math.min((dtMs || 16) / 1000, 0.04);
+          const pos = this.el.object3D.position;
+          const prevY = pos.y;
+          const hh = this.data.halfHeight;
+
+          this.vel.y -= 9.8 * dt;
+          pos.x += this.vel.x * dt;
+          pos.y += this.vel.y * dt;
+          pos.z += this.vel.z * dt;
+          this.vel.x *= 0.992;
+          this.vel.z *= 0.992;
+
+          if (pos.x < -2.82) { pos.x = -2.82; this.vel.x = Math.abs(this.vel.x) * 0.4; }
+          if (pos.x > 2.82) { pos.x = 2.82; this.vel.x = -Math.abs(this.vel.x) * 0.4; }
+          if (pos.z < -2.82) { pos.z = -2.82; this.vel.z = Math.abs(this.vel.z) * 0.4; }
+          if (pos.z > 2.82) { pos.z = 2.82; this.vel.z = -Math.abs(this.vel.z) * 0.4; }
+
+          let supportY = 0;
+          for (let i = 0; i < SOLID_SURFACES.length; i++) {
+            const s = SOLID_SURFACES[i];
+            if (pos.x >= s.minX && pos.x <= s.maxX && pos.z >= s.minZ && pos.z <= s.maxZ) {
+              if (prevY - hh >= s.topY - 0.09 && pos.y - hh <= s.topY) {
+                if (s.topY > supportY) supportY = s.topY;
+              }
+            }
+          }
+
+          if (pos.y - hh <= supportY) {
+            pos.y = supportY + hh;
+            this.vel.y = Math.abs(this.vel.y) > 0.45 ? -this.vel.y * 0.30 : 0;
+            this.vel.x *= 0.72;
+            this.vel.z *= 0.72;
+            if (this.vel.lengthSq() < 0.002) {
+              this.vel.set(0, 0, 0);
+              this.sleeping = true;
+            }
+          }
+        }
+      });
+
+      AFRAME.registerComponent('vr-pc-locomotion', {
+        init() {
+          this.keys = {};
+          this.vrAxisL = { x: 0, y: 0 };
+          this.snapCooldown = false;
+          window.addEventListener('keydown', (e) => { this.keys[e.code] = true; });
+          window.addEventListener('keyup', (e) => { this.keys[e.code] = false; });
+
+          const leftHand = document.getElementById('leftHand');
+          const rightHand = document.getElementById('rightHand');
+          const moveStick = (x, y) => {
+            this.vrAxisL.x = Math.abs(x) > 0.14 ? x : 0;
+            this.vrAxisL.y = Math.abs(y) > 0.14 ? y : 0;
+          };
+          const turnStick = (x) => {
+            if (Math.abs(x) > 0.62 && !this.snapCooldown) {
+              this.el.object3D.rotation.y += THREE.MathUtils.degToRad(x > 0 ? -30 : 30);
+              this.snapCooldown = true;
+            } else if (Math.abs(x) < 0.30) {
+              this.snapCooldown = false;
+            }
+          };
+
+          leftHand.addEventListener('thumbstickmoved', (e) => moveStick(e.detail.x, e.detail.y));
+          leftHand.addEventListener('axismove', (e) => {
+            if (e.detail.axis && e.detail.axis.length >= 4) moveStick(e.detail.axis[2], e.detail.axis[3]);
+          });
+          rightHand.addEventListener('thumbstickmoved', (e) => turnStick(e.detail.x));
+          rightHand.addEventListener('axismove', (e) => {
+            if (e.detail.axis && e.detail.axis.length >= 4) turnStick(e.detail.axis[2]);
+          });
+        },
+        tick(t, dtMs) {
+          const dt = Math.min((dtMs || 16) / 1000, 0.05);
+          let moveX = this.vrAxisL.x;
+          let moveZ = this.vrAxisL.y;
+          if (this.keys['KeyW'] || this.keys['ArrowUp']) moveZ -= 1;
+          if (this.keys['KeyS'] || this.keys['ArrowDown']) moveZ += 1;
+          if (this.keys['KeyA'] || this.keys['ArrowLeft']) moveX -= 1;
+          if (this.keys['KeyD'] || this.keys['ArrowRight']) moveX += 1;
+          if (Math.abs(moveX) < 0.01 && Math.abs(moveZ) < 0.01) return;
+
+          const cam = document.getElementById('camera');
+          _v1.set(0, 0, -1).applyQuaternion(cam.object3D.getWorldQuaternion(_q1));
+          _v1.y = 0;
+          if (_v1.lengthSq() < 0.0001) _v1.set(0, 0, -1);
+          _v1.normalize();
+          _v2.set(-_v1.z, 0, _v1.x).normalize();
+
+          const len = Math.hypot(moveX, moveZ);
+          if (len > 1) { moveX /= len; moveZ /= len; }
+          const speed = 2.05;
+          const dx = (_v1.x * (-moveZ) + _v2.x * moveX) * speed * dt;
+          const dz = (_v1.z * (-moveZ) + _v2.z * moveX) * speed * dt;
+
+          const pos = this.el.object3D.position;
+          let nx = THREE.MathUtils.clamp(pos.x + dx, -2.52, 2.52);
+          let nz = THREE.MathUtils.clamp(pos.z + dz, -2.52, 2.52);
+
+          if (nx > -1.48 && nx < 1.48 && nz > -2.32 && nz < -0.96) {
+            if (pos.z >= -0.96) nz = -0.96;
+            else if (pos.z <= -2.32) nz = -2.32;
+            else if (pos.x <= -1.48) nx = -1.48;
+            else if (pos.x >= 1.48) nx = 1.48;
+          }
+          if (nx < -1.96 && nz > -1.12 && nz < 0.62) nx = Math.max(nx, -1.96);
+          if (nx > 1.46 && nz > -2.25 && nz < -0.42) nx = Math.min(nx, 1.46);
+
+          pos.x = nx;
+          pos.z = nz;
+        }
+      });
+
+      AFRAME.registerComponent('vr-hand', {
+        schema: { side: { type: 'string', default: 'right' } },
+        init() {
+          this.heldItem = null;
+          this.velSamples = [];
+          this.prevPos = new THREE.Vector3();
+
+          const onDown = (evt) => {
+            AudioFX.ensure();
+            const game = this.el.sceneEl.components['workshop-game'];
+            if (!game) return;
+            if (this.heldItem) {
+              if (evt.type === 'triggerdown' && this.heldItem.id === 'hammer') {
+                game.tryHammerTriggerStrike();
+              }
+              return;
+            }
+            const grabbed = game.tryGrabNearHand(this.el, this.data.side);
+            if (grabbed) {
+              this.heldItem = grabbed;
+              this.velSamples.length = 0;
+              return;
+            }
+            if (evt.type === 'triggerdown') {
+              const rc = this.el.components.raycaster;
+              if (rc && rc.intersectedEls && rc.intersectedEls.length > 0) {
+                const target = findAncestorWithClass(rc.intersectedEls[0], 'clickable');
+                if (target) {
+                  game.handleClickable(target);
+                  return;
+                }
+              }
+              game.tryTouchClickable(this.el);
+            }
+          };
+
+          const onUp = () => {
+            if (!this.heldItem) return;
+            const game = this.el.sceneEl.components['workshop-game'];
+            if (game) {
+              const avgVel = new THREE.Vector3();
+              if (this.velSamples.length > 0) {
+                for (let i = 0; i < this.velSamples.length; i++) avgVel.add(this.velSamples[i]);
+                avgVel.divideScalar(this.velSamples.length);
+              }
+              game.releaseItem(this.heldItem, avgVel);
+            }
+            this.heldItem = null;
+            this.velSamples.length = 0;
+          };
+
+          this.el.addEventListener('gripdown', onDown);
+          this.el.addEventListener('triggerdown', onDown);
+          this.el.addEventListener('gripup', onUp);
+          this.el.addEventListener('triggerup', onUp);
+        },
+        tick(t, dtMs) {
+          const dt = Math.max((dtMs || 16) / 1000, 0.005);
+          this.el.object3D.getWorldPosition(_v1);
+          if (this.prevPos.lengthSq() > 0) {
+            _v2.copy(_v1).sub(this.prevPos).divideScalar(dt).clampLength(0, 6.5);
+            this.velSamples.push(_v2.clone());
+            if (this.velSamples.length > 5) this.velSamples.shift();
+          }
+          this.prevPos.copy(_v1);
+        }
+      });
+
+      AFRAME.registerComponent('workshop-game', {
+        init() {
+          this.step = 0;
+          this.hammerHits = 0;
+          this.lastHammerTime = 0;
+          this.tubesPlaced = 0;
+          this.clampedTube = null;
+          this.machine1Off = false;
+          this.machine2Off = false;
+          this.glovesEquipped = false;
+          this.weldsDone = { w1: false, w2: false };
+          this.pcHeldItem = null;
+          this.prevHammerPos = new THREE.Vector3();
+          this.feedbackTimer = null;
+          this.burstProgress = 0;
+
+          this.grabbables = Array.from(document.querySelectorAll('.grabbable'));
+          this.buildGarland();
+          this.buildBurstParticles();
+          this.updateMonitor();
+          this.setupPCControls();
+          this.setupClickableButtons();
+          this.setupVRModeListeners();
+        },
+
+        buildGarland() {
+          const g = document.getElementById('garland');
+          const colors = ['#fbbf24', '#ef4444', '#22c55e', '#fde047'];
+          const pts = [];
+          for (let i = 0; i <= 14; i++) {
+            pts.push({ x: -2.6 + (5.2 * i) / 14, y: 2.98 - Math.sin((i / 14) * Math.PI) * 0.22, z: -2.90 });
+          }
+          for (let i = 0; i <= 10; i++) {
+            const z = -2.6 + (5.2 * i) / 10;
+            const sag = Math.sin((i / 10) * Math.PI) * 0.18;
+            pts.push({ x: -2.90, y: 2.98 - sag, z });
+            pts.push({ x: 2.90, y: 2.98 - sag, z });
+          }
+          pts.forEach((p, idx) => {
+            const bulb = document.createElement('a-sphere');
+            const c = colors[idx % colors.length];
+            bulb.setAttribute('position', `${p.x.toFixed(2)} ${p.y.toFixed(2)} ${p.z.toFixed(2)}`);
+            bulb.setAttribute('radius', '0.026');
+            bulb.setAttribute('color', c);
+            bulb.setAttribute('material', `emissive: ${c}; emissiveIntensity: 1.2`);
+            g.appendChild(bulb);
+          });
+        },
+
+        buildBurstParticles() {
+          const fx = document.getElementById('fxBurst');
+          this.burstSpheres = [];
+          for (let i = 0; i < 12; i++) {
+            const s = document.createElement('a-sphere');
+            s.setAttribute('radius', '0.015');
+            s.setAttribute('color', '#fef08a');
+            s.setAttribute('material', 'emissive: #fbbf24; emissiveIntensity: 1.6');
+            s.userData = { dir: new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.8 + 0.2, Math.random() - 0.5).normalize() };
+            fx.appendChild(s);
+            this.burstSpheres.push(s);
+          }
+        },
+
+        triggerSparks(worldPos, colorHex) {
+          const fx = document.getElementById('fxBurst');
+          const fxLight = document.getElementById('fxLight');
+          fx.object3D.position.copy(worldPos);
+          fx.setAttribute('visible', 'true');
+          fxLight.setAttribute('light', `color: ${colorHex || '#fbbf24'}; intensity: 2.6`);
+          this.burstSpheres.forEach((s) => {
+            s.setAttribute('color', colorHex || '#fde047');
+            s.setAttribute('material', `emissive: ${colorHex || '#fbbf24'}; emissiveIntensity: 1.8`);
+            const d = s.userData.dir;
+            s.object3D.position.set(d.x * 0.03, d.y * 0.03, d.z * 0.03);
+          });
+          this.burstProgress = 0.01;
+        },
+
+        showFeedback(msg, color) {
+          const toast = document.getElementById('pcToast');
+          toast.textContent = msg;
+          toast.style.color = color || '#fef08a';
+          toast.style.opacity = '1';
+
+          const vrPanel = document.getElementById('vrFeedback');
+          const vrPlane = document.getElementById('vrFeedbackPlane');
+          const tex = TexGen.createBannerTexture(msg, '', '#0f172a', color || '#fef08a', '#38bdf8');
+          const mesh = vrPlane.getObject3D('mesh');
+          if (mesh && mesh.material) {
+            if (mesh.material.map) mesh.material.map.dispose();
+            mesh.material.map = tex;
+            mesh.material.needsUpdate = true;
+          }
+          vrPanel.setAttribute('visible', 'true');
+
+          clearTimeout(this.feedbackTimer);
+          this.feedbackTimer = setTimeout(() => {
+            toast.style.opacity = '0';
+            vrPanel.setAttribute('visible', 'false');
+          }, 2300);
+        },
+
+        updateMonitor() {
+          const screen = document.getElementById('monitorScreen');
+          const draw = () => {
+            const m = screen.getObject3D('mesh');
+            if (!m || !m.material) return;
+            const canvas = document.createElement('canvas');
+            canvas.width = 1024;
+            canvas.height = 320;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#020617';
+            ctx.fillRect(0, 0, 1024, 320);
+            ctx.strokeStyle = this.step === 3 ? '#22c55e' : '#38bdf8';
+            ctx.lineWidth = 8;
+            ctx.strokeRect(6, 6, 1012, 308);
+
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(10, 10, 1004, 78);
+            ctx.fillStyle = '#38bdf8';
+            ctx.font = 'bold 34px system-ui, Segoe UI, sans-serif';
+            ctx.textAlign = 'left';
+            ctx.fillText('TALLER SOLDADURA · MESA DE OLENTZERO', 32, 60);
+
+            ctx.fillStyle = this.step === 3 ? '#4ade80' : '#facc15';
+            ctx.font = 'bold 38px system-ui, Segoe UI, sans-serif';
+            ctx.textAlign = 'right';
+            ctx.fillText(`Progreso: ${this.step}/3`, 990, 62);
+
+            let line1 = '';
+            let line2 = '';
+            if (this.step === 0) {
+              line1 = `1. Coge el MARTILLO y golpea la chapa doblada (${this.hammerHits}/3)`;
+              line2 = 'para enderezar el sabotaje de Basajaun.';
+            } else if (this.step === 1) {
+              line1 = `2. Coge las PINZAS y lleva los 2 tubos (${this.tubesPlaced}/2)`;
+              line2 = 'desde la estantería a las zonas azules del banco.';
+            } else if (this.step === 2) {
+              if (!this.machine1Off || !this.machine2Off) {
+                line1 = '3. Apaga las 2 MÁQUINAS (derecha) y ponte los GUANTES';
+                line2 = 'para coger el electrodo sin peligro.';
+              } else if (!this.glovesEquipped) {
+                line1 = 'Máquinas apagadas. Ponte los GUANTES especiales';
+                line2 = 'y coge el ELECTRODO para soldar la mesa.';
+              } else {
+                const wDone = (this.weldsDone.w1 ? 1 : 0) + (this.weldsDone.w2 ? 1 : 0);
+                line1 = `Suelda con el ELECTRODO los 2 puntos azules (${wDone}/2)`;
+                line2 = 'para unir la chapa a los tubos y terminar.';
+              }
+            } else {
+              line1 = '¡MESA SOLDADA PARA OLENTZERO!';
+              line2 = 'Los regalos ya tienen mesa · Reto superado.';
+            }
+
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#f8fafc';
+            ctx.font = 'bold 36px system-ui, Segoe UI, sans-serif';
+            ctx.fillText(line1, 512, 168, 960);
+            ctx.fillStyle = '#cbd5e1';
+            ctx.font = '600 32px system-ui, Segoe UI, sans-serif';
+            ctx.fillText(line2, 512, 238, 960);
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.colorSpace = THREE.SRGBColorSpace;
+            if (m.material.map) m.material.map.dispose();
+            m.material.map = tex;
+            m.material.needsUpdate = true;
+          };
+          if (screen.getObject3D('mesh')) draw();
+          else screen.addEventListener('object3dset', draw, { once: true });
+        },
+
+        setupVRModeListeners() {
+          const scene = this.el.sceneEl;
+          const cursor = document.getElementById('pcCursor');
+          const hud = document.getElementById('pcHud');
+          scene.addEventListener('enter-vr', () => {
+            AudioFX.ensure();
+            if (cursor) cursor.setAttribute('visible', 'false');
+            if (hud) hud.style.display = 'none';
+          });
+          scene.addEventListener('exit-vr', () => {
+            if (cursor) cursor.setAttribute('visible', 'true');
+            if (hud) hud.style.display = 'block';
+          });
+        },
+
+        setupClickableButtons() {
+          document.getElementById('btnResetObjects').addEventListener('click', () => {
+            location.reload();
+          });
+        },
+
+        handleClickable(el) {
+          AudioFX.ensure();
+          if (!el) return;
+          const id = el.id;
+          if (id === 'btnResetObjects') { location.reload(); return; }
+          if (id === 'btnMachine1') { this.toggleMachine(1); return; }
+          if (id === 'btnMachine2') { this.toggleMachine(2); return; }
+          if (id === 'weldingGloves') { this.equipGloves(); return; }
+          if (id === 'btnVictoryMain') {
+            if (this._victoryInfo && this._victoryInfo.haySiguiente) {
+              if (window.EgibideVR) window.EgibideVR.irSiguiente();
+            } else {
+              if (window.EgibideVR) window.EgibideVR.volverMenu();
+            }
+            return;
+          }
+          if (id === 'btnVictoryMenu') {
+            if (window.EgibideVR) window.EgibideVR.volverMenu();
+          }
+        },
+
+        toggleMachine(num) {
+          if (num === 1 && !this.machine1Off) {
+            this.machine1Off = true;
+            AudioFX.playSwitch(true);
+            document.getElementById('beacon1').setAttribute('color', '#22c55e');
+            document.getElementById('beacon1').setAttribute('material', 'emissive: #22c55e; emissiveIntensity: 0.9');
+            document.getElementById('btnMachine1').setAttribute('color', '#16a34a');
+            document.getElementById('btnMachine1').setAttribute('material', 'emissive: #15803d; emissiveIntensity: 0.6');
+            document.getElementById('lblMachine1').setAttribute('canvas-banner', 'title: OFF; sub: SEGURA; bg: #14532d; fg: #bbf7d0; accent: #4ade80');
+          } else if (num === 2 && !this.machine2Off) {
+            this.machine2Off = true;
+            AudioFX.playSwitch(true);
+            document.getElementById('beacon2').setAttribute('color', '#22c55e');
+            document.getElementById('beacon2').setAttribute('material', 'emissive: #22c55e; emissiveIntensity: 0.9');
+            document.getElementById('btnMachine2').setAttribute('color', '#16a34a');
+            document.getElementById('btnMachine2').setAttribute('material', 'emissive: #15803d; emissiveIntensity: 0.6');
+            document.getElementById('lblMachine2').setAttribute('canvas-banner', 'title: OFF; sub: SEGURA; bg: #14532d; fg: #bbf7d0; accent: #4ade80');
+          }
+          if (this.machine1Off && this.machine2Off) {
+            document.getElementById('electrodeShield').setAttribute('visible', 'false');
+            this.showFeedback('¡Máquinas apagadas! Ponte los guantes.', '#4ade80');
+          } else {
+            this.showFeedback('Máquina apagada. Apaga la otra también.', '#fde047');
+          }
+          this.updateMonitor();
+        },
+
+        equipGloves() {
+          if (this.glovesEquipped) return;
+          this.glovesEquipped = true;
+          AudioFX.playGloves();
+          document.getElementById('weldingGloves').setAttribute('visible', 'false');
+          document.getElementById('leftGloveMesh').setAttribute('visible', 'true');
+          document.getElementById('rightGloveMesh').setAttribute('visible', 'true');
+          document.getElementById('leftHand').setAttribute('hand-controls', 'color: #d97706');
+          document.getElementById('rightHand').setAttribute('hand-controls', 'color: #d97706');
+          this.showFeedback('¡Guantes de soldador puestos!', '#fbbf24');
+          this.updateMonitor();
+          this.updatePCHeldLabel();
+        },
+
+        canGrabItem(item) {
+          const phys = item.components['phys-item'];
+          if (!phys) return true;
+          if (phys.heldBy === 'snapped') return false;
+          if (phys.data.requiresTongs) {
+            AudioFX.playError();
+            this.showFeedback('¡Tubo caliente! Cógelo con las PINZAS.', '#fb923c');
+            return false;
+          }
+          if (phys.data.isElectrode) {
+            if (!this.machine1Off || !this.machine2Off) {
+              AudioFX.playError();
+              this.showFeedback('¡PELIGRO! Apaga las 2 máquinas primero.', '#f87171');
+              return false;
+            }
+            if (!this.glovesEquipped) {
+              AudioFX.playError();
+              this.showFeedback('¡Ponte los GUANTES especiales primero!', '#fbbf24');
+              return false;
+            }
+          }
+          return true;
+        },
+
+        tryGrabNearHand(handEl, side) {
+          handEl.object3D.getWorldPosition(_v1);
+          const glovesEl = document.getElementById('weldingGloves');
+          if (!this.glovesEquipped && glovesEl.getAttribute('visible') !== false) {
+            glovesEl.object3D.getWorldPosition(_v2);
+            if (_v1.distanceTo(_v2) < 0.28) {
+              this.equipGloves();
+              return null;
+            }
+          }
+          let best = null;
+          let bestDist = 0.27;
+          for (let i = 0; i < this.grabbables.length; i++) {
+            const item = this.grabbables[i];
+            if (item.id === 'weldingGloves') continue;
+            const phys = item.components['phys-item'];
+            if (!phys || phys.heldBy) continue;
+            item.object3D.getWorldPosition(_v2);
+            const d = _v1.distanceTo(_v2);
+            if (d < bestDist) { bestDist = d; best = item; }
+          }
+          if (!best || !this.canGrabItem(best)) return null;
+          handEl.object3D.attach(best.object3D);
+          best.components['phys-item'].heldBy = side;
+          best.components['phys-item'].sleeping = true;
+          AudioFX.playSnap();
+          return best;
+        },
+
+        tryTouchClickable(handEl) {
+          handEl.object3D.getWorldPosition(_v1);
+          const clickables = document.querySelectorAll('.clickable');
+          for (let i = 0; i < clickables.length; i++) {
+            const el = clickables[i];
+            if (el.getAttribute('visible') === false) continue;
+            el.object3D.getWorldPosition(_v2);
+            if (_v1.distanceTo(_v2) < 0.24) {
+              this.handleClickable(el);
+              return true;
+            }
+          }
+          return false;
+        },
+
+        releaseItem(item, vel) {
+          if (!item) return;
+          this.el.sceneEl.object3D.attach(item.object3D);
+          const phys = item.components['phys-item'];
+          if (phys) {
+            phys.heldBy = null;
+            phys.vel.copy(vel || new THREE.Vector3(0, 0, 0));
+            phys.sleeping = false;
+          }
+        },
+
+        tryHammerTriggerStrike() {
+          if (this.step !== 0) return;
+          const head = document.getElementById('hammerHead');
+          const plate = document.getElementById('bentPlate');
+          head.object3D.getWorldPosition(_v1);
+          plate.object3D.getWorldPosition(_v2);
+          if (_v1.distanceTo(_v2) < 0.45) this.registerHammerHit();
+        },
+
+        registerHammerHit() {
+          const now = performance.now();
+          if (this.step !== 0 || now - this.lastHammerTime < 340) return;
+          this.lastHammerTime = now;
+          this.hammerHits++;
+          AudioFX.playHammer(this.hammerHits);
+          const plate = document.getElementById('bentPlate');
+          plate.object3D.getWorldPosition(_v3);
+          _v3.y += 0.05;
+          this.triggerSparks(_v3, '#f59e0b');
+
+          const ang = [32, 20, 8, 0][Math.min(this.hammerHits, 3)];
+          document.getElementById('plateHalfL').setAttribute('rotation', `0 0 -${ang}`);
+          document.getElementById('plateHalfR').setAttribute('rotation', `0 0 ${ang}`);
+
+          if (this.hammerHits >= 3) {
+            this.step = 1;
+            document.getElementById('hammerTargetRing').setAttribute('visible', 'false');
+            document.getElementById('snapTube1').setAttribute('visible', 'true');
+            document.getElementById('snapTube2').setAttribute('visible', 'true');
+            AudioFX.playSnap();
+            this.showFeedback('¡Chapa enderezada! Coloca los 2 tubos con las PINZAS.', '#38bdf8');
+          } else {
+            this.showFeedback(`¡Buen golpe! (${this.hammerHits}/3)`, '#fbbf24');
+          }
+          this.updateMonitor();
+        },
+
+        clampTubeWithTongs(tubeEl) {
+          if (this.clampedTube || !tubeEl) return;
+          const phys = tubeEl.components['phys-item'];
+          if (!phys || phys.heldBy) return;
+          const tip = document.getElementById('tongsTip');
+          tip.object3D.attach(tubeEl.object3D);
+          tubeEl.object3D.position.set(0, 0, -0.05);
+          tubeEl.object3D.rotation.set(0, 0, 0);
+          phys.heldBy = 'tongs';
+          phys.sleeping = true;
+          this.clampedTube = tubeEl;
+          AudioFX.playSnap();
+          this.showFeedback('Tubo sujeto. Llévalo a una zona azul del banco.', '#38bdf8');
+          this.updatePCHeldLabel();
+        },
+
+        snapTubeToZone(tubeEl, zoneId) {
+          if (!tubeEl || this.step !== 1) return;
+          const zone = document.getElementById(zoneId);
+          if (!zone || zone.getAttribute('visible') === false) return;
+          this.el.sceneEl.object3D.attach(tubeEl.object3D);
+          zone.object3D.getWorldPosition(_v1);
+          tubeEl.object3D.position.copy(_v1);
+          tubeEl.object3D.rotation.set(0, 0, 0);
+          tubeEl.components['phys-item'].heldBy = 'snapped';
+          tubeEl.components['phys-item'].sleeping = true;
+          this.clampedTube = null;
+
+          const hot = tubeEl.querySelector('.hot-ring');
+          if (hot) hot.setAttribute('visible', 'false');
+          zone.setAttribute('visible', 'false');
+
+          this.tubesPlaced++;
+          AudioFX.playSnap();
+          this.triggerSparks(_v1, '#38bdf8');
+
+          if (this.tubesPlaced >= 2) {
+            this.step = 2;
+            document.getElementById('weldPoint1').setAttribute('visible', 'true');
+            document.getElementById('weldPoint2').setAttribute('visible', 'true');
+            this.showFeedback('¡Tubos colocados! Apaga las 2 máquinas y ponte los guantes.', '#4ade80');
+          } else {
+            this.showFeedback(`Tubo encajado (${this.tubesPlaced}/2). Falta el otro.`, '#38bdf8');
+          }
+          this.updateMonitor();
+          this.updatePCHeldLabel();
+        },
+
+        weldAtPoint(pointId) {
+          if (this.step !== 2) return;
+          const key = pointId === 'weldPoint1' ? 'w1' : 'w2';
+          if (this.weldsDone[key]) return;
+          this.weldsDone[key] = true;
+
+          const wp = document.getElementById(pointId);
+          wp.object3D.getWorldPosition(_v1);
+          AudioFX.playWeld();
+          this.triggerSparks(_v1, '#60a5fa');
+          wp.querySelector('a-torus').setAttribute('color', '#fbbf24');
+          wp.querySelector('a-torus').setAttribute('material', 'emissive: #f59e0b; emissiveIntensity: 1.0');
+          wp.querySelector('a-sphere').setAttribute('visible', 'false');
+
+          this.updateMonitor();
+          if (this.weldsDone.w1 && this.weldsDone.w2) {
+            setTimeout(() => this.completeRoom(), 450);
+          } else {
+            this.showFeedback('¡Primer cordón soldado! Suelda el segundo punto.', '#60a5fa');
+          }
+        },
+
+        completeRoom() {
+          if (this.step === 3) return;
+          this.step = 3;
+          this.updateMonitor();
+
+          if (this.pcHeldItem) {
+            this.releaseItem(this.pcHeldItem, new THREE.Vector3());
+            this.pcHeldItem = null;
+            this.updatePCHeldLabel();
+          }
+
+          document.getElementById('bentPlate').setAttribute('visible', 'false');
+          document.getElementById('tube1').setAttribute('visible', 'false');
+          document.getElementById('tube2').setAttribute('visible', 'false');
+          document.getElementById('weldPoint1').setAttribute('visible', 'false');
+          document.getElementById('weldPoint2').setAttribute('visible', 'false');
+          document.getElementById('finishedTableGroup').setAttribute('visible', 'true');
+
+          document.getElementById('victoryLight').setAttribute('light', 'intensity: 2.2; color: #22c55e');
+          document.getElementById('ambientLight').setAttribute('light', 'color: #bbf7d0; intensity: 1.05');
+          document.getElementById('monitorLed').setAttribute('color', '#22c55e');
+          document.getElementById('monitorLed').setAttribute('material', 'emissive: #22c55e; emissiveIntensity: 1.6');
+          document.querySelectorAll('.ceiling-tube').forEach((t) => {
+            t.setAttribute('color', '#86efac');
+            t.setAttribute('material', 'emissive: #22c55e; emissiveIntensity: 1.35');
+          });
+
+          AudioFX.playVictory();
+          this.showFeedback('¡SALA COMPLETADA! Olentzero ya tiene su mesa.', '#4ade80');
+
+          const info = window.EgibideVR ? window.EgibideVR.registrarVictoria() : { haySiguiente: false };
+          this._victoryInfo = info;
+          this.deployVictoryPanel(info);
+        },
+
+        deployVictoryPanel(info) {
+          const panel = document.getElementById('victoryPanel');
+          const setPlaneTex = (planeEl, title, sub, bg, fg, accent) => {
+            const apply = () => {
+              const m = planeEl.getObject3D('mesh');
+              if (!m || !m.material) return;
+              if (m.material.map) m.material.map.dispose();
+              m.material.map = TexGen.createBannerTexture(title, sub, bg, fg, accent);
+              m.material.needsUpdate = true;
+            };
+            if (planeEl.getObject3D('mesh')) apply();
+            else planeEl.addEventListener('object3dset', apply, { once: true });
+          };
+
+          setPlaneTex(document.getElementById('victoryHeader'), '¡SALA TERMINADA!', 'Mesa soldada para los regalos de Olentzero', '#052e16', '#fde047', '#4ade80');
+          const mainText = info.haySiguiente ? 'SIGUIENTE SALA' : 'TALLER COMPLETADO · MENU';
+          setPlaneTex(document.getElementById('lblVictoryMain'), mainText, '', '#16a34a', '#ffffff', '#86efac');
+          setPlaneTex(document.getElementById('lblVictoryMenu'), 'VOLVER AL MENU', '', '#2563eb', '#ffffff', '#93c5fd');
+
+          const cam = document.getElementById('camera');
+          cam.object3D.getWorldPosition(_v1);
+          _v2.set(0, 0, -1).applyQuaternion(cam.object3D.getWorldQuaternion(_q1));
+          _v2.y = 0;
+          if (_v2.lengthSq() < 0.001) _v2.set(0, 0, -1);
+          _v2.normalize();
+
+          const px = THREE.MathUtils.clamp(_v1.x + _v2.x * 1.4, -2.1, 2.1);
+          const pz = THREE.MathUtils.clamp(_v1.z + _v2.z * 1.4, -2.1, 2.1);
+          const py = THREE.MathUtils.clamp(_v1.y - 0.04, 1.28, 1.72);
+          panel.object3D.position.set(px, py, pz);
+          panel.object3D.lookAt(_v1.x, py, _v1.z);
+          panel.setAttribute('visible', 'true');
+        },
+
+        updatePCHeldLabel() {
+          const el = document.getElementById('pcHeldLabel');
+          if (!el) return;
+          const names = {
+            hammer: 'Martillo',
+            tongs: this.clampedTube ? 'Pinzas + Tubo' : 'Pinzas',
+            electrodeHolder: 'Electrodo'
+          };
+          if (this.pcHeldItem) {
+            el.textContent = `Sujetando: ${names[this.pcHeldItem.id] || this.pcHeldItem.id} · Clic izq. en objetivo para usar / G para soltar`;
+          } else {
+            el.textContent = (this.glovesEquipped ? '[Guantes puestos] ' : '') + 'Manos libres · Apunta con el círculo central';
+          }
+        },
+
+        setupPCControls() {
+          let downX = 0, downY = 0;
+          const onDown = (e) => { if (e.button === 0) { downX = e.clientX; downY = e.clientY; } };
+          const onUp = (e) => {
+            if (e.button !== 0 || this.el.sceneEl.is('vr-mode')) return;
+            if (Math.hypot(e.clientX - downX, e.clientY - downY) > 9) return;
+            AudioFX.ensure();
+            this.handlePCClick();
+          };
+          if (this.el.sceneEl.canvas) {
+            this.el.sceneEl.canvas.addEventListener('pointerdown', onDown);
+            this.el.sceneEl.canvas.addEventListener('pointerup', onUp);
+          } else {
+            this.el.sceneEl.addEventListener('renderstart', () => {
+              this.el.sceneEl.canvas.addEventListener('pointerdown', onDown);
+              this.el.sceneEl.canvas.addEventListener('pointerup', onUp);
+            }, { once: true });
+          }
+          window.addEventListener('keydown', (e) => {
+            if (!this.el.sceneEl.is('vr-mode') && e.code === 'KeyG' && this.pcHeldItem) this.dropPCItem();
+          });
+        },
+
+        dropPCItem() {
+          if (!this.pcHeldItem) return;
+          const item = this.pcHeldItem;
+          this.pcHeldItem = null;
+          this.releaseItem(item, new THREE.Vector3(0, 0.2, 0));
+          this.updatePCHeldLabel();
+        },
+
+        handlePCClick() {
+          const cursor = document.getElementById('pcCursor');
+          const rc = cursor && cursor.components.raycaster;
+          const hits = rc ? rc.intersections : [];
+          const hitEl = hits.length > 0 ? hits[0].object.el : null;
+
+          const clickTarget = hitEl ? findAncestorWithClass(hitEl, 'clickable') : null;
+          const interactTarget = hitEl ? findAncestorWithClass(hitEl, 'pc-interact') : null;
+          const grabTarget = hitEl ? findAncestorWithClass(hitEl, 'grabbable') : null;
+
+          if (this.pcHeldItem) {
+            if (this.pcHeldItem.id === 'hammer' && interactTarget && interactTarget.id === 'bentPlate') {
+              this.pcHeldItem.object3D.rotation.x = -0.65;
+              setTimeout(() => { if (this.pcHeldItem && this.pcHeldItem.id === 'hammer') this.pcHeldItem.object3D.rotation.x = 0.15; }, 160);
+              this.registerHammerHit();
+              return;
+            }
+            if (this.pcHeldItem.id === 'tongs') {
+              if (!this.clampedTube && grabTarget && (grabTarget.id === 'tube1' || grabTarget.id === 'tube2')) {
+                this.clampTubeWithTongs(grabTarget);
+                return;
+              }
+              if (this.clampedTube && interactTarget && (interactTarget.id === 'snapTube1' || interactTarget.id === 'snapTube2')) {
+                this.snapTubeToZone(this.clampedTube, interactTarget.id);
+                return;
+              }
+            }
+            if (this.pcHeldItem.id === 'electrodeHolder' && interactTarget && (interactTarget.id === 'weldPoint1' || interactTarget.id === 'weldPoint2')) {
+              this.weldAtPoint(interactTarget.id);
+              return;
+            }
+            if (clickTarget) { this.handleClickable(clickTarget); return; }
+            this.dropPCItem();
+            return;
+          }
+
+          if (clickTarget) { this.handleClickable(clickTarget); return; }
+          if (grabTarget) {
+            if (!this.canGrabItem(grabTarget)) return;
+            const cam = document.getElementById('camera');
+            cam.object3D.attach(grabTarget.object3D);
+            grabTarget.object3D.position.set(0.22, -0.16, -0.52);
+            grabTarget.object3D.rotation.set(0.15, 0, 0);
+            grabTarget.components['phys-item'].heldBy = 'pc';
+            grabTarget.components['phys-item'].sleeping = true;
+            this.pcHeldItem = grabTarget;
+            AudioFX.playSnap();
+            this.updatePCHeldLabel();
+          }
+        },
+
+        tick(t, dtMs) {
+          const dt = Math.min((dtMs || 16) / 1000, 0.04);
+
+          if (this.burstProgress > 0) {
+            this.burstProgress += dt * 3.8;
+            const fx = document.getElementById('fxBurst');
+            const fxLight = document.getElementById('fxLight');
+            if (this.burstProgress >= 1) {
+              this.burstProgress = 0;
+              fx.setAttribute('visible', 'false');
+              fxLight.setAttribute('light', 'intensity: 0');
+            } else {
+              fxLight.setAttribute('light', `intensity: ${(1 - this.burstProgress) * 2.5}`);
+              this.burstSpheres.forEach((s) => s.object3D.position.addScaledVector(s.userData.dir, dt * 1.1));
+            }
+          }
+
+          const hammer = document.getElementById('hammer');
+          const hammerPhys = hammer.components['phys-item'];
+          if (this.step === 0 && hammerPhys && (hammerPhys.heldBy === 'left' || hammerPhys.heldBy === 'right')) {
+            const head = document.getElementById('hammerHead');
+            const plate = document.getElementById('bentPlate');
+            head.object3D.getWorldPosition(_v1);
+            plate.object3D.getWorldPosition(_v2);
+            const speed = this.prevHammerPos.lengthSq() > 0 ? _v1.distanceTo(this.prevHammerPos) / dt : 0;
+            this.prevHammerPos.copy(_v1);
+            if (_v1.distanceTo(_v2) < 0.30 && speed > 0.48) {
+              this.registerHammerHit();
+            }
+          }
+
+          const tongs = document.getElementById('tongs');
+          const tongsPhys = tongs.components['phys-item'];
+          if (tongsPhys && tongsPhys.heldBy) {
+            const tip = document.getElementById('tongsTip');
+            tip.object3D.getWorldPosition(_v1);
+
+            if (!this.clampedTube) {
+              ['tube1', 'tube2'].forEach((tid) => {
+                const tub = document.getElementById(tid);
+                const tp = tub.components['phys-item'];
+                if (tp && !tp.heldBy) {
+                  tub.object3D.getWorldPosition(_v2);
+                  if (_v1.distanceTo(_v2) < 0.25) this.clampTubeWithTongs(tub);
+                }
+              });
+            } else if (this.step === 1) {
+              this.clampedTube.object3D.getWorldPosition(_v1);
+              ['snapTube1', 'snapTube2'].forEach((zid) => {
+                const z = document.getElementById(zid);
+                if (z.getAttribute('visible') !== false) {
+                  z.object3D.getWorldPosition(_v2);
+                  const d = _v1.distanceTo(_v2);
+                  const box = z.querySelector('.snap-wire');
+                  if (box) box.setAttribute('color', d < 0.48 ? '#4ade80' : '#38bdf8');
+                  if (d < 0.24) this.snapTubeToZone(this.clampedTube, zid);
+                }
+              });
+            }
+          }
+
+          const elec = document.getElementById('electrodeHolder');
+          const elecPhys = elec.components['phys-item'];
+          if (this.step === 2 && elecPhys && (elecPhys.heldBy === 'left' || elecPhys.heldBy === 'right')) {
+            const tip = document.getElementById('electrodeTip');
+            tip.object3D.getWorldPosition(_v1);
+            ['weldPoint1', 'weldPoint2'].forEach((wid) => {
+              const wp = document.getElementById(wid);
+              if (wp.getAttribute('visible') !== false) {
+                wp.object3D.getWorldPosition(_v2);
+                if (_v1.distanceTo(_v2) < 0.20) this.weldAtPoint(wid);
+              }
+            });
+          }
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
