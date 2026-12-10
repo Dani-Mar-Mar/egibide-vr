@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -205,8 +206,6 @@ o.start(); o.stop(ctx.currentTime + 0.35);
 });
 },
 snapSpark() {
-const ctx = getAudio();
-if (!ctx) return;
 this.beep(520, 0.08, 'triangle', 0.16);
 setTimeout(() => this.beep(880, 0.14, 'sine', 0.16), 55);
 setTimeout(() => this.beep(1180, 0.16, 'sine', 0.12), 110);
@@ -262,7 +261,6 @@ let c;
 if (name === 'concrete') c = this.makeConcrete();
 else if (name === 'wall') c = this.makeIndustrialWall();
 else if (name === 'wood') c = this.makeWorkbenchWood();
-else if (name === 'brushed') c = this.makeBrushedMetal();
 else c = this.makeBrushedMetal();
 
 const tex = new THREE.CanvasTexture(c);
@@ -282,18 +280,12 @@ const v = 65 + Math.floor(Math.random() * 40);
 ctx.fillStyle = `rgb(${v},${v + 2},${v + 5})`;
 ctx.fillRect(x, y, 2, 2);
 }
-// Manchas leves de grasa de taller
 for (let i = 0; i < 8; i++) {
-const g = ctx.createRadialGradient(
-80 + Math.random() * 350, 80 + Math.random() * 350, 4,
-256, 256, 45
-);
 ctx.fillStyle = 'rgba(20, 24, 28, 0.14)';
 ctx.beginPath();
 ctx.arc(60 + Math.random() * 390, 60 + Math.random() * 390, 14 + Math.random() * 24, 0, Math.PI * 2);
 ctx.fill();
 }
-// Líneas amarillas de seguridad industrial
 ctx.strokeStyle = '#eab308';
 ctx.lineWidth = 10;
 ctx.strokeRect(24, 24, 464, 464);
@@ -306,22 +298,17 @@ return c;
 makeIndustrialWall() {
 const c = this.createCanvas(512, 512);
 const ctx = c.getContext('2d');
-// Parte superior gris clara cálida
 ctx.fillStyle = '#cfd6df';
 ctx.fillRect(0, 0, 512, 340);
-// Zócalo industrial oscuro inferior
 ctx.fillStyle = '#334155';
 ctx.fillRect(0, 340, 512, 172);
-// Franja amarilla/negra separadora
 ctx.fillStyle = '#f59e0b';
 ctx.fillRect(0, 332, 512, 12);
-// Paneles verticales sutiles
 ctx.strokeStyle = 'rgba(15, 23, 42, 0.12)';
 ctx.lineWidth = 3;
 for (let x = 0; x <= 512; x += 128) {
 ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 512); ctx.stroke();
 }
-// Textura granulada
 for (let i = 0; i < 2500; i++) {
 ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.04)';
 ctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
@@ -387,7 +374,7 @@ else this.el.addEventListener('object3dset', apply);
 3. ESTADO GLOBAL DEL ESCAPE ROOM
 ========================================================================== */
 const State = {
-progress: 0, // 0: abrir puerta, 1: coger llave oro, 2: abrir bombín, 3: victoria
+progress: 0,
 fuseSnapped: false,
 switchOn: false,
 quizSolved: false,
@@ -399,12 +386,13 @@ doorOpen: false,
 hasGoldKey: false,
 testedLocks: new Set(),
 won: false,
-winnerLockId: 5 // Cuadro #5: Motor Trifásico EGIBIDE
+winnerLockId: 5
 };
 
 const toastEl = document.getElementById('toast');
 let toastTimer = null;
 function showToast(msg, ms = 3200) {
+if (!toastEl) return;
 toastEl.textContent = msg;
 toastEl.classList.add('show');
 clearTimeout(toastTimer);
@@ -416,6 +404,11 @@ toastTimer = setTimeout(() => toastEl.classList.remove('show'), ms);
 ========================================================================== */
 function bindDynamicCanvas(elId, width, height, drawFn) {
 const el = document.getElementById(elId);
+if (!el) {
+console.warn('Elemento no encontrado para canvas dinámico:', elId);
+return () => {};
+}
+
 const canvas = document.createElement('canvas');
 canvas.width = width; canvas.height = height;
 const ctx = canvas.getContext('2d');
@@ -423,12 +416,18 @@ const tex = new THREE.CanvasTexture(canvas);
 tex.colorSpace = THREE.SRGBColorSpace;
 
 const apply = () => {
+if (!el || typeof el.getObject3D !== 'function') return;
 const mesh = el.getObject3D('mesh');
 if (!mesh) return;
 mesh.material = new THREE.MeshBasicMaterial({ map: tex });
 };
-if (el.getObject3D('mesh')) apply();
-else el.addEventListener('object3dset', apply);
+
+if (typeof el.getObject3D === 'function' && el.getObject3D('mesh')) {
+apply();
+} else {
+el.addEventListener('object3dset', apply);
+el.addEventListener('loaded', apply);
+}
 
 return () => {
 drawFn(ctx, width, height);
@@ -470,7 +469,6 @@ ctx.fillStyle = '#bae6fd';
 ctx.font = '21px Segoe UI, sans-serif';
 ctx.fillText(line2, 26, 170);
 
-// Estado de pistas
 ctx.fillStyle = '#0f2537';
 ctx.fillRect(24, 218, w - 48, 150);
 ctx.fillStyle = '#fbbf24';
@@ -531,9 +529,9 @@ ctx.fillText('Introdúcela en el teclado de la puerta acorazada.', 22, 210);
 }
 });
 
-// Botones del Quiz
 [0, 1, 2].forEach((idx) => {
 const btn = document.getElementById(`quizBtn${idx}`);
+if (!btn) return;
 btn.addEventListener('click', () => {
 if (State.quizSolved) return;
 const q = quizQuestions[State.quizQuestion];
@@ -542,9 +540,11 @@ SFX.snapSpark();
 if (State.quizQuestion === 0) {
 State.quizQuestion = 1;
 State.clueRevealed = true;
-// Actualizamos textos de opciones para pregunta 2
 const q2 = quizQuestions[1];
-[0, 1, 2].forEach(i => document.getElementById(`quizBtnText${i}`).setAttribute('value', q2.opts[i]));
+[0, 1, 2].forEach(i => {
+const tEl = document.getElementById(`quizBtnText${i}`);
+if (tEl) tEl.setAttribute('value', q2.opts[i]);
+});
 showToast('¡Exacto! El Parque de Arriaga da pista de la clave: ARRIAGA.');
 } else {
 State.quizSolved = true;
@@ -623,16 +623,22 @@ ctx.stroke();
 
 function updateUI() {
 const hudProg = document.getElementById('hudProgress');
+if (hudProg) {
 let desc = 'Busca la clave para abrir la puerta acorazada.';
 if (State.progress === 1) desc = 'Entra en la sala secreta y recoge la Llave de Oro.';
 else if (State.progress === 2) desc = 'Descuelga los 8 cuadros y abre el bombín correcto.';
 else if (State.progress === 3) desc = '¡Sala completada! Has escapado del taller.';
 hudProg.textContent = `Progreso: ${State.progress}/3 · ${desc}`;
+}
 
-document.getElementById('slot-fuse').classList.toggle('active', State.fuseSnapped);
-document.getElementById('slot-plaque').classList.toggle('active', State.plaqueFound);
-document.getElementById('slot-clue').classList.toggle('active', State.clueRevealed);
-document.getElementById('slot-key').classList.toggle('active', State.hasGoldKey);
+const sf = document.getElementById('slot-fuse');
+const sp = document.getElementById('slot-plaque');
+const sc = document.getElementById('slot-clue');
+const sk = document.getElementById('slot-key');
+if (sf) sf.classList.toggle('active', State.fuseSnapped);
+if (sp) sp.classList.toggle('active', State.plaqueFound);
+if (sc) sc.classList.toggle('active', State.clueRevealed);
+if (sk) sk.classList.toggle('active', State.hasGoldKey);
 
 const wrist = document.getElementById('wristText');
 if (wrist) {
@@ -650,32 +656,11 @@ if (redrawOsc) redrawOsc();
 }
 
 /* ==========================================================================
-5. CONSTRUCCIÓN DE PLACA #402, GUIRNALDA NAVIDEÑA Y TECLADO PUERTA
+5. GUIRNALDA NAVIDEÑA Y TECLADO ALFANUMÉRICO DE LA PUERTA
 ========================================================================== */
 function buildExtras() {
-// Ajustar Placa #402 sobre la balda superior de la estantería (-2.45, 1.05, -2.15)
-const plaqueEl = document.getElementById('itemPlaque');
-plaqueEl.setAttribute('position', '-2.38 1.07 -2.02');
-plaqueEl.setAttribute('rotation', '0 35 0');
-plaqueEl.innerHTML = '';
-const pBox = document.createElement('a-box');
-pBox.setAttribute('width', '0.24');
-pBox.setAttribute('height', '0.014');
-pBox.setAttribute('depth', '0.14');
-pBox.setAttribute('color', '#cbd5e1');
-pBox.setAttribute('material', 'metalness: 0.85; roughness: 0.25');
-const pTxt = document.createElement('a-text');
-pTxt.setAttribute('value', 'PLACA #402\nARRIAGA');
-pTxt.setAttribute('align', 'center');
-pTxt.setAttribute('color', '#0f172a');
-pTxt.setAttribute('width', '0.72');
-pTxt.setAttribute('rotation', '-90 0 0');
-pTxt.setAttribute('position', '0 0.009 0');
-plaqueEl.appendChild(pBox);
-plaqueEl.appendChild(pTxt);
-
-// Guirnalda LED cálida navideña en pared Norte
 const garland = document.getElementById('garlandNorth');
+if (garland) {
 const colors = ['#fbbf24', '#ef4444', '#22c55e', '#fbbf24'];
 for (let i = -9; i <= 9; i++) {
 const bulb = document.createElement('a-sphere');
@@ -688,9 +673,10 @@ bulb.setAttribute('color', col);
 bulb.setAttribute('material', `emissive: ${col}; emissiveIntensity: 1.1; shader: flat`);
 garland.appendChild(bulb);
 }
+}
 
-// Teclado Alfanumérico completo (A-Z + BORRAR + ABRIR)
 const keysParent = document.getElementById('keypadKeys');
+if (!keysParent) return;
 const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 const cols = 7;
 const stepX = 0.084;
@@ -731,13 +717,12 @@ box.setAttribute('color', '#0284c7');
 setTimeout(() => box.setAttribute('color', '#334155'), 140);
 if (State.keypadCode.length < 10) {
 State.keypadCode += ch;
-redrawKeypad();
+if (redrawKeypad) redrawKeypad();
 }
 });
 keysParent.appendChild(btn);
 });
 
-// Botón BORRAR
 const delBtn = document.createElement('a-entity');
 delBtn.setAttribute('class', 'clickable');
 delBtn.setAttribute('position', `-0.17 -0.25 0`);
@@ -749,11 +734,10 @@ delBtn.addEventListener('click', () => {
 if (State.doorOpen) return;
 SFX.beep(420, 0.06, 'sine', 0.10);
 State.keypadCode = State.keypadCode.slice(0, -1);
-redrawKeypad();
+if (redrawKeypad) redrawKeypad();
 });
 keysParent.appendChild(delBtn);
 
-// Botón ABRIR
 const okBtn = document.createElement('a-entity');
 okBtn.setAttribute('class', 'clickable');
 okBtn.setAttribute('position', `0.15 -0.25 0`);
@@ -773,11 +757,15 @@ State.doorOpen = true;
 State.clueRevealed = true;
 if (State.progress < 1) State.progress = 1;
 SFX.doorOpen();
-document.getElementById('doorStatusLed').setAttribute('color', '#22c55e');
-document.getElementById('doorStatusLed').setAttribute('material', 'emissive: #22c55e; emissiveIntensity: 1.2');
-// Animar apertura suave de la puerta acorazada
+const led = document.getElementById('doorStatusLed');
+if (led) {
+led.setAttribute('color', '#22c55e');
+led.setAttribute('material', 'emissive: #22c55e; emissiveIntensity: 1.2');
+}
 const leaf = document.getElementById('armoredDoorLeaf');
+if (leaf) {
 leaf.setAttribute('animation', 'property: position; to: -0.04 0 -1.16; dur: 1100; easing: easeInOutQuad');
+}
 spawnSparks(new THREE.Vector3(2.9, 1.3, 0.4), '#22c55e');
 showToast('¡PUERTA ACORAZADA ABIERTA! Entra y recoge la Llave de Oro.');
 updateUI();
@@ -785,7 +773,7 @@ updateUI();
 SFX.lockFail();
 showToast(`Código "${code || '---'}" incorrecto. Revisa las pistas del taller.`);
 State.keypadCode = '';
-redrawKeypad();
+if (redrawKeypad) redrawKeypad();
 }
 }
 
@@ -795,7 +783,6 @@ redrawKeypad();
 function makePaintingTexture(id, title, subtitle) {
 const c = TexGen.createCanvas(512, 384);
 const ctx = c.getContext('2d');
-// Fondo pergamino / plano azul industrial
 const isBlueprint = id % 2 === 1;
 ctx.fillStyle = isBlueprint ? '#0c2d48' : '#e7dcc8';
 ctx.fillRect(0, 0, 512, 384);
@@ -803,39 +790,37 @@ ctx.strokeStyle = isBlueprint ? '#38bdf8' : '#433020';
 ctx.lineWidth = 4;
 ctx.strokeRect(14, 14, 484, 356);
 
-// Cuadrícula sutil
 ctx.strokeStyle = isBlueprint ? 'rgba(125,211,252,0.16)' : 'rgba(67,48,32,0.12)';
 ctx.lineWidth = 1;
 for (let x = 24; x < 490; x += 32) { ctx.beginPath(); ctx.moveTo(x, 20); ctx.lineTo(x, 364); ctx.stroke(); }
 for (let y = 24; y < 364; y += 32) { ctx.beginPath(); ctx.moveTo(20, y); ctx.lineTo(490, y); ctx.stroke(); }
 
-// Dibujo técnico único por cuadro
 ctx.strokeStyle = isBlueprint ? '#e0f2fe' : '#291d12';
 ctx.lineWidth = 3;
 ctx.beginPath();
-if (id === 1) { // Estrella-Triángulo
+if (id === 1) {
 ctx.moveTo(256, 70); ctx.lineTo(156, 250); ctx.lineTo(356, 250); ctx.closePath();
 ctx.moveTo(256, 70); ctx.lineTo(256, 190); ctx.lineTo(156, 250);
 ctx.moveTo(256, 190); ctx.lineTo(356, 250);
-} else if (id === 2) { // Transformador
+} else if (id === 2) {
 for (let i = 0; i < 4; i++) {
 ctx.arc(170, 120 + i * 34, 18, -Math.PI / 2, Math.PI / 2);
 ctx.arc(340, 120 + i * 34, 18, Math.PI / 2, -Math.PI / 2);
 }
 ctx.moveTo(235, 80); ctx.lineTo(235, 260);
 ctx.moveTo(275, 80); ctx.lineTo(275, 260);
-} else if (id === 3) { // Torno vintage
+} else if (id === 3) {
 ctx.rect(100, 180, 310, 75);
 ctx.rect(120, 110, 90, 70);
 ctx.arc(270, 145, 28, 0, Math.PI * 2);
 ctx.moveTo(210, 145); ctx.lineTo(370, 145);
-} else if (id === 4) { // Osciloscopio Lissajous
+} else if (id === 4) {
 for (let t = 0; t <= Math.PI * 2; t += 0.03) {
 const px = 256 + Math.sin(3 * t + 0.6) * 140;
 const py = 175 + Math.sin(2 * t) * 85;
 if (t === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
 }
-} else if (id === 5) { // Motor Trifásico (GANADOR)
+} else if (id === 5) {
 ctx.arc(256, 175, 92, 0, Math.PI * 2);
 ctx.arc(256, 175, 58, 0, Math.PI * 2);
 ctx.arc(256, 175, 18, 0, Math.PI * 2);
@@ -844,16 +829,16 @@ const ang = (a * Math.PI) / 3;
 ctx.moveTo(256 + Math.cos(ang) * 58, 175 + Math.sin(ang) * 58);
 ctx.lineTo(256 + Math.cos(ang) * 92, 175 + Math.sin(ang) * 92);
 }
-} else if (id === 6) { // Dinamo 1920
+} else if (id === 6) {
 ctx.rect(130, 140, 250, 110);
 ctx.arc(255, 195, 42, 0, Math.PI * 2);
 ctx.moveTo(85, 195); ctx.lineTo(130, 195);
-} else if (id === 7) { // Cuadro eléctrico
+} else if (id === 7) {
 ctx.rect(120, 80, 272, 195);
 ctx.rect(145, 105, 90, 65);
 ctx.rect(265, 105, 95, 65);
 ctx.rect(145, 195, 215, 55);
-} else { // Neumática
+} else {
 ctx.rect(110, 130, 180, 70);
 ctx.moveTo(290, 165); ctx.lineTo(400, 165);
 ctx.rect(395, 135, 20, 60);
@@ -886,6 +871,7 @@ const lockCylinders = [];
 
 function build8PaintingsAndLocks() {
 const container = document.getElementById('paintingsContainer');
+if (!container) return;
 
 paintingsSpec.forEach((spec) => {
 const wallVec = new THREE.Vector3(...spec.pos);
@@ -896,7 +882,6 @@ THREE.MathUtils.degToRad(spec.rot[2])
 );
 const forward = new THREE.Vector3(0, 0, 1).applyEuler(euler);
 
-// 1. BOMBÍN OCULTO EN LA PARED (detrás de cada cuadro)
 const lockPos = wallVec.clone().addScaledVector(forward, 0.02);
 const lockEl = document.createElement('a-entity');
 lockEl.setAttribute('id', `lock-${spec.id}`);
@@ -916,7 +901,6 @@ lockEl.addEventListener('click', () => handleLockAttempt(spec.id));
 container.appendChild(lockEl);
 lockCylinders.push({ id: spec.id, el: lockEl });
 
-// 2. CUADRO COLGADO DELANTE DEL BOMBÍN
 const pPos = wallVec.clone().addScaledVector(forward, 0.055);
 const frameEl = document.createElement('a-entity');
 frameEl.setAttribute('id', `cuadro-${spec.id}`);
@@ -938,10 +922,12 @@ art.setAttribute('position', '0 0 0.020');
 art.setAttribute('width', '0.64');
 art.setAttribute('height', '0.46');
 const tex = makePaintingTexture(spec.id, spec.title, spec.sub);
-art.addEventListener('object3dset', () => {
+const applyArt = () => {
 const m = art.getObject3D('mesh');
 if (m) m.material = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55 });
-});
+};
+art.addEventListener('object3dset', applyArt);
+art.addEventListener('loaded', applyArt);
 
 frameEl.appendChild(border);
 frameEl.appendChild(art);
@@ -950,7 +936,6 @@ const unhookPainting = () => {
 if (frameEl.dataset.hung !== 'true') return;
 frameEl.dataset.hung = 'false';
 SFX.unhook();
-// Ahora se vuelve objeto físico grabbable y cae con gravedad al suelo/banco
 frameEl.classList.remove('clickable');
 frameEl.classList.add('grabbable');
 const vel = forward.clone().multiplyScalar(0.8);
@@ -976,13 +961,14 @@ const led = document.getElementById(`lockLed-${lockId}`);
 const core = document.getElementById(`lockCore-${lockId}`);
 
 if (lockId === State.winnerLockId) {
-// ¡VICTORIA!
 if (led) led.setAttribute('color', '#22c55e');
 if (core) core.setAttribute('animation', 'property: rotation; to: 90 0 90; dur: 450');
 const lockObj = document.getElementById(`lock-${lockId}`);
+if (lockObj) {
 const wPos = new THREE.Vector3();
 lockObj.object3D.getWorldPosition(wPos);
 spawnSparks(wPos, '#4ade80');
+}
 triggerVictory();
 } else {
 SFX.lockFail();
@@ -1000,6 +986,7 @@ showToast(`Bombín #${lockId}: la Llave de Oro gira en vacío. ¡Prueba otro cua
 ========================================================================== */
 function spawnSparks(worldPos, color = '#fbbf24') {
 const fx = document.getElementById('fxContainer');
+if (!fx) return;
 for (let i = 0; i < 14; i++) {
 const sp = document.createElement('a-sphere');
 sp.setAttribute('radius', '0.015');
@@ -1016,6 +1003,21 @@ setTimeout(() => sp.remove(), 450);
 }
 }
 
+function getCameraForwardXZ() {
+const cam = document.getElementById('cam');
+const camObj = (cam && cam.getObject3D('camera')) || (cam && cam.object3D);
+const dir = new THREE.Vector3(0, 0, -1);
+if (camObj) {
+const q = new THREE.Quaternion();
+camObj.getWorldQuaternion(q);
+dir.applyQuaternion(q);
+}
+dir.y = 0;
+if (dir.lengthSq() < 0.001) dir.set(0, 0, -1);
+dir.normalize();
+return dir;
+}
+
 function triggerVictory() {
 if (State.won) return;
 State.won = true;
@@ -1023,7 +1025,6 @@ State.progress = 3;
 updateUI();
 SFX.victory();
 
-// Iluminación verde de éxito en toda la sala
 document.getElementById('ambientLight').setAttribute('light', 'color: #bbf7d0; intensity: 0.85');
 document.getElementById('mainLight1').setAttribute('light', 'color: #4ade80; intensity: 1.25');
 document.getElementById('mainLight2').setAttribute('light', 'color: #22c55e; intensity: 1.25');
@@ -1054,17 +1055,10 @@ menuBtn.addEventListener('click', () => {
 if (window.EgibideVR) window.EgibideVR.volverMenu();
 });
 
-// Desplegar el panel justo delante de la cámara del jugador
 const cam = document.getElementById('cam');
 const camPos = new THREE.Vector3();
-const camDir = new THREE.Vector3();
 cam.object3D.getWorldPosition(camPos);
-cam.object3D.getWorldDirection(camDir);
-// En Three.js getWorldDirection en cámara mira hacia -Z local, invertimos si apunta hacia atrás
-camDir.multiplyScalar(-1);
-camDir.y = 0;
-if (camDir.lengthSq() < 0.001) camDir.set(0, 0, -1);
-camDir.normalize();
+const camDir = getCameraForwardXZ();
 
 const targetPos = camPos.clone().addScaledVector(camDir, 1.55);
 targetPos.x = THREE.MathUtils.clamp(targetPos.x, -2.0, 2.0);
@@ -1080,7 +1074,7 @@ panel.setAttribute('visible', 'true');
 8. FÍSICAS PROPIAS LIGERAS + AGARRE (VR PICO NEO 3 PRO + PC) + SNAP ZONES
 ========================================================================== */
 const Physics = {
-bodies: new Map(), // el -> { vx, vy, vz, halfH, sleeping }
+bodies: new Map(),
 registerBody(el, initialVel = new THREE.Vector3()) {
 const halfH = parseFloat(el.getAttribute('data-half-h') || '0.04');
 this.bodies.set(el, {
@@ -1108,26 +1102,21 @@ p.x += b.vx * dt;
 p.y += b.vy * dt;
 p.z += b.vz * dt;
 
-// Colisión paredes sala principal
 const maxX = State.doorOpen && Math.abs(p.z) < 0.65 ? 4.4 : 2.84;
 if (p.x < -2.84) { p.x = -2.84; b.vx = Math.abs(b.vx) * 0.4; }
 if (p.x > maxX) { p.x = maxX; b.vx = -Math.abs(b.vx) * 0.4; }
 if (p.z < -2.84) { p.z = -2.84; b.vz = Math.abs(b.vz) * 0.4; }
 if (p.z > 2.84) { p.z = 2.84; b.vz = -Math.abs(b.vz) * 0.4; }
 
-// Determinar superficie de apoyo debajo (banco, estantería, pedestal o suelo)
 let floorY = 0;
-// Banco de trabajo: x in [-2.80, -1.90], z in [-1.30, 1.30], top = 0.85
 if (p.x >= -2.82 && p.x <= -1.88 && p.z >= -1.32 && p.z <= 1.32 && p.y >= 0.78) {
 floorY = Math.max(floorY, 0.85);
 }
-// Estantería metálica: x in [-2.75, -2.15], z in [-2.68, -1.72]
 if (p.x >= -2.76 && p.x <= -2.14 && p.z >= -2.70 && p.z <= -1.70) {
 if (p.y >= 1.35) floorY = Math.max(floorY, 1.40);
 else if (p.y >= 1.00) floorY = Math.max(floorY, 1.05);
 else if (p.y >= 0.40) floorY = Math.max(floorY, 0.45);
 }
-// Pedestal sala secreta: x in [3.70, 4.20], z in [-0.25, 0.25], top = 0.92
 if (p.x >= 3.70 && p.x <= 4.20 && p.z >= -0.25 && p.z <= 0.25 && p.y >= 0.85) {
 floorY = Math.max(floorY, 0.92);
 }
@@ -1154,14 +1143,12 @@ b.sleeping = true;
 };
 
 const GrabSystem = {
-heldByHand: new Map(), // holderEl -> { item, prevPos, vel }
+heldByHand: new Map(),
 sceneEl: null,
 init() {
 this.sceneEl = document.getElementById('scene');
-// Registrar objetos grabbable iniciales para que si caen tengan física
 document.querySelectorAll('.grabbable').forEach((el) => {
 if (el.id !== 'itemGoldKey') {
-// itemGoldKey flota rotando en pedestal hasta ser cogida
 Physics.registerBody(el);
 Physics.bodies.get(el).sleeping = true;
 }
@@ -1191,7 +1178,6 @@ SFX.pickup();
 },
 grab(holderEl, itemEl) {
 if (!itemEl || itemEl.dataset.held === 'true' || itemEl.dataset.snapped === 'true') return false;
-// Si es un cuadro todavía colgado, primero lo descolgamos
 if (itemEl.dataset.hung === 'true' && itemEl.unhookPainting) {
 itemEl.unhookPainting();
 }
@@ -1223,10 +1209,8 @@ itemEl.dataset.held = 'false';
 this.sceneEl.object3D.attach(itemEl.object3D);
 itemEl.object3D.updateMatrixWorld(true);
 
-// Comprobar Snap Zones antes de activar caída libre
 if (this.checkSnapZones(itemEl)) return itemEl;
 
-// Comprobar golpe con palanca sobre la puerta acorazada
 if (itemEl.id === 'itemCrowbar') {
 const p = new THREE.Vector3();
 itemEl.object3D.getWorldPosition(p);
@@ -1242,7 +1226,6 @@ checkSnapZones(itemEl) {
 const itemPos = new THREE.Vector3();
 itemEl.object3D.getWorldPosition(itemPos);
 
-// Snap Zone 1: Fusible 30A -> Portafusibles del banco
 if (itemEl.id === 'itemFuse' && !State.fuseSnapped) {
 const zone = document.getElementById('fuseSnapZone');
 const zPos = new THREE.Vector3();
@@ -1263,7 +1246,6 @@ return true;
 }
 }
 
-// Snap Zone 2: Llave de Oro acercada físicamente a cualquiera de los 8 bombines
 if (itemEl.id === 'itemGoldKey' && State.hasGoldKey && !State.won) {
 for (const lc of lockCylinders) {
 const lPos = new THREE.Vector3();
@@ -1285,7 +1267,6 @@ return false;
 },
 update(dt) {
 if (dt <= 0) return;
-// Actualizar velocidad de la mano para lanzamiento realista
 this.heldByHand.forEach((entry, holderEl) => {
 const curr = new THREE.Vector3();
 holderEl.object3D.getWorldPosition(curr);
@@ -1293,7 +1274,6 @@ const instVel = curr.clone().sub(entry.prevPos).divideScalar(dt);
 entry.vel.lerp(instVel, 0.45);
 entry.prevPos.copy(curr);
 
-// Iluminar snap zone si acercamos el fusible
 if (entry.item.id === 'itemFuse' && !State.fuseSnapped) {
 const zone = document.getElementById('fuseSnapZone');
 const zPos = new THREE.Vector3();
@@ -1302,7 +1282,6 @@ const near = curr.distanceTo(zPos) < 0.42;
 document.getElementById('fuseRing').setAttribute('color', near ? '#38bdf8' : '#f59e0b');
 }
 
-// Detectar si golpea la puerta acorazada con la palanca mientras la sostiene
 if (entry.item.id === 'itemCrowbar' && !State.doorOpen) {
 if (curr.x > 2.48 && Math.abs(curr.z) < 0.75) {
 if (!entry.lastClang || performance.now() - entry.lastClang > 1100) {
@@ -1318,7 +1297,9 @@ triggerDoorDecoy();
 function triggerDoorDecoy() {
 SFX.metallicClang();
 const doorLeaf = document.getElementById('armoredDoorLeaf');
+if (doorLeaf) {
 doorLeaf.setAttribute('animation__shake', 'property: position; from: -0.04 0 0; to: -0.02 0 0.02; dur: 65; dir: alternate; loop: 4');
+}
 showToast('¡CLANG! Puerta blindada: forzarla con manilla o palanca no surte ningún efecto.');
 }
 
@@ -1327,24 +1308,23 @@ showToast('¡CLANG! Puerta blindada: forzarla con manilla o palanca no surte nin
 ========================================================================== */
 function setupControlsAndInteractions() {
 const rig = document.getElementById('rig');
-const cam = document.getElementById('cam');
 const leftHand = document.getElementById('leftHand');
 const rightHand = document.getElementById('rightHand');
 const pcAnchor = document.getElementById('pcHoldAnchor');
 const pcCursor = document.getElementById('pcCursor');
 const sceneEl = document.getElementById('scene');
 
-// Ocultar retícula PC al entrar en gafas VR
 sceneEl.addEventListener('enter-vr', () => {
 pcCursor.setAttribute('visible', 'false');
-document.getElementById('hud').style.display = 'none';
+const hud = document.getElementById('hud');
+if (hud) hud.style.display = 'none';
 });
 sceneEl.addEventListener('exit-vr', () => {
 pcCursor.setAttribute('visible', 'true');
-document.getElementById('hud').style.display = 'flex';
+const hud = document.getElementById('hud');
+if (hud) hud.style.display = 'flex';
 });
 
-// Mover jugador respetando límites de la habitación (y sala secreta si puerta abierta)
 function moveRig(dx, dz) {
 const p = rig.object3D.position;
 let nx = p.x + dx;
@@ -1353,14 +1333,12 @@ const allowSecret = State.doorOpen && Math.abs(nz) < 0.62;
 const maxX = allowSecret ? 4.25 : 2.65;
 nx = THREE.MathUtils.clamp(nx, -1.72, maxX);
 nz = THREE.MathUtils.clamp(nz, -2.65, 2.65);
-// Evitar atravesar el banco de trabajo (x < -1.72 entre z -1.35 y 1.35)
 if (nx < -1.72 && nz > -1.38 && nz < 1.38) nx = -1.72;
 p.x = nx;
 p.z = nz;
 }
 
-// Joysticks Pico Neo 3 Pro
-let leftAxis = { x: 0, y: 0 };
+const leftAxis = { x: 0, y: 0 };
 let snapLatch = false;
 
 leftHand.addEventListener('thumbstickmoved', (e) => {
@@ -1378,7 +1356,6 @@ snapLatch = false;
 }
 });
 
-// Eventos Grip & Trigger en mandos Pico
 function findNearestGrabbable(handEl, maxDist = 0.32) {
 const hPos = new THREE.Vector3();
 handEl.object3D.getWorldPosition(hPos);
@@ -1415,7 +1392,6 @@ GrabSystem.grab(hand, nearGrab);
 return;
 }
 }
-// Si no coge objeto cerca, dispara clic sobre raycaster .clickable
 const rc = hand.components.raycaster;
 if (rc && rc.intersectedEls && rc.intersectedEls.length > 0) {
 rc.intersectedEls[0].emit('click');
@@ -1429,7 +1405,6 @@ GrabSystem.release(hand);
 });
 });
 
-// Controles PC: WASD + clic izquierdo con retícula central
 const keys = {};
 window.addEventListener('keydown', (e) => { keys[e.code] = true; });
 window.addEventListener('keyup', (e) => { keys[e.code] = false; });
@@ -1438,7 +1413,6 @@ window.addEventListener('mousedown', (e) => {
 if (e.button !== 0 || sceneEl.is('vr-mode')) return;
 getAudio();
 
-// Si ya sujetamos un objeto en modo PC, primero comprobamos si apuntamos a snap/bombín o lo soltamos
 if (GrabSystem.heldByHand.has(pcAnchor)) {
 const held = GrabSystem.heldByHand.get(pcAnchor).item;
 const rc = pcCursor.components.raycaster;
@@ -1457,18 +1431,15 @@ GrabSystem.release(pcAnchor);
 return;
 }
 
-// Coger .grabbable si la retícula apunta a él
 const rc = pcCursor.components.raycaster;
 if (rc && rc.intersectedEls && rc.intersectedEls.length > 0) {
 const hit = rc.intersectedEls[0];
 if (hit.classList.contains('grabbable')) {
 GrabSystem.grab(pcAnchor, hit);
 }
-// (.clickable ya recibe su evento 'click' nativo del <a-cursor>)
 }
 });
 
-// Interacciones de botones de taller
 document.getElementById('doorHandleDecoy').addEventListener('click', triggerDoorDecoy);
 
 document.getElementById('powerSwitch').addEventListener('click', () => {
@@ -1493,32 +1464,25 @@ SFX.beep(500, 0.1, 'square', 0.12);
 location.reload();
 });
 
-// Bucle principal de movimiento y físicas
 let lastTime = performance.now();
 function tick(now) {
 const dt = Math.min((now - lastTime) / 1000, 0.05);
 lastTime = now;
 
-// Movimiento suave WASD + Joystick izquierdo VR
 let fwd = 0, strafe = 0;
-if (keys['KeyW'] || keys['ArrowUp']) fwd -= 1;
-if (keys['KeyS'] || keys['ArrowDown']) fwd += 1;
+if (keys['KeyW'] || keys['ArrowUp']) fwd += 1;
+if (keys['KeyS'] || keys['ArrowDown']) fwd -= 1;
 if (keys['KeyA'] || keys['ArrowLeft']) strafe -= 1;
 if (keys['KeyD'] || keys['ArrowRight']) strafe += 1;
-if (Math.abs(leftAxis.y) > 0.15) fwd += leftAxis.y;
+if (Math.abs(leftAxis.y) > 0.15) fwd -= leftAxis.y;
 if (Math.abs(leftAxis.x) > 0.15) strafe += leftAxis.x;
 
 if (fwd !== 0 || strafe !== 0) {
-const camDir = new THREE.Vector3();
-cam.object3D.getWorldDirection(camDir);
-camDir.y = 0;
-camDir.normalize();
-// camDir apunta hacia +Z del mundo relativo al look, invertimos signo para W
-const forwardVec = camDir.clone().multiplyScalar(-1);
+const forwardVec = getCameraForwardXZ();
 const rightVec = new THREE.Vector3().crossVectors(forwardVec, new THREE.Vector3(0, 1, 0)).normalize();
 
 const move = new THREE.Vector3();
-move.addScaledVector(forwardVec, -fwd);
+move.addScaledVector(forwardVec, fwd);
 move.addScaledVector(rightVec, strafe);
 if (move.lengthSq() > 0.001) {
 move.normalize().multiplyScalar(2.45 * dt);
@@ -1534,10 +1498,15 @@ requestAnimationFrame(tick);
 }
 
 /* ==========================================================================
-10. INICIALIZACIÓN AL CARGAR LA ESCENA
+10. INICIALIZACIÓN SEGURA TRAS DOM + ESCENA CARGADA
 ========================================================================== */
+function bootApp() {
 const sceneEl = document.getElementById('scene');
+if (!sceneEl) return;
+let initialized = false;
 const startAll = () => {
+if (initialized) return;
+initialized = true;
 setupDynamicScreens();
 buildExtras();
 build8PaintingsAndLocks();
@@ -1545,9 +1514,15 @@ GrabSystem.init();
 setupControlsAndInteractions();
 updateUI();
 };
-
 if (sceneEl.hasLoaded) startAll();
 else sceneEl.addEventListener('loaded', startAll);
+}
+
+if (document.readyState === 'loading') {
+document.addEventListener('DOMContentLoaded', bootApp);
+} else {
+bootApp();
+}
 })();
 </script>
 </body>
