@@ -1,0 +1,2192 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EGIBIDE · Cabinas de Soldadura VR · ¡Caza el Móvil!</title>
+  <meta name="description" content="Escape Room VR navideño de Soldadura en EGIBIDE para Pico Neo 3 Pro y PC: vigila las cabinas y abre la cortina justo cuando los alumnos saquen el móvil." />
+  <meta property="og:title" content="EGIBIDE · Cabinas de Soldadura VR · ¡Caza el Móvil!" />
+  <meta property="og:description" content="Vigila las cabinas de soldadura de EGIBIDE y abre la cortina en el momento exacto en que usen el móvil." />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
+  <script src="https://dani-mar-mar.github.io/egibide-vr/egibide-core.js"></script>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0b111a;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+    #pc-hud {
+      position: fixed;
+      left: 14px;
+      bottom: 14px;
+      z-index: 20;
+      pointer-events: none;
+      background: rgba(10, 16, 26, 0.86);
+      color: #e2e8f0;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 12px;
+      line-height: 1.45;
+      max-width: 430px;
+    }
+    #pc-hud strong {
+      color: #fbbf24;
+    }
+    #pc-status-toast {
+      position: fixed;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 21;
+      pointer-events: none;
+      background: rgba(15, 23, 42, 0.94);
+      color: #f8fafc;
+      border: 1px solid rgba(251, 191, 36, 0.55);
+      border-radius: 8px;
+      padding: 8px 16px;
+      font-size: 13px;
+      font-weight: 600;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+    #pc-status-toast.visible {
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+  <div id="pc-status-toast"></div>
+  <div id="pc-hud">
+    <strong>Modo PC:</strong> Arrastra ratón para mirar · <strong>WASD</strong> Moverse<br />
+    <strong>Clic / F</strong> Abrir cortina o coger objeto · <strong>1-4</strong> Inspección rápida de cabina
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. AUDIO SINTÉTICO (WEB AUDIO API - SIN ARCHIVOS EXTERNOS)
+      // =========================================================================
+      const SoundFX = {
+        ctx: null,
+        ensureCtx() {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) this.ctx = new AudioCtx();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+          return this.ctx;
+        },
+        playCurtainSlide() {
+          const ctx = this.ensureCtx();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const dur = 0.24;
+          const bufLen = Math.floor(ctx.sampleRate * dur);
+          const buf = ctx.createBuffer(1, bufLen, ctx.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < bufLen; i++) {
+            const t = i / bufLen;
+            const env = Math.sin(t * Math.PI);
+            const ringClick = (i % 1400 < 90) ? 1.5 : 0.45;
+            data[i] = (Math.random() * 2 - 1) * env * ringClick;
+          }
+          const src = ctx.createBufferSource();
+          src.buffer = buf;
+          const bp = ctx.createBiquadFilter();
+          bp.type = 'bandpass';
+          bp.frequency.setValueAtTime(1600, now);
+          bp.frequency.exponentialRampToValueAtTime(2400, now + dur);
+          bp.Q.setValueAtTime(1.8, now);
+          const g = ctx.createGain();
+          g.gain.setValueAtTime(0.18, now);
+          g.gain.exponentialRampToValueAtTime(0.01, now + dur);
+          src.connect(bp).connect(g).connect(ctx.destination);
+          src.start(now);
+        },
+        playPhonePing() {
+          const ctx = this.ensureCtx();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          [880, 1174.66].forEach((freq, idx) => {
+            const osc = ctx.createOscillator();
+            const g = ctx.createGain();
+            osc.type = 'sine';
+            const t = now + idx * 0.085;
+            osc.frequency.setValueAtTime(freq, t);
+            g.gain.setValueAtTime(0.085, t);
+            g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+            osc.connect(g).connect(ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.15);
+          });
+        },
+        playWeldCrack() {
+          const ctx = this.ensureCtx();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const dur = 0.09;
+          const bufLen = Math.floor(ctx.sampleRate * dur);
+          const buf = ctx.createBuffer(1, bufLen, ctx.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < bufLen; i++) {
+            data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.03));
+          }
+          const src = ctx.createBufferSource();
+          src.buffer = buf;
+          const hp = ctx.createBiquadFilter();
+          hp.type = 'highpass';
+          hp.frequency.setValueAtTime(2200, now);
+          const g = ctx.createGain();
+          g.gain.setValueAtTime(0.05, now);
+          g.gain.exponentialRampToValueAtTime(0.002, now + dur);
+          src.connect(hp).connect(g).connect(ctx.destination);
+          src.start(now);
+        },
+        playCatchSuccess() {
+          const ctx = this.ensureCtx();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          [587.33, 783.99, 1046.5].forEach((freq, idx) => {
+            const osc = ctx.createOscillator();
+            const g = ctx.createGain();
+            osc.type = 'triangle';
+            const t = now + idx * 0.065;
+            osc.frequency.setValueAtTime(freq, t);
+            g.gain.setValueAtTime(0.18, t);
+            g.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+            osc.connect(g).connect(ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.26);
+          });
+        },
+        playFalseAlarm() {
+          const ctx = this.ensureCtx();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          [210, 155].forEach((freq, i) => {
+            const osc = ctx.createOscillator();
+            const g = ctx.createGain();
+            osc.type = 'sawtooth';
+            const t = now + i * 0.12;
+            osc.frequency.setValueAtTime(freq, t);
+            g.gain.setValueAtTime(0.14, t);
+            g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+            osc.connect(g).connect(ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.15);
+          });
+        },
+        playGrab() {
+          const ctx = this.ensureCtx();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(210, now);
+          osc.frequency.exponentialRampToValueAtTime(360, now + 0.06);
+          gain.gain.setValueAtTime(0.11, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+          osc.connect(gain).connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.085);
+        },
+        playMetalTap(strength) {
+          const ctx = this.ensureCtx();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const vol = Math.min(0.16, Math.max(0.03, strength * 0.04));
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(420 + Math.random() * 120, now);
+          osc.frequency.exponentialRampToValueAtTime(140, now + 0.07);
+          gain.gain.setValueAtTime(vol, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+          osc.connect(gain).connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.08);
+        },
+        playVictory() {
+          const ctx = this.ensureCtx();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const notes = [523.25, 659.25, 783.99, 1046.5];
+          notes.forEach((f, idx) => {
+            const osc = ctx.createOscillator();
+            const g = ctx.createGain();
+            osc.type = 'triangle';
+            const t = now + idx * 0.11;
+            osc.frequency.setValueAtTime(f, t);
+            g.gain.setValueAtTime(0.2, t);
+            g.gain.exponentialRampToValueAtTime(0.001, t + 0.55);
+            osc.connect(g).connect(ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.56);
+          });
+        }
+      };
+
+      // =========================================================================
+      // 2. GENERADOR DE TEXTURAS PROCEDURALES PBR (CANVAS)
+      // =========================================================================
+      const TexGen = {
+        cache: {},
+        makeCanvas(w, h) {
+          const c = document.createElement('canvas');
+          c.width = w;
+          c.height = h;
+          return c;
+        },
+        toTexture(canvas, repeatX = 1, repeatY = 1, transparent = false) {
+          const tex = new THREE.CanvasTexture(canvas);
+          tex.colorSpace = THREE.SRGBColorSpace;
+          tex.wrapS = THREE.RepeatWrapping;
+          tex.wrapT = THREE.RepeatWrapping;
+          tex.repeat.set(repeatX, repeatY);
+          tex.needsUpdate = true;
+          return tex;
+        },
+        concreteFloor() {
+          if (this.cache.floor) return this.cache.floor;
+          const c = this.makeCanvas(1024, 768);
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = '#333c48';
+          ctx.fillRect(0, 0, 1024, 768);
+
+          for (let i = 0; i < 6500; i++) {
+            const x = Math.random() * 1024;
+            const y = Math.random() * 768;
+            const v = 42 + Math.floor(Math.random() * 34);
+            ctx.fillStyle = `rgb(${v},${v + 5},${v + 12})`;
+            ctx.fillRect(x, y, 2 + Math.random() * 3, 2 + Math.random() * 3);
+          }
+
+          ctx.strokeStyle = 'rgba(20, 26, 35, 0.45)';
+          ctx.lineWidth = 3;
+          for (let x = 0; x <= 1024; x += 256) {
+            ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 768); ctx.stroke();
+          }
+          for (let y = 0; y <= 768; y += 256) {
+            ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(1024, y); ctx.stroke();
+          }
+
+          // Franja amarilla de pasillo de inspección frente a las cabinas
+          ctx.fillStyle = '#eab308';
+          ctx.fillRect(48, 308, 928, 16);
+          ctx.fillRect(48, 520, 928, 16);
+          // Marcas cebradas en zona de cabinas
+          ctx.fillStyle = 'rgba(234, 179, 8, 0.25)';
+          for (let x = 64; x < 960; x += 48) {
+            ctx.fillRect(x, 120, 22, 14);
+          }
+
+          ctx.fillStyle = '#cbd5e1';
+          ctx.font = 'bold 26px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('PASILLO DE INSPECCION · CABINAS DE SOLDADURA', 512, 425);
+
+          this.cache.floor = this.toTexture(c, 1, 1);
+          return this.cache.floor;
+        },
+        industrialWall(repeatX = 2) {
+          const key = 'wall_' + repeatX;
+          if (this.cache[key]) return this.cache[key];
+          const c = this.makeCanvas(512, 512);
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = '#cbd5e1';
+          ctx.fillRect(0, 0, 512, 330);
+          ctx.fillStyle = '#334155';
+          ctx.fillRect(0, 330, 512, 182);
+          ctx.fillStyle = '#eab308';
+          ctx.fillRect(0, 322, 512, 14);
+          for (let i = 0; i < 16; i++) {
+            if (i % 2 === 0) {
+              ctx.fillStyle = '#1e293b';
+              ctx.beginPath();
+              ctx.moveTo(i * 32, 322);
+              ctx.lineTo(i * 32 + 16, 322);
+              ctx.lineTo(i * 32 + 6, 336);
+              ctx.lineTo(i * 32 - 10, 336);
+              ctx.closePath();
+              ctx.fill();
+            }
+          }
+          ctx.strokeStyle = 'rgba(15, 23, 42, 0.16)';
+          ctx.lineWidth = 3;
+          ctx.strokeRect(2, 2, 508, 508);
+          this.cache[key] = this.toTexture(c, repeatX, 1);
+          return this.cache[key];
+        },
+        weldingCurtainPVC() {
+          if (this.cache.curtain) return this.cache.curtain;
+          const c = this.makeCanvas(512, 512);
+          const ctx = c.getContext('2d');
+          // Base PVC rojo-ámbar soldadura
+          const grad = ctx.createLinearGradient(0, 0, 512, 0);
+          grad.addColorStop(0, '#991b1b');
+          grad.addColorStop(0.5, '#c2410c');
+          grad.addColorStop(1, '#991b1b');
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, 512, 512);
+
+          // 8 lamas verticales superpuestas
+          for (let i = 0; i < 8; i++) {
+            const x = i * 64;
+            ctx.fillStyle = i % 2 === 0 ? 'rgba(239, 68, 68, 0.25)' : 'rgba(124, 45, 18, 0.28)';
+            ctx.fillRect(x, 0, 64, 512);
+            ctx.fillStyle = 'rgba(255, 237, 213, 0.28)';
+            ctx.fillRect(x + 2, 0, 4, 512);
+            ctx.fillStyle = 'rgba(20, 8, 4, 0.55)';
+            ctx.fillRect(x + 60, 0, 4, 512);
+          }
+
+          // Reflejo plástico horizontal superior
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+          ctx.fillRect(0, 26, 512, 18);
+
+          // Etiqueta de seguridad en las lamas
+          ctx.fillStyle = 'rgba(254, 240, 138, 0.78)';
+          ctx.font = 'bold 20px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('SOLDADURA · NO MIRAR AL ARCO', 256, 476);
+
+          this.cache.curtain = this.toTexture(c, 1, 1);
+          return this.cache.curtain;
+        },
+        brushedMetal(tint = '#94a3b8') {
+          const key = 'metal_' + tint;
+          if (this.cache[key]) return this.cache[key];
+          const c = this.makeCanvas(256, 256);
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = tint;
+          ctx.fillRect(0, 0, 256, 256);
+          for (let y = 0; y < 256; y += 2) {
+            const alpha = 0.04 + Math.random() * 0.08;
+            ctx.fillStyle = Math.random() > 0.5 ? `rgba(255,255,255,${alpha})` : `rgba(15,23,42,${alpha})`;
+            ctx.fillRect(0, y, 256, 1);
+          }
+          this.cache[key] = this.toTexture(c, 1, 1);
+          return this.cache[key];
+        },
+        woodBench() {
+          if (this.cache.bench) return this.cache.bench;
+          const c = this.makeCanvas(512, 256);
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = '#925a2b';
+          ctx.fillRect(0, 0, 512, 256);
+          for (let y = 0; y < 256; y += 3) {
+            ctx.fillStyle = y % 64 < 3 ? 'rgba(40,20,5,0.45)' : `rgba(60,30,10,${0.05 + Math.random() * 0.12})`;
+            ctx.fillRect(0, y, 512, 2);
+          }
+          this.cache.bench = this.toTexture(c, 1, 1);
+          return this.cache.bench;
+        },
+        phoneScreen() {
+          if (this.cache.phone) return this.cache.phone;
+          const c = this.makeCanvas(256, 512);
+          const ctx = c.getContext('2d');
+          const g = ctx.createLinearGradient(0, 0, 0, 512);
+          g.addColorStop(0, '#0ea5e9');
+          g.addColorStop(0.5, '#38bdf8');
+          g.addColorStop(1, '#1d4ed8');
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, 256, 512);
+
+          // Burbujas tipo chat / vídeo corto
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(24, 52, 208, 44);
+          ctx.fillStyle = '#fef08a';
+          ctx.fillRect(24, 120, 176, 62);
+          ctx.fillStyle = '#e0f2fe';
+          ctx.fillRect(54, 204, 178, 62);
+          ctx.fillStyle = '#f43f5e';
+          ctx.fillRect(24, 290, 208, 160);
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 34px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('▶ REEL', 128, 382);
+
+          this.cache.phone = this.toTexture(c, 1, 1);
+          return this.cache.phone;
+        },
+        phoneEmojiBadge() {
+          if (this.cache.phoneEmoji) return this.cache.phoneEmoji;
+          const c = this.makeCanvas(256, 256);
+          const ctx = c.getContext('2d');
+          ctx.clearRect(0, 0, 256, 256);
+
+          // Halo exterior azul brillante
+          const grad = ctx.createRadialGradient(128, 128, 30, 128, 128, 122);
+          grad.addColorStop(0, 'rgba(14, 165, 233, 0.96)');
+          grad.addColorStop(0.76, 'rgba(37, 99, 235, 0.92)');
+          grad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(128, 128, 120, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Burbuja circular nítida
+          ctx.fillStyle = '#0f172a';
+          ctx.beginPath();
+          ctx.arc(128, 128, 90, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.lineWidth = 9;
+          ctx.strokeStyle = '#38bdf8';
+          ctx.stroke();
+
+          // Detectar si el sistema pinta emojis Unicode en color
+          const probe = this.makeCanvas(48, 48).getContext('2d');
+          probe.font = '34px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
+          probe.textAlign = 'center';
+          probe.textBaseline = 'middle';
+          probe.fillText('📱', 24, 24);
+          const imgData = probe.getImageData(0, 0, 48, 48).data;
+          let hasColorEmoji = false;
+          for (let i = 3; i < imgData.length; i += 4) {
+            if (imgData[i] > 20) { hasColorEmoji = true; break; }
+          }
+
+          if (hasColorEmoji) {
+            ctx.font = '112px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('📱', 128, 134);
+          } else {
+            // Respaldo vectorial estilo emoji de smartphone
+            ctx.fillStyle = '#1e293b';
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.lineWidth = 6;
+            ctx.beginPath();
+            ctx.roundRect(88, 60, 80, 136, 14);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = '#38bdf8';
+            ctx.fillRect(96, 76, 64, 98);
+            ctx.fillStyle = '#fef08a';
+            ctx.fillRect(104, 88, 48, 22);
+            ctx.fillStyle = '#f43f5e';
+            ctx.fillRect(104, 118, 48, 42);
+            ctx.fillStyle = '#cbd5e1';
+            ctx.beginPath();
+            ctx.arc(128, 184, 5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          this.cache.phoneEmoji = this.toTexture(c, 1, 1);
+          return this.cache.phoneEmoji;
+        },
+        monitorScreen() {
+          if (!this.cache.monitorCanvas) {
+            this.cache.monitorCanvas = this.makeCanvas(1024, 460);
+            this.cache.monitorTex = new THREE.CanvasTexture(this.cache.monitorCanvas);
+            this.cache.monitorTex.colorSpace = THREE.SRGBColorSpace;
+          }
+          const c = this.cache.monitorCanvas;
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = '#071324';
+          ctx.fillRect(0, 0, 1024, 460);
+          ctx.strokeStyle = GameState.victoryTriggered ? '#22c55e' : '#38bdf8';
+          ctx.lineWidth = 8;
+          ctx.strokeRect(10, 10, 1004, 440);
+
+          ctx.fillStyle = '#0f2744';
+          ctx.fillRect(14, 14, 996, 68);
+          ctx.fillStyle = '#facc15';
+          ctx.font = 'bold 30px system-ui, sans-serif';
+          ctx.textAlign = 'left';
+          ctx.fillText('EGIBIDE · CONTROL DE CABINAS DE SOLDADURA', 32, 58);
+
+          ctx.fillStyle = '#f8fafc';
+          ctx.font = 'bold 26px system-ui, sans-serif';
+          ctx.fillText('1. Vigila las sombras y la luz azulada tras las cortinas.', 32, 128);
+          ctx.fillText('2. Abre la cortina JUSTO cuando el alumno tenga el movil en la mano.', 32, 168);
+
+          // Caja de progreso principal
+          ctx.fillStyle = '#0b1e36';
+          ctx.fillRect(32, 206, 510, 142);
+          ctx.strokeStyle = GameState.victoryTriggered ? '#22c55e' : '#fbbf24';
+          ctx.lineWidth = 4;
+          ctx.strokeRect(32, 206, 510, 142);
+
+          ctx.fillStyle = GameState.victoryTriggered ? '#4ade80' : '#fbbf24';
+          ctx.font = 'bold 54px system-ui, sans-serif';
+          ctx.fillText(`Progreso: ${GameState.catches}/${GameState.targetCatches}`, 56, 282);
+
+          ctx.fillStyle = '#94a3b8';
+          ctx.font = 'bold 24px system-ui, sans-serif';
+          ctx.fillText(`Falsas alarmas: ${GameState.falseAlarms}`, 56, 328);
+
+          // Estado en vivo
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(568, 206, 424, 142);
+          ctx.strokeStyle = '#334155';
+          ctx.lineWidth = 3;
+          ctx.strokeRect(568, 206, 424, 142);
+
+          ctx.fillStyle = '#38bdf8';
+          ctx.font = 'bold 22px system-ui, sans-serif';
+          ctx.fillText('ULTIMO AVISO:', 590, 248);
+
+          ctx.fillStyle = GameState.statusColor || '#e2e8f0';
+          ctx.font = 'bold 25px system-ui, sans-serif';
+          const words = (GameState.statusMessage || 'Observa las 4 cabinas').split(' ');
+          let line1 = '';
+          let line2 = '';
+          for (const w of words) {
+            if ((line1 + ' ' + w).trim().length <= 24) line1 = (line1 + ' ' + w).trim();
+            else line2 = (line2 + ' ' + w).trim();
+          }
+          ctx.fillText(line1, 590, 290);
+          ctx.fillText(line2, 590, 326);
+
+          ctx.fillStyle = '#cbd5e1';
+          ctx.font = '21px system-ui, sans-serif';
+          ctx.fillText('PC: Clic / F en cortina o tira del asa  |  Pico VR: Agarre / Gatillo en asa amarilla', 32, 412);
+
+          this.cache.monitorTex.needsUpdate = true;
+          return this.cache.monitorTex;
+        }
+      };
+
+      // =========================================================================
+      // 3. ESTADO GLOBAL DEL JUEGO Y COLISIONES
+      // =========================================================================
+      const GameState = {
+        catches: 0,
+        targetCatches: 5,
+        falseAlarms: 0,
+        victoryTriggered: false,
+        statusMessage: 'Observa las 4 cabinas...',
+        statusColor: '#e2e8f0',
+        booths: [],
+        toastTimer: null,
+        showToast(msg, color) {
+          const el = document.getElementById('pc-status-toast');
+          if (!el) return;
+          el.textContent = msg;
+          el.style.borderColor = color || '#fbbf24';
+          el.classList.add('visible');
+          clearTimeout(this.toastTimer);
+          this.toastTimer = setTimeout(() => el.classList.remove('visible'), 2800);
+        }
+      };
+
+      // Cajas de colisión AABB (Sala 10m x 7m: x -5..5, z -3.5..3.5)
+      const WORLD_COLLIDERS = [
+        // Paredes exteriores
+        { id: 'wall_north', minX: -5.2, maxX: 5.2, minY: 0, maxY: 3.4, minZ: -3.7, maxZ: -3.45 },
+        { id: 'wall_south', minX: -5.2, maxX: 5.2, minY: 0, maxY: 3.4, minZ: 3.45, maxZ: 3.7 },
+        { id: 'wall_west',  minX: -5.2, maxX: -4.95, minY: 0, maxY: 3.4, minZ: -3.7, maxZ: 3.7 },
+        { id: 'wall_east',  minX: 4.95, maxX: 5.2, minY: 0, maxY: 3.4, minZ: -3.7, maxZ: 3.7 },
+        // Bloque completo de las 4 cabinas de soldadura (pasillo libre hasta z = -0.92)
+        { id: 'booths_block', minX: -4.45, maxX: 4.45, minY: 0, maxY: 2.5, minZ: -3.10, maxZ: -1.04 },
+        // Árbol metálico de Navidad (esquina SO)
+        { id: 'tree', minX: -4.65, maxX: -3.65, minY: 0, maxY: 2.05, minZ: 2.05, maxZ: 3.05 },
+        // Estantería Oeste
+        { id: 'shelf_west', minX: -4.95, maxX: -4.35, minY: 0, maxY: 1.55, minZ: -0.35, maxZ: 1.05 },
+        // Mesa auxiliar Este (con objetos manipulables a y = 0.85)
+        { id: 'side_bench', minX: 3.95, maxX: 4.92, minY: 0, maxY: 0.85, minZ: 0.45, maxZ: 2.35 },
+        // Botellas de gas esquina SE
+        { id: 'gas_bottles', minX: 4.05, maxX: 4.92, minY: 0, maxY: 1.4, minZ: 2.55, maxZ: 3.35 }
+      ];
+
+      function updateMonitorCanvas() {
+        TexGen.monitorScreen();
+      }
+
+      // =========================================================================
+      // 4. COMPONENTES DE MATERIALES Y CARTEL CORPORATIVO EGIBIDE
+      // =========================================================================
+      AFRAME.registerComponent('procedural-material', {
+        schema: {
+          type: { type: 'string', default: 'metal' },
+          color: { type: 'string', default: '#94a3b8' },
+          metalness: { type: 'number', default: 0.6 },
+          roughness: { type: 'number', default: 0.45 },
+          repeatX: { type: 'number', default: 1 },
+          opacity: { type: 'number', default: 1.0 },
+          transparent: { type: 'boolean', default: false }
+        },
+        init() {
+          let map = null;
+          let matColor = '#ffffff';
+          if (this.data.type === 'floor') {
+            map = TexGen.concreteFloor();
+          } else if (this.data.type === 'wall') {
+            map = TexGen.industrialWall(this.data.repeatX);
+          } else if (this.data.type === 'curtain') {
+            map = TexGen.weldingCurtainPVC();
+          } else if (this.data.type === 'metal') {
+            map = TexGen.brushedMetal(this.data.color);
+          } else if (this.data.type === 'bench') {
+            map = TexGen.woodBench();
+          } else if (this.data.type === 'phone') {
+            map = TexGen.phoneScreen();
+          } else if (this.data.type === 'phone-emoji') {
+            map = TexGen.phoneEmojiBadge();
+          } else if (this.data.type === 'monitor') {
+            map = TexGen.monitorScreen();
+          } else {
+            matColor = this.data.color;
+          }
+
+          const applyMat = () => {
+            const mesh = this.el.getObject3D('mesh');
+            if (!mesh) return;
+            const opts = {
+              map,
+              color: new THREE.Color(matColor),
+              metalness: this.data.metalness,
+              roughness: this.data.roughness
+            };
+            if (this.data.transparent || this.data.opacity < 1 || this.data.type === 'phone-emoji') {
+              opts.transparent = true;
+              opts.opacity = this.data.opacity;
+              opts.side = THREE.DoubleSide;
+              opts.depthWrite = false;
+              if (this.data.type === 'phone-emoji') opts.alphaTest = 0.04;
+            }
+            if (this.data.type === 'monitor' || this.data.type === 'phone' || this.data.type === 'phone-emoji') {
+              opts.emissive = new THREE.Color('#ffffff');
+              opts.emissiveMap = map;
+              opts.emissiveIntensity = this.data.type === 'phone' ? 0.92 : (this.data.type === 'phone-emoji' ? 0.72 : 0.42);
+            }
+            mesh.material = new THREE.MeshStandardMaterial(opts);
+            mesh.material.needsUpdate = true;
+          };
+          if (this.el.getObject3D('mesh')) applyMat();
+          else this.el.addEventListener('object3dset', applyMat, { once: true });
+        }
+      });
+
+      AFRAME.registerComponent('egibide-sign', {
+        init() {
+          const c = TexGen.makeCanvas(1024, 240);
+          const ctx = c.getContext('2d');
+          const grad = ctx.createLinearGradient(0, 0, 1024, 240);
+          grad.addColorStop(0, '#091526');
+          grad.addColorStop(1, '#172a45');
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, 1024, 240);
+          ctx.strokeStyle = '#ef4444';
+          ctx.lineWidth = 8;
+          ctx.strokeRect(8, 8, 1008, 224);
+
+          ctx.fillStyle = '#dc2626';
+          ctx.fillRect(28, 36, 220, 168);
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 42px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('EGIBIDE', 138, 122);
+          ctx.font = 'bold 18px system-ui, sans-serif';
+          ctx.fillStyle = '#fecaca';
+          ctx.fillText('FORMACION PROFESIONAL', 138, 158);
+
+          ctx.fillStyle = '#f8fafc';
+          ctx.font = 'bold 46px system-ui, sans-serif';
+          ctx.textAlign = 'left';
+          ctx.fillText('EGIBIDE · TALLER DE NAVIDAD', 284, 108);
+
+          ctx.fillStyle = '#fde047';
+          ctx.font = 'bold 26px system-ui, sans-serif';
+          ctx.fillText('CABINAS DE SOLDADURA · INSPECCION MOVIL', 284, 162);
+
+          const tex = new THREE.CanvasTexture(c);
+          tex.colorSpace = THREE.SRGBColorSpace;
+          const apply = () => {
+            const mesh = this.el.getObject3D('mesh');
+            if (!mesh) return;
+            mesh.material = new THREE.MeshStandardMaterial({
+              map: tex,
+              emissiveMap: tex,
+              emissive: new THREE.Color('#ffffff'),
+              emissiveIntensity: 0.35,
+              roughness: 0.4,
+              metalness: 0.15
+            });
+          };
+          if (this.el.getObject3D('mesh')) apply();
+          else this.el.addEventListener('object3dset', apply, { once: true });
+        }
+      });
+
+      // =========================================================================
+      // 5. SISTEMA DE CABINAS DE SOLDADURA, NPCs Y CORTINAS DESLIZANTES
+      // =========================================================================
+      AFRAME.registerComponent('welding-booth', {
+        schema: {
+          boothIndex: { type: 'int', default: 0 },
+          boothName: { type: 'string', default: 'CABINA 1' },
+          accentColor: { type: 'string', default: '#38bdf8' }
+        },
+        init() {
+          this.state = 'WELDING'; // WELDING | PHONE_WINDUP | PHONE_OUT | CAUGHT | FALSE_ALARM
+          this.stateTimer = 0;
+          this.openRatio = 0;
+          this.targetOpenRatio = 0;
+          this.curtainAutoCloseTimer = 0;
+          this.isBeingDragged = false;
+          this.evaluatedThisOpen = false;
+          this.sparkPhase = Math.random() * 10;
+          this.lastWeldSound = 0;
+          this.badgeTimer = 0;
+
+          // Referencias a sub-elementos de esta cabina
+          const el = this.el;
+          this.curtainPanel = el.querySelector('.curtain-panel');
+          this.curtainHandle = el.querySelector('.curtain-handle');
+          this.ringsGroup = el.querySelector('.curtain-rings');
+          this.npcRoot = el.querySelector('.npc-root');
+          this.npcHead = el.querySelector('.npc-head');
+          this.npcVisor = el.querySelector('.npc-visor');
+          this.npcRightArm = el.querySelector('.npc-right-arm');
+          this.npcLeftArm = el.querySelector('.npc-left-arm');
+          this.npcPhone = el.querySelector('.npc-phone');
+          this.npcTorch = el.querySelector('.npc-torch');
+          this.arcLight = el.querySelector('.arc-light');
+          this.phoneLight = el.querySelector('.phone-light');
+          this.sparksGroup = el.querySelector('.weld-sparks');
+          this.statusBadge = el.querySelector('.booth-badge');
+          this.statusBadgeBg = el.querySelector('.booth-badge-bg');
+          this.statusBadgeText = el.querySelector('.booth-badge-text');
+          this.phoneEmoji = el.querySelector('.phone-emoji');
+
+          // Registrar en GameState
+          GameState.booths[this.data.boothIndex] = this;
+
+          // Clic directo (PC o gatillo láser VR) sobre la cortina o su asa
+          const triggerPull = (evt) => {
+            if (evt) evt.stopPropagation();
+            if (this.isBeingDragged) return;
+            if (this.openRatio < 0.35) {
+              this.openByTrigger();
+            } else {
+              this.closeCurtain();
+            }
+          };
+          if (this.curtainPanel) this.curtainPanel.addEventListener('click', triggerPull);
+          if (this.curtainHandle) this.curtainHandle.addEventListener('click', triggerPull);
+
+          this.applyCurtainVisuals();
+          this.applyNpcPose('WELDING', 0);
+        },
+
+        startPhoneSneak(durationSec) {
+          if (this.state !== 'WELDING' || this.openRatio > 0.25 || GameState.victoryTriggered) return false;
+          this.state = 'PHONE_WINDUP';
+          this.stateTimer = 0.26;
+          this.phoneDuration = durationSec || 3.1;
+          return true;
+        },
+
+        openByTrigger() {
+          SoundFX.playCurtainSlide();
+          this.targetOpenRatio = 1.0;
+          this.curtainAutoCloseTimer = 2.0;
+          this.evaluatedThisOpen = false;
+        },
+
+        closeCurtain() {
+          if (this.targetOpenRatio > 0) SoundFX.playCurtainSlide();
+          this.targetOpenRatio = 0;
+          this.curtainAutoCloseTimer = 0;
+          this.evaluatedThisOpen = false;
+        },
+
+        setManualDragRatio(ratio) {
+          this.targetOpenRatio = THREE.MathUtils.clamp(ratio, 0, 1);
+          this.openRatio = this.targetOpenRatio;
+          if (this.openRatio >= 0.52 && !this.evaluatedThisOpen) {
+            this.evaluateCatch();
+          }
+        },
+
+        endManualDrag() {
+          this.isBeingDragged = false;
+          if (this.openRatio >= 0.45) {
+            this.targetOpenRatio = 1.0;
+            this.curtainAutoCloseTimer = 1.9;
+          } else {
+            this.targetOpenRatio = 0;
+            this.curtainAutoCloseTimer = 0;
+            this.evaluatedThisOpen = false;
+          }
+        },
+
+        showBadge(text, bgColor, textColor, duration = 2.1) {
+          if (!this.statusBadge) return;
+          this.statusBadge.setAttribute('visible', 'true');
+          if (this.statusBadgeBg) this.statusBadgeBg.setAttribute('material', `color: ${bgColor}; shader: flat`);
+          if (this.statusBadgeText) this.statusBadgeText.setAttribute('value', text);
+          if (this.statusBadgeText) this.statusBadgeText.setAttribute('color', textColor || '#ffffff');
+          this.badgeTimer = duration;
+        },
+
+        evaluateCatch() {
+          if (this.evaluatedThisOpen || GameState.victoryTriggered) return;
+          this.evaluatedThisOpen = true;
+
+          if (this.state === 'PHONE_OUT') {
+            // ¡PILLADO CON EL MÓVIL EN LA MANO!
+            this.state = 'CAUGHT';
+            this.stateTimer = 2.25;
+            this.curtainAutoCloseTimer = 2.15;
+            GameState.catches += 1;
+            GameState.statusMessage = `¡PILLADO EN ${this.data.boothName}! (${GameState.catches}/${GameState.targetCatches})`;
+            GameState.statusColor = '#4ade80';
+            updateMonitorCanvas();
+
+            SoundFX.playCatchSuccess();
+            this.showBadge('¡PILLADO CON EL MOVIL!', '#16a34a', '#ffffff', 2.2);
+            GameState.showToast(`📱 ¡Pillado in fraganti en ${this.data.boothName}! (${GameState.catches}/${GameState.targetCatches})`, '#4ade80');
+
+            if (GameState.catches >= GameState.targetCatches) {
+              checkVictoryCondition();
+            }
+          } else if (this.state === 'PHONE_WINDUP') {
+            // Abrió un pelín antes de que sacara el móvil
+            this.state = 'FALSE_ALARM';
+            this.stateTimer = 1.6;
+            this.curtainAutoCloseTimer = 1.5;
+            GameState.falseAlarms += 1;
+            GameState.statusMessage = `${this.data.boothName}: ¡Aun no lo tenia en la mano!`;
+            GameState.statusColor = '#fbbf24';
+            updateMonitorCanvas();
+            SoundFX.playFalseAlarm();
+            this.showBadge('¡AUN NO LO SACABA!', '#d97706', '#ffffff', 1.7);
+            GameState.showToast('¡Demasiado pronto! Espera a que lo tenga en la mano.', '#fbbf24');
+          } else {
+            // Estaba soldando
+            this.state = 'FALSE_ALARM';
+            this.stateTimer = 1.65;
+            this.curtainAutoCloseTimer = 1.55;
+            GameState.falseAlarms += 1;
+            GameState.statusMessage = `${this.data.boothName}: ¡Estaba soldando!`;
+            GameState.statusColor = '#f87171';
+            updateMonitorCanvas();
+            SoundFX.playFalseAlarm();
+            this.showBadge('ESTABA SOLDANDO', '#dc2626', '#ffffff', 1.7);
+            GameState.showToast(`Falsa alarma en ${this.data.boothName}: estaba soldando.`, '#ef4444');
+          }
+        },
+
+        applyCurtainVisuals() {
+          // Ancho total cortina = 1.64m desde x = -0.82 (poste izquierdo) hasta x = +0.82
+          const fullW = 1.64;
+          const scaleX = Math.max(0.14, 1 - this.openRatio * 0.86);
+          const curW = fullW * scaleX;
+          const leftAnchor = -0.82;
+
+          if (this.curtainPanel && this.curtainPanel.object3D) {
+            this.curtainPanel.object3D.scale.set(scaleX, 1, 1);
+            this.curtainPanel.object3D.position.x = leftAnchor + curW * 0.5;
+          }
+          if (this.curtainHandle && this.curtainHandle.object3D) {
+            this.curtainHandle.object3D.position.x = leftAnchor + curW;
+          }
+          if (this.ringsGroup) {
+            const rings = this.ringsGroup.children;
+            for (let i = 0; i < rings.length; i++) {
+              const frac = (i + 0.5) / rings.length;
+              if (rings[i].object3D) rings[i].object3D.position.x = leftAnchor + curW * frac;
+            }
+          }
+        },
+
+        applyNpcPose(mode, t) {
+          if (!this.npcHead || !this.npcRightArm || !this.npcLeftArm) return;
+
+          if (mode === 'WELDING') {
+            if (this.npcVisor) this.npcVisor.object3D.rotation.x = 0.04; // Visera bajada soldando
+            this.npcHead.object3D.rotation.set(0.32, Math.sin(t * 1.4) * 0.06, 0);
+            this.npcRightArm.object3D.rotation.set(-0.78 + Math.sin(t * 7) * 0.03, 0.14, -0.08);
+            this.npcLeftArm.object3D.rotation.set(-0.62, -0.22, 0.08);
+            if (this.npcPhone) this.npcPhone.setAttribute('visible', 'false');
+            if (this.npcTorch) this.npcTorch.setAttribute('visible', 'true');
+            if (this.phoneLight) this.phoneLight.setAttribute('light', 'intensity: 0');
+            if (this.phoneEmoji) this.phoneEmoji.setAttribute('visible', 'false');
+          } else if (mode === 'PHONE_WINDUP') {
+            if (this.npcVisor) this.npcVisor.object3D.rotation.x = -0.55; // Levanta visera
+            this.npcHead.object3D.rotation.set(0.05, Math.sin(t * 9) * 0.25, 0); // Mira a los lados
+            this.npcRightArm.object3D.rotation.set(-0.25, -0.1, 0.2);
+            this.npcLeftArm.object3D.rotation.set(-0.35, -0.15, 0.1);
+            if (this.npcPhone) this.npcPhone.setAttribute('visible', 'false');
+            if (this.npcTorch) this.npcTorch.setAttribute('visible', 'false');
+            if (this.arcLight) this.arcLight.setAttribute('light', 'intensity: 0');
+            if (this.phoneLight) this.phoneLight.setAttribute('light', 'intensity: 0');
+            if (this.phoneEmoji) this.phoneEmoji.setAttribute('visible', 'false');
+          } else if (mode === 'PHONE_OUT') {
+            if (this.npcVisor) this.npcVisor.object3D.rotation.x = -0.72; // Visera subida
+            this.npcHead.object3D.rotation.set(0.30, 0.06, 0); // Mira la pantalla
+            // Brazo derecho levantado sujetando el móvil delante del pecho/cara
+            this.npcRightArm.object3D.rotation.set(-1.32, -0.26, 0.16);
+            this.npcLeftArm.object3D.rotation.set(-0.45, -0.1, 0.05);
+            if (this.npcPhone) this.npcPhone.setAttribute('visible', 'true');
+            if (this.npcTorch) this.npcTorch.setAttribute('visible', 'false');
+            if (this.arcLight) this.arcLight.setAttribute('light', 'intensity: 0');
+            if (this.phoneLight) this.phoneLight.setAttribute('light', 'intensity: 1.65');
+            if (this.phoneEmoji) this.phoneEmoji.setAttribute('visible', 'true');
+          } else if (mode === 'CAUGHT') {
+            if (this.npcVisor) this.npcVisor.object3D.rotation.x = -0.82;
+            this.npcHead.object3D.rotation.set(-0.08, Math.sin(t * 14) * 0.08, 0); // Sorprendido
+            // ¡Pillado! Mantiene el móvil en alto bien visible
+            this.npcRightArm.object3D.rotation.set(-1.55, -0.18, 0.32);
+            this.npcLeftArm.object3D.rotation.set(-1.25, 0.15, -0.35);
+            if (this.npcPhone) this.npcPhone.setAttribute('visible', 'true');
+            if (this.npcTorch) this.npcTorch.setAttribute('visible', 'false');
+            if (this.arcLight) this.arcLight.setAttribute('light', 'intensity: 0');
+            if (this.phoneLight) this.phoneLight.setAttribute('light', 'intensity: 1.65');
+            if (this.phoneEmoji) this.phoneEmoji.setAttribute('visible', 'false');
+          } else if (mode === 'FALSE_ALARM') {
+            if (this.npcVisor) this.npcVisor.object3D.rotation.x = -0.65;
+            this.npcHead.object3D.rotation.set(0, Math.sin(t * 8) * 0.18, 0);
+            this.npcRightArm.object3D.rotation.set(-0.75, 0.1, -0.05);
+            this.npcLeftArm.object3D.rotation.set(-0.95, 0.25, -0.30);
+            if (this.npcPhone) this.npcPhone.setAttribute('visible', 'false');
+            if (this.npcTorch) this.npcTorch.setAttribute('visible', 'true');
+            if (this.arcLight) this.arcLight.setAttribute('light', 'intensity: 0');
+            if (this.phoneLight) this.phoneLight.setAttribute('light', 'intensity: 0');
+            if (this.phoneEmoji) this.phoneEmoji.setAttribute('visible', 'false');
+          }
+        },
+
+        tick(time, timeDelta) {
+          const dt = Math.min(timeDelta / 1000, 0.05);
+          const tSec = time / 1000;
+
+          // Animar apertura/cierre de cortina si no la están arrastrando manualmente
+          if (!this.isBeingDragged) {
+            const diff = this.targetOpenRatio - this.openRatio;
+            if (Math.abs(diff) > 0.002) {
+              this.openRatio += diff * Math.min(1, dt * 11.5);
+              this.applyCurtainVisuals();
+            } else {
+              this.openRatio = this.targetOpenRatio;
+            }
+          }
+
+          // Evaluar la cabina cuando la cortina cruza el umbral abierto
+          if (this.openRatio >= 0.52 && !this.evaluatedThisOpen && !GameState.victoryTriggered) {
+            this.evaluateCatch();
+          }
+
+          // Autocierre suave después de inspeccionar (excepto la cabina de la victoria final)
+          if (this.curtainAutoCloseTimer > 0 && !this.isBeingDragged) {
+            if (!(GameState.victoryTriggered && this.state === 'CAUGHT')) {
+              this.curtainAutoCloseTimer -= dt;
+              if (this.curtainAutoCloseTimer <= 0) {
+                this.closeCurtain();
+              }
+            }
+          }
+
+          // Temporizador del cartel flotante sobre la cabina
+          if (this.badgeTimer > 0) {
+            this.badgeTimer -= dt;
+            if (this.badgeTimer <= 0 && this.statusBadge) {
+              this.statusBadge.setAttribute('visible', 'false');
+            }
+          }
+
+          // Máquina de estados del alumno NPC
+          if (this.state === 'PHONE_WINDUP') {
+            this.stateTimer -= dt;
+            this.applyNpcPose('PHONE_WINDUP', tSec);
+            if (this.stateTimer <= 0) {
+              this.state = 'PHONE_OUT';
+              this.stateTimer = this.phoneDuration;
+              SoundFX.playPhonePing();
+            }
+          } else if (this.state === 'PHONE_OUT') {
+            this.stateTimer -= dt;
+            this.applyNpcPose('PHONE_OUT', tSec);
+            if (this.phoneEmoji && this.phoneEmoji.object3D) {
+              this.phoneEmoji.object3D.position.y = 1.88 + Math.sin(tSec * 7.5) * 0.05;
+              const pulse = 1 + Math.sin(tSec * 10) * 0.07;
+              this.phoneEmoji.object3D.scale.set(pulse, pulse, 1);
+            }
+            if (this.stateTimer <= 0) {
+              // Se acabó el tiempo: vuelve a guardar el móvil rápido
+              this.state = 'WELDING';
+            }
+          } else if (this.state === 'CAUGHT' || this.state === 'FALSE_ALARM') {
+            this.stateTimer -= dt;
+            this.applyNpcPose(this.state, tSec);
+            if (this.stateTimer <= 0) {
+              this.state = 'WELDING';
+            }
+          } else {
+            // WELDING normal con chispas intermitentes y flash de arco eléctrico
+            this.applyNpcPose('WELDING', tSec);
+            this.sparkPhase += dt * 7.5;
+            const weldingBurst = Math.sin(this.sparkPhase * 0.7) > -0.35 && !GameState.victoryTriggered;
+            if (this.sparksGroup) {
+              this.sparksGroup.setAttribute('visible', weldingBurst ? 'true' : 'false');
+              if (weldingBurst) {
+                const children = this.sparksGroup.children;
+                for (let i = 0; i < children.length; i++) {
+                  const p = (this.sparkPhase * 1.9 + i * 1.37) % 1;
+                  const ang = i * 1.2 + Math.sin(this.sparkPhase + i);
+                  children[i].object3D.position.set(
+                    Math.cos(ang) * p * 0.24,
+                    0.02 + Math.sin(p * Math.PI) * 0.16,
+                    Math.sin(ang) * p * 0.22
+                  );
+                  const s = Math.max(0.2, 1 - p);
+                  children[i].object3D.scale.set(s, s, s);
+                }
+                if (time - this.lastWeldSound > 420 && Math.random() < 0.08) {
+                  this.lastWeldSound = time;
+                  SoundFX.playWeldCrack();
+                }
+              }
+            }
+            if (this.arcLight) {
+              const flicker = weldingBurst ? (0.45 + Math.random() * 1.15) : 0;
+              this.arcLight.setAttribute('light', `intensity: ${flicker.toFixed(2)}`);
+            }
+          }
+
+          if (this.state !== 'WELDING' && this.sparksGroup) {
+            this.sparksGroup.setAttribute('visible', 'false');
+          }
+        }
+      });
+
+      // Director de ritmo: saca móviles con mucha frecuencia entre las 4 cabinas
+      AFRAME.registerComponent('inspection-director', {
+        init() {
+          this.nextEventTimer = 0.55;
+          this.lastBoothIdx = -1;
+        },
+        tick(time, timeDelta) {
+          if (GameState.victoryTriggered) return;
+          const dt = Math.min(timeDelta / 1000, 0.05);
+          this.nextEventTimer -= dt;
+          if (this.nextEventTimer > 0) return;
+
+          const activePhones = GameState.booths.filter(
+            b => b && (b.state === 'PHONE_WINDUP' || b.state === 'PHONE_OUT')
+          ).length;
+
+          const maxSimultaneous = GameState.catches >= 3 ? 3 : 2;
+          if (activePhones < maxSimultaneous) {
+            const candidates = GameState.booths.filter(
+              (b, idx) => b && b.state === 'WELDING' && b.openRatio < 0.2 && idx !== this.lastBoothIdx
+            );
+            const pool = candidates.length > 0
+              ? candidates
+              : GameState.booths.filter(b => b && b.state === 'WELDING' && b.openRatio < 0.2);
+
+            if (pool.length > 0) {
+              const chosen = pool[Math.floor(Math.random() * pool.length)];
+              this.lastBoothIdx = chosen.data.boothIndex;
+              const dur = Math.max(2.6, 3.4 - GameState.catches * 0.14);
+              chosen.startPhoneSneak(dur);
+            }
+          }
+
+          this.nextEventTimer = 0.65 + Math.random() * 0.55;
+        }
+      });
+
+      // =========================================================================
+      // 6. OBJETOS CON FÍSICAS PROPIAS (OPCIONALES EN MESA AUXILIAR)
+      // =========================================================================
+      const grabbableRegistry = [];
+
+      AFRAME.registerComponent('grabbable-physics', {
+        schema: {
+          halfH: { type: 'number', default: 0.08 }
+        },
+        init() {
+          this.vel = new THREE.Vector3(0, 0, 0);
+          this.isHeld = false;
+          this.holder = null;
+          this.worldPos = new THREE.Vector3();
+          grabbableRegistry.push(this);
+        },
+        tick(time, timeDelta) {
+          if (this.isHeld) return;
+          const dt = Math.min(timeDelta / 1000, 0.05);
+          if (dt <= 0) return;
+
+          const obj = this.el.object3D;
+          const pos = obj.position;
+
+          let supportY = this.data.halfH;
+          if (pos.x >= 3.92 && pos.x <= 4.95 && pos.z >= 0.42 && pos.z <= 2.38 && pos.y >= 0.80) {
+            supportY = 0.85 + this.data.halfH;
+          }
+
+          const isResting = pos.y <= supportY + 0.004 && Math.abs(this.vel.y) < 0.05;
+          if (!isResting || this.vel.lengthSq() > 0.001) {
+            this.vel.y -= 9.8 * dt;
+            pos.addScaledVector(this.vel, dt);
+
+            if (pos.y <= supportY) {
+              pos.y = supportY;
+              if (Math.abs(this.vel.y) > 0.55) {
+                SoundFX.playMetalTap(Math.abs(this.vel.y));
+              }
+              this.vel.y = Math.abs(this.vel.y) > 0.45 ? -this.vel.y * 0.28 : 0;
+              this.vel.x *= 0.72;
+              this.vel.z *= 0.72;
+              if (this.vel.lengthSq() < 0.002) this.vel.set(0, 0, 0);
+            }
+
+            if (pos.x < -4.78) { pos.x = -4.78; this.vel.x = Math.abs(this.vel.x) * 0.4; }
+            if (pos.x > 4.78)  { pos.x = 4.78;  this.vel.x = -Math.abs(this.vel.x) * 0.4; }
+            if (pos.z < -0.95) { pos.z = -0.95; this.vel.z = Math.abs(this.vel.z) * 0.4; }
+            if (pos.z > 3.28)  { pos.z = 3.28;  this.vel.z = -Math.abs(this.vel.z) * 0.4; }
+          }
+        }
+      });
+
+      // =========================================================================
+      // 7. CONTROL DE MANOS VR PICO NEO 3 PRO (TIRAR DE CORTINA + RAYCASTER)
+      // =========================================================================
+      AFRAME.registerComponent('vr-hand-grabber', {
+        schema: {
+          hand: { type: 'string', default: 'right' }
+        },
+        init() {
+          this.heldItem = null;
+          this.draggedBooth = null;
+          this.dragStartHandX = 0;
+          this.dragStartRatio = 0;
+
+          this.currPos = new THREE.Vector3();
+          this.prevPos = new THREE.Vector3();
+          this.handVel = new THREE.Vector3();
+          this.handQuat = new THREE.Quaternion();
+          this.throwDir = new THREE.Vector3();
+          this.targetPos = new THREE.Vector3();
+
+          this.holder = {
+            releaseCurrent: (skipVel) => this.release(skipVel)
+          };
+
+          const onDown = () => {
+            SoundFX.ensureCtx();
+            this.tryInteractOrGrab();
+          };
+          const onUp = () => {
+            this.release(false);
+          };
+
+          this.el.addEventListener('gripdown', onDown);
+          this.el.addEventListener('gripup', onUp);
+          this.el.addEventListener('triggerdown', onDown);
+          this.el.addEventListener('triggerup', onUp);
+        },
+
+        tryInteractOrGrab() {
+          if (this.heldItem || this.draggedBooth) return;
+          this.el.object3D.getWorldPosition(this.currPos);
+
+          // 1. Proximidad directa a cualquier asa de cortina (0.50m) para abrir tirando con la mano
+          let bestBooth = null;
+          let bestHandleDist = 0.50;
+          for (const booth of GameState.booths) {
+            if (!booth || !booth.curtainHandle) continue;
+            booth.curtainHandle.object3D.getWorldPosition(this.targetPos);
+            const d = this.currPos.distanceTo(this.targetPos);
+            if (d < bestHandleDist) {
+              bestHandleDist = d;
+              bestBooth = booth;
+            }
+          }
+          if (bestBooth) {
+            this.draggedBooth = bestBooth;
+            bestBooth.isBeingDragged = true;
+            this.dragStartHandX = this.currPos.x;
+            this.dragStartRatio = bestBooth.openRatio;
+            SoundFX.playCurtainSlide();
+            return;
+          }
+
+          // 2. Raycaster del mando para pulsar botones o abrir cortinas a distancia
+          const ray = this.el.components.raycaster;
+          if (ray && ray.intersections && ray.intersections.length > 0) {
+            let hitEl = ray.intersections[0].object.el;
+            while (hitEl && !hitEl.classList.contains('clickable') && hitEl.parentEl) {
+              hitEl = hitEl.parentEl;
+            }
+            if (hitEl && hitEl.classList.contains('clickable')) {
+              hitEl.emit('click', null, false);
+              return;
+            }
+          }
+
+          // 3. Agarrar objetos manipulables cercanos (0.50m)
+          let closest = null;
+          let bestDist = 0.50;
+          for (const item of grabbableRegistry) {
+            if (item.isHeld) continue;
+            item.el.object3D.getWorldPosition(item.worldPos);
+            const d = this.currPos.distanceTo(item.worldPos);
+            if (d < bestDist) {
+              bestDist = d;
+              closest = item;
+            }
+          }
+          if (closest) {
+            this.heldItem = closest;
+            closest.isHeld = true;
+            closest.holder = this.holder;
+            closest.vel.set(0, 0, 0);
+            this.el.object3D.attach(closest.el.object3D);
+            SoundFX.playGrab();
+          }
+        },
+
+        release(skipVel) {
+          if (this.draggedBooth) {
+            this.draggedBooth.endManualDrag();
+            this.draggedBooth = null;
+          }
+          if (!this.heldItem) return;
+          const item = this.heldItem;
+          this.heldItem = null;
+          item.isHeld = false;
+          item.holder = null;
+          this.el.sceneEl.object3D.attach(item.el.object3D);
+
+          if (!skipVel) {
+            item.vel.copy(this.handVel).multiplyScalar(1.1);
+            if (item.vel.length() < 0.25) {
+              this.el.object3D.getWorldQuaternion(this.handQuat);
+              this.throwDir.set(0, 0.15, -1).applyQuaternion(this.handQuat).normalize();
+              item.vel.copy(this.throwDir).multiplyScalar(0.5);
+            }
+          }
+        },
+
+        tick(time, timeDelta) {
+          const dt = Math.min(timeDelta / 1000, 0.05);
+          this.el.object3D.getWorldPosition(this.currPos);
+
+          if (this.draggedBooth) {
+            // Deslizar hacia la izquierda abre la cortina; también se acepta tirar hacia atrás (+Z) un poco
+            const deltaX = this.dragStartHandX - this.currPos.x;
+            const newRatio = this.dragStartRatio + deltaX / 1.15;
+            this.draggedBooth.setManualDragRatio(newRatio);
+          }
+
+          if (dt > 0) {
+            this.handVel.subVectors(this.currPos, this.prevPos).divideScalar(dt);
+          }
+          this.prevPos.copy(this.currPos);
+        }
+      });
+
+      // =========================================================================
+      // 8. LOCOMOCIÓN RIG (PICO NEO 3 PRO + WASD PC + COLISIONES)
+      // =========================================================================
+      AFRAME.registerComponent('rig-locomotion', {
+        init() {
+          this.leftAxis = { x: 0, y: 0 };
+          this.rightAxisX = 0;
+          this.snapCooldown = false;
+          this.lastSnapTime = 0;
+          this.keys = {};
+          this.playerR = 0.26;
+          this.forward = new THREE.Vector3();
+          this.right = new THREE.Vector3();
+          this.moveDir = new THREE.Vector3();
+          this._camQuat = new THREE.Quaternion();
+          this.cameraEl = document.getElementById('camera');
+
+          const leftHand = document.getElementById('leftHand');
+          const rightHand = document.getElementById('rightHand');
+
+          if (leftHand) {
+            leftHand.addEventListener('thumbstickmoved', (e) => {
+              this.leftAxis.x = e.detail.x;
+              this.leftAxis.y = e.detail.y;
+            });
+          }
+          if (rightHand) {
+            rightHand.addEventListener('thumbstickmoved', (e) => {
+              this.rightAxisX = e.detail.x;
+            });
+          }
+
+          window.addEventListener('keydown', (e) => { this.keys[e.code] = true; });
+          window.addEventListener('keyup', (e) => { this.keys[e.code] = false; });
+        },
+        resolveAxisX(pos, prevX) {
+          const R = this.playerR;
+          for (const b of WORLD_COLLIDERS) {
+            if (pos.x + R > b.minX && pos.x - R < b.maxX && pos.z + R > b.minZ && pos.z - R < b.maxZ) {
+              if (prevX <= b.minX - R + 0.03) pos.x = b.minX - R;
+              else if (prevX >= b.maxX + R - 0.03) pos.x = b.maxX + R;
+              else pos.x = prevX;
+            }
+          }
+        },
+        resolveAxisZ(pos, prevZ) {
+          const R = this.playerR;
+          for (const b of WORLD_COLLIDERS) {
+            if (pos.x + R > b.minX && pos.x - R < b.maxX && pos.z + R > b.minZ && pos.z - R < b.maxZ) {
+              if (prevZ <= b.minZ - R + 0.03) pos.z = b.minZ - R;
+              else if (prevZ >= b.maxZ + R - 0.03) pos.z = b.maxZ + R;
+              else pos.z = prevZ;
+            }
+          }
+        },
+        tick(time, timeDelta) {
+          const dt = Math.min(timeDelta / 1000, 0.05);
+          if (dt <= 0 || !this.cameraEl) return;
+
+          const rigObj = this.el.object3D;
+          const pos = rigObj.position;
+
+          // Giro por pasos 30° seguro
+          const now = performance.now();
+          if (Math.abs(this.rightAxisX) > 0.68) {
+            if (!this.snapCooldown && now - this.lastSnapTime > 280) {
+              const dir = this.rightAxisX > 0 ? -1 : 1;
+              rigObj.rotation.y += THREE.MathUtils.degToRad(30 * dir);
+              this.snapCooldown = true;
+              this.lastSnapTime = now;
+            }
+          } else if (Math.abs(this.rightAxisX) < 0.25) {
+            this.snapCooldown = false;
+          }
+
+          let inX = Math.abs(this.leftAxis.x) > 0.15 ? this.leftAxis.x : 0;
+          let inZ = Math.abs(this.leftAxis.y) > 0.15 ? this.leftAxis.y : 0;
+          if (this.keys['KeyW'] || this.keys['ArrowUp']) inZ -= 1;
+          if (this.keys['KeyS'] || this.keys['ArrowDown']) inZ += 1;
+          if (this.keys['KeyA'] || this.keys['ArrowLeft']) inX -= 1;
+          if (this.keys['KeyD'] || this.keys['ArrowRight']) inX += 1;
+
+          if (inX !== 0 || inZ !== 0) {
+            const camObj = this.cameraEl.object3D;
+            camObj.getWorldQuaternion(this._camQuat);
+            this.forward.set(0, 0, -1).applyQuaternion(this._camQuat);
+            this.forward.y = 0;
+            if (this.forward.lengthSq() > 0.0001) this.forward.normalize();
+            else this.forward.set(0, 0, -1);
+
+            this.right.set(1, 0, 0).applyQuaternion(this._camQuat);
+            this.right.y = 0;
+            if (this.right.lengthSq() > 0.0001) this.right.normalize();
+            else this.right.set(1, 0, 0);
+
+            this.moveDir.set(0, 0, 0);
+            this.moveDir.addScaledVector(this.forward, -inZ);
+            this.moveDir.addScaledVector(this.right, inX);
+            if (this.moveDir.lengthSq() > 1) this.moveDir.normalize();
+
+            const speed = 3.2;
+            const prevX = pos.x;
+            pos.x = THREE.MathUtils.clamp(pos.x + this.moveDir.x * speed * dt, -4.68, 4.68);
+            this.resolveAxisX(pos, prevX);
+
+            const prevZ = pos.z;
+            pos.z = THREE.MathUtils.clamp(pos.z + this.moveDir.z * speed * dt, -0.78, 3.18);
+            this.resolveAxisZ(pos, prevZ);
+          }
+        }
+      });
+
+      // =========================================================================
+      // 9. INTERACTOR PC (CÁMARA ESTABLE + CLIC / TECLAS 1-4 / AGARRE)
+      // =========================================================================
+      AFRAME.registerComponent('pc-interactor', {
+        init() {
+          const sceneEl = this.el;
+          this.heldItem = null;
+          this.holder = { releaseCurrent: (skip) => this.releaseHeld(skip) };
+          this.anchor = document.getElementById('pcHoldAnchor');
+          this.cursorEl = document.getElementById('pcCursor');
+          this.cameraEl = document.getElementById('camera');
+          this._camQuat = new THREE.Quaternion();
+          this.downPos = null;
+
+          const clearStuckLookDrag = () => {
+            const lc = this.cameraEl && this.cameraEl.components['look-controls'];
+            if (lc && lc.mouseDown) lc.mouseDown = false;
+          };
+          window.addEventListener('blur', clearStuckLookDrag);
+          document.addEventListener('mouseleave', clearStuckLookDrag);
+          window.addEventListener('mousemove', (e) => {
+            if (e.buttons === 0) clearStuckLookDrag();
+          });
+
+          window.addEventListener('keydown', (e) => {
+            if (sceneEl.is('vr-mode')) return;
+            if (e.code === 'KeyF') {
+              SoundFX.ensureCtx();
+              this.handlePrimaryAction();
+            }
+            // Atajos rápidos 1-4 para abrir la cortina de la cabina 1..4 en pruebas PC
+            if (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3' || e.code === 'Digit4') {
+              SoundFX.ensureCtx();
+              const idx = Number(e.code.replace('Digit', '')) - 1;
+              const b = GameState.booths[idx];
+              if (b && b.openRatio < 0.35) b.openByTrigger();
+            }
+          });
+
+          if (this.cursorEl) {
+            this.cursorEl.addEventListener('raycaster-intersection', () => {
+              this.cursorEl.setAttribute('material', 'color: #fbbf24; shader: flat; opacity: 0.98');
+              this.cursorEl.object3D.scale.set(1.35, 1.35, 1.35);
+            });
+            this.cursorEl.addEventListener('raycaster-intersection-cleared', () => {
+              this.cursorEl.setAttribute('material', 'color: #ffffff; shader: flat; opacity: 0.88');
+              this.cursorEl.object3D.scale.set(1, 1, 1);
+            });
+          }
+
+          sceneEl.addEventListener('enter-vr', () => {
+            if (this.cursorEl) this.cursorEl.setAttribute('visible', 'false');
+            const hud = document.getElementById('pc-hud');
+            if (hud) hud.style.display = 'none';
+          });
+          sceneEl.addEventListener('exit-vr', () => {
+            if (this.cursorEl) this.cursorEl.setAttribute('visible', 'true');
+            const hud = document.getElementById('pc-hud');
+            if (hud) hud.style.display = 'block';
+          });
+
+          window.addEventListener('mousedown', (e) => {
+            if (e.button !== 0 || sceneEl.is('vr-mode')) return;
+            SoundFX.ensureCtx();
+            this.downPos = { x: e.clientX, y: e.clientY };
+          });
+
+          window.addEventListener('mouseup', (e) => {
+            if (e.button !== 0 || sceneEl.is('vr-mode') || !this.downPos) return;
+            const dx = e.clientX - this.downPos.x;
+            const dy = e.clientY - this.downPos.y;
+            this.downPos = null;
+            if (dx * dx + dy * dy <= 144) {
+              this.handlePrimaryAction();
+            }
+          });
+        },
+        handlePrimaryAction() {
+          const ray = this.cursorEl && this.cursorEl.components.raycaster;
+          const hits = ray ? ray.intersections : [];
+
+          for (const h of hits) {
+            let target = h.object.el;
+            while (target && !target.classList.contains('clickable') && target.parentEl) {
+              target = target.parentEl;
+            }
+            if (target && target.classList.contains('clickable')) {
+              target.emit('click', null, false);
+              return;
+            }
+          }
+
+          if (this.heldItem) {
+            this.releaseHeld(false);
+            return;
+          }
+
+          for (const h of hits) {
+            let target = h.object.el;
+            while (target && !target.classList.contains('grabbable') && target.parentEl) {
+              target = target.parentEl;
+            }
+            if (target && target.classList.contains('grabbable') && h.distance <= 3.6) {
+              const comp = target.components['grabbable-physics'];
+              if (comp && !comp.isHeld) {
+                this.heldItem = comp;
+                comp.isHeld = true;
+                comp.holder = this.holder;
+                comp.vel.set(0, 0, 0);
+                this.anchor.object3D.attach(comp.el.object3D);
+                comp.el.object3D.position.set(0, 0, 0);
+                SoundFX.playGrab();
+                return;
+              }
+            }
+          }
+        },
+        releaseHeld(skipThrow) {
+          if (!this.heldItem) return;
+          const item = this.heldItem;
+          this.heldItem = null;
+          item.isHeld = false;
+          item.holder = null;
+          this.el.object3D.attach(item.el.object3D);
+
+          if (!skipThrow) {
+            const camObj = this.cameraEl.object3D;
+            camObj.getWorldQuaternion(this._camQuat);
+            const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(this._camQuat);
+            item.vel.copy(dir).multiplyScalar(1.35);
+            item.vel.y += 0.4;
+          }
+        }
+      });
+
+      // =========================================================================
+      // 10. VICTORIA Y CONEXIÓN OBLIGATORIA CON EGIBIDE-CORE.JS
+      // =========================================================================
+      function checkVictoryCondition() {
+        if (GameState.victoryTriggered) return;
+        if (GameState.catches >= GameState.targetCatches) {
+          GameState.victoryTriggered = true;
+          GameState.statusMessage = '¡INSPECCION SUPERADA! TODOS PILLADOS';
+          GameState.statusColor = '#4ade80';
+          updateMonitorCanvas();
+
+          const ambient = document.getElementById('ambientLight');
+          const keyLight = document.getElementById('keyLight');
+          const victoryLight = document.getElementById('victoryGreenLight');
+          if (ambient) ambient.setAttribute('light', 'color: #bbf7d0; intensity: 0.72');
+          if (keyLight) keyLight.setAttribute('light', 'color: #4ade80; intensity: 0.95');
+          if (victoryLight) victoryLight.setAttribute('light', 'intensity: 2.4');
+
+          SoundFX.playVictory();
+
+          const info = window.EgibideVR ? window.EgibideVR.registrarVictoria() : { haySiguiente: false };
+          spawnVictoryPanel(info);
+        }
+      }
+
+      function spawnVictoryPanel(info) {
+        const cam = document.getElementById('camera');
+        const panel = document.getElementById('victoryPanel');
+        if (!panel || !cam) return;
+
+        const camPos = new THREE.Vector3();
+        const camQuat = new THREE.Quaternion();
+        cam.object3D.getWorldPosition(camPos);
+        cam.object3D.getWorldQuaternion(camQuat);
+        const camDir = new THREE.Vector3(0, 0, -1).applyQuaternion(camQuat);
+        camDir.y = 0;
+        if (camDir.lengthSq() < 0.001) camDir.set(0, 0, -1);
+        camDir.normalize();
+
+        const targetPos = camPos.clone().addScaledVector(camDir, 1.5);
+        targetPos.y = Math.max(1.48, camPos.y - 0.05);
+        targetPos.x = THREE.MathUtils.clamp(targetPos.x, -4.0, 4.0);
+        targetPos.z = THREE.MathUtils.clamp(targetPos.z, -0.5, 2.8);
+
+        panel.object3D.position.copy(targetPos);
+        panel.object3D.lookAt(camPos.x, targetPos.y, camPos.z);
+        panel.setAttribute('visible', 'true');
+
+        const mainBtnText = document.getElementById('victoryMainText');
+        const mainBtn = document.getElementById('victoryMainBtn');
+        const menuBtn = document.getElementById('victoryMenuBtn');
+
+        if (mainBtnText && mainBtn) {
+          mainBtnText.setAttribute('value', info && info.haySiguiente ? 'SIGUIENTE SALA' : 'TALLER COMPLETADO · MENU');
+          mainBtn.addEventListener('click', () => {
+            if (window.EgibideVR) {
+              if (info && info.haySiguiente) window.EgibideVR.irSiguiente();
+              else window.EgibideVR.volverMenu();
+            }
+          });
+        }
+
+        if (menuBtn) {
+          menuBtn.addEventListener('click', () => {
+            if (window.EgibideVR) window.EgibideVR.volverMenu();
+          });
+        }
+      }
+
+      // =========================================================================
+      // 11. BOTÓN DE EMERGENCIA "REINICIAR OBJETOS"
+      // =========================================================================
+      AFRAME.registerComponent('reset-button', {
+        init() {
+          this.el.addEventListener('click', () => {
+            location.reload();
+          });
+        }
+      });
+
+      window.addEventListener('DOMContentLoaded', () => {
+        setTimeout(() => {
+          GameState.showToast('¡Vigila las 4 cabinas! Abre la cortina cuando veas la luz azul del móvil en su mano.', '#38bdf8');
+        }, 700);
+      });
+    })();
+  </script>
+
+  <a-scene
+    renderer="antialias: true; colorManagement: true; exposure: 1.05"
+    background="color: #0b111a"
+    pc-interactor
+    inspection-director
+  >
+    <!-- ======================================================================= -->
+    <!-- ILUMINACIÓN INDUSTRIAL DEL TALLER                                       -->
+    <!-- ======================================================================= -->
+    <a-entity id="ambientLight" light="type: hemisphere; color: #dbeafe; groundColor: #334155; intensity: 0.62"></a-entity>
+    <a-entity id="keyLight" light="type: directional; color: #fff7ed; intensity: 0.80" position="1.5 3.4 2.2"></a-entity>
+    <a-entity light="type: point; color: #f59e0b; intensity: 0.75; distance: 5.5" position="-3.8 1.9 2.2"></a-entity>
+    <a-entity light="type: point; color: #e0f2fe; intensity: 0.7; distance: 8.5" position="0 2.9 0.8"></a-entity>
+    <a-entity id="victoryGreenLight" light="type: point; color: #22c55e; intensity: 0; distance: 12" position="0 2.5 0.5"></a-entity>
+
+    <!-- ======================================================================= -->
+    <!-- JUGADOR: PICO NEO 3 PRO + MODO PC                                       -->
+    <!-- ======================================================================= -->
+    <a-entity id="rig" position="0 0 1.45" rig-locomotion>
+      <a-camera
+        id="camera"
+        position="0 1.6 0"
+        wasd-controls="enabled: false"
+        look-controls="pointerLockEnabled: false; magicWindowTrackingEnabled: false; touchEnabled: true"
+      >
+        <a-entity
+          id="pcCursor"
+          cursor="rayOrigin: entity; fuse: false"
+          raycaster="objects: .clickable, .grabbable; far: 7.5"
+          position="0 0 -0.9"
+          geometry="primitive: ring; radiusInner: 0.008; radiusOuter: 0.014"
+          material="color: #ffffff; shader: flat; opacity: 0.88"
+        ></a-entity>
+        <a-entity id="pcHoldAnchor" position="0 -0.14 -0.56"></a-entity>
+      </a-camera>
+
+      <a-entity
+        id="leftHand"
+        hand-controls="hand: left; handModelStyle: lowPoly; color: #334155"
+        vr-hand-grabber="hand: left"
+        raycaster="objects: .clickable; far: 4.5; showLine: true; lineColor: #38bdf8; lineOpacity: 0.45"
+      ></a-entity>
+
+      <a-entity
+        id="rightHand"
+        hand-controls="hand: right; handModelStyle: lowPoly; color: #334155"
+        vr-hand-grabber="hand: right"
+        raycaster="objects: .clickable; far: 4.5; showLine: true; lineColor: #fbbf24; lineOpacity: 0.55"
+      ></a-entity>
+    </a-entity>
+
+    <!-- ======================================================================= -->
+    <!-- ESTRUCTURA DE LA NAVE INDUSTRIAL (10m x 7m x 3.4m)                      -->
+    <!-- ======================================================================= -->
+    <a-plane position="0 0 0" rotation="-90 0 0" width="10" height="7" procedural-material="type: floor; metalness: 0.08; roughness: 0.88"></a-plane>
+    <a-plane position="0 3.4 0" rotation="90 0 0" width="10" height="7" material="color: #1e293b; roughness: 0.85; metalness: 0.25"></a-plane>
+
+    <!-- Paredes -->
+    <a-plane position="0 1.7 -3.5" rotation="0 0 0" width="10" height="3.4" procedural-material="type: wall; repeatX: 4; metalness: 0.15; roughness: 0.78"></a-plane>
+    <a-plane position="0 1.7 3.5" rotation="0 180 0" width="10" height="3.4" procedural-material="type: wall; repeatX: 4; metalness: 0.15; roughness: 0.78"></a-plane>
+    <a-plane position="-5 1.7 0" rotation="0 90 0" width="7" height="3.4" procedural-material="type: wall; repeatX: 3; metalness: 0.15; roughness: 0.78"></a-plane>
+    <a-plane position="5 1.7 0" rotation="0 -90 0" width="7" height="3.4" procedural-material="type: wall; repeatX: 3; metalness: 0.15; roughness: 0.78"></a-plane>
+
+    <!-- Vigas y tubos fluorescentes del techo -->
+    <a-box position="0 3.30 -1.2" width="10" height="0.16" depth="0.18" material="color: #334155; metalness: 0.6"></a-box>
+    <a-box position="0 3.30 1.6" width="10" height="0.16" depth="0.18" material="color: #334155; metalness: 0.6"></a-box>
+    <a-entity position="-2.6 3.34 0.6">
+      <a-box width="2.1" height="0.06" depth="0.26" material="color: #475569; metalness: 0.6"></a-box>
+      <a-cylinder position="0 -0.04 -0.05" rotation="0 0 90" radius="0.022" height="1.9" material="shader: flat; color: #e0f2fe"></a-cylinder>
+      <a-cylinder position="0 -0.04 0.05" rotation="0 0 90" radius="0.022" height="1.9" material="shader: flat; color: #e0f2fe"></a-cylinder>
+    </a-entity>
+    <a-entity position="2.6 3.34 0.6">
+      <a-box width="2.1" height="0.06" depth="0.26" material="color: #475569; metalness: 0.6"></a-box>
+      <a-cylinder position="0 -0.04 -0.05" rotation="0 0 90" radius="0.022" height="1.9" material="shader: flat; color: #e0f2fe"></a-cylinder>
+      <a-cylinder position="0 -0.04 0.05" rotation="0 0 90" radius="0.022" height="1.9" material="shader: flat; color: #e0f2fe"></a-cylinder>
+    </a-entity>
+
+    <!-- ======================================================================= -->
+    <!-- CARTEL CORPORATIVO EGIBIDE + MONITOR DE PROGRESO (SOBRE LAS CABINAS)    -->
+    <!-- ======================================================================= -->
+    <a-entity position="-2.15 2.90 -3.45">
+      <a-plane width="3.5" height="0.82" egibide-sign></a-plane>
+      <a-image
+        id="egibide-logo-img"
+        src="https://dani-mar-mar.github.io/egibide-vr/logo-egibide.png"
+        crossorigin="anonymous"
+        position="-1.24 0 0.015"
+        width="0.72"
+        height="0.50"
+      ></a-image>
+    </a-entity>
+
+    <a-entity position="2.05 2.86 -3.44">
+      <a-box width="3.12" height="1.06" depth="0.06" material="color: #0f172a; metalness: 0.6; roughness: 0.35"></a-box>
+      <a-plane position="0 0 0.035" width="3.00" height="0.96" procedural-material="type: monitor; metalness: 0.05; roughness: 0.45"></a-plane>
+    </a-entity>
+
+    <!-- Botón rojo 3D "REINICIAR OBJETOS" en la pared izquierda -->
+    <a-entity position="-4.95 1.38 1.55" rotation="0 90 0">
+      <a-box width="0.60" height="0.36" depth="0.08" material="color: #1e293b; metalness: 0.6; roughness: 0.4"></a-box>
+      <a-box position="0 0.10 0.045" width="0.50" height="0.08" depth="0.01" material="color: #eab308"></a-box>
+      <a-text value="EMERGENCIA" position="0 0.10 0.055" align="center" color="#111827" width="1.65"></a-text>
+      <a-cylinder
+        id="btnResetObjects"
+        class="clickable"
+        reset-button
+        position="-0.15 -0.05 0.06"
+        rotation="90 0 0"
+        radius="0.072"
+        height="0.06"
+        material="color: #dc2626; emissive: #7f1d1d; emissiveIntensity: 0.45; metalness: 0.25; roughness: 0.35"
+      ></a-cylinder>
+      <a-text value="REINICIAR\nOBJETOS" position="0.10 -0.05 0.05" align="center" color="#f8fafc" width="1.45"></a-text>
+    </a-entity>
+
+    <!-- ======================================================================= -->
+    <!-- LAS 4 CABINAS DE SOLDADURA CON CORTINAS DESLIZANTES Y NPCs               -->
+    <!-- ======================================================================= -->
+
+    <!-- CABINA 1 (x = -3.30) -->
+    <a-entity id="booth-0" position="-3.30 0 -1.95" welding-booth="boothIndex: 0; boothName: CABINA 1; accentColor: #38bdf8">
+      <!-- Estructura metálica de la cabina -->
+      <a-box position="0 1.25 -0.95" width="1.86" height="2.45" depth="0.08" material="color: #1e293b; metalness: 0.55; roughness: 0.5"></a-box>
+      <a-box position="-0.92 1.25 0" width="0.08" height="2.45" depth="1.96" material="color: #334155; metalness: 0.6; roughness: 0.45"></a-box>
+      <a-box position="0.92 1.25 0" width="0.08" height="2.45" depth="1.96" material="color: #334155; metalness: 0.6; roughness: 0.45"></a-box>
+      <a-box position="0 2.38 0" width="1.90" height="0.18" depth="1.98" material="color: #1e293b; metalness: 0.6; roughness: 0.45"></a-box>
+      <!-- Riel superior y rótulo de cabina -->
+      <a-cylinder position="0 2.24 0.96" rotation="0 0 90" radius="0.022" height="1.76" material="color: #cbd5e1; metalness: 0.85"></a-cylinder>
+      <a-box position="0 2.40 0.99" width="0.92" height="0.22" depth="0.03" material="color: #0f172a"></a-box>
+      <a-text value="CABINA 1" position="0 2.40 1.01" align="center" color="#38bdf8" width="2.4"></a-text>
+
+      <!-- Mesa de soldadura interior y pieza -->
+      <a-box position="0 0.84 -0.25" width="1.26" height="0.06" depth="0.62" procedural-material="type: metal; color: #475569; metalness: 0.7; roughness: 0.4"></a-box>
+      <a-box position="-0.56 0.42 -0.25" width="0.06" height="0.82" depth="0.54" material="color: #1e293b"></a-box>
+      <a-box position="0.56 0.42 -0.25" width="0.06" height="0.82" depth="0.54" material="color: #1e293b"></a-box>
+      <a-box position="0 0.90 -0.22" width="0.26" height="0.04" depth="0.18" material="color: #94a3b8; metalness: 0.8"></a-box>
+      <a-box position="0 0.98 -0.22" width="0.03" height="0.14" depth="0.18" material="color: #cbd5e1; metalness: 0.82"></a-box>
+
+      <!-- Chispas y luces interiores (arco eléctrico / luz azul de móvil) -->
+      <a-entity class="arc-light" position="0 1.15 -0.18" light="type: point; color: #93c5fd; intensity: 0; distance: 2.6"></a-entity>
+      <a-entity class="phone-light" position="0.08 1.38 -0.32" light="type: point; color: #38bdf8; intensity: 0; distance: 2.3"></a-entity>
+      <a-entity class="weld-sparks" position="0 0.92 -0.22" visible="false">
+        <a-sphere radius="0.016" material="shader: flat; color: #fde047"></a-sphere>
+        <a-sphere radius="0.014" material="shader: flat; color: #fb923c"></a-sphere>
+        <a-sphere radius="0.015" material="shader: flat; color: #fef08a"></a-sphere>
+        <a-sphere radius="0.013" material="shader: flat; color: #f97316"></a-sphere>
+        <a-sphere radius="0.014" material="shader: flat; color: #ffffff"></a-sphere>
+      </a-entity>
+
+      <!-- NPC Alumno Soldador (de pie tras la mesa, mirando hacia +Z) -->
+      <a-entity class="npc-root" position="0 0 -0.66">
+        <a-cylinder position="-0.12 0.44 0" radius="0.085" height="0.88" material="color: #1e3a8a; roughness: 0.75"></a-cylinder>
+        <a-cylinder position="0.12 0.44 0" radius="0.085" height="0.88" material="color: #1e3a8a; roughness: 0.75"></a-cylinder>
+        <a-box position="0 1.14 0" width="0.40" height="0.54" depth="0.24" material="color: #1d4ed8; roughness: 0.7"></a-box>
+        <a-box position="0 1.24 0.122" width="0.38" height="0.045" depth="0.01" material="shader: flat; color: #eab308"></a-box>
+        <a-box position="0 1.02 0.122" width="0.38" height="0.045" depth="0.01" material="shader: flat; color: #eab308"></a-box>
+        <!-- Cabeza y pantalla de soldadura abatible -->
+        <a-entity class="npc-head" position="0 1.54 0.02">
+          <a-sphere radius="0.13" material="color: #f1c27d; roughness: 0.65"></a-sphere>
+          <a-box position="0 0.08 -0.01" width="0.24" height="0.08" depth="0.24" material="color: #ef4444"></a-box>
+          <a-entity class="npc-visor" position="0 0.02 0.02">
+            <a-box position="0 -0.02 0.13" width="0.25" height="0.28" depth="0.04" material="color: #0f172a; metalness: 0.4"></a-box>
+            <a-box position="0 0.01 0.152" width="0.16" height="0.08" depth="0.01" material="color: #064e3b; metalness: 0.85"></a-box>
+          </a-entity>
+        </a-entity>
+        <!-- Brazo izquierdo -->
+        <a-entity class="npc-left-arm" position="-0.25 1.35 0.02">
+          <a-cylinder position="0 -0.18 0" radius="0.055" height="0.36" material="color: #1e40af"></a-cylinder>
+          <a-sphere position="0 -0.37 0" radius="0.052" material="color: #92400e"></a-sphere>
+        </a-entity>
+        <!-- Brazo derecho (con antorcha o móvil en la mano) -->
+        <a-entity class="npc-right-arm" position="0.25 1.35 0.02">
+          <a-cylinder position="0 -0.18 0" radius="0.055" height="0.36" material="color: #1e40af"></a-cylinder>
+          <a-sphere position="0 -0.37 0" radius="0.052" material="color: #92400e"></a-sphere>
+          <a-entity class="npc-torch" position="0 -0.38 0.12">
+            <a-cylinder rotation="75 0 0" radius="0.016" height="0.24" material="color: #0f172a"></a-cylinder>
+            <a-cylinder position="0 -0.03 0.13" rotation="90 0 0" radius="0.01" height="0.08" material="color: #d97706; metalness: 0.8"></a-cylinder>
+          </a-entity>
+          <a-entity class="npc-phone" position="-0.03 -0.38 0.08" rotation="-15 0 0" visible="false">
+            <a-box width="0.095" height="0.185" depth="0.014" material="color: #0f172a; metalness: 0.5"></a-box>
+            <a-plane position="0 0 -0.008" rotation="0 180 0" width="0.082" height="0.165" procedural-material="type: phone"></a-plane>
+            <a-plane position="0 0 0.008" width="0.082" height="0.165" procedural-material="type: phone"></a-plane>
+          </a-entity>
+        </a-entity>
+      </a-entity>
+
+      <!-- Cortina deslizante + anillas + tirador amarillo -->
+      <a-entity class="curtain-rings" position="0 2.21 0.96">
+        <a-torus radius="0.028" radius-tubular="0.005" rotation="0 90 0" material="color: #e2e8f0; metalness: 0.8"></a-torus>
+        <a-torus radius="0.028" radius-tubular="0.005" rotation="0 90 0" material="color: #e2e8f0; metalness: 0.8"></a-torus>
+        <a-torus radius="0.028" radius-tubular="0.005" rotation="0 90 0" material="color: #e2e8f0; metalness: 0.8"></a-torus>
+        <a-torus radius="0.028" radius-tubular="0.005" rotation="0 90 0" material="color: #e2e8f0; metalness: 0.8"></a-torus>
+        <a-torus radius="0.028" radius-tubular="0.005" rotation="0 90 0" material="color: #e2e8f0; metalness: 0.8"></a-torus>
+      </a-entity>
+      <a-box class="curtain-panel clickable" position="0 1.18 0.96" width="1.64" height="2.04" depth="0.02" procedural-material="type: curtain; metalness: 0.1; roughness: 0.4; opacity: 0.62; transparent: true"></a-box>
+      <a-entity class="curtain-handle clickable" position="0.82 1.24 0.98">
+        <a-cylinder radius="0.036" height="0.56" material="color: #facc15; emissive: #713f12; emissiveIntensity: 0.25; metalness: 0.4; roughness: 0.35"></a-cylinder>
+        <a-box position="0 0 0.045" width="0.14" height="0.58" depth="0.12" material="transparent: true; opacity: 0; depthWrite: false"></a-box>
+        <a-text value="ABRIR" position="0 0.36 0.02" align="center" color="#fef08a" width="1.35"></a-text>
+      </a-entity>
+
+      <!-- Cartel flotante de resultado de la cabina y emoji 📱 cuando saca el móvil -->
+      <a-plane class="phone-emoji" position="0 1.88 1.04" width="0.54" height="0.54" visible="false" procedural-material="type: phone-emoji; transparent: true; metalness: 0.05; roughness: 0.4"></a-plane>
+      <a-entity class="booth-badge" position="0 2.02 1.08" visible="false">
+        <a-box class="booth-badge-bg" width="1.48" height="0.34" depth="0.03" material="shader: flat; color: #16a34a"></a-box>
+        <a-text class="booth-badge-text" value="¡PILLADO!" position="0 0 0.022" align="center" color="#ffffff" width="2.4"></a-text>
+      </a-entity>
+    </a-entity>
+
+    <!-- CABINA 2 (x = -1.10) -->
+    <a-entity id="booth-1" position="-1.10 0 -1.95" welding-booth="boothIndex: 1; boothName: CABINA 2; accentColor: #fbbf24">
+      <a-box position="0 1.25 -0.95" width="1.86" height="2.45" depth="0.08" material="color: #1e293b; metalness: 0.55; roughness: 0.5"></a-box>
+      <a-box position="-0.92 1.25 0" width="0.08" height="2.45" depth="1.96" material="color: #334155; metalness: 0.6; roughness: 0.45"></a-box>
+      <a-box position="0.92 1.25 0" width="0.08" height="2.45" depth="1.96" material="color: #334155; metalness: 0.6; roughness: 0.45"></a-box>
+      <a-box position="0 2.38 0" width="1.90" height="0.18" depth="1.98" material="color: #1e293b; metalness: 0.6; roughness: 0.45"></a-box>
+      <a-cylinder position="0 2.24 0.96" rotation="0 0 90" radius="0.022" height="1.76" material="color: #cbd5e1; metalness: 0.85"></a-cylinder>
+      <a-box position="0 2.40 0.99" width="0.92" height="0.22" depth="0.03" material="color: #0f172a"></a-box>
+      <a-text value="CABINA 2" position="0 2.40 1.01" align="center" color="#fbbf24" width="2.4"></a-text>
+
+      <a-box position="0 0.84 -0.25" width="1.26" height="0.06" depth="0.62" procedural-material="type: metal; color: #475569; metalness: 0.7; roughness: 0.4"></a-box>
+      <a-box position="-0.56 0.42 -0.25" width="0.06" height="0.82" depth="0.54" material="color: #1e293b"></a-box>
+      <a-box position="0.56 0.42 -0.25" width="0.06" height="0.82" depth="0.54" material="color: #1e293b"></a-box>
+      <a-box position="0 0.90 -0.22" width="0.26" height="0.04" depth="0.18" material="color: #94a3b8; metalness: 0.8"></a-box>
+      <a-box position="0 0.98 -0.22" width="0.03" height="0.14" depth="0.18" material="color: #cbd5e1; metalness: 0.82"></a-box>
+
+      <a-entity class="arc-light" position="0 1.15 -0.18" light="type: point; color: #93c5fd; intensity: 0; distance: 2.6"></a-entity>
+      <a-entity class="phone-light" position="0.08 1.38 -0.32" light="type: point; color: #38bdf8; intensity: 0; distance: 2.3"></a-entity>
+      <a-entity class="weld-sparks" position="0 0.92 -0.22" visible="false">
+        <a-sphere radius="0.016" material="shader: flat; color: #fde047"></a-sphere>
+        <a-sphere radius="0.014" material="shader: flat; color: #fb923c"></a-sphere>
+        <a-sphere radius="0.015" material="shader: flat; color: #fef08a"></a-sphere>
+        <a-sphere radius="0.013" material="shader: flat; color: #f97316"></a-sphere>
+        <a-sphere radius="0.014" material="shader: flat; color: #ffffff"></a-sphere>
+      </a-entity>
+
+      <a-entity class="npc-root" position="0 0 -0.66">
+        <a-cylinder position="-0.12 0.44 0" radius="0.085" height="0.88" material="color: #1e3a8a; roughness: 0.75"></a-cylinder>
+        <a-cylinder position="0.12 0.44 0" radius="0.085" height="0.88" material="color: #1e3a8a; roughness: 0.75"></a-cylinder>
+        <a-box position="0 1.14 0" width="0.40" height="0.54" depth="0.24" material="color: #0f766e; roughness: 0.7"></a-box>
+        <a-box position="0 1.24 0.122" width="0.38" height="0.045" depth="0.01" material="shader: flat; color: #eab308"></a-box>
+        <a-box position="0 1.02 0.122" width="0.38" height="0.045" depth="0.01" material="shader: flat; color: #eab308"></a-box>
+        <a-entity class="npc-head" position="0 1.54 0.02">
+          <a-sphere radius="0.13" material="color: #e0ac69; roughness: 0.65"></a-sphere>
+          <a-box position="0 0.08 -0.01" width="0.24" height="0.08" depth="0.24" material="color: #16a34a"></a-box>
+          <a-entity class="npc-visor" position="0 0.02 0.02">
+            <a-box position="0 -0.02 0.13" width="0.25" height="0.28" depth="0.04" material="color: #0f172a; metalness: 0.4"></a-box>
+            <a-box position="0 0.01 0.152" width="0.16" height="0.08" depth="0.01" material="color: #064e3b; metalness: 0.85"></a-box>
+          </a-entity>
+        </a-entity>
+        <a-entity class="npc-left-arm" position="-0.25 1.35 0.02">
+          <a-cylinder position="0 -0.18 0" radius="0.055" height="0.36" material="color: #115e59"></a-cylinder>
+          <a-sphere position="0 -0.37 0" radius="0.052" material="color: #92400e"></a-sphere>
+        </a-entity>
+        <a-entity class="npc-right-arm" position="0.25 1.35 0.02">
+          <a-cylinder position="0 -0.18 0" radius="0.055" height="0.36" material="color: #115e59"></a-cylinder>
+          <a-sphere position="0 -0.37 0" radius="0.052" material="color: #92400e"></a-sphere>
+          <a-entity class="npc-torch" position="0 -0.38 0.12">
+            <a-cylinder rotation="75 0 0" radius="0.016" height="0.24" material="color: #0f172a"></a-cylinder>
+            <a-cylinder position="0 -0.03 0.13" rotation="90 0 0" radius="0.01" height="0.08" material="color: #d97706; metalness: 0.8"></a-cylinder>
+          </a-entity>
+          <a-entity class="npc-phone" position="-0.03 -0.38 0.08" rotation="-15 0 0" visible="false">
+            <a-box width="0.095" height="0.185" depth="0.014" material="color: #0f172a; metalness: 0.5"></a-box>
+            <a-plane position="0 0 -0.008" rotation="0 180 0" width="0.082" height="0.165" procedural-material="type: phone"></a-plane>
+            <a-plane position="0 0 0.008" width="0.082" height="0.165" procedural-material="type: phone"></a-plane>
+          </a-entity>
+        </a-entity>
+      </a-entity>
+
+      <a-entity class="curtain-rings" position="0 2.21 0.96">
+        <a-torus radius="0.028" radius-tubular="0.005" rotation="0 90 0" material="color: #e2e8f0; metalness: 0.8"></a-torus>
+        <a-torus radius="0.028" radius-tubular="0.005" rotation="0 90 0" material="color: #e2e8f0; metalness: 0.8"></a-torus>
+        <a-torus radius="0.028" radius-tubular="0.005" rotation="0 90 0" material="color: #e2e8f0; metalness: 0.8"></a-torus>
+        <a-torus radius="0.028" radius-tubular="0.005" rotation="0 90 0" material="color: #e2e8f0; metalness: 0.8"></a-torus>
+        <a-torus radius="0.028" radius-tubular="0.005" rotation="0 90 0" material="color: #e2e8f0; metalness: 0.8"></a-torus>
+      </a-entity>
+      <a-box class="curtain-panel clickable" position="0 1.18 0.96" width="1.64" height="2.04" depth="0.02" procedural-material="type: curtain; metalness: 0.1; roughness: 0.4; opacity: 0.62; transparent: true"></a-box>
+      <a-entity class="curtain-handle clickable" position="0.82 1.24 0.98">
+        <a-cylinder radius="0.036" height="0.56" material="color: #facc15; emissive: #713f12; emissiveIntensity: 0.25; metalness: 0.4; roughness: 0.35"></a-cylinder>
+        <a-box position="0 0 0.045" width="0.14" height="0.58" depth="0.12" material="transparent: true; opacity: 0; depthWrite: false"></a-box>
+        <a-text value="ABRIR" position="0 0.36 0.02" align="center" color="#fef08a" width="1.35"></a-text>
+      </a-entity>
+
+      <a-plane class="phone-emoji" position="0 1.88 1.04" width="0.54" height="0.54" visible="false" procedural-material="type: phone-emoji; transparent: true; metalness: 0.05; roughness: 0.4"></a-plane>
+      <a-entity class="booth-badge" position="0 2.02 1.08" visible="false">
+        <a-box class="booth-badge-bg" width="1.48" height="0.34" depth="0.03" material="shader: flat; color: #16a34a"></a-box>
+        <a-text class="booth-badge-text" value="¡PILLADO!" position="0 0 0.022" align="center" color="#ffffff" width="2.4"></a-text>
+      </a-entity>
+    </a-entity>
+
+    <!-- CABINA 3 (x = 1.10) -->
+    <a-entity id="booth-2" position="1.10 0 -1.95" welding-booth="boothIndex: 2; boothName: CABINA 3; accentColor: #4ade80">
+      <a-box position="0 1.25 -0.95" width="1.86" height="2.45" depth="0.08" material="color: #1e293b; metalness: 0.55; roughness: 0.5"></a-box>
+      <a-box position="-0.92 1.25 0" width="0.08" height="2.45" depth="1.96" material="color: #334155; metalness: 0.6; roughness: 0.45"></a-box>
+      <a-box position="0.92 1.25 0" width="0.08" height="2.45" depth="1.96" material="color: #334155; metalness: 0.6; roughness: 0.45"></a-box>
+      <a-box position="0 2.38 0" width="1.90" height="0.18" depth="1.98" material="color: #1e293b; metalness: 0.6; roughness: 0.45"></a-box>
+      <a-cylinder position="0 2.24 0.96" rotation="0 0 90" radius="0.022" height="1.76" material="color: #cbd5e1; metalness: 0.85"></a-cylinder>
+      <a-box position="0 2.40 0.99" width="0.92" height="0.22" depth="0.03" material="color: #0f172a"></a-box>
+      <a-text value="CABINA 3" position="0 2.40 1.01" align="center" color="#4ade80" width="2.4"></a-text>
+
+      <a-box position="0 0.84 -0.25" width="1.26" height="0.06" depth="0.62" procedural-material="type: metal; color: #475569; metalness: 0.7; roughness: 0.4"></a-box>
+      <a-box position="-0.56 0.42 -0.25" width="0.06" height="0.82" depth="0.54" material="color: #1e293b"></a-box>
+      <a-box position="0.56 0.42 -0.25" width="0.06" height="0.82" depth="0.54" material="color: #1e293b"></a-box>
+      <a-box position="0 0.90 -0.22" width="0.26" height="0.04" depth="0.18" material="color: #94a3b8; metalness: 0.8"></a-box>
+      <a-box position="0 0.98 -0.22" width="0.03" height="0.14" depth="0.18" material="color: #cbd5e1; metalness: 0.82"></a-box>
+
+      <a-entity class="arc-light" position="0 1.15 -0.18" light="type: point; color: #93c5fd; intensity: 0; distance: 2.6"></a-entity>
+      <a-entity class="phone-light" position="0.08 1.38 -0.32" light="type: point; color: #38bdf8; intensity: 0; distance: 2.3"></a-entity>
+      <a-entity class="weld-sparks" position="0 0.92 -0.22" visible="false">
+        <a-sphere radius="0.016" material="shader: flat; color: #fde047"></a-sphere>
+        <a-sphere radius="0.014" material="shader: flat; color: #fb923c"></a-sphere>
+        <a-sphere radius="0.015" material="shader: flat; color: #fef08a"></a-sphere>
+        <a-sphere radius="0.013" material="shader: flat; color: #f97316"></a-sphere>
+        <a-sphere radius="0.014" material="shader: flat; color: #ffffff"></a-sphere>
+      </a-entity>
+
+      <a-entity class="npc-root" position="0 0 -0.66">
+        <a-cylinder position="-0.12 0.44 0" radius="0.085" height="0.88" material="color: #1e3a8a; roughness: 0.75"></a-cylinder>
+        <a-cylinder position="0.12 0.44 0" radius="0.085" height="0.88" material="color: #1e3a8a; roughness: 0.75"></a-cylinder>
+        <a-box position="0 1.14 0" width="0.40" height="0.54" depth="0.24" material="color: #991b1b; roughness: 0.7"></a-box>
+        <a-box position="0 1.24 0.122" width="0.38" height="0.045" depth="0.01" material="shader: flat; color: #eab308"></a-box>
+        <a-box position="0 1.02 0.122" width="0.38" height="0.045" depth="0.01" material="shader: flat; color: #eab308"></a-box>
+        <a-entity class="npc-head" position="0 1.54 0.02">
+          <a-sphere radius="0.13" material="color: #8d5524; roughness: 0.65"></a-sphere>
+          <a-box position="0 0.08 -0.01" width="0.24" height="0.08" depth="0.24" material="color: #38bdf8"></a-box>
+          <a-entity class="npc-visor" position="0 0.02 0.02">
+            <a-box position="0 -0.02 0.13" width="0.25" height="0.28" depth="0.04" material="color: #0f172a; metalness: 0.4"></a-box>
+            <a-box position="0 0.01 0.152" width="0.16" height="0.08" depth="0.01" material="color: #064e3b; metalness: 0.85"></a-box>
+          </a-entity>
+        </a-entity>
+        <a-entity class="npc-left-arm" position="-0.25 1.35 0.02">
+          <a-cylinder position="0 -0.18 0" radius="0.055" height="0.36" material="color: #7f1d1d"></a-cylinder>
+          <a-sphere position="0 -0.37 0" radius="0.052" material="color: #92400e"></a-sphere>
+        </a-entity>
+        <a-entity class="npc-right-arm" position="0.25 1.35 0.02">
+          <a-cylinder position="0 -0.18 0" radius="0.055" height="0.36" material="color: #7f1d1d"></a-cylinder>
+          <a-sphere position="0 -0.37 0" radius="0.052" material="color: #92400e"></a-sphere>
+          <a-entity class="npc-torch" position="0 -0.38 0.12">
+            <a-cylinder rotation="75 0 0" radius="0.016" height="0.24" material="color: #0f172a"></a-cylinder>
+            <a-cylinder position="0 -0.03 0.13" rotation="90 0 0" radius="0.01" height="0.08" material="color: #d97706; metalness: 0.8"></a-cylinder>
+          </a-entity>
+          <a-entity class="npc-phone" position="-0.03 -0.38 0.08" rotation="-15 0 0" visible="false">
+            <a-box width="0.095" height="0.185" depth="0.014" material="color: #0f172a; metalness: 0.5"></a-box>
+            <a-plane position="0 0 -0.008" rotation="0 180 0" width="0.082" height="0.165" procedural-material="type: phone"></a-plane>
+            <a-plane position="0 0 0.008" width="0.082" height="0.165" procedural-material="type: phone"></a-plane>
+          </a-entity>
+        </a-entity>
+      </a-entity>
+
+      <a-entity class="curtain-rings" position="0 2.21 0.96">
+        <a-torus radius="0.028" radius-tubular="0.005" rotation="0 90 0" material="color: #e2e8f0; metalness: 0.8"></a-torus>
+        <a-torus radius="0.028" radius-tubular="0.005" rotation="0 90 0" material="color: #e2e8f0; metalness: 0.8"></a-torus>
+        <a-torus radius="0.028" radius-tubular="0.005" rotation="0 90 0" material="color: #e2e8f0; metalness: 0.8"></a-torus>
+        <a-torus radius="0.028" radius-tubular="0.005" rotation="0 90 0" material="color: #e2e8f0; metalness: 0.8"></a-torus>
+        <a-torus radius="0.028" radius-tubular="0.005" rotation="0 90 0" material="color: #e2e8f0; metalness: 0.8"></a-torus>
+      </a-entity>
+      <a-box class="curtain-panel clickable" position="0 1.18 0.96" width="1.64" height="2.04" depth="0.02" procedural-material="type: curtain; metalness: 0.1; roughness: 0.4; opacity: 0.62; transparent: true"></a-box>
+      <a-entity class="curtain-handle clickable" position="0.82 1.24 0.98">
+        <a-cylinder radius="0.036" height="0.56" material="color: #facc15; emissive: #713f12; emissiveIntensity: 0.25; metalness: 0.4; roughness: 0.35"></a-cylinder>
+        <a-box position="0 0 0.045" width="0.14" height="0.58" depth="0.12" material="transparent: true; opacity: 0; depthWrite: false"></a-box>
+        <a-text value="ABRIR" position="0 0.36 0.02" align="center" color="#fef08a" width="1.35"></a-text>
+      </a-entity>
+
+      <a-plane class="phone-emoji" position="0 1.88 1.04" width="0.54" height="0.54" visible="false" procedural-material="type: phone-emoji; transparent: true; metalness: 0.05; roughness: 0.4"></a-plane>
+      <a-entity class="booth-badge" position="0 2.02 1.08" visible="false">
+        <a-box class="booth-badge-bg" width="1.48" height="0.34" depth="0.03" material="shader: flat; color: #16a34a"></a-box>
+        <a-text class="booth-badge-text" value="¡PILLADO!" position="0 0 0.022" align="center" color="#ffffff" width="2.4"></a-text>
+      </a-entity>
+    </a-entity>
+
+    <!-- CABINA 4 (x = 3.30) -->
+    <a-entity id="booth-3" position="3.30 0 -1.95" welding-booth="boothIndex: 3; boothName: CABINA 4; accentColor: #fb7185">
+      <a-box position="0 1.25 -0.95" width="1.86" height="2.45" depth="0.08" material="color: #1e293b; metalness: 0.55; roughness: 0.5"></a-box>
+      <a-box position="-0.92 1.25 0" width="0.08" height="2.45" depth="1.96" material="color: #334155; metalness: 0.6; roughness: 0.45"></a-box>
+      <a-box position="0.92 1.25 0" width="0.08" height="2.45" depth="1.96" material="color: #334155; metalness: 0.6; roughness: 0.45"></a-box>
+      <a-box position="0 2.38 0" width="1.90" height="0.18" depth="1.98" material="color: #1e293b; metalness: 0.6; roughness: 0.45"></a-box>
+      <a-cylinder position="0 2.24 0.96" rotation="0 0 90" radius="0.022" height="1.76" material="color: #cbd5e1; metalness: 0.85"></a-cylinder>
+      <a-box position="0 2.40 0.99" width="0.92" height="0.22" depth="0.03" material="color: #0f172a"></a-box>
+      <a-text value="CABINA 4" position="0 2.40 1.01" align="center" color="#fb7185" width="2.4"></a-text>
+
+      <a-box position="0 0.84 -0.25" width="1.26" height="0.06" depth="0.62" procedural-material="type: metal; color: #475569; metalness: 0.7; roughness: 0.4"></a-box>
+      <a-box position="-0.56 0.42 -0.25" width="0.06" height="0.82" depth="0.54" material="color: #1e293b"></a-box>
+      <a-box position="0.56 0.42 -0.25" width="0.06" height="0.82" depth="0.54" material="color: #1e293b"></a-box>
+      <a-box position="0 0.90 -0.22" width="0.26" height="0.04" depth="0.18" material="color: #94a3b8; metalness: 0.8"></a-box>
+      <a-box position="0 0.98 -0.22" width="0.03" height="0.14" depth="0.18" material="color: #cbd5e1; metalness: 0.82"></a-box>
+
+      <a-entity class="arc-light" position="0 1.15 -0.18" light="type: point; color: #93c5fd; intensity: 0; distance: 2.6"></a-entity>
+      <a-entity class="phone-light" position="0.08 1.38 -0.32" light="type: point; color: #38bdf8; intensity: 0; distance: 2.3"></a-entity>
+      <a-entity class="weld-sparks" position="0 0.92 -0.22" visible="false">
+        <a-sphere radius="0.016" material="shader: flat; color: #fde047"></a-sphere>
+        <a-sphere radius="0.014" material="shader: flat; color: #fb923c"></a-sphere>
+        <a-sphere radius="0.015" material="shader: flat; color: #fef08a"></a-sphere>
+        <a-sphere radius="0.013" material="shader: flat; color: #f97316"></a-sphere>
+        <a-sphere radius="0.014" material="shader: flat; color: #ffffff"></a-sphere>
+      </a-entity>
+
+      <a-entity class="npc-root" position="0 0 -0.66">
+        <a-cylinder position="-0.12 0.44 0" radius="0.085" height="0.88" material="color: #1e3a8a; roughness: 0.75"></a-cylinder>
+        <a-cylinder position="0.12 0.44 0" radius="0.085" height="0.88" material="color: #1e3a8a; roughness: 0.75"></a-cylinder>
+        <a-box position="0 1.14 0" width="0.40" height="0.54" depth="0.24" material="color: #4338ca; roughness: 0.7"></a-box>
+        <a-box position="0 1.24 0.122" width="0.38" height="0.045" depth="0.01" material="shader: flat; color: #eab308"></a-box>
+        <a-box position="0 1.02 0.122" width="0.38" height="0.045" depth="0.01" material="shader: flat; color: #eab308"></a-box>
+        <a-entity class="npc-head" position="0 1.54 0.02">
+          <a-sphere radius="0.13" material="color: #f1c27d; roughness: 0.65"></a-sphere>
+          <a-box position="0 0.08 -0.01" width="0.24" height="0.08" depth="0.24" material="color: #f59e0b"></a-box>
+          <a-entity class="npc-visor" position="0 0.02 0.02">
+            <a-box position="0 -0.02 0.13" width="0.25" height="0.28" depth="0.04" material="color: #0f172a; metalness: 0.4"></a-box>
+            <a-box position="0 0.01 0.152" width="0.16" height="0.08" depth="0.01" material="color: #064e3b; metalness: 0.85"></a-box>
+          </a-entity>
+        </a-entity>
+        <a-entity class="npc-left-arm" position="-0.25 1.35 0.02">
+          <a-cylinder position="0 -0.18 0" radius="0.055" height="0.36" material="color: #3730a3"></a-cylinder>
+          <a-sphere position="0 -0.37 0" radius="0.052" material="color: #92400e"></a-sphere>
+        </a-entity>
+        <a-entity class="npc-right-arm" position="0.25 1.35 0.02">
+          <a-cylinder position="0 -0.18 0" radius="0.055" height="0.36" material="color: #3730a3"></a-cylinder>
+          <a-sphere position="0 -0.37 0" radius="0.052" material="color: #92400e"></a-sphere>
+          <a-entity class="npc-torch" position="0 -0.38 0.12">
+            <a-cylinder rotation="75 0 0" radius="0.016" height="0.24" material="color: #0f172a"></a-cylinder>
+            <a-cylinder position="0 -0.03 0.13" rotation="90 0 0" radius="0.01" height="0.08" material="color: #d97706; metalness: 0.8"></a-cylinder>
+          </a-entity>
+          <a-entity class="npc-phone" position="-0.03 -0.38 0.08" rotation="-15 0 0" visible="false">
+            <a-box width="0.095" height="0.185" depth="0.014" material="color: #0f172a; metalness: 0.5"></a-box>
+            <a-plane position="0 0 -0.008" rotation="0 180 0" width="0.082" height="0.165" procedural-material="type: phone"></a-plane>
+            <a-plane position="0 0 0.008" width="0.082" height="0.165" procedural-material="type: phone"></a-plane>
+          </a-entity>
+        </a-entity>
+      </a-entity>
+
+      <a-entity class="curtain-rings" position="0 2.21 0.96">
+        <a-torus radius="0.028" radius-tubular="0.005" rotation="0 90 0" material="color: #e2e8f0; metalness: 0.8"></a-torus>
+        <a-torus radius="0.028" radius-tubular="0.005" rotation="0 90 0" material="color: #e2e8f0; metalness: 0.8"></a-torus>
+        <a-torus radius="0.028" radius-tubular="0.005" rotation="0 90 0" material="color: #e2e8f0; metalness: 0.8"></a-torus>
+        <a-torus radius="0.028" radius-tubular="0.005" rotation="0 90 0" material="color: #e2e8f0; metalness: 0.8"></a-torus>
+        <a-torus radius="0.028" radius-tubular="0.005" rotation="0 90 0" material="color: #e2e8f0; metalness: 0.8"></a-torus>
+      </a-entity>
+      <a-box class="curtain-panel clickable" position="0 1.18 0.96" width="1.64" height="2.04" depth="0.02" procedural-material="type: curtain; metalness: 0.1; roughness: 0.4; opacity: 0.62; transparent: true"></a-box>
+      <a-entity class="curtain-handle clickable" position="0.82 1.24 0.98">
+        <a-cylinder radius="0.036" height="0.56" material="color: #facc15; emissive: #713f12; emissiveIntensity: 0.25; metalness: 0.4; roughness: 0.35"></a-cylinder>
+        <a-box position="0 0 0.045" width="0.14" height="0.58" depth="0.12" material="transparent: true; opacity: 0; depthWrite: false"></a-box>
+        <a-text value="ABRIR" position="0 0.36 0.02" align="center" color="#fef08a" width="1.35"></a-text>
+      </a-entity>
+
+      <a-plane class="phone-emoji" position="0 1.88 1.04" width="0.54" height="0.54" visible="false" procedural-material="type: phone-emoji; transparent: true; metalness: 0.05; roughness: 0.4"></a-plane>
+      <a-entity class="booth-badge" position="0 2.02 1.08" visible="false">
+        <a-box class="booth-badge-bg" width="1.48" height="0.34" depth="0.03" material="shader: flat; color: #16a34a"></a-box>
+        <a-text class="booth-badge-text" value="¡PILLADO!" position="0 0 0.022" align="center" color="#ffffff" width="2.4"></a-text>
+      </a-entity>
+    </a-entity>
+
+    <!-- ======================================================================= -->
+    <!-- MOBILIARIO DE TALLER Y DECORACIÓN NAVIDEÑA                              -->
+    <!-- ======================================================================= -->
+    <!-- Árbol de Navidad metálico (SO) -->
+    <a-entity position="-4.15 0 2.55">
+      <a-cylinder position="0 0.04 0" radius="0.36" height="0.08" procedural-material="type: metal; color: #475569; metalness: 0.8"></a-cylinder>
+      <a-cylinder position="0 0.42 0" radius="0.07" height="0.72" material="color: #334155; metalness: 0.75"></a-cylinder>
+      <a-cone position="0 0.80 0" radius-bottom="0.52" radius-top="0.08" height="0.66" material="color: #15803d; metalness: 0.4; roughness: 0.45"></a-cone>
+      <a-cone position="0 1.24 0" radius-bottom="0.38" radius-top="0.06" height="0.56" material="color: #16a34a; metalness: 0.4; roughness: 0.45"></a-cone>
+      <a-cone position="0 1.64 0" radius-bottom="0.26" radius-top="0.02" height="0.48" material="color: #22c55e; metalness: 0.4; roughness: 0.45"></a-cone>
+      <a-octahedron position="0 1.96 0" radius="0.11" material="color: #facc15; emissive: #eab308; emissiveIntensity: 0.65"></a-octahedron>
+      <a-sphere position="0.32 0.70 0.16" radius="0.042" material="shader: flat; color: #ef4444"></a-sphere>
+      <a-sphere position="-0.28 0.74 0.22" radius="0.042" material="shader: flat; color: #fbbf24"></a-sphere>
+      <a-sphere position="0.14 1.14 0.26" radius="0.038" material="shader: flat; color: #38bdf8"></a-sphere>
+      <a-sphere position="-0.22 1.17 -0.14" radius="0.038" material="shader: flat; color: #ef4444"></a-sphere>
+      <a-sphere position="0.16 1.52 -0.08" radius="0.035" material="shader: flat; color: #fde047"></a-sphere>
+    </a-entity>
+
+    <!-- Estantería metálica Oeste -->
+    <a-entity position="-4.65 0 0.35">
+      <a-box position="0 0.75 -0.60" width="0.48" height="1.50" depth="0.04" material="color: #334155; metalness: 0.7"></a-box>
+      <a-box position="0 0.75 0.60" width="0.48" height="1.50" depth="0.04" material="color: #334155; metalness: 0.7"></a-box>
+      <a-box position="0 0.48 0" width="0.52" height="0.03" depth="1.24" material="color: #475569; metalness: 0.65"></a-box>
+      <a-box position="0 1.02 0" width="0.52" height="0.03" depth="1.24" material="color: #475569; metalness: 0.65"></a-box>
+      <a-box position="0 1.48 0" width="0.52" height="0.03" depth="1.24" material="color: #475569; metalness: 0.65"></a-box>
+      <a-box position="0 1.12 -0.25" width="0.22" height="0.16" depth="0.28" material="color: #b91c1c; roughness: 0.6"></a-box>
+      <a-box position="0 1.16 0.28" width="0.22" height="0.24" depth="0.22" material="color: #0f172a"></a-box>
+    </a-entity>
+
+    <!-- Mesa auxiliar Este + objetos manipulables (grabbable) -->
+    <a-entity position="4.44 0 1.40">
+      <a-box position="0 0.815 0" width="0.88" height="0.07" depth="1.84" procedural-material="type: bench; metalness: 0.2; roughness: 0.6"></a-box>
+      <a-box position="-0.38 0.39 -0.82" width="0.07" height="0.78" depth="0.07" material="color: #1e293b"></a-box>
+      <a-box position="0.38 0.39 -0.82" width="0.07" height="0.78" depth="0.07" material="color: #1e293b"></a-box>
+      <a-box position="-0.38 0.39 0.82" width="0.07" height="0.78" depth="0.07" material="color: #1e293b"></a-box>
+      <a-box position="0.38 0.39 0.82" width="0.07" height="0.78" depth="0.07" material="color: #1e293b"></a-box>
+    </a-entity>
+
+    <!-- Pantalla de soldadura y portapapeles de inspección (agarrables) -->
+    <a-entity class="grabbable" position="4.40 0.96 1.05" grabbable-physics="halfH: 0.11">
+      <a-box width="0.26" height="0.26" depth="0.26" material="transparent: true; opacity: 0; depthWrite: false"></a-box>
+      <a-box position="0 0 0" width="0.20" height="0.22" depth="0.18" material="color: #0f172a; metalness: 0.4"></a-box>
+      <a-box position="-0.102 0.02 0" width="0.01" height="0.08" depth="0.14" material="color: #166534; metalness: 0.9"></a-box>
+    </a-entity>
+    <a-entity class="grabbable" position="4.40 0.89 1.65" grabbable-physics="halfH: 0.03">
+      <a-box width="0.28" height="0.14" depth="0.36" material="transparent: true; opacity: 0; depthWrite: false"></a-box>
+      <a-box width="0.22" height="0.02" depth="0.30" material="color: #92400e"></a-box>
+      <a-box position="0 0.014 0" width="0.19" height="0.005" depth="0.25" material="color: #f8fafc"></a-box>
+      <a-box position="0 0.02 -0.13" width="0.09" height="0.015" depth="0.03" material="color: #94a3b8; metalness: 0.85"></a-box>
+    </a-entity>
+
+    <!-- Botellas de argón/CO2 esquina SE -->
+    <a-entity position="4.52 0 2.95">
+      <a-cylinder position="0 0.58 0" radius="0.12" height="1.16" material="color: #166534; metalness: 0.6"></a-cylinder>
+      <a-sphere position="0 1.16 0" radius="0.12" material="color: #166534; metalness: 0.6"></a-sphere>
+      <a-cylinder position="0 1.31 0" radius="0.03" height="0.10" material="color: #eab308; metalness: 0.85"></a-cylinder>
+      <a-cylinder position="-0.32 0.56 -0.10" radius="0.11" height="1.12" material="color: #1e293b; metalness: 0.6"></a-cylinder>
+      <a-sphere position="-0.32 1.12 -0.10" radius="0.11" material="color: #1e293b; metalness: 0.6"></a-sphere>
+    </a-entity>
+
+    <!-- Guirnaldas navideñas en paredes laterales -->
+    <a-entity id="garlands">
+      <a-cylinder position="-4.92 3.05 0" rotation="90 0 0" radius="0.01" height="6.4" material="color: #14532d"></a-cylinder>
+      <a-sphere position="-4.90 3.02 -2.2" radius="0.042" material="shader: flat; color: #ef4444"></a-sphere>
+      <a-sphere position="-4.90 2.98 -1.1" radius="0.042" material="shader: flat; color: #fbbf24"></a-sphere>
+      <a-sphere position="-4.90 3.02 0.0" radius="0.042" material="shader: flat; color: #22c55e"></a-sphere>
+      <a-sphere position="-4.90 2.98 1.1" radius="0.042" material="shader: flat; color: #fbbf24"></a-sphere>
+      <a-sphere position="-4.90 3.02 2.2" radius="0.042" material="shader: flat; color: #ef4444"></a-sphere>
+
+      <a-cylinder position="4.92 3.05 0" rotation="90 0 0" radius="0.01" height="6.4" material="color: #14532d"></a-cylinder>
+      <a-sphere position="4.90 3.02 -2.2" radius="0.042" material="shader: flat; color: #22c55e"></a-sphere>
+      <a-sphere position="4.90 2.98 -1.1" radius="0.042" material="shader: flat; color: #ef4444"></a-sphere>
+      <a-sphere position="4.90 3.02 0.0" radius="0.042" material="shader: flat; color: #fbbf24"></a-sphere>
+      <a-sphere position="4.90 2.98 1.1" radius="0.042" material="shader: flat; color: #22c55e"></a-sphere>
+      <a-sphere position="4.90 3.02 2.2" radius="0.042" material="shader: flat; color: #ef4444"></a-sphere>
+    </a-entity>
+
+    <!-- ======================================================================= -->
+    <!-- PANEL DE VICTORIA 3D (OCULTO HASTA PILLAR A LOS 5)                      -->
+    <!-- ======================================================================= -->
+    <a-entity id="victoryPanel" visible="false" position="0 1.6 0">
+      <a-box width="1.56" height="0.94" depth="0.05" material="color: #052e16; metalness: 0.35; roughness: 0.45"></a-box>
+      <a-box position="0 0 0.022" width="1.48" height="0.86" depth="0.015" material="color: #0f172a"></a-box>
+      <a-text value="¡SALA TERMINADA!" position="0 0.25 0.04" align="center" color="#4ade80" width="2.9"></a-text>
+      <a-text value="Moviles requisados en las cabinas de soldadura" position="0 0.11 0.04" align="center" color="#e2e8f0" width="1.75"></a-text>
+
+      <a-box
+        id="victoryMainBtn"
+        class="clickable"
+        position="0 -0.08 0.045"
+        width="1.12"
+        height="0.19"
+        depth="0.04"
+        material="color: #16a34a; emissive: #14532d; emissiveIntensity: 0.4"
+      >
+        <a-text id="victoryMainText" value="SIGUIENTE SALA" position="0 0 0.025" align="center" color="#ffffff" width="1.95"></a-text>
+      </a-box>
+
+      <a-box
+        id="victoryMenuBtn"
+        class="clickable"
+        position="0 -0.30 0.045"
+        width="0.82"
+        height="0.13"
+        depth="0.04"
+        material="color: #2563eb; emissive: #1e3a8a; emissiveIntensity: 0.35"
+      >
+        <a-text value="VOLVER AL MENU" position="0 0 0.025" align="center" color="#ffffff" width="1.55"></a-text>
+      </a-box>
+    </a-entity>
+  </a-scene>
+</body>
+</html>
