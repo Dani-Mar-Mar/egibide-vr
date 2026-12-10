@@ -29,7 +29,7 @@
       font-size: 13px;
       line-height: 1.45;
       pointer-events: none;
-      max-width: 500px;
+      max-width: 510px;
       backdrop-filter: blur(4px);
     }
     #pc-hud b { color: #38bdf8; }
@@ -76,7 +76,10 @@
         },
         grab() { this.tone(390, 0.08, 'triangle', 0.13); },
         drop() { this.tone(155, 0.09, 'sine', 0.09); },
-        dialClick() { this.tone(640, 0.05, 'square', 0.08); },
+        dialClick() {
+          this.tone(720, 0.045, 'square', 0.09, 0);
+          this.tone(960, 0.04, 'triangle', 0.07, 0.03);
+        },
         error() {
           this.tone(175, 0.14, 'sawtooth', 0.12, 0);
           this.tone(140, 0.18, 'sawtooth', 0.12, 0.14);
@@ -98,7 +101,6 @@
           this.tone(783.99, 0.35, 'sine', 0.16, 0.32);
         },
         grinchFly() {
-          // Efecto lanzamiento parabólico + cascabeles + risa traviesa del Grinch
           this.init();
           if (this.ctx) {
             const now = this.ctx.currentTime;
@@ -116,7 +118,6 @@
             osc.start(now);
             osc.stop(now + 1.0);
           }
-          // Cascabeles y risa "ja-ja-ja"
           this.tone(1320, 0.12, 'sine', 0.10, 0.08);
           this.tone(1620, 0.12, 'sine', 0.10, 0.18);
           this.tone(240, 0.13, 'sawtooth', 0.11, 0.55);
@@ -364,9 +365,28 @@
           ctx.fillStyle = '#facc15';
           ctx.font = 'bold 30px system-ui, sans-serif';
           ctx.textAlign = 'center';
-          ctx.fillText('CAJA CÓDIGO (Pulsa letras)', w / 2, 60);
+          ctx.fillText('TECLADO CÓDIGO (TOCA LAS TECLAS)', w / 2, 60);
         }).tex;
         applyFlatCanvasTexture(document.getElementById('code-box-title'), boxTitleTex);
+
+        // Textura de las 3 teclas físicas del teclado de la caja fuerte
+        [0, 1, 2].forEach(idx => {
+          const keyTex = makeCanvasTexture(160, 120, (ctx, w, h) => {
+            ctx.fillStyle = '#0369a1';
+            ctx.fillRect(0, 0, w, h);
+            ctx.strokeStyle = '#7dd3fc';
+            ctx.lineWidth = 8;
+            ctx.strokeRect(4, 4, w - 8, h - 8);
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 34px system-ui, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('▲', w / 2, 48);
+            ctx.font = 'bold 24px system-ui, sans-serif';
+            ctx.fillStyle = '#fde047';
+            ctx.fillText(`TECLA ${idx + 1}`, w / 2, 92);
+          }).tex;
+          applyFlatCanvasTexture(document.getElementById(`keycap-face-${idx}`), keyTex);
+        });
 
         const parkingTex = makeCanvasTexture(768, 160, (ctx, w, h) => {
           ctx.fillStyle = '#14532d';
@@ -384,7 +404,6 @@
         }).tex;
         applyFlatCanvasTexture(document.getElementById('parking-sign-face'), parkingTex);
 
-        // Cartel del Grinch navideño al principio de los renos
         const grinchSignTex = makeCanvasTexture(512, 192, (ctx, w, h) => {
           ctx.fillStyle = '#14532d';
           ctx.fillRect(0, 0, w, h);
@@ -431,7 +450,7 @@
           { minX:  4.85, maxX:  5.85, minZ: -0.55, maxZ: 2.15, y: 1.965 },
           { minX:  4.85, maxX:  5.85, minZ: -0.55, maxZ: 2.15, y: 1.265 },
           { minX:  4.85, maxX:  5.85, minZ: -0.55, maxZ: 2.15, y: 0.565 },
-          { minX:  1.75, maxX:  2.65, minZ:  4.50, maxZ: 5.30, y: 1.20 }
+          { minX:  1.55, maxX:  2.45, minZ:  4.20, maxZ: 5.00, y: 1.20 }
         ]
       };
 
@@ -468,7 +487,7 @@
         ctx.textAlign = 'left';
         ctx.font = 'bold 31px system-ui, sans-serif';
         ctx.fillText('1. Prueba las 5 llaves del banco en los 3 coches elevados.', 42, 162);
-        ctx.fillText('2. Pon el código en la caja, abre la persiana y ve al trineo.', 42, 218);
+        ctx.fillText('2. Pulsa las teclas de la caja para poner TDI y sal al trineo.', 42, 218);
 
         ctx.fillStyle = '#0f172a';
         ctx.fillRect(42, 272, w - 84, 195);
@@ -537,7 +556,6 @@
         GameState.carsData.forEach((car, idx) => {
           const bay = createEl('a-entity', { id: `car-bay-${idx}`, position: `${car.x} 0 -2.65` }, container);
 
-          // Elevador hidráulico de 2 columnas
           createEl('a-box', { position: '-1.14 0.02 0', width: '0.48', height: '0.04', depth: '0.48', material: 'color: #0f172a; metalness: 0.85; roughness: 0.35' }, bay);
           createEl('a-box', { position: '1.14 0.02 0', width: '0.48', height: '0.04', depth: '0.48', material: 'color: #0f172a; metalness: 0.85; roughness: 0.35' }, bay);
           createEl('a-box', { position: '-1.14 1.48 0', width: '0.24', height: '2.96', depth: '0.28', material: 'color: #1d4ed8; metalness: 0.65; roughness: 0.32' }, bay);
@@ -556,7 +574,6 @@
             createEl('a-cylinder', { position: `${ax * 0.85} 0.78 ${az * 1.15}`, radius: '0.07', height: '0.05', material: 'color: #0f172a; roughness: 0.9' }, bay);
           });
 
-          // Coche sobre el elevador
           const carBody = createEl('a-entity', { id: `car-${idx}`, position: '0 0.80 0' }, bay);
           createEl('a-box', { position: '0 0.12 0', width: '1.38', height: '0.12', depth: '2.72', material: 'color: #111827; roughness: 0.85' }, carBody);
           createEl('a-cylinder', { position: '-0.38 0.11 -1.42', rotation: '90 0 0', radius: '0.04', height: '0.18', material: 'color: #cbd5e1; metalness: 0.92' }, carBody);
@@ -659,16 +676,17 @@
           applyFlatCanvasTexture(tagBot, tagTex);
         });
 
+        // LLAVE MAESTRA DEL TALLER (en bandeja superior de la caja fuerte en x=2.0, z=4.6)
         const masterKey = createEl('a-entity', {
           id: 'master-key',
           visible: 'false',
-          position: '2.2 1.24 4.9',
+          position: '2.0 1.24 4.6',
           rotation: '0 -145 0',
           'grabbable-physics': 'halfHeight: 0.04; type: master-key'
         }, container);
 
-        createEl('a-box', { width: '0.36', height: '0.24', depth: '0.46', material: 'transparent: true; opacity: 0.0; depthWrite: false' }, masterKey);
-        createEl('a-torus', { position: '0 -0.02 0', rotation: '90 0 0', radius: '0.16', 'radius-tubular': '0.008', material: 'color: #facc15; emissive: #facc15; emissiveIntensity: 1.5; shader: flat' }, masterKey);
+        createEl('a-box', { width: '0.38', height: '0.26', depth: '0.48', material: 'transparent: true; opacity: 0.0; depthWrite: false' }, masterKey);
+        createEl('a-torus', { position: '0 -0.02 0', rotation: '90 0 0', radius: '0.17', 'radius-tubular': '0.008', material: 'color: #facc15; emissive: #facc15; emissiveIntensity: 1.5; shader: flat' }, masterKey);
         createEl('a-box', { position: '0 0 0.11', width: '0.036', height: '0.016', depth: '0.20', material: 'color: #facc15; emissive: #ca8a04; emissiveIntensity: 0.45; metalness: 0.92; roughness: 0.14' }, masterKey);
         createEl('a-box', { position: '0.02 0 0.16', width: '0.020', height: '0.016', depth: '0.07', material: 'color: #facc15; metalness: 0.92' }, masterKey);
         createEl('a-torus', { position: '0 0 -0.02', rotation: '90 0 0', radius: '0.055', 'radius-tubular': '0.013', material: 'color: #facc15; metalness: 0.92; roughness: 0.14' }, masterKey);
@@ -750,18 +768,37 @@
         if (!face) return;
         const letter = GameState.dialAlphabet[GameState.dialIndices[index]];
         const tex = makeCanvasTexture(128, 160, (ctx, w, h) => {
-          ctx.fillStyle = GameState.boxOpened ? '#052e16' : '#1e293b';
+          ctx.fillStyle = GameState.boxOpened ? '#052e16' : '#0f172a';
           ctx.fillRect(0, 0, w, h);
           ctx.strokeStyle = GameState.boxOpened ? '#22c55e' : '#38bdf8';
-          ctx.lineWidth = 6;
+          ctx.lineWidth = 8;
           ctx.strokeRect(4, 4, w - 8, h - 8);
           ctx.fillStyle = GameState.boxOpened ? '#4ade80' : '#f8fafc';
-          ctx.font = 'bold 92px monospace';
+          ctx.font = 'bold 96px monospace';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText(letter, w / 2, h / 2 + 6);
         }).tex;
         applyFlatCanvasTexture(face, tex);
+      }
+
+      function advanceDial(index) {
+        if (GameState.boxOpened) return;
+        GameState.dialIndices[index] = (GameState.dialIndices[index] + 1) % GameState.dialAlphabet.length;
+        SoundFX.dialClick();
+        drawDialFace(index);
+
+        // Animación física de hundimiento de la tecla
+        const keyCap = document.getElementById(`keycap-${index}`);
+        if (keyCap) {
+          keyCap.removeAttribute('animation__press');
+          keyCap.setAttribute('animation__press', 'property: position; from: ' +
+            `${(index - 1) * 0.21} -0.02 0.04; to: ${(index - 1) * 0.21} -0.02 0.07; dur: 140; dir: alternate; easing: easeOutQuad`);
+        }
+
+        const word = GameState.dialIndices.map(i => GameState.dialAlphabet[i]).join('');
+        setPcStatus(`Código actual en caja: ${word.split('').join(' - ')} (Objetivo: T - D - I)`);
+        checkCodeBox();
       }
 
       function checkCodeBox() {
@@ -779,7 +816,7 @@
           const masterKey = document.getElementById('master-key');
           masterKey.setAttribute('visible', 'true');
           masterKey.classList.add('grabbable');
-          masterKey.object3D.position.set(2.2, 1.24, 4.9);
+          masterKey.object3D.position.set(2.0, 1.24, 4.6);
           const phys = masterKey.components['grabbable-physics'];
           if (phys) {
             phys.vx = 0; phys.vy = 0; phys.vz = 0;
@@ -787,7 +824,7 @@
             phys.locked = false;
           }
 
-          spawnSparks(new THREE.Vector3(2.2, 1.28, 4.9), '#facc15');
+          spawnSparks(new THREE.Vector3(2.0, 1.28, 4.6), '#facc15');
           setPcStatus('¡Caja abierta! Coge la LLAVE DEL TALLER dorada encima de la caja y métela en la cerradura de la persiana.');
           updateMonitor();
         }
@@ -832,7 +869,7 @@
         const letter = GameState.carsData[carIdx].letter;
         const done = GameState.carsUnlocked.filter(Boolean).length;
         setPcStatus(done === 3
-          ? '¡Tienes las 3 letras (T-D-I)! Ve a la Caja Código junto a la persiana y pon T - D - I.'
+          ? '¡Tienes las 3 letras (T-D-I)! Ve al teclado de la Caja Código y pulsa las teclas para poner T - D - I.'
           : `¡Coche ${carIdx + 1} abierto! Letra revelada: ${letter} (${done}/3).`);
         updateMonitor();
       }
@@ -1117,6 +1154,7 @@
         }
       });
 
+      // Componente de manos Pico Neo 3 Pro: agarre físico + raycaster láser + toque directo de teclas/botones
       AFRAME.registerComponent('vr-hand-grab', {
         schema: { hand: { type: 'string', default: 'right' } },
         init() {
@@ -1124,15 +1162,81 @@
           this.prevHandPos = new THREE.Vector3();
           this.handVel = new THREE.Vector3();
           this.el.object3D.getWorldPosition(this.prevHandPos);
+          this.lastClickAt = 0;
+          this.touchCooldown = 0;
+          this.handRay = new THREE.Raycaster();
+          this.handRay.far = 5.0;
+
+          const tryClickAtHandOrRay = () => {
+            const now = performance.now();
+            if (now - this.lastClickAt < 180) return false;
+
+            const handPos = new THREE.Vector3();
+            this.el.object3D.getWorldPosition(handPos);
+
+            // A) Prioridad 1: Tocar/pulsar botón o tecla cercana físicamente (< 0.28m)
+            let nearestClickable = null;
+            let bestClickDist = 0.28;
+            document.querySelectorAll('.vr-key, .clickable').forEach(c => {
+              if (!c.object3D || !c.object3D.visible) return;
+              const cp = new THREE.Vector3();
+              c.object3D.getWorldPosition(cp);
+              const d = handPos.distanceTo(cp);
+              if (d < bestClickDist) {
+                bestClickDist = d;
+                nearestClickable = c;
+              }
+            });
+            if (nearestClickable) {
+              this.lastClickAt = now;
+              nearestClickable.emit('click');
+              return true;
+            }
+
+            // B) Prioridad 2: Raycaster A-Frame del mando
+            const rc = this.el.components.raycaster;
+            if (rc && rc.intersectedEls && rc.intersectedEls.length > 0) {
+              const clickable = findAncestorWithClass(rc.intersectedEls[0], 'clickable');
+              if (clickable) {
+                this.lastClickAt = now;
+                clickable.emit('click');
+                return true;
+              }
+            }
+
+            // C) Respaldo directo THREE.Raycaster desde el mando hacia delante (-Z local)
+            const quat = new THREE.Quaternion();
+            this.el.object3D.getWorldQuaternion(quat);
+            const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(quat).normalize();
+            this.handRay.set(handPos, dir);
+            const targets = [];
+            document.querySelectorAll('.clickable').forEach(el => {
+              if (el.object3D && el.object3D.visible) targets.push(el.object3D);
+            });
+            const hits = this.handRay.intersectObjects(targets, true);
+            if (hits.length > 0) {
+              const clickable = findAncestorWithClass(hits[0].object.el, 'clickable');
+              if (clickable) {
+                this.lastClickAt = now;
+                clickable.emit('click');
+                return true;
+              }
+            }
+            return false;
+          };
 
           const tryGrabOrClick = (isTrigger) => {
             SoundFX.init();
-            if (this.heldEl) return;
+            if (this.heldEl) {
+              // Aunque sujete algo, si pulsa gatillo apuntando a un dial/botón, permitir pulsarlo
+              if (isTrigger) tryClickAtHandOrRay();
+              return;
+            }
 
             const handPos = new THREE.Vector3();
             this.el.object3D.getWorldPosition(handPos);
             let bestEl = null;
-            let bestDist = 0.38;
+            let bestDist = 0.36;
             document.querySelectorAll('.grabbable').forEach(g => {
               if (!g.object3D.visible) return;
               const phys = g.components['grabbable-physics'];
@@ -1144,14 +1248,7 @@
             });
 
             if (bestEl) { this.grab(bestEl); return; }
-
-            if (isTrigger) {
-              const rc = this.el.components.raycaster;
-              if (rc && rc.intersectedEls && rc.intersectedEls.length > 0) {
-                const clickable = findAncestorWithClass(rc.intersectedEls[0], 'clickable');
-                if (clickable) clickable.emit('click');
-              }
-            }
+            tryClickAtHandOrRay();
           };
 
           const release = () => { if (this.heldEl) this.release(); };
@@ -1160,6 +1257,7 @@
           this.el.addEventListener('gripup', release);
           this.el.addEventListener('triggerdown', () => tryGrabOrClick(true));
           this.el.addEventListener('triggerup', release);
+          this.el.addEventListener('selectstart', () => tryGrabOrClick(true));
         },
         grab(el) {
           releaseIfHeld(el);
@@ -1188,10 +1286,28 @@
         },
         tick(t, dtMs) {
           const dt = Math.max(dtMs / 1000, 0.008);
+          if (this.touchCooldown > 0) this.touchCooldown -= dt;
+
           const curPos = new THREE.Vector3();
           this.el.object3D.getWorldPosition(curPos);
           this.handVel.subVectors(curPos, this.prevHandPos).divideScalar(dt);
           this.prevHandPos.copy(curPos);
+
+          // Pulsación física directa al tocar las teclas 3D de la caja fuerte con la mano VR
+          if (this.touchCooldown <= 0 && !this.heldEl) {
+            const vrKeys = document.querySelectorAll('.vr-key');
+            for (let i = 0; i < vrKeys.length; i++) {
+              const kEl = vrKeys[i];
+              if (!kEl.object3D || !kEl.object3D.visible) continue;
+              const kp = new THREE.Vector3();
+              kEl.object3D.getWorldPosition(kp);
+              if (curPos.distanceTo(kp) < 0.125) {
+                this.touchCooldown = 0.42;
+                kEl.emit('click');
+                break;
+              }
+            }
+          }
         }
       });
 
@@ -1205,7 +1321,6 @@
           this.mouseRaycaster = new THREE.Raycaster();
           this.mouseRaycaster.far = 6.5;
 
-          // Estado de vuelo al tocar un reno
           this.isFlying = false;
           this.flyProgress = 0;
           this.flyStart = new THREE.Vector3();
@@ -1384,7 +1499,6 @@
           const rigObj = this.el.object3D;
           const p = rigObj.position;
 
-          // Vuelo parabólico al tocar un reno hasta el principio de los renos (z = 6.8) frente al Grinch
           if (this.isFlying) {
             this.flyProgress += dt / 1.15;
             const u = Math.min(this.flyProgress, 1.0);
@@ -1438,7 +1552,6 @@
             p.z = THREE.MathUtils.clamp(p.z, -5.55, 23.5);
           }
 
-          // Colisión con los renos: ¡sales volando al principio de los renos donde se ríe el Grinch!
           if (GameState.doorOpened && !GameState.victoryTriggered && GameState.reindeerBumpCooldown <= 0 && p.z > 7.5 && p.z < 20.5) {
             const herd = document.querySelectorAll('[reindeer-mover]');
             for (let i = 0; i < herd.length; i++) {
@@ -1463,6 +1576,7 @@
         }
       });
 
+      // Componente para los visores y las teclas físicas 3D de la caja fuerte
       AFRAME.registerComponent('code-dial', {
         schema: { index: { type: 'number', default: 0 } },
         init() {
@@ -1470,14 +1584,13 @@
           if (this.el.sceneEl.hasLoaded) setupDial();
           else this.el.sceneEl.addEventListener('loaded', setupDial, { once: true });
 
+          this.lastTriggered = 0;
           this.el.addEventListener('click', () => {
             SoundFX.init();
-            if (GameState.boxOpened) return;
-            const i = this.data.index;
-            GameState.dialIndices[i] = (GameState.dialIndices[i] + 1) % GameState.dialAlphabet.length;
-            SoundFX.dialClick();
-            drawDialFace(i);
-            checkCodeBox();
+            const now = performance.now();
+            if (now - this.lastTriggered < 150) return;
+            this.lastTriggered = now;
+            advanceDial(this.data.index);
           });
         }
       });
@@ -1553,7 +1666,6 @@
           const arm = document.getElementById('santa-waving-arm');
           if (arm) arm.object3D.rotation.z = THREE.MathUtils.degToRad(-135 + Math.sin(time * 0.005) * 22);
 
-          // Animación del Grinch navideño (salto y risa cuando un reno te lanza)
           const grinchBody = document.getElementById('grinch-character');
           const grinchArm = document.getElementById('grinch-waving-arm');
           if (grinchBody) {
@@ -1573,8 +1685,8 @@
 </head>
 <body>
   <div id="pc-hud">
-    <b>Controles PC:</b> <b>WASD</b> mover · <b>Arrastrar ratón</b> girar cámara (<b>F</b> bloquea ratón) · <b>Clic izq.</b> o <b>E</b> coger llaves, pulsar diales o usar cerraduras.<br>
-    <b>Pico Neo 3 Pro:</b> Joystick izq. mover · Der. giro 30° · Grip/Gatillo coger y pulsar.
+    <b>Controles PC:</b> <b>WASD</b> mover · <b>Arrastrar ratón</b> girar cámara (<b>F</b> bloquea ratón) · <b>Clic izq.</b> o <b>E</b> coger llaves, pulsar teclas o usar cerraduras.<br>
+    <b>Pico Neo 3 Pro:</b> Joystick izq. mover · Der. giro 30° · Toca físicamente las teclas de la caja con tu mano VR o apunta con láser + Gatillo/Grip.
     <div id="pc-status">Misión: Coge las llaves del banco (izquierda) y prueba cuál abre cada coche elevado.</div>
   </div>
 
@@ -1617,14 +1729,14 @@
       <a-entity
         id="leftHand"
         hand-controls="hand: left; handModelStyle: lowPoly; color: #38bdf8"
-        raycaster="objects: .clickable; far: 4.5; showLine: true; lineColor: #38bdf8; lineOpacity: 0.55"
+        raycaster="objects: .clickable; far: 5.0; showLine: true; lineColor: #38bdf8; lineOpacity: 0.6"
         vr-hand-grab="hand: left">
       </a-entity>
 
       <a-entity
         id="rightHand"
         hand-controls="hand: right; handModelStyle: lowPoly; color: #38bdf8"
-        raycaster="objects: .clickable; far: 4.5; showLine: true; lineColor: #38bdf8; lineOpacity: 0.55"
+        raycaster="objects: .clickable; far: 5.0; showLine: true; lineColor: #38bdf8; lineOpacity: 0.6"
         vr-hand-grab="hand: right">
       </a-entity>
     </a-entity>
@@ -1791,42 +1903,66 @@
         <a-box position="0 0.34 0.05" width="0.18" height="0.09" depth="0.04" material="color: #dc2626"></a-box>
       </a-entity>
 
+      <!-- BOTÓN ROJO EMERGENCIA ("REINICIAR OBJETOS") -->
       <a-entity id="reset-wall-panel" position="5.92 1.45 2.75" rotation="0 -90 0">
         <a-box width="0.60" height="0.42" depth="0.06" material="color: #1e293b; metalness: 0.6"></a-box>
         <a-cylinder
           id="btn-reset-objects"
-          class="clickable"
+          class="clickable vr-key"
           position="0 0.05 0.06"
           rotation="90 0 0"
-          radius="0.095"
+          radius="0.10"
           height="0.08"
           material="color: #dc2626; emissive: #991b1b; emissiveIntensity: 0.8; roughness: 0.3">
         </a-cylinder>
         <a-plane id="reset-label" position="0 -0.12 0.036" width="0.52" height="0.11"></a-plane>
       </a-entity>
 
-      <a-entity id="code-box-station" position="2.2 0 4.9" rotation="0 -145 0">
-        <a-box position="0 0.45 0" width="0.72" height="0.90" depth="0.58" material="color: #334155; metalness: 0.65"></a-box>
-        <a-box id="code-box-body" position="0 1.04 0" width="0.66" height="0.28" depth="0.48" material="metalness: 0.78; roughness: 0.35"></a-box>
-        <a-box position="0 1.19 0" width="0.54" height="0.02" depth="0.36" material="color: #991b1b; roughness: 0.9"></a-box>
-        <a-entity id="code-box-lid" position="0 1.20 -0.24">
-          <a-box position="0 0.03 0.24" width="0.68" height="0.06" depth="0.50" material="color: #b91c1c; metalness: 0.55"></a-box>
-          <a-box position="0 0.065 0.24" width="0.69" height="0.02" depth="0.10" material="color: #facc15; metalness: 0.7"></a-box>
+      <!-- CAJA DE CÓDIGO CON PUPITRE INCLINADO Y TECLAS FÍSICAS 3D PARA VR Y PC -->
+      <a-entity id="code-box-station" position="2.0 0 4.6" rotation="0 -145 0">
+        <!-- Pedestal y cuerpo metálico -->
+        <a-box position="0 0.45 0" width="0.78" height="0.90" depth="0.60" material="color: #334155; metalness: 0.65"></a-box>
+        <a-box id="code-box-body" position="0 1.04 0" width="0.72" height="0.28" depth="0.50" material="metalness: 0.78; roughness: 0.35"></a-box>
+        <a-box position="0 1.19 0" width="0.58" height="0.02" depth="0.38" material="color: #991b1b; roughness: 0.9"></a-box>
+        <a-entity id="code-box-lid" position="0 1.20 -0.25">
+          <a-box position="0 0.03 0.25" width="0.74" height="0.06" depth="0.52" material="color: #b91c1c; metalness: 0.55"></a-box>
+          <a-box position="0 0.065 0.25" width="0.75" height="0.02" depth="0.10" material="color: #facc15; metalness: 0.7"></a-box>
         </a-entity>
-        <a-plane id="code-box-title" position="0 1.12 0.245" width="0.56" height="0.10"></a-plane>
-        <a-cylinder id="code-box-led" position="0.25 1.12 0.25" rotation="90 0 0" radius="0.022" height="0.02" material="color: #ef4444; emissive: #ef4444; emissiveIntensity: 1.5"></a-cylinder>
 
-        <a-entity id="dial-0" class="clickable" position="-0.17 0.99 0.255" code-dial="index: 0">
-          <a-box width="0.14" height="0.16" depth="0.04" material="color: #0f172a"></a-box>
-          <a-plane id="dial-face-0" position="0 0 0.024" width="0.12" height="0.14"></a-plane>
-        </a-entity>
-        <a-entity id="dial-1" class="clickable" position="0 0.99 0.255" code-dial="index: 1">
-          <a-box width="0.14" height="0.16" depth="0.04" material="color: #0f172a"></a-box>
-          <a-plane id="dial-face-1" position="0 0 0.024" width="0.12" height="0.14"></a-plane>
-        </a-entity>
-        <a-entity id="dial-2" class="clickable" position="0.17 0.99 0.255" code-dial="index: 2">
-          <a-box width="0.14" height="0.16" depth="0.04" material="color: #0f172a"></a-box>
-          <a-plane id="dial-face-2" position="0 0 0.024" width="0.12" height="0.14"></a-plane>
+        <!-- Consola inclinada ergonómica con visores + TECLAS FÍSICAS SOBRESALIENTES -->
+        <a-entity id="code-keypad-console" position="0 0.96 0.36" rotation="-38 0 0">
+          <!-- Carcasa pupitre teclado -->
+          <a-box position="0 0 0" width="0.76" height="0.46" depth="0.12" material="color: #1e293b; metalness: 0.65; roughness: 0.35"></a-box>
+          <a-plane id="code-box-title" position="0 0.18 0.064" width="0.62" height="0.085"></a-plane>
+          <a-cylinder id="code-box-led" position="0.32 0.18 0.07" rotation="90 0 0" radius="0.024" height="0.025" material="color: #ef4444; emissive: #ef4444; emissiveIntensity: 1.6"></a-cylinder>
+
+          <!-- FILA SUPERIOR: 3 Pantallas de letras (también tocables/clicables) -->
+          <a-entity id="dial-0" class="clickable vr-key" position="-0.21 0.08 0.07" code-dial="index: 0">
+            <a-box width="0.16" height="0.15" depth="0.04" material="color: #0f172a"></a-box>
+            <a-plane id="dial-face-0" position="0 0 0.024" width="0.14" height="0.13"></a-plane>
+          </a-entity>
+          <a-entity id="dial-1" class="clickable vr-key" position="0 0.08 0.07" code-dial="index: 1">
+            <a-box width="0.16" height="0.15" depth="0.04" material="color: #0f172a"></a-box>
+            <a-plane id="dial-face-1" position="0 0 0.024" width="0.14" height="0.13"></a-plane>
+          </a-entity>
+          <a-entity id="dial-2" class="clickable vr-key" position="0.21 0.08 0.07" code-dial="index: 2">
+            <a-box width="0.16" height="0.15" depth="0.04" material="color: #0f172a"></a-box>
+            <a-plane id="dial-face-2" position="0 0 0.024" width="0.14" height="0.13"></a-plane>
+          </a-entity>
+
+          <!-- FILA INFERIOR: 3 TECLAS FÍSICAS 3D GRANDES (se hunden al tocarlas con la mano VR o láser/clic) -->
+          <a-entity id="keycap-0" class="clickable vr-key" position="-0.21 -0.10 0.09" code-dial="index: 0">
+            <a-box width="0.17" height="0.13" depth="0.075" material="color: #0284c7; emissive: #0369a1; emissiveIntensity: 0.45; roughness: 0.35"></a-box>
+            <a-plane id="keycap-face-0" position="0 0 0.041" width="0.15" height="0.11"></a-plane>
+          </a-entity>
+          <a-entity id="keycap-1" class="clickable vr-key" position="0 -0.10 0.09" code-dial="index: 1">
+            <a-box width="0.17" height="0.13" depth="0.075" material="color: #0284c7; emissive: #0369a1; emissiveIntensity: 0.45; roughness: 0.35"></a-box>
+            <a-plane id="keycap-face-1" position="0 0 0.041" width="0.15" height="0.11"></a-plane>
+          </a-entity>
+          <a-entity id="keycap-2" class="clickable vr-key" position="0.21 -0.10 0.09" code-dial="index: 2">
+            <a-box width="0.17" height="0.13" depth="0.075" material="color: #0284c7; emissive: #0369a1; emissiveIntensity: 0.45; roughness: 0.35"></a-box>
+            <a-plane id="keycap-face-2" position="0 0 0.041" width="0.15" height="0.11"></a-plane>
+          </a-entity>
         </a-entity>
       </a-entity>
     </a-entity>
@@ -1845,46 +1981,35 @@
       <a-box position="5.3 1.4 15.2" width="0.2" height="2.8" depth="18.5" material="color: #1e293b; roughness: 0.85"></a-box>
       <a-box position="0 1.6 24.4" width="11.0" height="3.2" depth="0.2" material="color: #1e293b; roughness: 0.85"></a-box>
 
-      <!-- EL GRINCH NAVIDEÑO AL PRINCIPIO DE LOS RENOS (visible justo al salir o al caer devuelto por un reno) -->
+      <!-- EL GRINCH NAVIDEÑO AL PRINCIPIO DE LOS RENOS -->
       <a-entity id="grinch-station" position="-2.8 0 8.8" rotation="0 142 0">
-        <!-- Podio mecánico de neumáticos nevados -->
         <a-cylinder position="0 0.12 0" radius="0.62" height="0.24" material="color: #111827; roughness: 0.9"></a-cylinder>
         <a-cylinder position="0 0.24 0" radius="0.52" height="0.06" material="color: #e2e8f0; roughness: 0.85"></a-cylinder>
-        <!-- Cartel del Grinch -->
         <a-box position="0 0.58 0.62" rotation="-18 0 0" width="1.35" height="0.52" depth="0.05" material="color: #052e16"></a-box>
         <a-plane id="grinch-sign-face" position="0 0.58 0.65" rotation="-18 0 0" width="1.26" height="0.45"></a-plane>
 
-        <!-- Personaje Grinch Navideño animado -->
         <a-entity id="grinch-character" position="0 0.25 0">
-          <!-- Piernas peludas verdes + botas rojas -->
           <a-cylinder position="-0.14 0.16 0" radius="0.085" height="0.32" material="color: #65a30d; roughness: 0.85"></a-cylinder>
           <a-cylinder position="0.14 0.16 0" radius="0.085" height="0.32" material="color: #65a30d; roughness: 0.85"></a-cylinder>
           <a-box position="-0.14 0.05 0.04" width="0.16" height="0.10" depth="0.24" material="color: #dc2626"></a-box>
           <a-box position="0.14 0.05 0.04" width="0.16" height="0.10" depth="0.24" material="color: #dc2626"></a-box>
-          <!-- Abrigo rojo de Santa con cinturón negro y hebilla dorada -->
           <a-cylinder position="0 0.68 0" radius="0.30" height="0.78" material="color: #dc2626; roughness: 0.7"></a-cylinder>
           <a-torus position="0 0.34 0" rotation="90 0 0" radius="0.29" radius-tubular="0.045" material="color: #ffffff"></a-torus>
           <a-cylinder position="0 0.62 0" radius="0.31" height="0.10" material="color: #0f172a"></a-cylinder>
           <a-box position="0 0.62 0.31" width="0.11" height="0.11" depth="0.03" material="color: #facc15; metalness: 0.85"></a-box>
-          <!-- Brazos verdes + llave robada en mano -->
           <a-cylinder position="-0.36 0.82 0" rotation="0 0 28" radius="0.075" height="0.46" material="color: #dc2626"></a-cylinder>
           <a-sphere position="-0.48 0.62 0" radius="0.075" material="color: #65a30d"></a-sphere>
           <a-cylinder id="grinch-waving-arm" position="0.38 1.00 0" rotation="0 0 -135" radius="0.075" height="0.46" material="color: #dc2626"></a-cylinder>
           <a-sphere position="0.54 1.18 0" radius="0.075" material="color: #65a30d"></a-sphere>
-          <!-- Cabeza verde peluda del Grinch, ojos amarillos traviesos, cejas fruncidas y sonrisa -->
           <a-sphere position="0 1.28 0" radius="0.22" material="color: #65a30d; roughness: 0.75"></a-sphere>
           <a-sphere position="0 1.22 0.16" radius="0.13" material="color: #84cc16; roughness: 0.75"></a-sphere>
-          <!-- Ojos amarillos brillantes -->
           <a-sphere position="-0.07 1.32 0.19" radius="0.042" material="color: #fde047; emissive: #facc15; emissiveIntensity: 0.9"></a-sphere>
           <a-sphere position="0.07 1.32 0.19" radius="0.042" material="color: #fde047; emissive: #facc15; emissiveIntensity: 0.9"></a-sphere>
           <a-sphere position="-0.07 1.32 0.225" radius="0.018" material="color: #0f172a"></a-sphere>
           <a-sphere position="0.07 1.32 0.225" radius="0.018" material="color: #0f172a"></a-sphere>
-          <!-- Cejas malvadas en V -->
           <a-box position="-0.07 1.38 0.21" rotation="0 0 -22" width="0.09" height="0.024" depth="0.02" material="color: #1a2e05"></a-box>
           <a-box position="0.07 1.38 0.21" rotation="0 0 22" width="0.09" height="0.024" depth="0.02" material="color: #1a2e05"></a-box>
-          <!-- Sonrisa pícara -->
           <a-box position="0 1.20 0.26" width="0.14" height="0.028" depth="0.02" material="color: #1a2e05"></a-box>
-          <!-- Gorro de Papá Noel del Grinch -->
           <a-torus position="0 1.43 0" rotation="90 0 0" radius="0.19" radius-tubular="0.042" material="color: #ffffff"></a-torus>
           <a-cone position="0 1.62 -0.02" radius-bottom="0.19" radius-top="0.02" height="0.38" material="color: #dc2626"></a-cone>
           <a-sphere position="0 1.81 -0.02" radius="0.05" material="color: #ffffff"></a-sphere>
