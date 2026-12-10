@@ -1,0 +1,1864 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>EGIBIDE · Escape Room VR · Soldadura y Calderería</title>
+  <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
+  <script src="https://dani-mar-mar.github.io/egibide-vr/egibide-core.js"></script>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0f172a;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+    #pc-hud {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.82);
+      color: #e2e8f0;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      border-radius: 10px;
+      padding: 8px 16px;
+      font-size: 13px;
+      letter-spacing: 0.2px;
+      pointer-events: none;
+      z-index: 20;
+      white-space: nowrap;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+    }
+    #pc-hud strong {
+      color: #38bdf8;
+    }
+  </style>
+
+  <script>
+    /* =========================================================================
+       1. MOTOR DE AUDIO PROCEDURAL (WEB AUDIO API)
+       ========================================================================= */
+    const SoundFX = (() => {
+      let ctx = null;
+      let weldNoiseNode = null;
+      let weldGain = null;
+      let weldFilter = null;
+
+      function ensureCtx() {
+        if (!ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) ctx = new AC();
+        }
+        if (ctx && ctx.state === 'suspended') {
+          ctx.resume().catch(() => {});
+        }
+        return ctx;
+      }
+
+      function unlock() {
+        ensureCtx();
+      }
+
+      function playTone(freqStart, freqEnd, duration, type = 'sine', vol = 0.18, delay = 0) {
+        const c = ensureCtx();
+        if (!c) return;
+        const now = c.currentTime + delay;
+        const osc = c.createOscillator();
+        const gain = c.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freqStart, now);
+        if (freqEnd !== freqStart) {
+          osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), now + duration);
+        }
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(vol, now + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        osc.connect(gain);
+        gain.connect(c.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      }
+
+      function playPickup() {
+        playTone(260, 420, 0.08, 'triangle', 0.14);
+      }
+
+      function playDrop(speed) {
+        const vol = Math.min(0.24, Math.max(0.04, speed * 0.045));
+        playTone(170, 75, 0.09, 'triangle', vol);
+      }
+
+      function playError() {
+        playTone(165, 110, 0.16, 'sawtooth', 0.16, 0);
+        playTone(135, 90, 0.18, 'sawtooth', 0.16, 0.14);
+      }
+
+      function playSnap() {
+        playTone(190, 90, 0.12, 'square', 0.14, 0);
+        playTone(520, 780, 0.14, 'triangle', 0.16, 0.04);
+      }
+
+      function playRatchet() {
+        for (let i = 0; i < 4; i++) {
+          playTone(680 + i * 90, 420, 0.055, 'square', 0.11, i * 0.09);
+        }
+        playTone(660, 880, 0.18, 'triangle', 0.16, 0.36);
+      }
+
+      function playStepDone() {
+        playTone(523.25, 523.25, 0.12, 'triangle', 0.16, 0);
+        playTone(783.99, 783.99, 0.22, 'triangle', 0.18, 0.11);
+      }
+
+      function playVictory() {
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((n, idx) => {
+          playTone(n, n, 0.32, 'triangle', 0.18, idx * 0.11);
+        });
+      }
+
+      function startWeld(mode) {
+        const c = ensureCtx();
+        if (!c || weldNoiseNode) return;
+        const bufSize = c.sampleRate * 1.5;
+        const buffer = c.createBuffer(1, bufSize, c.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufSize; i++) {
+          data[i] = (Math.random() * 2 - 1) * (mode === 'mig' && Math.random() < 0.08 ? 1.0 : 0.45);
+        }
+        weldNoiseNode = c.createBufferSource();
+        weldNoiseNode.buffer = buffer;
+        weldNoiseNode.loop = true;
+
+        weldFilter = c.createBiquadFilter();
+        weldFilter.type = mode === 'mig' ? 'bandpass' : 'lowpass';
+        weldFilter.frequency.value = mode === 'mig' ? 2400 : 1200;
+        weldFilter.Q.value = mode === 'mig' ? 1.4 : 0.8;
+
+        weldGain = c.createGain();
+        weldGain.gain.setValueAtTime(0.001, c.currentTime);
+        weldGain.gain.linearRampToValueAtTime(mode === 'mig' ? 0.16 : 0.12, c.currentTime + 0.08);
+
+        weldNoiseNode.connect(weldFilter);
+        weldFilter.connect(weldGain);
+        weldGain.connect(c.destination);
+        weldNoiseNode.start();
+      }
+
+      function stopWeld() {
+        if (weldNoiseNode) {
+          try { weldNoiseNode.stop(); } catch (e) {}
+          try { weldNoiseNode.disconnect(); } catch (e) {}
+          weldNoiseNode = null;
+        }
+        if (weldFilter) {
+          try { weldFilter.disconnect(); } catch (e) {}
+          weldFilter = null;
+        }
+        if (weldGain) {
+          try { weldGain.disconnect(); } catch (e) {}
+          weldGain = null;
+        }
+      }
+
+      return {
+        unlock, playPickup, playDrop, playError,
+        playSnap, playRatchet, playStepDone, playVictory,
+        startWeld, stopWeld
+      };
+    })();
+
+    /* =========================================================================
+       2. GENERADOR DE TEXTURAS PROCEDURALES (CANVAS PBR + UI NÍTIDA)
+       ========================================================================= */
+    const ProcTextures = {
+      cache: {},
+
+      makeCanvas(w, h) {
+        const c = document.createElement('canvas');
+        c.width = w;
+        c.height = h;
+        return c;
+      },
+
+      toTex(canvas, repeatX = 1, repeatY = 1) {
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        if (repeatX > 1 || repeatY > 1) {
+          tex.wrapS = THREE.RepeatWrapping;
+          tex.wrapT = THREE.RepeatWrapping;
+          tex.repeat.set(repeatX, repeatY);
+        }
+        tex.needsUpdate = true;
+        return tex;
+      },
+
+      concreteFloor() {
+        const c = this.makeCanvas(512, 512);
+        const g = c.getContext('2d');
+        g.fillStyle = '#535861';
+        g.fillRect(0, 0, 512, 512);
+
+        for (let i = 0; i < 6500; i++) {
+          const x = Math.random() * 512;
+          const y = Math.random() * 512;
+          const v = 68 + Math.floor(Math.random() * 44);
+          g.fillStyle = `rgb(${v},${v + 2},${v + 5})`;
+          g.fillRect(x, y, 2 + Math.random() * 3, 2 + Math.random() * 3);
+        }
+
+        // Juntas de dilatación
+        g.strokeStyle = 'rgba(28, 32, 38, 0.65)';
+        g.lineWidth = 3;
+        g.strokeRect(1, 1, 510, 510);
+        g.beginPath();
+        g.moveTo(256, 0); g.lineTo(256, 512);
+        g.moveTo(0, 256); g.lineTo(512, 256);
+        g.stroke();
+
+        // Marcas amarillas industriales de taller en el perímetro de trabajo
+        g.fillStyle = '#eab308';
+        g.fillRect(14, 14, 484, 12);
+        g.fillRect(14, 486, 484, 12);
+        g.fillStyle = '#1e293b';
+        for (let x = 22; x < 484; x += 28) {
+          g.fillRect(x, 14, 12, 12);
+          g.fillRect(x, 486, 12, 12);
+        }
+        return this.toTex(c, 3, 3);
+      },
+
+      industrialWall() {
+        const c = this.makeCanvas(512, 512);
+        const g = c.getContext('2d');
+        // Parte superior gris claro industrial
+        g.fillStyle = '#cbd5e1';
+        g.fillRect(0, 0, 512, 340);
+
+        // Paneles verticales sutiles
+        g.strokeStyle = 'rgba(100,116,139,0.35)';
+        g.lineWidth = 2;
+        for (let x = 0; x <= 512; x += 128) {
+          g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 340); g.stroke();
+        }
+
+        // Franja corporativa / seguridad
+        g.fillStyle = '#1e3a5f';
+        g.fillRect(0, 326, 512, 18);
+        g.fillStyle = '#f59e0b';
+        g.fillRect(0, 344, 512, 8);
+
+        // Zócalo industrial inferior oscuro
+        g.fillStyle = '#334155';
+        g.fillRect(0, 352, 512, 160);
+        for (let i = 0; i < 1200; i++) {
+          g.fillStyle = 'rgba(255,255,255,0.03)';
+          g.fillRect(Math.random() * 512, 352 + Math.random() * 160, 3, 2);
+        }
+        return this.toTex(c, 2, 1);
+      },
+
+      brushedMetal(baseHex = '#94a3b8') {
+        const c = this.makeCanvas(256, 256);
+        const g = c.getContext('2d');
+        g.fillStyle = baseHex;
+        g.fillRect(0, 0, 256, 256);
+        for (let y = 0; y < 256; y++) {
+          const alpha = 0.04 + Math.random() * 0.09;
+          g.fillStyle = Math.random() > 0.5 ? `rgba(255,255,255,${alpha})` : `rgba(15,23,42,${alpha})`;
+          g.fillRect(0, y, 256, 1);
+        }
+        return this.toTex(c, 1, 1);
+      },
+
+      workbenchTop() {
+        const c = this.makeCanvas(512, 256);
+        const g = c.getContext('2d');
+        // Tablero mixto madera prensada industrial / chapa de calderería
+        g.fillStyle = '#7c4d2b';
+        g.fillRect(0, 0, 512, 256);
+        for (let y = 0; y < 256; y += 2) {
+          g.fillStyle = y % 16 === 0 ? 'rgba(30,15,5,0.28)' : `rgba(255,220,180,${Math.random() * 0.06})`;
+          g.fillRect(0, y, 512, 2);
+        }
+        // Zona izquierda: alfombrilla azul fontanería/tubería
+        g.fillStyle = 'rgba(30, 64, 175, 0.78)';
+        g.fillRect(16, 18, 224, 220);
+        g.strokeStyle = '#60a5fa';
+        g.lineWidth = 3;
+        g.strokeRect(16, 18, 224, 220);
+
+        // Zona derecha: placa de acero perforada para soldadura
+        g.fillStyle = '#475569';
+        g.fillRect(272, 18, 224, 220);
+        g.strokeStyle = '#f59e0b';
+        g.lineWidth = 3;
+        g.strokeRect(272, 18, 224, 220);
+        g.fillStyle = '#1e293b';
+        for (let gx = 292; gx <= 476; gx += 26) {
+          for (let gy = 38; gy <= 218; gy += 26) {
+            g.beginPath(); g.arc(gx, gy, 3, 0, Math.PI * 2); g.fill();
+          }
+        }
+
+        // Etiquetas claras en el tablero
+        g.fillStyle = '#f8fafc';
+        g.font = 'bold 16px sans-serif';
+        g.textAlign = 'center';
+        g.fillText('ZONA 1 · TUBERÍA ALMACÉN', 128, 42);
+        g.fillText('ZONA 2 · SOLDADURA TRINEO', 384, 42);
+        return this.toTex(c, 1, 1);
+      },
+
+      giftPaper(colorA, colorB) {
+        const c = this.makeCanvas(128, 128);
+        const g = c.getContext('2d');
+        g.fillStyle = colorA;
+        g.fillRect(0, 0, 128, 128);
+        g.fillStyle = colorB;
+        for (let i = -128; i < 256; i += 24) {
+          g.beginPath();
+          g.moveTo(i, 0); g.lineTo(i + 10, 0);
+          g.lineTo(i + 138, 128); g.lineTo(i + 128, 128);
+          g.closePath();
+          g.fill();
+        }
+        return this.toTex(c, 1, 1);
+      },
+
+      signTextCanvas(title, subtitle, bgColor = '#0f172a', accent = '#38bdf8') {
+        const c = this.makeCanvas(768, 220);
+        const g = c.getContext('2d');
+        g.fillStyle = bgColor;
+        g.fillRect(0, 0, 768, 220);
+        g.strokeStyle = accent;
+        g.lineWidth = 6;
+        g.strokeRect(8, 8, 752, 204);
+
+        g.fillStyle = '#ffffff';
+        g.font = 'bold 42px sans-serif';
+        g.textAlign = 'center';
+        g.fillText(title, 384, 98);
+
+        g.fillStyle = accent;
+        g.font = 'bold 26px sans-serif';
+        g.fillText(subtitle, 384, 158);
+        return this.toTex(c, 1, 1);
+      },
+
+      pipeBadge(label, bg = '#1e293b', border = '#38bdf8') {
+        const c = this.makeCanvas(256, 96);
+        const g = c.getContext('2d');
+        g.fillStyle = bg;
+        g.fillRect(0, 0, 256, 96);
+        g.strokeStyle = border;
+        g.lineWidth = 6;
+        g.strokeRect(4, 4, 248, 88);
+        g.fillStyle = '#ffffff';
+        g.font = 'bold 40px sans-serif';
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillText(label, 128, 48);
+        return this.toTex(c, 1, 1);
+      },
+
+      buttonTexture(label, bg, border, textCol = '#ffffff', fontSize = 36) {
+        const c = this.makeCanvas(512, 128);
+        const g = c.getContext('2d');
+        g.fillStyle = bg;
+        g.fillRect(0, 0, 512, 128);
+        g.strokeStyle = border;
+        g.lineWidth = 8;
+        g.strokeRect(6, 6, 500, 116);
+        g.fillStyle = textCol;
+        g.font = `bold ${fontSize}px sans-serif`;
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillText(label, 256, 64);
+        return this.toTex(c, 1, 1);
+      },
+
+      hazardTexture() {
+        const c = this.makeCanvas(256, 256);
+        const g = c.getContext('2d');
+        g.fillStyle = '#facc15';
+        g.fillRect(0, 0, 256, 256);
+        g.fillStyle = '#111827';
+        for (let i = -256; i < 512; i += 44) {
+          g.beginPath();
+          g.moveTo(i, 0); g.lineTo(i + 22, 0);
+          g.lineTo(i + 278, 256); g.lineTo(i + 256, 256);
+          g.closePath();
+          g.fill();
+        }
+        return this.toTex(c, 1, 1);
+      }
+    };
+
+    /* =========================================================================
+       3. SUPERFICIES FÍSICAS DE COLISIÓN (SUELO, BANCO, CABALLETE, ESTANTERÍA)
+       ========================================================================= */
+    const ROOM_SURFACES = [
+      { name: 'floor', minX: -3.0, maxX: 3.0, minZ: -3.0, maxZ: 3.0, topY: 0.0 },
+      { name: 'workbench', minX: -1.62, maxX: 1.62, minZ: -1.82, maxZ: -0.88, topY: 0.85 },
+      { name: 'trestle', minX: 1.48, maxX: 2.62, minZ: -1.65, maxZ: -0.65, topY: 0.75 },
+      { name: 'shelf1', minX: -2.88, maxX: -2.22, minZ: 0.15, maxZ: 1.55, topY: 0.48 },
+      { name: 'shelf2', minX: -2.88, maxX: -2.22, minZ: 0.15, maxZ: 1.55, topY: 1.08 },
+      { name: 'shelf3', minX: -2.88, maxX: -2.22, minZ: 0.15, maxZ: 1.55, topY: 1.68 }
+    ];
+
+    /* =========================================================================
+       4. COMPONENTE: DECORACIÓN Y TEXTURAS PROCEDURALES DEL TALLER
+       ========================================================================= */
+    AFRAME.registerComponent('procedural-workshop', {
+      init: function () {
+        const applyTex = (selector, tex, metalness, roughness) => {
+          document.querySelectorAll(selector).forEach(el => {
+            const setMat = () => {
+              const mesh = el.getObject3D('mesh');
+              if (mesh) {
+                mesh.traverse(node => {
+                  if (node.isMesh && node.material) {
+                    node.material.map = tex;
+                    if (metalness !== undefined) node.material.metalness = metalness;
+                    if (roughness !== undefined) node.material.roughness = roughness;
+                    node.material.needsUpdate = true;
+                  }
+                });
+              }
+            };
+            if (el.getObject3D('mesh')) setMat();
+            el.addEventListener('object3dset', setMat, { once: true });
+          });
+        };
+
+        applyTex('.tex-concrete', ProcTextures.concreteFloor(), 0.05, 0.88);
+        applyTex('.tex-wall', ProcTextures.industrialWall(), 0.08, 0.78);
+        applyTex('.tex-steel', ProcTextures.brushedMetal('#94a3b8'), 0.82, 0.34);
+        applyTex('.tex-dark-steel', ProcTextures.brushedMetal('#334155'), 0.75, 0.42);
+        applyTex('.tex-bench', ProcTextures.workbenchTop(), 0.25, 0.58);
+        applyTex('.tex-hazard', ProcTextures.hazardTexture(), 0.2, 0.55);
+
+        applyTex('.tex-gift-red', ProcTextures.giftPaper('#dc2626', '#facc15'), 0.1, 0.52);
+        applyTex('.tex-gift-green', ProcTextures.giftPaper('#16a34a', '#e2e8f0'), 0.1, 0.52);
+        applyTex('.tex-gift-blue', ProcTextures.giftPaper('#2563eb', '#f59e0b'), 0.1, 0.52);
+
+        applyTex('#corp-sign-text', ProcTextures.signTextCanvas('EGIBIDE · TALLER DE NAVIDAD', 'FP SOLDADURA Y CALDERERÍA', '#0f172a', '#38bdf8'), 0.1, 0.4);
+        applyTex('#reset-btn-label', ProcTextures.buttonTexture('REINICIAR OBJETOS', '#7f1d1d', '#ef4444', '#ffffff', 34), 0.1, 0.5);
+        applyTex('#badge-dn25', ProcTextures.pipeBadge('DN25', '#451a03', '#f97316'), 0.15, 0.45);
+        applyTex('#badge-dn50', ProcTextures.pipeBadge('DN50 ✓', '#064e3b', '#10b981'), 0.15, 0.45);
+        applyTex('#badge-dn80', ProcTextures.pipeBadge('DN80', '#3b0764', '#a855f7'), 0.15, 0.45);
+
+        // Guirnalda LED cálida navideña
+        this.leds = Array.from(document.querySelectorAll('.xmas-led'));
+      },
+
+      tick: function (time) {
+        if (!this.leds || !this.leds.length) return;
+        const t = time * 0.003;
+        for (let i = 0; i < this.leds.length; i++) {
+          const mesh = this.leds[i].getObject3D('mesh');
+          if (mesh && mesh.material) {
+            const pulse = 0.65 + 0.55 * Math.sin(t + i * 0.9);
+            mesh.material.emissiveIntensity = pulse;
+          }
+        }
+      }
+    });
+
+    /* =========================================================================
+       5. COMPONENTE: FX FUGA DE AGUA Y CHISPAS DE SOLDADURA (POOL LIGERO)
+       ========================================================================= */
+    AFRAME.registerComponent('water-leak-fx', {
+      schema: { active: { type: 'boolean', default: true } },
+      init: function () {
+        this.drops = [];
+        const geo = new THREE.SphereGeometry(0.018, 6, 6);
+        const mat = new THREE.MeshStandardMaterial({
+          color: '#38bdf8', emissive: '#0284c7', emissiveIntensity: 0.45,
+          roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.85
+        });
+        for (let i = 0; i < 16; i++) {
+          const m = new THREE.Mesh(geo, mat);
+          this.el.object3D.add(m);
+          this.drops.push({
+            mesh: m,
+            t: i / 16,
+            vx: (Math.random() - 0.5) * 0.25,
+            vz: (Math.random() - 0.5) * 0.25
+          });
+        }
+      },
+      tick: function (time, dt) {
+        const d = Math.min(dt, 50) * 0.001;
+        const active = this.data.active;
+        for (let i = 0; i < this.drops.length; i++) {
+          const p = this.drops[i];
+          p.mesh.visible = active;
+          if (!active) continue;
+          p.t += d * 1.45;
+          if (p.t > 1) {
+            p.t = 0;
+            p.vx = (Math.random() - 0.5) * 0.24;
+            p.vz = (Math.random() - 0.5) * 0.24;
+          }
+          p.mesh.position.set(p.vx * p.t, -0.55 * p.t * p.t - 0.08 * p.t, p.vz * p.t);
+        }
+      }
+    });
+
+    AFRAME.registerComponent('weld-spark-fx', {
+      init: function () {
+        this.active = false;
+        this.mode = 'gas';
+        this.sparks = [];
+        const geo = new THREE.BoxGeometry(0.014, 0.014, 0.014);
+        for (let i = 0; i < 18; i++) {
+          const mat = new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? '#fde047' : '#fb923c' });
+          const m = new THREE.Mesh(geo, mat);
+          m.visible = false;
+          this.el.object3D.add(m);
+          this.sparks.push({
+            mesh: m,
+            life: Math.random(),
+            vx: (Math.random() - 0.5) * 1.6,
+            vy: Math.random() * 1.1,
+            vz: (Math.random() - 0.5) * 1.6
+          });
+        }
+      },
+      setSparks: function (on, mode, worldPos) {
+        this.active = on;
+        this.mode = mode || 'gas';
+        if (worldPos) {
+          this.el.object3D.position.copy(worldPos);
+        }
+      },
+      tick: function (time, dt) {
+        const d = Math.min(dt, 50) * 0.001;
+        for (let i = 0; i < this.sparks.length; i++) {
+          const s = this.sparks[i];
+          s.mesh.visible = this.active;
+          if (!this.active) continue;
+          s.life += d * 3.2;
+          if (s.life >= 1) {
+            s.life = 0;
+            s.vx = (Math.random() - 0.5) * 1.4;
+            s.vy = 0.2 + Math.random() * 0.9;
+            s.vz = (Math.random() - 0.5) * 1.4;
+            s.mesh.material.color.set(this.mode === 'mig' ? (Math.random() > 0.4 ? '#93c5fd' : '#fef08a') : (Math.random() > 0.3 ? '#fb923c' : '#fde047'));
+          }
+          const t = s.life;
+          s.mesh.position.set(s.vx * t * 0.35, (s.vy * t - 1.8 * t * t) * 0.35, s.vz * t * 0.35);
+          const sc = Math.max(0.1, 1 - t);
+          s.mesh.scale.setScalar(sc);
+        }
+      }
+    });
+
+    /* =========================================================================
+       6. COMPONENTE: OBJETOS AGARRABLES Y MOTOR DE FÍSICAS PROPIO
+       ========================================================================= */
+    AFRAME.registerComponent('grabbable-item', {
+      schema: {
+        category: { type: 'string', default: 'generic' },
+        radius: { type: 'number', default: 0.05 }
+      },
+      init: function () {
+        this.isHeld = false;
+        this.isLocked = false;
+        this.isSleeping = true;
+        this.holder = null;
+        this.velocity = new THREE.Vector3();
+        this.posHistory = [];
+        this.tmpWorld = new THREE.Vector3();
+        this.prevY = this.el.object3D.position.y;
+        this.homePos = this.el.object3D.position.clone();
+        this.homeQuat = this.el.object3D.quaternion.clone();
+      },
+
+      grab: function (holderEl) {
+        if (this.isLocked) return false;
+        if (this.isHeld && this.holder && this.holder !== holderEl) {
+          // Soltar del anterior agarre limpio
+          this.el.sceneEl.object3D.attach(this.el.object3D);
+        }
+        this.isHeld = true;
+        this.isSleeping = false;
+        this.holder = holderEl;
+        this.velocity.set(0, 0, 0);
+        this.posHistory.length = 0;
+        holderEl.object3D.attach(this.el.object3D);
+        SoundFX.playPickup();
+        return true;
+      },
+
+      release: function (overrideVel) {
+        if (!this.isHeld) return;
+        this.isHeld = false;
+        this.holder = null;
+
+        // Volver al espacio del mundo manteniendo posición y orientación exactas
+        this.el.sceneEl.object3D.attach(this.el.object3D);
+
+        // Calcular velocidad de lanzamiento desde historial de mano
+        if (overrideVel) {
+          this.velocity.copy(overrideVel);
+        } else if (this.posHistory.length >= 2) {
+          const first = this.posHistory[0];
+          const last = this.posHistory[this.posHistory.length - 1];
+          const dtSec = (last.t - first.t) * 0.001;
+          if (dtSec > 0.008) {
+            this.velocity.subVectors(last.pos, first.pos).divideScalar(dtSec);
+            if (this.velocity.length() > 5.5) {
+              this.velocity.setLength(5.5);
+            }
+          } else {
+            this.velocity.set(0, 0, 0);
+          }
+        } else {
+          this.velocity.set(0, 0, 0);
+        }
+        this.prevY = this.el.object3D.position.y;
+        this.isSleeping = false;
+
+        // Comprobar si al soltar encaja magnéticamente en alguna zona
+        const mgr = this.el.sceneEl.components['workshop-manager'];
+        if (mgr) {
+          mgr.onItemReleased(this.el);
+        }
+      },
+
+      lockAt: function (worldPos, worldEulerDeg) {
+        this.isHeld = false;
+        this.isLocked = true;
+        this.isSleeping = true;
+        this.holder = null;
+        this.velocity.set(0, 0, 0);
+        this.el.sceneEl.object3D.attach(this.el.object3D);
+        this.el.object3D.position.copy(worldPos);
+        if (worldEulerDeg) {
+          this.el.object3D.rotation.set(
+            THREE.MathUtils.degToRad(worldEulerDeg.x),
+            THREE.MathUtils.degToRad(worldEulerDeg.y),
+            THREE.MathUtils.degToRad(worldEulerDeg.z)
+          );
+        }
+        this.el.classList.remove('grabbable');
+      },
+
+      tick: function (time, dt) {
+        if (this.isLocked) return;
+
+        if (this.isHeld) {
+          this.el.object3D.getWorldPosition(this.tmpWorld);
+          this.posHistory.push({ t: time, pos: this.tmpWorld.clone() });
+          if (this.posHistory.length > 6) this.posHistory.shift();
+          return;
+        }
+
+        if (this.isSleeping) return;
+
+        const d = Math.min(dt, 45) * 0.001;
+        const pos = this.el.object3D.position;
+        const r = this.data.radius;
+        this.prevY = pos.y;
+
+        // Gravedad (-9.8 m/s^2)
+        this.velocity.y -= 9.8 * d;
+        pos.addScaledVector(this.velocity, d);
+
+        // Colisión contra paredes de la sala (6m x 6m -> [-2.88, 2.88])
+        if (pos.x < -2.85) { pos.x = -2.85; this.velocity.x = Math.abs(this.velocity.x) * 0.4; }
+        if (pos.x > 2.85)  { pos.x = 2.85;  this.velocity.x = -Math.abs(this.velocity.x) * 0.4; }
+        if (pos.z < -2.85) { pos.z = -2.85; this.velocity.z = Math.abs(this.velocity.z) * 0.4; }
+        if (pos.z > 2.85)  { pos.z = 2.85;  this.velocity.z = -Math.abs(this.velocity.z) * 0.4; }
+        if (pos.y > 3.05)  { pos.y = 3.05;  this.velocity.y = -Math.abs(this.velocity.y) * 0.3; }
+
+        // Colisión contra superficies horizontales (suelo, banco, caballete, estantería)
+        let landed = false;
+        for (let i = 0; i < ROOM_SURFACES.length; i++) {
+          const s = ROOM_SURFACES[i];
+          if (pos.x >= s.minX && pos.x <= s.maxX && pos.z >= s.minZ && pos.z <= s.maxZ) {
+            if (pos.y - r <= s.topY && this.prevY - r >= s.topY - 0.14 && this.velocity.y <= 0.05) {
+              const impactSpeed = Math.abs(this.velocity.y);
+              pos.y = s.topY + r;
+              if (impactSpeed > 0.6) {
+                SoundFX.playDrop(impactSpeed);
+                this.velocity.y = impactSpeed * 0.32;
+              } else {
+                this.velocity.y = 0;
+              }
+              this.velocity.x *= 0.72;
+              this.velocity.z *= 0.72;
+              landed = true;
+              break;
+            }
+          }
+        }
+
+        // Seguridad absoluta suelo y=0
+        if (pos.y - r < 0) {
+          pos.y = r;
+          this.velocity.y = 0;
+          this.velocity.x *= 0.7;
+          this.velocity.z *= 0.7;
+          landed = true;
+        }
+
+        if (landed && this.velocity.lengthSq() < 0.0025) {
+          this.velocity.set(0, 0, 0);
+          this.isSleeping = true;
+        }
+      }
+    });
+
+    /* =========================================================================
+       7. COMPONENTE: GESTOR DEL ESCAPE ROOM (PROGRESO, SNAP ZONES Y VICTORIA)
+       ========================================================================= */
+    AFRAME.registerComponent('workshop-manager', {
+      init: function () {
+        this.state = {
+          pipePlaced: false,
+          pipeTightened: false,
+          pipeWelded: false,
+          platePlaced: false,
+          squarePlaced: false,
+          sleighWelded: false,
+          won: false
+        };
+
+        this.gasWeldTimer = 0;
+        this.migWeldTimer = 0;
+        this.wrenchTimer = 0;
+        this.activeWeldMode = null;
+        this.errorCooldown = 0;
+
+        this.monitorCanvas = ProcTextures.makeCanvas(1024, 340);
+        this.monitorTex = new THREE.CanvasTexture(this.monitorCanvas);
+        this.monitorTex.colorSpace = THREE.SRGBColorSpace;
+        const monEl = document.querySelector('#monitor-screen');
+        const applyMon = () => {
+          const mesh = monEl.getObject3D('mesh');
+          if (mesh) {
+            mesh.material.map = this.monitorTex;
+            mesh.material.emissiveMap = this.monitorTex;
+            mesh.material.emissive.set('#ffffff');
+            mesh.material.emissiveIntensity = 0.65;
+            mesh.material.needsUpdate = true;
+          }
+        };
+        if (monEl.getObject3D('mesh')) applyMon();
+        monEl.addEventListener('object3dset', applyMon, { once: true });
+
+        this.tmpA = new THREE.Vector3();
+        this.tmpB = new THREE.Vector3();
+
+        // Posiciones exactas de encaje
+        this.snaps = {
+          pipe:   { el: document.querySelector('#snap-pipe'),     pos: new THREE.Vector3(-2.15, 1.18, -1.75), rot: { x: 0, y: 0, z: 90 }, radius: 0.36 },
+          wrench: { el: document.querySelector('#snap-wrench'),   pos: new THREE.Vector3(-2.00, 1.18, -1.75), radius: 0.36 },
+          gas:    { el: document.querySelector('#snap-gas-weld'), pos: new THREE.Vector3(-2.15, 1.18, -1.75), radius: 0.42 },
+          plate:  { el: document.querySelector('#snap-plate'),    pos: new THREE.Vector3(1.70, 0.86, -0.95),  rot: { x: 0, y: 0, z: 0 },  radius: 0.36 },
+          square: { el: document.querySelector('#snap-square'),   pos: new THREE.Vector3(1.70, 0.94, -0.95),  rot: { x: 0, y: 0, z: 0 },  radius: 0.36 },
+          mig:    { el: document.querySelector('#snap-mig-weld'), pos: new THREE.Vector3(1.70, 0.88, -0.95),  radius: 0.42 }
+        };
+
+        this.updateMonitor();
+        this.refreshSnapVisibility();
+      },
+
+      getCompletedCount: function () {
+        const s = this.state;
+        return (s.pipePlaced ? 1 : 0) + (s.pipeTightened ? 1 : 0) + (s.pipeWelded ? 1 : 0) +
+               (s.platePlaced ? 1 : 0) + (s.squarePlaced ? 1 : 0) + (s.sleighWelded ? 1 : 0);
+      },
+
+      updateMonitor: function (customMsg) {
+        const g = this.monitorCanvas.getContext('2d');
+        const count = this.getCompletedCount();
+        const s = this.state;
+
+        g.fillStyle = '#071324';
+        g.fillRect(0, 0, 1024, 340);
+        g.strokeStyle = s.won ? '#10b981' : '#38bdf8';
+        g.lineWidth = 8;
+        g.strokeRect(8, 8, 1008, 324);
+
+        let line1 = customMsg;
+        if (!line1) {
+          if (s.won) {
+            line1 = '¡EMERGENCIA RESUELTA! Regalos a salvo y trineo listo.';
+          } else if (!s.pipePlaced) {
+            line1 = 'PASO 1: Coloca el tubo DN50 correcto en la fuga izquierda.';
+          } else if (!s.pipeTightened) {
+            line1 = 'PASO 2: Pasa la llave inglesa por la rosca de la tubería.';
+          } else if (!s.pipeWelded) {
+            line1 = 'PASO 3: Suelda la tubería 3s con el soplete de gas.';
+          } else if (!s.platePlaced) {
+            line1 = 'PASO 4: Coloca la pletina sobre la fractura del trineo.';
+          } else if (!s.squarePlaced) {
+            line1 = 'PASO 5: Sujeta la pletina colocando la escuadra magnética.';
+          } else {
+            line1 = 'PASO 6: Suelda la unión 3s con la antorcha MIG.';
+          }
+        }
+
+        const p1 = (s.pipePlaced ? 1 : 0) + (s.pipeTightened ? 1 : 0) + (s.pipeWelded ? 1 : 0);
+        const p2 = (s.platePlaced ? 1 : 0) + (s.squarePlaced ? 1 : 0) + (s.sleighWelded ? 1 : 0);
+        const line2 = `Progreso: ${count}/6  ·  Tubería: ${p1}/3  ·  Trineo: ${p2}/3`;
+
+        g.fillStyle = s.won ? '#34d399' : '#facc15';
+        g.font = 'bold 34px sans-serif';
+        g.textAlign = 'center';
+        g.fillText(line1, 512, 128);
+
+        g.fillStyle = '#e2e8f0';
+        g.font = 'bold 38px sans-serif';
+        g.fillText(line2, 512, 238);
+
+        this.monitorTex.needsUpdate = true;
+      },
+
+      refreshSnapVisibility: function () {
+        const s = this.state;
+        this.snaps.pipe.el.setAttribute('visible', !s.pipePlaced);
+        this.snaps.wrench.el.setAttribute('visible', s.pipePlaced && !s.pipeTightened);
+        this.snaps.gas.el.setAttribute('visible', s.pipeTightened && !s.pipeWelded);
+
+        this.snaps.plate.el.setAttribute('visible', !s.platePlaced);
+        this.snaps.square.el.setAttribute('visible', s.platePlaced && !s.squarePlaced);
+        this.snaps.mig.el.setAttribute('visible', s.squarePlaced && !s.sleighWelded);
+      },
+
+      setRingColor: function (snapEl, colorHex, scale = 1.0) {
+        if (!snapEl) return;
+        snapEl.setAttribute('color', colorHex);
+        snapEl.setAttribute('material', `emissive: ${colorHex}; emissiveIntensity: 0.9; opacity: 0.75; transparent: true`);
+        snapEl.object3D.scale.setScalar(scale);
+      },
+
+      onItemReleased: function (itemEl) {
+        const comp = itemEl.components['grabbable-item'];
+        if (!comp) return;
+        const cat = comp.data.category;
+        itemEl.object3D.getWorldPosition(this.tmpA);
+
+        // 1) Tramo de tubería correcto
+        if (cat === 'pipe-ok' && !this.state.pipePlaced) {
+          if (this.tmpA.distanceTo(this.snaps.pipe.pos) < this.snaps.pipe.radius) {
+            comp.lockAt(this.snaps.pipe.pos, this.snaps.pipe.rot);
+            this.state.pipePlaced = true;
+            SoundFX.playSnap();
+            this.flashSparks(this.snaps.pipe.pos, 'gas');
+            this.refreshSnapVisibility();
+            this.updateMonitor();
+            return;
+          }
+        }
+
+        // Tramos de tubería erróneos
+        if (cat === 'pipe-bad' && !this.state.pipePlaced) {
+          if (this.tmpA.distanceTo(this.snaps.pipe.pos) < this.snaps.pipe.radius + 0.08) {
+            SoundFX.playError();
+            this.updateMonitor('¡DIÁMETRO INCORRECTO! Prueba con el tubo DN50.');
+            setTimeout(() => { if (!this.state.won) this.updateMonitor(); }, 2200);
+            return;
+          }
+        }
+
+        // 2) Llave inglesa soltada cerca de la rosca
+        if (cat === 'wrench' && this.state.pipePlaced && !this.state.pipeTightened) {
+          if (this.tmpA.distanceTo(this.snaps.wrench.pos) < this.snaps.wrench.radius) {
+            this.completeWrenchStep();
+            return;
+          }
+        }
+
+        // 4) Pletina en la fractura del patín del trineo
+        if (cat === 'plate' && !this.state.platePlaced) {
+          if (this.tmpA.distanceTo(this.snaps.plate.pos) < this.snaps.plate.radius) {
+            comp.lockAt(this.snaps.plate.pos, this.snaps.plate.rot);
+            this.state.platePlaced = true;
+            SoundFX.playSnap();
+            this.flashSparks(this.snaps.plate.pos, 'mig');
+            this.refreshSnapVisibility();
+            this.updateMonitor();
+            return;
+          }
+        }
+
+        // 5) Escuadra magnética sujetando la pletina
+        if (cat === 'square' && this.state.platePlaced && !this.state.squarePlaced) {
+          if (this.tmpA.distanceTo(this.snaps.square.pos) < this.snaps.square.radius) {
+            comp.lockAt(this.snaps.square.pos, this.snaps.square.rot);
+            this.state.squarePlaced = true;
+            SoundFX.playSnap();
+            this.flashSparks(this.snaps.square.pos, 'mig');
+            this.refreshSnapVisibility();
+            this.updateMonitor();
+            return;
+          }
+        }
+      },
+
+      completeWrenchStep: function () {
+        if (this.state.pipeTightened) return;
+        this.state.pipeTightened = true;
+        SoundFX.playRatchet();
+        const nut = document.querySelector('#pipe-union-nut');
+        if (nut) {
+          nut.setAttribute('color', '#eab308');
+          nut.object3D.rotation.x += 1.2;
+        }
+        this.flashSparks(this.snaps.wrench.pos, 'gas');
+        this.refreshSnapVisibility();
+        this.updateMonitor();
+      },
+
+      flashSparks: function (pos, mode) {
+        const fx = document.querySelector('#weld-sparks').components['weld-spark-fx'];
+        if (fx) {
+          fx.setSparks(true, mode, pos);
+          setTimeout(() => {
+            if (!this.activeWeldMode) fx.setSparks(false);
+          }, 320);
+        }
+      },
+
+      tick: function (time, dt) {
+        const d = Math.min(dt, 50) * 0.001;
+        const items = document.querySelectorAll('.grabbable');
+        const sparkComp = document.querySelector('#weld-sparks').components['weld-spark-fx'];
+        const weldLight = document.querySelector('#weld-light');
+
+        let gasActiveNow = false;
+        let migActiveNow = false;
+        let wrenchActiveNow = false;
+
+        // Resaltado por defecto de snap zones
+        this.setRingColor(this.snaps.pipe.el, '#38bdf8', 1.0);
+        this.setRingColor(this.snaps.wrench.el, '#facc15', 1.0);
+        this.setRingColor(this.snaps.gas.el, '#fb923c', 1.0);
+        this.setRingColor(this.snaps.plate.el, '#38bdf8', 1.0);
+        this.setRingColor(this.snaps.square.el, '#facc15', 1.0);
+        this.setRingColor(this.snaps.mig.el, '#60a5fa', 1.0);
+
+        for (let i = 0; i < items.length; i++) {
+          const el = items[i];
+          const comp = el.components['grabbable-item'];
+          if (!comp || !comp.isHeld) continue;
+
+          el.object3D.getWorldPosition(this.tmpA);
+          const cat = comp.data.category;
+
+          if (cat === 'pipe-ok' && !this.state.pipePlaced) {
+            if (this.tmpA.distanceTo(this.snaps.pipe.pos) < this.snaps.pipe.radius) {
+              this.setRingColor(this.snaps.pipe.el, '#22c55e', 1.18);
+            }
+          } else if (cat === 'pipe-bad' && !this.state.pipePlaced) {
+            if (this.tmpA.distanceTo(this.snaps.pipe.pos) < this.snaps.pipe.radius) {
+              this.setRingColor(this.snaps.pipe.el, '#ef4444', 1.15);
+            }
+          } else if (cat === 'wrench' && this.state.pipePlaced && !this.state.pipeTightened) {
+            if (this.tmpA.distanceTo(this.snaps.wrench.pos) < this.snaps.wrench.radius) {
+              this.setRingColor(this.snaps.wrench.el, '#22c55e', 1.18);
+              wrenchActiveNow = true;
+            }
+          } else if (cat === 'torch-gas' && this.state.pipeTightened && !this.state.pipeWelded) {
+            if (this.tmpA.distanceTo(this.snaps.gas.pos) < this.snaps.gas.radius) {
+              this.setRingColor(this.snaps.gas.el, '#22c55e', 1.18);
+              gasActiveNow = true;
+            }
+          } else if (cat === 'plate' && !this.state.platePlaced) {
+            if (this.tmpA.distanceTo(this.snaps.plate.pos) < this.snaps.plate.radius) {
+              this.setRingColor(this.snaps.plate.el, '#22c55e', 1.18);
+            }
+          } else if (cat === 'square' && this.state.platePlaced && !this.state.squarePlaced) {
+            if (this.tmpA.distanceTo(this.snaps.square.pos) < this.snaps.square.radius) {
+              this.setRingColor(this.snaps.square.el, '#22c55e', 1.18);
+            }
+          } else if (cat === 'torch-mig' && this.state.squarePlaced && !this.state.sleighWelded) {
+            if (this.tmpA.distanceTo(this.snaps.mig.pos) < this.snaps.mig.radius) {
+              this.setRingColor(this.snaps.mig.el, '#22c55e', 1.18);
+              migActiveNow = true;
+            }
+          } else if ((cat === 'torch-gas' && this.state.squarePlaced && !this.state.sleighWelded && this.tmpA.distanceTo(this.snaps.mig.pos) < 0.42) ||
+                     (cat === 'torch-mig' && this.state.pipeTightened && !this.state.pipeWelded && this.tmpA.distanceTo(this.snaps.gas.pos) < 0.42)) {
+            if (time > this.errorCooldown) {
+              this.errorCooldown = time + 1800;
+              SoundFX.playError();
+              this.updateMonitor(cat === 'torch-gas' ? 'Usa la ANTORCHA MIG en el patín del trineo.' : 'Usa el SOPLETE DE GAS en la tubería.');
+              setTimeout(() => { if (!this.state.won) this.updateMonitor(); }, 2000);
+            }
+          }
+        }
+
+        // Progreso automático al acercar y mantener la llave inglesa (0.7s)
+        if (wrenchActiveNow) {
+          this.wrenchTimer += d;
+          if (this.wrenchTimer >= 0.7) {
+            this.wrenchTimer = 0;
+            this.completeWrenchStep();
+          }
+        } else {
+          this.wrenchTimer = 0;
+        }
+
+        // Soldadura con soplete de gas (3.0 segundos)
+        const gasFlame = document.querySelector('#gas-torch-flame');
+        const gasBar = document.querySelector('#gas-weld-bar');
+        const gasFill = document.querySelector('#gas-weld-fill');
+        if (gasActiveNow) {
+          this.gasWeldTimer += d;
+          if (gasFlame) gasFlame.setAttribute('visible', true);
+          if (gasBar) gasBar.setAttribute('visible', true);
+          const pct = Math.min(1, this.gasWeldTimer / 3.0);
+          if (gasFill) {
+            gasFill.object3D.scale.x = Math.max(0.02, pct);
+            gasFill.object3D.position.x = -0.225 + 0.225 * pct;
+          }
+          if (this.gasWeldTimer >= 3.0) {
+            this.state.pipeWelded = true;
+            this.gasWeldTimer = 0;
+            if (gasBar) gasBar.setAttribute('visible', false);
+            if (gasFlame) gasFlame.setAttribute('visible', false);
+            const leak = document.querySelector('#water-leak');
+            if (leak) leak.setAttribute('water-leak-fx', 'active: false');
+            const bead = document.querySelector('#pipe-weld-bead');
+            if (bead) bead.setAttribute('visible', true);
+            SoundFX.playStepDone();
+            this.refreshSnapVisibility();
+            this.updateMonitor();
+            this.checkVictory();
+          }
+        } else {
+          if (gasFlame) gasFlame.setAttribute('visible', false);
+          if (!this.state.pipeWelded && this.gasWeldTimer > 0) {
+            this.gasWeldTimer = Math.max(0, this.gasWeldTimer - d * 0.35);
+          }
+          if (gasBar && this.gasWeldTimer <= 0.01) gasBar.setAttribute('visible', false);
+        }
+
+        // Soldadura con antorcha MIG (3.0 segundos)
+        const migArc = document.querySelector('#mig-torch-arc');
+        const migBar = document.querySelector('#mig-weld-bar');
+        const migFill = document.querySelector('#mig-weld-fill');
+        if (migActiveNow) {
+          this.migWeldTimer += d;
+          if (migArc) migArc.setAttribute('visible', true);
+          if (migBar) migBar.setAttribute('visible', true);
+          const pct = Math.min(1, this.migWeldTimer / 3.0);
+          if (migFill) {
+            migFill.object3D.scale.x = Math.max(0.02, pct);
+            migFill.object3D.position.x = -0.225 + 0.225 * pct;
+          }
+          if (this.migWeldTimer >= 3.0) {
+            this.state.sleighWelded = true;
+            this.migWeldTimer = 0;
+            if (migBar) migBar.setAttribute('visible', false);
+            if (migArc) migArc.setAttribute('visible', false);
+
+            // Cordón incandescente -> enfriándose a acero plateado
+            const bead = document.querySelector('#sleigh-weld-bead');
+            if (bead) {
+              bead.setAttribute('visible', true);
+              bead.setAttribute('material', 'color: #fb923c; emissive: #ea580c; emissiveIntensity: 1.4');
+              setTimeout(() => {
+                bead.setAttribute('material', 'color: #e2e8f0; emissive: #38bdf8; emissiveIntensity: 0.25; metalness: 0.9; roughness: 0.2');
+              }, 900);
+            }
+            const crack = document.querySelector('#sleigh-fracture-glow');
+            if (crack) crack.setAttribute('visible', false);
+
+            SoundFX.playStepDone();
+            this.refreshSnapVisibility();
+            this.updateMonitor();
+            this.checkVictory();
+          }
+        } else {
+          if (migArc) migArc.setAttribute('visible', false);
+          if (!this.state.sleighWelded && this.migWeldTimer > 0) {
+            this.migWeldTimer = Math.max(0, this.migWeldTimer - d * 0.35);
+          }
+          if (migBar && this.migWeldTimer <= 0.01) migBar.setAttribute('visible', false);
+        }
+
+        // Efectos globales de chispas, luz de soldadura y audio continuo
+        const newMode = migActiveNow ? 'mig' : (gasActiveNow ? 'gas' : null);
+        if (newMode !== this.activeWeldMode) {
+          SoundFX.stopWeld();
+          if (newMode) SoundFX.startWeld(newMode);
+          this.activeWeldMode = newMode;
+        }
+
+        if (newMode && sparkComp) {
+          const targetPos = newMode === 'mig' ? this.snaps.mig.pos : this.snaps.gas.pos;
+          sparkComp.setSparks(true, newMode, targetPos);
+          if (weldLight) {
+            weldLight.object3D.position.copy(targetPos);
+            weldLight.setAttribute('color', newMode === 'mig' ? '#93c5fd' : '#fb923c');
+            weldLight.setAttribute('intensity', 6 + Math.random() * 4);
+          }
+        } else if (sparkComp && !newMode) {
+          if (weldLight) weldLight.setAttribute('intensity', 0);
+        }
+      },
+
+      checkVictory: function () {
+        if (this.state.won) return;
+        const s = this.state;
+        if (s.pipePlaced && s.pipeTightened && s.pipeWelded &&
+            s.platePlaced && s.squarePlaced && s.sleighWelded) {
+          s.won = true;
+          SoundFX.stopWeld();
+          SoundFX.playVictory();
+
+          // Iluminación verde de éxito + puerta abierta
+          const statusLight = document.querySelector('#status-light');
+          if (statusLight) {
+            statusLight.setAttribute('color', '#10b981');
+            statusLight.setAttribute('intensity', '7.5');
+          }
+          const beacon = document.querySelector('#exit-beacon');
+          if (beacon) {
+            beacon.setAttribute('material', 'color: #10b981; emissive: #22c55e; emissiveIntensity: 2.0');
+          }
+          const doorLeaf = document.querySelector('#exit-door-leaf');
+          if (doorLeaf) {
+            doorLeaf.setAttribute('animation', 'property: position; to: 1.05 0 0; dur: 900; easing: easeOutCubic');
+          }
+          const doorGlow = document.querySelector('#exit-door-glow');
+          if (doorGlow) doorGlow.setAttribute('visible', true);
+
+          // Conexión obligatoria con egibide-core.js
+          const info = window.EgibideVR ? window.EgibideVR.registrarVictoria() : { haySiguiente: false };
+          this.showVictoryPanel(info);
+        }
+      },
+
+      showVictoryPanel: function (info) {
+        const panel = document.querySelector('#victory-panel');
+        const rig = document.querySelector('#rig');
+        const cam = document.querySelector('#camera');
+
+        // Posicionar delante del jugador orientado hacia él dentro de los límites de la sala
+        const rigPos = new THREE.Vector3();
+        const camDir = new THREE.Vector3();
+        rig.object3D.getWorldPosition(rigPos);
+        cam.object3D.getWorldDirection(camDir);
+        // En Three.js getWorldDirection apunta en -Z del objeto, salvo cámara que mira hacia -Z (forward = -getWorldDirection o +getWorldDirection? Wait: Camera looks down -Z, getWorldDirection returns vector along -Z! Let's verify: in Three.js r164 Object3D.getWorldDirection sets target to local +Z, EXCEPT PerspectiveCamera? Actually in Three.js Object3D.getWorldDirection extracts column 2 (local +Z), whereas Camera.getWorldDirection overrides to -Z!)
+        camDir.y = 0;
+        if (camDir.lengthSq() < 0.01) camDir.set(0, 0, -1);
+        camDir.normalize();
+
+        const targetX = THREE.MathUtils.clamp(rigPos.x + camDir.x * 1.55, -2.15, 2.15);
+        const targetZ = THREE.MathUtils.clamp(rigPos.z + camDir.z * 1.55, -2.15, 2.15);
+        panel.object3D.position.set(targetX, 1.52, targetZ);
+        panel.object3D.lookAt(rigPos.x, 1.52, rigPos.z);
+
+        // Texturas nítidas en español
+        const titlePlane = document.querySelector('#vic-title');
+        const btnMain = document.querySelector('#vic-btn-main');
+        const btnMenu = document.querySelector('#vic-btn-menu');
+
+        const setTex = (el, tex) => {
+          const m = el.getObject3D('mesh');
+          if (m) {
+            m.material.map = tex;
+            m.material.needsUpdate = true;
+          }
+        };
+
+        setTex(titlePlane, ProcTextures.signTextCanvas('¡SALA TERMINADA!', 'Fuga sellada y trineo listo · EGIBIDE', '#064e3b', '#34d399'));
+
+        const haySig = !!(info && info.haySiguiente);
+        const mainText = haySig ? 'SIGUIENTE SALA' : 'TALLER COMPLETADO · MENU';
+        setTex(btnMain, ProcTextures.buttonTexture(mainText, '#15803d', '#4ade80', '#ffffff', haySig ? 34 : 26));
+        setTex(btnMenu, ProcTextures.buttonTexture('VOLVER AL MENU', '#1d4ed8', '#60a5fa', '#ffffff', 30));
+
+        btnMain.classList.add('clickable');
+        btnMenu.classList.add('clickable');
+
+        btnMain.addEventListener('click', () => {
+          SoundFX.playPickup();
+          if (window.EgibideVR) {
+            if (haySig) window.EgibideVR.irSiguiente();
+            else window.EgibideVR.volverMenu();
+          }
+        });
+
+        btnMenu.addEventListener('click', () => {
+          SoundFX.playPickup();
+          if (window.EgibideVR) window.EgibideVR.volverMenu();
+        });
+
+        panel.setAttribute('visible', true);
+      }
+    });
+
+    /* =========================================================================
+       8. CONTROLES PICO NEO 3 PRO (MOVIMIENTO JOYSTICK, SNAP TURN 30°, AGARRE)
+       ========================================================================= */
+    AFRAME.registerComponent('pico-player-rig', {
+      init: function () {
+        this.moveVec = new THREE.Vector2(0, 0);
+        this.turnAxis = 0;
+        this.snapReady = true;
+        this.keys = {};
+        this.camEl = document.querySelector('#camera');
+        this.fwd = new THREE.Vector3();
+        this.right = new THREE.Vector3();
+
+        window.addEventListener('keydown', (e) => {
+          SoundFX.unlock();
+          this.keys[e.code] = true;
+        });
+        window.addEventListener('keyup', (e) => {
+          this.keys[e.code] = false;
+        });
+      },
+
+      setMoveAxis: function (x, y) {
+        this.moveVec.set(x, y);
+      },
+
+      setTurnAxis: function (x) {
+        this.turnAxis = x;
+      },
+
+      tick: function (time, dt) {
+        const d = Math.min(dt, 50) * 0.001;
+        const pos = this.el.object3D.position;
+
+        // Giro por pasos (snap turn 30°) con joystick derecho
+        if (Math.abs(this.turnAxis) > 0.65) {
+          if (this.snapReady) {
+            const dir = this.turnAxis > 0 ? -1 : 1;
+            this.el.object3D.rotation.y += THREE.MathUtils.degToRad(30 * dir);
+            this.snapReady = false;
+          }
+        } else if (Math.abs(this.turnAxis) < 0.28) {
+          this.snapReady = true;
+        }
+
+        // Combinar entrada de joystick izquierdo + teclado WASD (para PC)
+        let inX = Math.abs(this.moveVec.x) > 0.14 ? this.moveVec.x : 0;
+        let inY = Math.abs(this.moveVec.y) > 0.14 ? this.moveVec.y : 0;
+
+        if (this.keys['KeyW'] || this.keys['ArrowUp']) inY -= 1;
+        if (this.keys['KeyS'] || this.keys['ArrowDown']) inY += 1;
+        if (this.keys['KeyA'] || this.keys['ArrowLeft']) inX -= 1;
+        if (this.keys['KeyD'] || this.keys['ArrowRight']) inX += 1;
+
+        if (inX !== 0 || inY !== 0) {
+          this.camEl.object3D.getWorldDirection(this.fwd);
+          this.fwd.y = 0;
+          if (this.fwd.lengthSq() > 0.001) this.fwd.normalize();
+          else this.fwd.set(0, 0, -1);
+
+          this.right.crossVectors(this.fwd, new THREE.Vector3(0, 1, 0)).normalize();
+
+          const speed = 2.25;
+          pos.addScaledVector(this.fwd, -inY * speed * d);
+          pos.addScaledVector(this.right, inX * speed * d);
+
+          // Respetar límites físicos de la sala (6m x 6m)
+          pos.x = THREE.MathUtils.clamp(pos.x, -2.55, 2.55);
+          pos.z = THREE.MathUtils.clamp(pos.z, -2.55, 2.55);
+
+          // Evitar atravesar el banco de trabajo sólido
+          if (pos.x > -1.78 && pos.x < 1.78 && pos.z > -1.96 && pos.z < -0.68) {
+            const dz = Math.abs(pos.z - (-0.68));
+            const dxL = Math.abs(pos.x - (-1.78));
+            const dxR = Math.abs(pos.x - 1.78);
+            if (dz <= dxL && dz <= dxR) pos.z = -0.68;
+            else if (dxL < dxR) pos.x = -1.78;
+            else pos.x = 1.78;
+          }
+        }
+      }
+    });
+
+    AFRAME.registerComponent('pico-hand', {
+      schema: { hand: { type: 'string', default: 'right' } },
+      init: function () {
+        this.heldItem = null;
+        this.handPos = new THREE.Vector3();
+        this.itemPos = new THREE.Vector3();
+        this.lastThumbEvent = 0;
+
+        const rigComp = () => document.querySelector('#rig').components['pico-player-rig'];
+
+        const tryGrab = () => {
+          SoundFX.unlock();
+          if (this.heldItem) return true;
+          this.el.object3D.getWorldPosition(this.handPos);
+          const items = document.querySelectorAll('.grabbable');
+          let closest = null;
+          let minD = 0.28;
+          for (let i = 0; i < items.length; i++) {
+            const comp = items[i].components['grabbable-item'];
+            if (!comp || comp.isLocked) continue;
+            items[i].object3D.getWorldPosition(this.itemPos);
+            const d = this.handPos.distanceTo(this.itemPos);
+            if (d < minD) {
+              minD = d;
+              closest = items[i];
+            }
+          }
+          if (closest) {
+            closest.components['grabbable-item'].grab(this.el);
+            this.heldItem = closest;
+            return true;
+          }
+          return false;
+        };
+
+        const releaseGrab = () => {
+          if (!this.heldItem) return;
+          const comp = this.heldItem.components['grabbable-item'];
+          if (comp) comp.release();
+          this.heldItem = null;
+        };
+
+        // Eventos Pico Neo 3 Pro (Grip y Gatillo)
+        this.el.addEventListener('gripdown', () => { tryGrab(); });
+        this.el.addEventListener('gripup', () => { releaseGrab(); });
+
+        this.el.addEventListener('triggerdown', () => {
+          SoundFX.unlock();
+          // Primero si hay objeto cercano sin agarrar, cogerlo; si no, pulsar botón UI del raycaster
+          if (!this.heldItem) {
+            const rc = this.el.components.raycaster;
+            if (rc && rc.intersectedEls && rc.intersectedEls.length > 0) {
+              const target = rc.intersectedEls[0];
+              if (target.classList.contains('clickable')) {
+                target.emit('click');
+                return;
+              }
+            }
+            tryGrab();
+          }
+        });
+        this.el.addEventListener('triggerup', () => { releaseGrab(); });
+
+        // Joysticks Pico Neo 3 Pro
+        this.el.addEventListener('thumbstickmoved', (e) => {
+          this.lastThumbEvent = performance.now();
+          const r = rigComp();
+          if (!r) return;
+          if (this.data.hand === 'left') r.setMoveAxis(e.detail.x, e.detail.y);
+          else r.setTurnAxis(e.detail.x);
+        });
+
+        this.el.addEventListener('axismove', (e) => {
+          if (performance.now() - this.lastThumbEvent < 120) return;
+          const ax = e.detail && e.detail.axis;
+          if (!ax || ax.length < 2) return;
+          const x = ax.length >= 4 ? ax[2] : ax[0];
+          const y = ax.length >= 4 ? ax[3] : ax[1];
+          const r = rigComp();
+          if (!r) return;
+          if (this.data.hand === 'left') r.setMoveAxis(x, y);
+          else r.setTurnAxis(x);
+        });
+      }
+    });
+
+    /* =========================================================================
+       9. MODO PRUEBA EN PC (RATÓN + RETÍCULA CENTRAL)
+       ========================================================================= */
+    AFRAME.registerComponent('pc-interactor', {
+      init: function () {
+        this.heldItem = null;
+        this.downXY = { x: 0, y: 0 };
+        this.holdAnchor = document.querySelector('#pc-hold-anchor');
+        this.cursorEl = document.querySelector('#pc-cursor');
+        this.camEl = document.querySelector('#camera');
+        this.fwd = new THREE.Vector3();
+
+        this.el.sceneEl.addEventListener('enter-vr', () => {
+          if (this.heldItem) {
+            this.heldItem.components['grabbable-item'].release(new THREE.Vector3(0, 0, 0));
+            this.heldItem = null;
+          }
+          if (this.cursorEl) this.cursorEl.setAttribute('visible', false);
+          const hud = document.getElementById('pc-hud');
+          if (hud) hud.style.display = 'none';
+        });
+
+        this.el.sceneEl.addEventListener('exit-vr', () => {
+          if (this.cursorEl) this.cursorEl.setAttribute('visible', true);
+          const hud = document.getElementById('pc-hud');
+          if (hud) hud.style.display = 'block';
+        });
+
+        window.addEventListener('pointerdown', (e) => {
+          SoundFX.unlock();
+          this.downXY.x = e.clientX;
+          this.downXY.y = e.clientY;
+        });
+
+        window.addEventListener('pointerup', (e) => {
+          if (e.button !== 0 || this.el.sceneEl.is('vr-mode')) return;
+          const dist = Math.hypot(e.clientX - this.downXY.x, e.clientY - this.downXY.y);
+          if (dist > 8) return; // Fue un arrastre de cámara
+
+          const rc = this.cursorEl ? this.cursorEl.components.raycaster : null;
+          const hit = rc && rc.intersectedEls && rc.intersectedEls.length > 0 ? rc.intersectedEls[0] : null;
+
+          // Si apunta a botón clickable, pulsarlo siempre
+          if (hit && hit.classList.contains('clickable')) {
+            hit.emit('click');
+            return;
+          }
+
+          // Si ya sostiene un objeto en PC, soltarlo
+          if (this.heldItem) {
+            const comp = this.heldItem.components['grabbable-item'];
+            this.camEl.object3D.getWorldDirection(this.fwd);
+            const throwVel = this.fwd.clone().multiplyScalar(0.8);
+            comp.release(throwVel);
+            this.heldItem = null;
+            return;
+          }
+
+          // Si apunta a un grabbable (directo o en ancestro), cogerlo
+          let target = hit;
+          while (target && target !== this.el.sceneEl) {
+            if (target.classList && target.classList.contains('grabbable')) {
+              const comp = target.components['grabbable-item'];
+              if (comp && !comp.isLocked) {
+                comp.grab(this.holdAnchor);
+                target.object3D.position.set(0, 0, 0);
+                this.heldItem = target;
+              }
+              break;
+            }
+            target = target.parentElement;
+          }
+        });
+      }
+    });
+
+    /* =========================================================================
+       10. BOTÓN DE EMERGENCIA REINICIAR OBJETOS
+       ========================================================================= */
+    AFRAME.registerComponent('reset-button', {
+      init: function () {
+        this.el.addEventListener('click', () => {
+          SoundFX.playSnap();
+          setTimeout(() => location.reload(), 140);
+        });
+      }
+    });
+  </script>
+</head>
+<body>
+  <div id="pc-hud">
+    <strong>Modo PC:</strong> WASD mover · Arrastrar ratón mirar · Clic izq. coger / soltar / pulsar botones
+  </div>
+
+  <a-scene
+    procedural-workshop
+    workshop-manager
+    pc-interactor
+    renderer="antialias: true; colorManagement: true"
+    background="color: #0f172a">
+
+    <!-- ==================== ILUMINACIÓN AMBIENTAL Y DE TALLER ==================== -->
+    <a-light type="hemisphere" color="#e8f1ff" ground-color="#374151" intensity="0.95"></a-light>
+    <a-light type="directional" color="#fff7ed" intensity="1.05" position="1.4 3.0 1.2"></a-light>
+    <a-light type="point" color="#ffcf87" intensity="4.5" distance="4.2" position="2.1 1.6 1.3"></a-light>
+    <a-light id="weld-light" type="point" color="#fb923c" intensity="0" distance="3.2" position="0 1.2 0"></a-light>
+    <a-light id="status-light" type="point" color="#38bdf8" intensity="2.2" distance="6.5" position="2.0 2.5 -2.2"></a-light>
+
+    <!-- ==================== JUGADOR RIG + PICO NEO 3 PRO + PC ==================== -->
+    <a-entity id="rig" position="0 0 1.45" pico-player-rig>
+      <a-entity id="camera" camera position="0 1.6 0" look-controls="pointerLockEnabled: false">
+        <!-- Retícula PC -->
+        <a-cursor id="pc-cursor"
+          fuse="false"
+          raycaster="objects: .grabbable, .clickable; far: 4.5"
+          material="color: #38bdf8; shader: flat; opacity: 0.9"
+          geometry="primitive: ring; radiusInner: 0.008; radiusOuter: 0.015">
+        </a-cursor>
+        <!-- Ancla para sostener objetos en modo PC -->
+        <a-entity id="pc-hold-anchor" position="0.24 -0.18 -0.62"></a-entity>
+      </a-entity>
+
+      <!-- Mando Izquierdo Pico Neo 3 Pro -->
+      <a-entity id="left-hand"
+        hand-controls="hand: left; handModelStyle: lowPoly; color: #2563eb"
+        pico-hand="hand: left"
+        raycaster="objects: .clickable; far: 3.5; showLine: true; lineColor: #38bdf8; lineOpacity: 0.65">
+      </a-entity>
+
+      <!-- Mando Derecho Pico Neo 3 Pro -->
+      <a-entity id="right-hand"
+        hand-controls="hand: right; handModelStyle: lowPoly; color: #2563eb"
+        pico-hand="hand: right"
+        raycaster="objects: .clickable; far: 3.5; showLine: true; lineColor: #38bdf8; lineOpacity: 0.65">
+      </a-entity>
+    </a-entity>
+
+    <!-- ==================== SALA INDUSTRIAL CERRADA (6m x 6m x 3.2m) ==================== -->
+    <a-entity id="workshop-room">
+      <!-- Suelo hormigón con marcas amarillas -->
+      <a-plane class="tex-concrete" position="0 0 0" rotation="-90 0 0" width="6" height="6"></a-plane>
+      <!-- Techo industrial -->
+      <a-plane position="0 3.2 0" rotation="90 0 0" width="6" height="6" color="#475569" material="roughness: 0.9; metalness: 0.1"></a-plane>
+
+      <!-- Paredes con zócalo industrial -->
+      <a-plane class="tex-wall" position="0 1.6 -3" rotation="0 0 0" width="6" height="3.2"></a-plane>
+      <a-plane class="tex-wall" position="0 1.6 3" rotation="0 180 0" width="6" height="3.2"></a-plane>
+      <a-plane class="tex-wall" position="-3 1.6 0" rotation="0 90 0" width="6" height="3.2"></a-plane>
+      <a-plane class="tex-wall" position="3 1.6 0" rotation="0 -90 0" width="6" height="3.2"></a-plane>
+
+      <!-- Vigas y tubos fluorescentes emisivos en techo -->
+      <a-entity position="-1.3 3.14 -0.8">
+        <a-box class="tex-dark-steel" width="0.18" height="0.08" depth="1.5"></a-box>
+        <a-cylinder position="0 -0.04 0" rotation="90 0 0" radius="0.025" height="1.42" material="color: #f8fafc; emissive: #e0f2fe; emissiveIntensity: 1.5"></a-cylinder>
+      </a-entity>
+      <a-entity position="1.3 3.14 -0.8">
+        <a-box class="tex-dark-steel" width="0.18" height="0.08" depth="1.5"></a-box>
+        <a-cylinder position="0 -0.04 0" rotation="90 0 0" radius="0.025" height="1.42" material="color: #f8fafc; emissive: #e0f2fe; emissiveIntensity: 1.5"></a-cylinder>
+      </a-entity>
+      <a-entity position="0 3.14 1.3">
+        <a-box class="tex-dark-steel" width="1.6" height="0.08" depth="0.18"></a-box>
+        <a-cylinder position="0 -0.04 0" rotation="0 0 90" radius="0.025" height="1.5" material="color: #f8fafc; emissive: #e0f2fe; emissiveIntensity: 1.5"></a-cylinder>
+      </a-entity>
+    </a-entity>
+
+    <!-- ==================== CARTEL CORPORATIVO EGIBIDE + MONITOR ==================== -->
+    <a-entity id="corporate-sign" position="-0.35 2.52 -2.95">
+      <a-box class="tex-dark-steel" width="2.45" height="0.56" depth="0.05"></a-box>
+      <a-plane position="0 0 0.028" width="2.35" height="0.48" color="#f8fafc" material="emissive: #e2e8f0; emissiveIntensity: 0.18"></a-plane>
+      <!-- Logo EGIBIDE (con respaldo limpio por si aún no cargó) -->
+      <a-circle position="-0.82 0 0.031" radius="0.18" color="#1e3a8a"></a-circle>
+      <a-image src="https://dani-mar-mar.github.io/egibide-vr/logo-egibide.png" crossorigin="anonymous"
+               position="-0.82 0 0.035" width="0.46" height="0.34"
+               material="transparent: true; alphaTest: 0.04"></a-image>
+      <!-- Rótulo limpio EGIBIDE · TALLER DE NAVIDAD -->
+      <a-plane id="corp-sign-text" position="0.28 0 0.034" width="1.56" height="0.42" material="emissive: #ffffff; emissiveIntensity: 0.25"></a-plane>
+    </a-entity>
+
+    <!-- Monitor de Diagnóstico Industrial (2 líneas + Progreso) -->
+    <a-entity id="diagnostic-monitor" position="-0.35 1.72 -2.93">
+      <a-box class="tex-dark-steel" width="2.04" height="0.72" depth="0.06"></a-box>
+      <a-plane id="monitor-screen" position="0 0 0.035" width="1.92" height="0.62"></a-plane>
+    </a-entity>
+
+    <!-- Puerta Industrial de Salida -->
+    <a-entity id="exit-door" position="2.05 1.15 -2.94">
+      <a-box class="tex-dark-steel" position="-0.58 0 0" width="0.1" height="2.3" depth="0.12"></a-box>
+      <a-box class="tex-dark-steel" position="0.58 0 0" width="0.1" height="2.3" depth="0.12"></a-box>
+      <a-box class="tex-dark-steel" position="0 1.12 0" width="1.26" height="0.12" depth="0.12"></a-box>
+      <!-- Baliza superior -->
+      <a-cylinder id="exit-beacon" position="0 1.28 0.05" radius="0.07" height="0.12"
+                  material="color: #ef4444; emissive: #dc2626; emissiveIntensity: 1.2"></a-cylinder>
+      <!-- Fondo verde de salida al abrirse -->
+      <a-plane id="exit-door-glow" visible="false" position="0 0 -0.01" width="1.05" height="2.18"
+               material="color: #10b981; emissive: #34d399; emissiveIntensity: 1.5"></a-plane>
+      <!-- Hoja corredera de la puerta -->
+      <a-entity id="exit-door-leaf" position="0 0 0.02">
+        <a-box class="tex-steel" width="1.06" height="2.16" depth="0.05"></a-box>
+        <a-box position="0 0.35 0.03" width="0.58" height="0.45" depth="0.01" material="color: #1e293b; metalness: 0.5; roughness: 0.2"></a-box>
+        <a-box position="0 -0.1 0.045" width="0.82" height="0.06" depth="0.04" color="#eab308"></a-box>
+      </a-entity>
+    </a-entity>
+
+    <!-- ==================== BANCO DE TRABAJO ERGONÓMICO (ALTURA 0.85m) ==================== -->
+    <a-entity id="workbench" position="0 0 -1.35">
+      <!-- Tablero superior cuya cara superior está exactamente a Y = 0.85m -->
+      <a-box class="tex-bench" position="0 0.82 0" width="3.2" height="0.06" depth="0.9"></a-box>
+      <!-- Estructura y patas metálicas -->
+      <a-box class="tex-dark-steel" position="-1.48 0.40 -0.36" width="0.08" height="0.80" depth="0.08"></a-box>
+      <a-box class="tex-dark-steel" position="1.48 0.40 -0.36" width="0.08" height="0.80" depth="0.08"></a-box>
+      <a-box class="tex-dark-steel" position="-1.48 0.40 0.36" width="0.08" height="0.80" depth="0.08"></a-box>
+      <a-box class="tex-dark-steel" position="1.48 0.40 0.36" width="0.08" height="0.80" depth="0.08"></a-box>
+      <a-box class="tex-dark-steel" position="0 0.22 0" width="2.9" height="0.04" depth="0.65"></a-box>
+      <!-- Tornillo de banco decorativo -->
+      <a-entity position="-0.05 0.89 0.38">
+        <a-box color="#1d4ed8" width="0.16" height="0.08" depth="0.18" material="metalness: 0.6; roughness: 0.4"></a-box>
+        <a-box class="tex-steel" position="0 0.04 0.09" width="0.14" height="0.05" depth="0.04"></a-box>
+        <a-cylinder class="tex-steel" position="0 0 0.14" rotation="0 0 90" radius="0.012" height="0.22"></a-cylinder>
+      </a-entity>
+    </a-entity>
+
+    <!-- ==================== ESTANTERÍA METÁLICA Y BOTÓN EMERGENCIA ==================== -->
+    <a-entity id="metal-shelving" position="-2.55 0 0.85">
+      <a-box class="tex-dark-steel" position="-0.26 0.9 -0.62" width="0.05" height="1.8" depth="0.05"></a-box>
+      <a-box class="tex-dark-steel" position="0.26 0.9 -0.62" width="0.05" height="1.8" depth="0.05"></a-box>
+      <a-box class="tex-dark-steel" position="-0.26 0.9 0.62" width="0.05" height="1.8" depth="0.05"></a-box>
+      <a-box class="tex-dark-steel" position="0.26 0.9 0.62" width="0.05" height="1.8" depth="0.05"></a-box>
+      <!-- Baldas a Y = 0.48, 1.08, 1.68 -->
+      <a-box class="tex-steel" position="0 0.46 0" width="0.58" height="0.04" depth="1.32"></a-box>
+      <a-box class="tex-steel" position="0 1.06 0" width="0.58" height="0.04" depth="1.32"></a-box>
+      <a-box class="tex-steel" position="0 1.66 0" width="0.58" height="0.04" depth="1.32"></a-box>
+      <!-- Herramientas y consumibles decorativos en estantería -->
+      <a-box position="0 0.58 -0.25" width="0.34" height="0.2" depth="0.45" color="#b91c1c" material="roughness: 0.5; metalness: 0.3"></a-box>
+      <a-cylinder position="0.05 1.18 0.25" radius="0.11" height="0.2" color="#f59e0b" material="metalness: 0.5; roughness: 0.4"></a-cylinder>
+      <a-cylinder position="-0.05 1.18 -0.28" radius="0.05" height="0.22" color="#2563eb" material="metalness: 0.5; roughness: 0.35"></a-cylinder>
+      <!-- Careta de soldar decorativa -->
+      <a-entity position="0.05 1.82 0.1">
+        <a-box color="#111827" width="0.22" height="0.26" depth="0.22" material="roughness: 0.4"></a-box>
+        <a-box position="0.11 0.03 0" width="0.02" height="0.09" depth="0.14" color="#0f766e" material="metalness: 0.8; roughness: 0.2"></a-box>
+      </a-entity>
+    </a-entity>
+
+    <!-- Botón de Emergencia "REINICIAR OBJETOS" en pared izquierda -->
+    <a-entity id="emergency-reset" position="-2.94 1.38 -0.55" rotation="0 90 0">
+      <a-box class="tex-hazard" width="0.44" height="0.48" depth="0.05"></a-box>
+      <a-plane id="reset-btn-label" position="0 0.13 0.03" width="0.38" height="0.11"></a-plane>
+      <a-cylinder id="btn-reset" class="clickable" reset-button
+                  position="0 -0.07 0.05" rotation="90 0 0" radius="0.085" height="0.07"
+                  material="color: #dc2626; emissive: #991b1b; emissiveIntensity: 0.5; metalness: 0.25; roughness: 0.35"></a-cylinder>
+    </a-entity>
+
+    <!-- ==================== DECORACIÓN NAVIDEÑA DE TALLER ==================== -->
+    <!-- Árbol de Navidad construido con piezas/conos de taller -->
+    <a-entity id="workshop-xmas-tree" position="2.35 0 1.48">
+      <!-- Base de disco/engranaje de calderería -->
+      <a-cylinder class="tex-dark-steel" position="0 0.05 0" radius="0.36" height="0.1"></a-cylinder>
+      <a-cylinder class="tex-steel" position="0 0.18 0" radius="0.07" height="0.24"></a-cylinder>
+      <!-- Conos de chapa pintados de verde -->
+      <a-cone position="0 0.55 0" radius-bottom="0.45" radius-top="0.12" height="0.58" color="#15803d" material="metalness: 0.35; roughness: 0.45"></a-cone>
+      <a-cone position="0 0.96 0" radius-bottom="0.36" radius-top="0.09" height="0.52" color="#16a34a" material="metalness: 0.35; roughness: 0.45"></a-cone>
+      <a-cone position="0 1.34 0" radius-bottom="0.25" radius-top="0.02" height="0.48" color="#22c55e" material="metalness: 0.35; roughness: 0.45"></a-cone>
+      <!-- Adornos: tuercas/bolas y cable de cobre -->
+      <a-torus position="0 0.62 0" rotation="90 0 0" radius="0.34" radius-tubular="0.014" color="#d97706" material="metalness: 0.85; roughness: 0.2"></a-torus>
+      <a-torus position="0 1.02 0" rotation="90 0 0" radius="0.24" radius-tubular="0.012" color="#d97706" material="metalness: 0.85; roughness: 0.2"></a-torus>
+      <a-sphere class="xmas-led" position="0.32 0.52 0.14" radius="0.035" material="color: #facc15; emissive: #f59e0b; emissiveIntensity: 1.0"></a-sphere>
+      <a-sphere class="xmas-led" position="-0.26 0.65 0.2" radius="0.035" material="color: #ef4444; emissive: #dc2626; emissiveIntensity: 1.0"></a-sphere>
+      <a-sphere class="xmas-led" position="0.16 0.98 -0.22" radius="0.032" material="color: #38bdf8; emissive: #0284c7; emissiveIntensity: 1.0"></a-sphere>
+      <a-sphere class="xmas-led" position="-0.18 1.15 0.14" radius="0.03" material="color: #facc15; emissive: #f59e0b; emissiveIntensity: 1.0"></a-sphere>
+      <!-- Estrella dorada superior (doble prisma metálico) -->
+      <a-octahedron position="0 1.66 0" radius="0.11" material="color: #fde047; emissive: #f59e0b; emissiveIntensity: 1.2; metalness: 0.8; roughness: 0.2"></a-octahedron>
+    </a-entity>
+
+    <!-- Guirnalda de luces LED cálidas sobre el banco y pared frontal -->
+    <a-entity id="xmas-garland">
+      <a-sphere class="xmas-led" position="-2.4 2.88 -2.88" radius="0.032" material="color: #fde68a; emissive: #f59e0b; emissiveIntensity: 1"></a-sphere>
+      <a-sphere class="xmas-led" position="-1.8 2.75 -2.88" radius="0.032" material="color: #fca5a5; emissive: #ef4444; emissiveIntensity: 1"></a-sphere>
+      <a-sphere class="xmas-led" position="-1.2 2.88 -2.88" radius="0.032" material="color: #fde68a; emissive: #f59e0b; emissiveIntensity: 1"></a-sphere>
+      <a-sphere class="xmas-led" position="0.95 2.86 -2.88" radius="0.032" material="color: #86efac; emissive: #22c55e; emissiveIntensity: 1"></a-sphere>
+      <a-sphere class="xmas-led" position="1.65 2.74 -2.88" radius="0.032" material="color: #fde68a; emissive: #f59e0b; emissiveIntensity: 1"></a-sphere>
+      <a-sphere class="xmas-led" position="2.35 2.88 -2.88" radius="0.032" material="color: #fca5a5; emissive: #ef4444; emissiveIntensity: 1"></a-sphere>
+    </a-entity>
+
+    <!-- ==================== ESTACIÓN 1: FUGA EN TUBERÍA Y REGALOS ==================== -->
+    <a-entity id="station-pipe-leak">
+      <!-- Palé de madera con paquetes de regalos en peligro -->
+      <a-box position="-2.25 0.04 -1.95" width="0.95" height="0.08" depth="0.85" color="#92400e" material="roughness: 0.85"></a-box>
+      <!-- Regalos con lazos 3D -->
+      <a-entity position="-2.45 0.24 -2.05" rotation="0 15 0">
+        <a-box class="tex-gift-red" width="0.32" height="0.32" depth="0.32"></a-box>
+        <a-box color="#facc15" width="0.33" height="0.05" depth="0.05" position="0 0.14 0"></a-box>
+        <a-box color="#facc15" width="0.05" height="0.33" depth="0.33"></a-box>
+      </a-entity>
+      <a-entity position="-2.02 0.22 -1.90" rotation="0 -18 0">
+        <a-box class="tex-gift-green" width="0.28" height="0.28" depth="0.28"></a-box>
+        <a-box color="#e2e8f0" width="0.29" height="0.04" depth="0.29" position="0 0.05 0"></a-box>
+      </a-entity>
+      <a-entity position="-2.24 0.48 -2.02" rotation="0 8 0">
+        <a-box class="tex-gift-blue" width="0.24" height="0.20" depth="0.24"></a-box>
+        <a-torus position="0 0.11 0" rotation="90 0 0" radius="0.04" radius-tubular="0.01" color="#f59e0b"></a-torus>
+      </a-entity>
+
+      <!-- Tramos fijos de la tubería industrial rota -->
+      <!-- Bajante vertical pared izquierda -->
+      <a-cylinder class="tex-steel" position="-2.72 1.75 -1.75" radius="0.045" height="1.15"></a-cylinder>
+      <a-cylinder class="tex-steel" position="-2.54 1.18 -1.75" rotation="0 0 90" radius="0.045" height="0.40"></a-cylinder>
+      <!-- Brida izquierda -->
+      <a-cylinder class="tex-dark-steel" position="-2.34 1.18 -1.75" rotation="0 0 90" radius="0.075" height="0.03"></a-cylinder>
+
+      <!-- Tramo receptor derecho -->
+      <a-cylinder class="tex-steel" position="-1.82 1.18 -1.75" rotation="0 0 90" radius="0.045" height="0.30"></a-cylinder>
+      <a-cylinder class="tex-steel" position="-1.68 0.62 -1.75" radius="0.045" height="1.15"></a-cylinder>
+      <!-- Tuerca de unión (gira con la llave inglesa) -->
+      <a-cylinder id="pipe-union-nut" position="-1.97 1.18 -1.75" rotation="0 0 90" radius="0.072" height="0.05"
+                  segments-radial="6" color="#94a3b8" material="metalness: 0.85; roughness: 0.3"></a-cylinder>
+
+      <!-- Chorro de agua cayendo hacia los regalos -->
+      <a-entity id="water-leak" position="-2.32 1.16 -1.75" water-leak-fx="active: true"></a-entity>
+
+      <!-- Cordón de soldadura al completar -->
+      <a-torus id="pipe-weld-bead" visible="false" position="-2.33 1.18 -1.75" rotation="0 90 0"
+               radius="0.052" radius-tubular="0.012" material="color: #cbd5e1; metalness: 0.9; roughness: 0.25"></a-torus>
+
+      <!-- Snap Zones Estación 1 -->
+      <a-torus id="snap-pipe" position="-2.15 1.18 -1.75" rotation="0 90 0" radius="0.11" radius-tubular="0.014"></a-torus>
+      <a-torus id="snap-wrench" visible="false" position="-1.97 1.18 -1.75" rotation="0 90 0" radius="0.12" radius-tubular="0.014"></a-torus>
+      <a-torus id="snap-gas-weld" visible="false" position="-2.15 1.18 -1.75" rotation="0 90 0" radius="0.13" radius-tubular="0.015"></a-torus>
+
+      <!-- Barra 3D de progreso soldadura soplete -->
+      <a-entity id="gas-weld-bar" visible="false" position="-2.15 1.48 -1.75">
+        <a-box width="0.50" height="0.08" depth="0.02" color="#0f172a"></a-box>
+        <a-box id="gas-weld-fill" position="-0.225 0 0.015" width="0.45" height="0.05" depth="0.01"
+               material="color: #fb923c; emissive: #f97316; emissiveIntensity: 0.8"></a-box>
+      </a-entity>
+    </a-entity>
+
+    <!-- ==================== ESTACIÓN 2: TRINEO DE NAVIDAD EN CABALLETE ==================== -->
+    <a-entity id="station-sleigh">
+      <!-- Caballete de soldadura ergonómico (altura 0.75m) -->
+      <a-entity position="2.05 0 -1.15">
+        <a-box class="tex-dark-steel" position="0 0.73 0" width="1.15" height="0.04" depth="1.0"></a-box>
+        <a-box class="tex-dark-steel" position="-0.5 0.36 -0.42" width="0.06" height="0.72" depth="0.06"></a-box>
+        <a-box class="tex-dark-steel" position="0.5 0.36 -0.42" width="0.06" height="0.72" depth="0.06"></a-box>
+        <a-box class="tex-dark-steel" position="-0.5 0.36 0.42" width="0.06" height="0.72" depth="0.06"></a-box>
+        <a-box class="tex-dark-steel" position="0.5 0.36 0.42" width="0.06" height="0.72" depth="0.06"></a-box>
+      </a-entity>
+
+      <!-- Trineo Navideño -->
+      <a-entity position="2.05 0.75 -1.15">
+        <!-- Cuerpo rojo festivo con molduras doradas -->
+        <a-box position="0 0.30 0" width="0.92" height="0.28" depth="0.58" color="#b91c1c" material="metalness: 0.35; roughness: 0.38"></a-box>
+        <a-box position="0.22 0.46 0" width="0.44" height="0.24" depth="0.56" color="#991b1b" material="metalness: 0.35; roughness: 0.4"></a-box>
+        <a-box position="-0.38 0.44 0" rotation="0 0 22" width="0.26" height="0.18" depth="0.58" color="#dc2626"></a-box>
+        <a-box position="0 0.19 0.295" width="0.94" height="0.04" depth="0.02" color="#facc15" material="metalness: 0.8; roughness: 0.25"></a-box>
+        <a-box position="0 0.19 -0.295" width="0.94" height="0.04" depth="0.02" color="#facc15" material="metalness: 0.8; roughness: 0.25"></a-box>
+        <!-- Soportes patines -->
+        <a-box class="tex-steel" position="-0.25 0.11 0.20" width="0.05" height="0.16" depth="0.04"></a-box>
+        <a-box class="tex-steel" position="0.25 0.11 0.20" width="0.05" height="0.16" depth="0.04"></a-box>
+        <a-box class="tex-steel" position="-0.25 0.11 -0.20" width="0.05" height="0.16" depth="0.04"></a-box>
+        <a-box class="tex-steel" position="0.25 0.11 -0.20" width="0.05" height="0.16" depth="0.04"></a-box>
+        <!-- Patín trasero sano -->
+        <a-box class="tex-steel" position="0 0.03 -0.20" width="1.08" height="0.05" depth="0.05"></a-box>
+        <!-- Patín delantero fracturado en el lado visible (+Z -> z=0.20 -> world z=-0.95, x=1.70) -->
+        <a-box class="tex-steel" position="-0.45 0.03 0.20" width="0.18" height="0.05" depth="0.05"></a-box>
+        <a-box class="tex-steel" position="0.16 0.03 0.20" width="0.72" height="0.05" depth="0.05"></a-box>
+        <!-- Punta curva del patín -->
+        <a-torus position="-0.54 0.11 0.20" radius="0.08" radius-tubular="0.024" arc="140" rotation="0 0 130" class="tex-steel"></a-torus>
+
+        <!-- Brillo de fractura en el patín -->
+        <a-box id="sleigh-fracture-glow" position="-0.35 0.03 0.20" width="0.07" height="0.055" depth="0.055"
+               material="color: #fb923c; emissive: #ea580c; emissiveIntensity: 1.1"></a-box>
+      </a-entity>
+
+      <!-- Cordón de soldadura final en el patín -->
+      <a-box id="sleigh-weld-bead" visible="false" position="1.70 0.87 0" width="0.04" height="0.03" depth="0.06"
+             position="1.70 0.86 -0.95"></a-box>
+
+      <!-- Snap Zones Estación 2 -->
+      <a-torus id="snap-plate" position="1.70 0.86 -0.95" rotation="0 0 0" radius="0.11" radius-tubular="0.014"></a-torus>
+      <a-torus id="snap-square" visible="false" position="1.70 0.94 -0.95" rotation="90 0 0" radius="0.11" radius-tubular="0.014"></a-torus>
+      <a-torus id="snap-mig-weld" visible="false" position="1.70 0.88 -0.95" rotation="0 0 0" radius="0.13" radius-tubular="0.015"></a-torus>
+
+      <!-- Barra 3D de progreso soldadura MIG -->
+      <a-entity id="mig-weld-bar" visible="false" position="1.70 1.24 -0.95">
+        <a-box width="0.50" height="0.08" depth="0.02" color="#0f172a"></a-box>
+        <a-box id="mig-weld-fill" position="-0.225 0 0.015" width="0.45" height="0.05" depth="0.01"
+               material="color: #60a5fa; emissive: #3b82f6; emissiveIntensity: 0.9"></a-box>
+      </a-entity>
+    </a-entity>
+
+    <!-- ==================== OBJETOS MANIPULABLES SOBRE EL BANCO (Y = 0.85 + radius) ==================== -->
+    <!-- 1A. Tubo ERRÓNEO fino (DN25) -->
+    <a-entity id="item-pipe-thin" class="grabbable" grabbable-item="category: pipe-bad; radius: 0.04"
+              position="-1.28 0.89 -1.48" rotation="0 10 90">
+      <a-cylinder radius="0.024" height="0.34" color="#d97706" material="metalness: 0.85; roughness: 0.3"></a-cylinder>
+      <a-cylinder position="0 0.16 0" radius="0.04" height="0.02" class="tex-dark-steel"></a-cylinder>
+      <a-cylinder position="0 -0.16 0" radius="0.04" height="0.02" class="tex-dark-steel"></a-cylinder>
+      <a-plane id="badge-dn25" position="0 0 0.032" rotation="0 0 -90" width="0.14" height="0.055"></a-plane>
+    </a-entity>
+
+    <!-- 1B. Tubo CORRECTO (DN50) -->
+    <a-entity id="item-pipe-ok" class="grabbable" grabbable-item="category: pipe-ok; radius: 0.065"
+              position="-0.96 0.915 -1.24" rotation="0 -8 90">
+      <a-cylinder class="tex-steel" radius="0.045" height="0.34"></a-cylinder>
+      <a-cylinder position="0 0.16 0" radius="0.065" height="0.025" class="tex-dark-steel"></a-cylinder>
+      <a-cylinder position="0 -0.16 0" radius="0.065" height="0.025" class="tex-dark-steel"></a-cylinder>
+      <a-cylinder position="0 0 0" radius="0.047" height="0.06" color="#2563eb" material="metalness: 0.5; roughness: 0.35"></a-cylinder>
+      <a-plane id="badge-dn50" position="0 0 0.052" rotation="0 0 -90" width="0.16" height="0.06"></a-plane>
+    </a-entity>
+
+    <!-- 1C. Tubo ERRÓNEO grueso (DN80) -->
+    <a-entity id="item-pipe-thick" class="grabbable" grabbable-item="category: pipe-bad; radius: 0.08"
+              position="-1.22 0.93 -1.04" rotation="0 5 90">
+      <a-cylinder radius="0.064" height="0.34" color="#475569" material="metalness: 0.78; roughness: 0.45"></a-cylinder>
+      <a-cylinder position="0 0.16 0" radius="0.08" height="0.025" class="tex-dark-steel"></a-cylinder>
+      <a-cylinder position="0 -0.16 0" radius="0.08" height="0.025" class="tex-dark-steel"></a-cylinder>
+      <a-plane id="badge-dn80" position="0 0 0.072" rotation="0 0 -90" width="0.16" height="0.06"></a-plane>
+    </a-entity>
+
+    <!-- 2. Llave Inglesa (compuesta de mango, cabeza fija, mordaza móvil y tornillo sinfín) -->
+    <a-entity id="item-wrench" class="grabbable" grabbable-item="category: wrench; radius: 0.025"
+              position="-0.56 0.875 -1.25" rotation="0 25 0">
+      <a-box class="tex-steel" position="0 0 0.08" width="0.036" height="0.016" depth="0.24"></a-box>
+      <a-box color="#dc2626" position="0 0 0.12" width="0.042" height="0.02" depth="0.15" material="roughness: 0.65"></a-box>
+      <!-- Cabeza y mordazas -->
+      <a-box class="tex-steel" position="0.01 0 -0.055" width="0.075" height="0.02" depth="0.055"></a-box>
+      <a-box class="tex-steel" position="-0.028 0 -0.09" width="0.022" height="0.02" depth="0.055"></a-box>
+      <a-box class="tex-steel" position="0.028 0 -0.088" width="0.022" height="0.02" depth="0.05"></a-box>
+      <!-- Tornillo sinfín -->
+      <a-cylinder position="0.01 0 -0.05" rotation="0 0 90" radius="0.013" height="0.032" color="#334155" material="metalness: 0.85"></a-cylinder>
+    </a-entity>
+
+    <!-- 3. Soplete de Soldadura (botella de gas + válvula + boquilla de cobre + llama) -->
+    <a-entity id="item-gas-torch" class="grabbable" grabbable-item="category: torch-gas; radius: 0.055"
+              position="-0.26 0.905 -1.38" rotation="0 -20 0">
+      <a-cylinder position="0 0.07 0" radius="0.052" height="0.22" color="#0284c7" material="metalness: 0.45; roughness: 0.35"></a-cylinder>
+      <a-cylinder position="0 0.19 0" radius="0.016" height="0.06" color="#d97706" material="metalness: 0.85; roughness: 0.25"></a-cylinder>
+      <a-cylinder position="0 0.22 -0.06" rotation="75 0 0" radius="0.011" height="0.14" color="#b45309" material="metalness: 0.85; roughness: 0.25"></a-cylinder>
+      <a-box position="0 0.19 0.025" width="0.02" height="0.03" depth="0.04" color="#dc2626"></a-box>
+      <!-- Llama dinámica -->
+      <a-cone id="gas-torch-flame" visible="false" position="0 0.24 -0.17" rotation="-105 0 0"
+              radius-bottom="0.024" radius-top="0.002" height="0.13"
+              material="color: #60a5fa; emissive: #38bdf8; emissiveIntensity: 2.0; transparent: true; opacity: 0.88"></a-cone>
+    </a-entity>
+
+    <!-- 4. Pletina Metálica de refuerzo -->
+    <a-entity id="item-plate" class="grabbable" grabbable-item="category: plate; radius: 0.018"
+              position="0.32 0.868 -1.25" rotation="0 10 0">
+      <a-box class="tex-steel" width="0.22" height="0.022" depth="0.08"></a-box>
+      <a-cylinder position="-0.08 0.012 0" radius="0.008" height="0.005" color="#0f172a"></a-cylinder>
+      <a-cylinder position="0.08 0.012 0" radius="0.008" height="0.005" color="#0f172a"></a-cylinder>
+      <a-box position="0 0.012 0" width="0.10" height="0.004" depth="0.025" color="#f59e0b"></a-box>
+    </a-entity>
+
+    <!-- 5. Escuadra Magnética de Soldadura (flecha roja 90°) -->
+    <a-entity id="item-square" class="grabbable" grabbable-item="category: square; radius: 0.02"
+              position="0.72 0.87 -1.22" rotation="-90 18 0">
+      <a-box position="-0.045 0 0" width="0.032" height="0.13" depth="0.026" color="#dc2626" material="metalness: 0.4; roughness: 0.4"></a-box>
+      <a-box position="0 -0.05 0" width="0.12" height="0.032" depth="0.026" color="#dc2626" material="metalness: 0.4; roughness: 0.4"></a-box>
+      <a-box position="0.01 0.005 0" rotation="0 0 -45" width="0.028" height="0.13" depth="0.024" color="#b91c1c"></a-box>
+      <a-cylinder position="-0.042 0.02 0" rotation="90 0 0" radius="0.009" height="0.03" class="tex-steel"></a-cylinder>
+      <a-cylinder position="0.02 -0.05 0" rotation="90 0 0" radius="0.009" height="0.03" class="tex-steel"></a-cylinder>
+    </a-entity>
+
+    <!-- 6. Antorcha de Soldar MIG/TIG (empuñadura ergonómica + gatillo + cuello de cisne + arco eléctrico) -->
+    <a-entity id="item-mig-torch" class="grabbable" grabbable-item="category: torch-mig; radius: 0.04"
+              position="1.12 0.89 -1.32" rotation="0 -25 0">
+      <a-cylinder position="0 0.02 0.07" rotation="75 0 0" radius="0.024" height="0.20" color="#1e293b" material="roughness: 0.7"></a-cylinder>
+      <a-box position="0 -0.015 0.04" width="0.016" height="0.025" depth="0.045" color="#ef4444"></a-box>
+      <a-cylinder position="0 0.055 -0.06" rotation="55 0 0" radius="0.011" height="0.14" class="tex-steel"></a-cylinder>
+      <a-cone position="0 0.09 -0.13" rotation="-120 0 0" radius-bottom="0.016" radius-top="0.007" height="0.045" color="#b45309" material="metalness: 0.85"></a-cone>
+      <!-- Arco eléctrico MIG -->
+      <a-sphere id="mig-torch-arc" visible="false" position="0 0.105 -0.165" radius="0.028"
+                material="color: #ffffff; emissive: #60a5fa; emissiveIntensity: 3.0; transparent: true; opacity: 0.9"></a-sphere>
+    </a-entity>
+
+    <!-- Pool de chispas de soldadura compartido -->
+    <a-entity id="weld-sparks" weld-spark-fx></a-entity>
+
+    <!-- ==================== PANEL 3D DE VICTORIA (OCULTO HASTA COMPLETAR) ==================== -->
+    <a-entity id="victory-panel" visible="false" position="0 -10 0">
+      <a-box class="tex-dark-steel" width="1.56" height="1.06" depth="0.05"></a-box>
+      <!-- Título ¡SALA TERMINADA! -->
+      <a-plane id="vic-title" position="0 0.28 0.032" width="1.44" height="0.40"></a-plane>
+      <!-- Botón principal verde -->
+      <a-plane id="vic-btn-main" position="0 -0.06 0.035" width="1.32" height="0.24"></a-plane>
+      <!-- Botón secundario azul más pequeño -->
+      <a-plane id="vic-btn-menu" position="0 -0.34 0.035" width="0.95" height="0.18"></a-plane>
+    </a-entity>
+
+  </a-scene>
+</body>
+</html>
