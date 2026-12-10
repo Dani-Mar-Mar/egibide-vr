@@ -299,16 +299,16 @@
       // 3. FÍSICAS PROPIAS 3D (SUB-STEPPING, AABB LATERAL Y SOPORTE)
       // =========================================================
       const PHYS_BOXES = [
-        { minX: -3.75, maxX: -2.55, minY: 0.0,  maxY: 0.85, minZ: -1.55, maxZ: 0.85, isSupport: true }, // Banco oeste
-        { minX: -3.70, maxX: -2.60, minY: 0.0,  maxY: 0.25, minZ: -1.48, maxZ: 0.78, isSupport: true }, // Estante inf banco
-        { minX: -0.41, maxX: 0.71,  minY: 0.0,  maxY: 0.78, minZ: -2.86, maxZ: -2.04, isSupport: true }, // Soporte motor
-        { minX: -0.10, maxX: 0.40,  minY: 0.78, maxY: 1.22, minZ: -2.72, maxZ: -2.30, isSupport: false },// Bloque motor
-        { minX: -2.08, maxX: -1.22, minY: 0.0,  maxY: 0.95, minZ: 1.45,  maxZ: 2.25, isSupport: true }, // Consola
-        { minX: 3.25,  maxX: 3.85,  minY: 0.0,  maxY: 0.92, minZ: -1.32, maxZ: -0.28, isSupport: true }, // Estantería este
-        { minX: 3.45,  maxX: 3.95,  minY: 0.0,  maxY: 0.58, minZ: 0.95,  maxZ: 1.75, isSupport: true }, // Base armario elec
-        { minX: 1.44,  maxX: 3.06,  minY: 0.0,  maxY: 0.85, minZ: -3.86, maxZ: -3.24, isSupport: true },// Estante almacén
-        { minX: 1.34,  maxX: 1.44,  minY: 0.0,  maxY: 2.60, minZ: -3.94, maxZ: -2.96, isSupport: false },// Pared izq almacén
-        { minX: 3.06,  maxX: 3.16,  minY: 0.0,  maxY: 2.60, minZ: -3.94, maxZ: -2.96, isSupport: false } // Pared der almacén
+        { minX: -3.75, maxX: -2.55, minY: 0.0,  maxY: 0.85, minZ: -1.55, maxZ: 0.85, isSupport: true },
+        { minX: -3.70, maxX: -2.60, minY: 0.0,  maxY: 0.25, minZ: -1.48, maxZ: 0.78, isSupport: true },
+        { minX: -0.41, maxX: 0.71,  minY: 0.0,  maxY: 0.78, minZ: -2.86, maxZ: -2.04, isSupport: true },
+        { minX: -0.10, maxX: 0.40,  minY: 0.78, maxY: 1.22, minZ: -2.72, maxZ: -2.30, isSupport: false },
+        { minX: -2.08, maxX: -1.22, minY: 0.0,  maxY: 0.95, minZ: 1.45,  maxZ: 2.25, isSupport: true },
+        { minX: 3.25,  maxX: 3.85,  minY: 0.0,  maxY: 0.92, minZ: -1.32, maxZ: -0.28, isSupport: true },
+        { minX: 3.45,  maxX: 3.95,  minY: 0.0,  maxY: 0.58, minZ: 0.95,  maxZ: 1.75, isSupport: true },
+        { minX: 1.44,  maxX: 3.06,  minY: 0.0,  maxY: 0.85, minZ: -3.86, maxZ: -3.24, isSupport: true },
+        { minX: 1.34,  maxX: 1.44,  minY: 0.0,  maxY: 2.60, minZ: -3.94, maxZ: -2.96, isSupport: false },
+        { minX: 3.06,  maxX: 3.16,  minY: 0.0,  maxY: 2.60, minZ: -3.94, maxZ: -2.96, isSupport: false }
       ];
       const ALMACEN_DOOR_BOX = { minX: 1.44, maxX: 3.06, minY: 0.0, maxY: 2.45, minZ: -3.02, maxZ: -2.94, isSupport: false };
 
@@ -348,7 +348,6 @@
         tick(time, dtMs) {
           const totalDt = Math.min((dtMs || 16) / 1000, 0.04);
 
-          // Partículas
           for (const s of this.sparkPool) {
             if (!s.active) continue;
             s.life -= totalDt;
@@ -382,7 +381,6 @@
               obj.rotation.y += b.angVel.y * dt;
               obj.rotation.z += b.angVel.z * dt;
 
-              // Paredes sala 8x8x3.6
               const lim = 3.85 - r;
               if (obj.position.x < -lim) { obj.position.x = -lim; b.vel.x = Math.abs(b.vel.x) * rest; }
               if (obj.position.x > lim)  { obj.position.x = lim;  b.vel.x = -Math.abs(b.vel.x) * rest; }
@@ -395,7 +393,6 @@
               for (let k = 0; k < boxCount; k++) {
                 const box = k < PHYS_BOXES.length ? PHYS_BOXES[k] : ALMACEN_DOOR_BOX;
 
-                // 1) Apoyo / aterrizaje sobre la parte superior
                 if (box.isSupport &&
                     obj.position.x >= box.minX - r * 0.3 && obj.position.x <= box.maxX + r * 0.3 &&
                     obj.position.z >= box.minZ - r * 0.3 && obj.position.z <= box.maxZ + r * 0.3 &&
@@ -406,7 +403,6 @@
                   break;
                 }
 
-                // 2) Colisión lateral real SOLO cuando el centro está por debajo del borde superior
                 if (obj.position.y < box.maxY - 0.01 &&
                     obj.position.x + r > box.minX && obj.position.x - r < box.maxX &&
                     obj.position.z + r > box.minZ && obj.position.z - r < box.maxZ &&
@@ -430,14 +426,12 @@
                 }
               }
 
-              // 3) Suelo y = 0
               if (!onSurface && obj.position.y - hh <= 0) {
                 obj.position.y = hh;
                 this._impactSurface(b, rest);
                 onSurface = true;
               }
 
-              // 4) Fricción de reposo y dormir cuerpo
               if (onSurface && b.vel.y === 0) {
                 obj.rotation.x *= 0.78;
                 obj.rotation.z *= 0.78;
@@ -453,7 +447,6 @@
             }
           }
 
-          // Colisión dinámica esfera-esfera entre objetos físicos
           for (let i = 0; i < this.bodies.length; i++) {
             const a = this.bodies[i];
             if (a.heldBy || a.locked || !a.data.enabled) continue;
@@ -619,7 +612,7 @@
       });
 
       // =========================================================
-      // 4. CONTROLES PICO NEO 3 PRO + RIG SUAVE + MODO PC SIN TIRONES
+      // 4. CONTROLES PICO NEO 3 PRO + RIG SUAVE + MODO PC ESTABLE
       // =========================================================
       AFRAME.registerComponent('vr-hand-grab', {
         schema: { hand: { type: 'string', default: 'left' } },
@@ -771,11 +764,9 @@
           if (this.keys['KeyA'] || this.keys['ArrowLeft']) ix -= 1;
           if (this.keys['KeyD'] || this.keys['ArrowRight']) ix += 1;
 
-          // Normalizar entrada diagonal para velocidad constante
           const mag = Math.hypot(ix, iz);
           if (mag > 1) { ix /= mag; iz /= mag; }
 
-          // Dirección real desde quaternion de cámara (estable incluso mirando arriba/abajo)
           cam.object3D.getWorldQuaternion(this._camQuat);
           this.fwd.set(0, 0, -1).applyQuaternion(this._camQuat);
           this.fwd.y = 0;
@@ -832,7 +823,6 @@
               return;
             }
 
-            // 1) Raycast directo sobre .grabbable
             for (const hit of hits) {
               const target = (hit.classList && hit.classList.contains('grabbable')) ? hit : (hit.closest && hit.closest('.grabbable'));
               const comp = target && target.components['grabbable-item'];
@@ -846,7 +836,6 @@
               }
             }
 
-            // 2) Respaldo cercano si el jugador está a <1.6m mirando hacia una llave/objeto
             const cam = document.getElementById('camera');
             cam.object3D.getWorldPosition(this._camPos);
             cam.object3D.getWorldDirection(this.camDir).negate();
@@ -857,8 +846,7 @@
               const dist = this._camPos.distanceTo(this._itemPos);
               if (dist > 1.75) continue;
               const dirTo = this._itemPos.clone().sub(this._camPos).normalize();
-              const dot = dirTo.dot(this.camDir);
-              if (dot > 0.86 && dist < bestScore) {
+              if (dirTo.dot(this.camDir) > 0.86 && dist < bestScore) {
                 bestScore = dist;
                 bestComp = b;
               }
@@ -870,7 +858,6 @@
             }
           };
 
-          // Arrastrar ratón = mirar; clic corto (<8px) = interactuar sin tirones de pointerLock
           window.addEventListener('mousedown', (e) => {
             if (e.button !== 0 || this.el.sceneEl.is('vr-mode')) return;
             this._downX = e.clientX;
@@ -878,9 +865,7 @@
           });
           window.addEventListener('mouseup', (e) => {
             if (e.button !== 0 || this.el.sceneEl.is('vr-mode')) return;
-            if (Math.hypot(e.clientX - this._downX, e.clientY - this._downY) < 8) {
-              interact(true);
-            }
+            if (Math.hypot(e.clientX - this._downX, e.clientY - this._downY) < 8) interact(true);
           });
           window.addEventListener('keydown', (e) => {
             if (e.code === 'KeyE') interact(false);
@@ -935,14 +920,70 @@
       });
 
       // =========================================================
-      // 5. GESTOR DEL ESCAPE ROOM
+      // 5. BANCO DE 50 PREGUNTAS + GESTOR DEL ESCAPE ROOM
       // =========================================================
+      const QUESTION_BANK_50 = [
+        { q: '¿Qué mide el polímetro en paralelo sobre una batería?', opts: ['A) Voltaje (V)', 'B) Presión (bar)', 'C) Caudal (L/m)'], correct: 0 },
+        { q: '¿Para qué sirve el turbocompresor en el motor?', opts: ['A) Frenar ruedas', 'B) Comprimir aire', 'C) Limpiar cristal'], correct: 1 },
+        { q: '¿Qué unidad mide la intensidad de corriente eléctrica?', opts: ['A) Voltio (V)', 'B) Julio (J)', 'C) Amperio (A)'], correct: 2 },
+        { q: '¿Cuál es la tensión nominal de una batería de turismo?', opts: ['A) 12 V', 'B) 230 V', 'C) 3,3 V'], correct: 0 },
+        { q: '¿Qué componente transforma energía mecánica en eléctrica?', opts: ['A) Motor arranque', 'B) Alternador', 'C) Condensador'], correct: 1 },
+        { q: '¿Qué herramienta aplica un par de apriete exacto?', opts: ['A) Llave inglesa', 'B) Destornillador', 'C) Dinamométrica'], correct: 2 },
+        { q: '¿Qué mide principalmente el pie de rey o calibre?', opts: ['A) Cotas y diámetros', 'B) Temperatura', 'C) Tensión (V)'], correct: 0 },
+        { q: '¿Cuál es la función del líquido de frenos DOT 4?', opts: ['A) Lubricar pistón', 'B) Transmitir presión', 'C) Refrigerar bujía'], correct: 1 },
+        { q: '¿Qué pieza enciende la mezcla en un motor gasolina?', opts: ['A) Inyector diésel', 'B) Termostato', 'C) Bujía'], correct: 2 },
+        { q: '¿Qué sistema evita el bloqueo de ruedas al frenar?', opts: ['A) ABS', 'B) EGR', 'C) OBD'], correct: 0 },
+        { q: '¿Qué impulsa la turbina caliente de un turbocompresor?', opts: ['A) Aceite motor', 'B) Gases de escape', 'C) Correa auxiliar'], correct: 1 },
+        { q: '¿Qué función del polímetro mide la resistencia eléctrica?', opts: ['A) Voltímetro', 'B) Amperímetro', 'C) Óhmetro'], correct: 2 },
+        { q: '¿Cuál es la unidad de medida de la resistencia eléctrica?', opts: ['A) Ohmio (Ω)', 'B) Vatio (W)', 'C) Hercio (Hz)'], correct: 0 },
+        { q: '¿Qué elemento sincroniza cigüeñal y árbol de levas?', opts: ['A) Palier', 'B) Distribución', 'C) Silencioso'], correct: 1 },
+        { q: '¿Qué fluido lubrica y ayuda a refrigerar el motor?', opts: ['A) Agua destilada', 'B) DOT 4', 'C) Aceite motor'], correct: 2 },
+        { q: '¿Para qué sirve el termostato del circuito refrigerante?', opts: ['A) Regular temperatura', 'B) Medir presión', 'C) Filtrar aire'], correct: 0 },
+        { q: '¿Qué componente protege un circuito ante cortocircuito?', opts: ['A) Sensor MAF', 'B) Fusible', 'C) Alternador'], correct: 1 },
+        { q: '¿Qué sensor mide el oxígeno en los gases de escape?', opts: ['A) Sensor CKP', 'B) Sensor MAP', 'C) Sonda lambda'], correct: 2 },
+        { q: '¿Qué corriente genera el alternador antes de rectificar?', opts: ['A) Corriente alterna', 'B) Continua pura', 'C) Estática'], correct: 0 },
+        { q: '¿Qué pieza convierte alterna en continua en el alternador?', opts: ['A) Regulador aire', 'B) Puente de diodos', 'C) Rampa común'], correct: 1 },
+        { q: '¿Cuál es la misión principal del intercooler?', opts: ['A) Calentar gasoil', 'B) Filtrar aceite', 'C) Enfriar aire turbo'], correct: 2 },
+        { q: '¿Qué herramienta mide holguras pequeñas de válvulas?', opts: ['A) Galga espesores', 'B) Llave de tubo', 'C) Compás'], correct: 0 },
+        { q: '¿Qué indica el testigo ámbar con silueta de motor?', opts: ['A) Puerta abierta', 'B) Fallo motor (MIL)', 'C) Luz larga'], correct: 1 },
+        { q: '¿En qué momento del ciclo Otto salta la chispa?', opts: ['A) Admisión', 'B) Escape', 'C) Fin de compresión'], correct: 2 },
+        { q: '¿Qué elemento almacena energía para el arranque?', opts: ['A) Batería', 'B) Radiador', 'C) Colector'], correct: 0 },
+        { q: '¿Qué función realiza la válvula EGR?', opts: ['A) Medir frenada', 'B) Recircular escape', 'C) Cargar aire A/C'], correct: 1 },
+        { q: '¿Qué componente acopla motor y caja de cambios?', opts: ['A) Diferencial', 'B) Cremallera', 'C) Embrague'], correct: 2 },
+        { q: '¿Qué pieza controla los rebotes del muelle de suspensión?', opts: ['A) Amortiguador', 'B) Rótula', 'C) Mangueta'], correct: 0 },
+        { q: '¿Qué gas inflamable libera una batería en carga rápida?', opts: ['A) Nitrógeno', 'B) Hidrógeno', 'C) Helio'], correct: 1 },
+        { q: '¿Cómo se conecta un amperímetro para medir corriente?', opts: ['A) En paralelo', 'B) Al chasis solo', 'C) En serie'], correct: 2 },
+        { q: '¿Qué indica el código SAE 5W-30 en un lubricante?', opts: ['A) Viscosidad', 'B) Octanaje', 'C) Presión máxima'], correct: 0 },
+        { q: '¿Qué filtro retiene impurezas del gasoil o gasolina?', opts: ['A) Filtro polen', 'B) Filtro combustible', 'C) Filtro partículas'], correct: 1 },
+        { q: '¿Qué elemento eleva la tensión para la chispa?', opts: ['A) Motor limpias', 'B) Termocontacto', 'C) Bobina encendido'], correct: 2 },
+        { q: '¿Qué empuja las pastillas contra el disco de freno?', opts: ['A) Pistón de pinza', 'B) Bieleta', 'C) Guardapolvos'], correct: 0 },
+        { q: '¿Qué mide un manómetro en el circuito de engrase?', opts: ['A) Nivel mínimo', 'B) Presión de aceite', 'C) Voltaje'], correct: 1 },
+        { q: '¿Qué eje transforma movimiento lineal en giro del motor?', opts: ['A) Árbol de levas', 'B) Palier', 'C) Cigüeñal'], correct: 2 },
+        { q: '¿Qué EPI protege los ojos al amolar o taladrar?', opts: ['A) Gafas seguridad', 'B) Botas puntera', 'C) Chaleco'], correct: 0 },
+        { q: '¿Para qué se usa un relé en la instalación eléctrica?', opts: ['A) Medir ohmios', 'B) Mandar altas cargas', 'C) Almacenar carga'], correct: 1 },
+        { q: '¿Qué indica 14,2 V en batería con el motor arrancado?', opts: ['A) Batería muerta', 'B) Cortocircuito', 'C) Alternador cargando'], correct: 2 },
+        { q: '¿Qué equipo mide la compresión de los cilindros?', opts: ['A) Compresímetro', 'B) Densímetro', 'C) Osciloscopio'], correct: 0 },
+        { q: '¿Qué sistema evita patinar las ruedas al acelerar?', opts: ['A) FAP', 'B) Control tracción', 'C) EGR'], correct: 1 },
+        { q: '¿Dónde se acumula gasoil a alta presión en Common Rail?', opts: ['A) Cárter', 'B) Colector escape', 'C) Rampa común'], correct: 2 },
+        { q: '¿Qué suele provocar que un fusible funda varias veces?', opts: ['A) Cortocircuito', 'B) Batería fría', 'C) Filtro limpio'], correct: 0 },
+        { q: '¿Qué misión tiene el volante de inercia del motor?', opts: ['A) Frenar coche', 'B) Regularizar giro', 'C) Bombear agua'], correct: 1 },
+        { q: '¿Qué sensor mide la masa de aire que entra al motor?', opts: ['A) Sensor ABS', 'B) Sensor Knock', 'C) Caudalímetro MAF'], correct: 2 },
+        { q: '¿Cómo se comprueba continuidad de un cable sin tensión?', opts: ['A) Pitido polímetro', 'B) Midiendo 12 V', 'C) Con manómetro'], correct: 0 },
+        { q: '¿Qué pieza une mecánicamente el pistón con el cigüeñal?', opts: ['A) Válvula', 'B) Biela', 'C) Segmento'], correct: 1 },
+        { q: '¿Qué compone principalmente el líquido refrigerante?', opts: ['A) Aceite mineral', 'B) Ácido sulfúrico', 'C) Agua y glicol'], correct: 2 },
+        { q: '¿Cuál es la presión habitual en ruedas de turismo?', opts: ['A) 2,0 - 2,5 bar', 'B) 8,0 - 9,0 bar', 'C) 0,3 - 0,5 bar'], correct: 0 },
+        { q: '¿Qué útil saca rodamientos sin golpearlos?', opts: ['A) Martillo bola', 'B) Extractor garras', 'C) Alicate punta'], correct: 1 }
+      ];
+
       AFRAME.registerComponent('escape-game-manager', {
         init() {
           window.__almacenOpen = false;
-          this.step = 0; // 0:quiz, 1:key1+turbo, 2:electric, 3:almacen+delivery, 4:done
+          this.step = 0; // 0:quiz(3 seguidas), 1:key1+turbo, 2:electric, 3:almacen+delivery, 4:done
           this.progress = 0;
-          this.quizIndex = 0;
+          this.streak = 0;
+          this.deck = [];
+          this.deckPos = 0;
+          this.currentQ = null;
           this.quizLock = false;
           this.mecanicaUnlocked = false;
           this.turboDetached = false;
@@ -953,29 +994,39 @@
           this._tp = new THREE.Vector3();
 
           this.monTex = createScreenTexture(384, 192);
-          this.quizTex = createScreenTexture(384, 264);
+          this.quizTex = createScreenTexture(512, 352);
           this.vicTex = createScreenTexture(384, 192);
 
-          this.questions = [
-            { q: '1/2: ¿Qué mide el polímetro en paralelo?', opts: ['A) Voltaje (V)', 'B) Presión (bar)', 'C) Caudal (L/m)'], correct: 0 },
-            { q: '2/2: ¿Función del turbocompresor?', opts: ['A) Frenar ruedas', 'B) Comprimir aire', 'C) Limpiar cristal'], correct: 1 }
-          ];
+          this._shuffleDeck();
+          this.currentQ = this._drawQuestion();
 
           this.el.addEventListener('renderstart', () => hideLoader(), { once: true });
           if (this.el.hasLoaded) this.setupScene();
           else this.el.addEventListener('loaded', () => this.setupScene(), { once: true });
           setTimeout(() => { this.setupScene(); hideLoader(); }, 1500);
         },
+        _shuffleDeck() {
+          this.deck = QUESTION_BANK_50.slice();
+          for (let i = this.deck.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            const tmp = this.deck[i];
+            this.deck[i] = this.deck[j];
+            this.deck[j] = tmp;
+          }
+          this.deckPos = 0;
+        },
+        _drawQuestion() {
+          if (this.deckPos >= this.deck.length) this._shuffleDeck();
+          return this.deck[this.deckPos++];
+        },
         setupScene() {
           if (this._setupDone) return;
           this._setupDone = true;
 
-          // Modo tostadora: limitar pixelRatio para evitar cuello de botella GPU
           try {
             if (this.el.renderer) this.el.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
           } catch (_) {}
 
-          // Refrescar raycasters una vez cargada toda la escena
           setTimeout(() => {
             document.querySelectorAll('[raycaster]').forEach((el) => {
               if (el.components.raycaster && el.components.raycaster.refreshObjects) {
@@ -988,7 +1039,7 @@
           applyCanvasTex(document.getElementById('quiz-screen'), this.quizTex.tex);
           applyCanvasTex(document.getElementById('victory-screen'), this.vicTex.tex);
 
-          this.updateMonitor('1/4: Responde las 2 preguntas en la consola para abrir la caja.', '#38bdf8');
+          this.updateMonitor('1/4: Acierta 3 preguntas seguidas (si fallas se reinicia).', '#38bdf8');
           this.renderQuiz();
           this.moveBeacon(-1.65, 1.85, '#38bdf8');
 
@@ -1052,69 +1103,124 @@
           ctx.fillStyle = '#22c55e'; ctx.fillRect(24, 150, ((canvas.width - 48) * this.progress) / 4, 16);
           tex.needsUpdate = true;
         },
-        renderQuiz(feedback = null) {
+        renderQuiz(feedbackIdx = null, isCorrectFeedback = false) {
           const { canvas, ctx, tex } = this.quizTex;
           ctx.fillStyle = '#0b1324'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-          ctx.strokeStyle = this.step >= 3 ? '#22c55e' : '#38bdf8'; ctx.lineWidth = 5;
-          ctx.strokeRect(4, 4, canvas.width - 8, canvas.height - 8);
+          const borderCol = (feedbackIdx !== null && !isCorrectFeedback) ? '#ef4444' : (this.step >= 3 ? '#22c55e' : '#38bdf8');
+          ctx.strokeStyle = borderCol; ctx.lineWidth = 6;
+          ctx.strokeRect(6, 6, canvas.width - 12, canvas.height - 12);
 
           if (this.step === 0) {
-            const q = this.questions[this.quizIndex];
-            ctx.fillStyle = '#fbbf24'; ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center';
-            ctx.fillText('ACCESO · TALLER EGIBIDE', canvas.width / 2, 28);
-            ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 16px sans-serif';
-            ctx.fillText(q.q, canvas.width / 2, 66);
+            const q = this.currentQ;
+            // Barra superior: título + racha 0/3
+            ctx.fillStyle = '#111c33'; ctx.fillRect(10, 10, canvas.width - 20, 38);
+            ctx.fillStyle = '#fbbf24'; ctx.font = 'bold 17px sans-serif'; ctx.textAlign = 'left';
+            ctx.fillText('ACCESO · ACIERTA 3 SEGUIDAS', 22, 35);
+
+            for (let s = 0; s < 3; s++) {
+              const bx = canvas.width - 118 + s * 34;
+              ctx.fillStyle = s < this.streak ? '#22c55e' : '#1e293b';
+              ctx.fillRect(bx, 17, 26, 24);
+              ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2; ctx.strokeRect(bx, 17, 26, 24);
+              ctx.fillStyle = s < this.streak ? '#052e16' : '#94a3b8';
+              ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center';
+              ctx.fillText(String(s + 1), bx + 13, 35);
+            }
+
+            // Pregunta envuelta en 2 líneas
+            ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 20px sans-serif'; ctx.textAlign = 'center';
+            let l1 = '', l2 = '';
+            for (const w of q.q.split(' ')) {
+              if ((l1 + ' ' + w).length <= 36 && !l2) l1 = (l1 + ' ' + w).trim();
+              else l2 = (l2 + ' ' + w).trim();
+            }
+            ctx.fillText(l1, canvas.width / 2, 78);
+            ctx.fillText(l2, canvas.width / 2, 106);
+
+            // 3 botones de respuesta alineados con quiz-btn-0..2
             q.opts.forEach((opt, i) => {
-              const y = 104 + i * 45;
-              ctx.fillStyle = feedback === i ? '#ef4444' : '#1e293b';
-              ctx.fillRect(28, y, canvas.width - 56, 35);
-              ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2; ctx.strokeRect(28, y, canvas.width - 56, 35);
-              ctx.fillStyle = '#e2e8f0'; ctx.font = 'bold 15px sans-serif';
-              ctx.fillText(opt, canvas.width / 2, y + 23);
+              const y = 136 + i * 62;
+              let fill = '#1e293b';
+              if (feedbackIdx === i) fill = isCorrectFeedback ? '#16a34a' : '#dc2626';
+              ctx.fillStyle = fill;
+              ctx.fillRect(34, y, canvas.width - 68, 50);
+              ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.5; ctx.strokeRect(34, y, canvas.width - 68, 50);
+              ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 20px sans-serif';
+              ctx.fillText(opt, canvas.width / 2, y + 32);
             });
+
+            // Pie de estado
+            ctx.font = 'bold 15px sans-serif';
+            if (feedbackIdx !== null && !isCorrectFeedback) {
+              ctx.fillStyle = '#f87171';
+              ctx.fillText('¡FALLO! Racha reiniciada a 0/3', canvas.width / 2, 336);
+            } else {
+              ctx.fillStyle = '#94a3b8';
+              ctx.fillText(`Banco: 50 preguntas · Racha actual: ${this.streak}/3`, canvas.width / 2, 336);
+            }
           } else if (this.step < 3) {
-            ctx.fillStyle = '#22c55e'; ctx.font = 'bold 22px sans-serif'; ctx.textAlign = 'center';
-            ctx.fillText('ACCESO AUTORIZADO', canvas.width / 2, 110);
-            ctx.fillStyle = '#cbd5e1'; ctx.font = 'bold 15px sans-serif';
-            ctx.fillText('Coge la llave del banco de trabajo.', canvas.width / 2, 150);
+            ctx.fillStyle = '#22c55e'; ctx.font = 'bold 30px sans-serif'; ctx.textAlign = 'center';
+            ctx.fillText('ACCESO AUTORIZADO (3/3)', canvas.width / 2, 150);
+            ctx.fillStyle = '#cbd5e1'; ctx.font = 'bold 20px sans-serif';
+            ctx.fillText('Coge la llave dorada del banco de trabajo.', canvas.width / 2, 200);
           } else {
-            ctx.fillStyle = '#fbbf24'; ctx.font = 'bold 20px sans-serif'; ctx.textAlign = 'center';
-            ctx.fillText('ENTREGA FINAL', canvas.width / 2, 68);
-            ctx.fillStyle = '#e2e8f0'; ctx.font = 'bold 15px sans-serif';
-            ctx.fillText(`Martillo Aplana Cristales: ${this.delivered.martillo ? 'OK' : 'Pendiente'}`, canvas.width / 2, 126);
-            ctx.fillText(`Bote de Grasa Rusa: ${this.delivered.grasa ? 'OK' : 'Pendiente'}`, canvas.width / 2, 160);
+            ctx.fillStyle = '#fbbf24'; ctx.font = 'bold 26px sans-serif'; ctx.textAlign = 'center';
+            ctx.fillText('BANDEJA DE ENTREGA FINAL', canvas.width / 2, 92);
+            ctx.fillStyle = '#e2e8f0'; ctx.font = 'bold 20px sans-serif';
+            ctx.fillText(`Martillo Aplana Cristales: ${this.delivered.martillo ? 'OK ✓' : 'Pendiente'}`, canvas.width / 2, 168);
+            ctx.fillText(`Bote de Grasa Rusa: ${this.delivered.grasa ? 'OK ✓' : 'Pendiente'}`, canvas.width / 2, 214);
           }
           tex.needsUpdate = true;
         },
         handleQuizAnswer(idx) {
           if (this.step !== 0 || this.quizLock) return;
           this.quizLock = true;
-          setTimeout(() => { this.quizLock = false; }, 220);
-          if (idx === this.questions[this.quizIndex].correct) {
+
+          if (idx === this.currentQ.correct) {
             SoundFX.correct();
-            this.quizIndex++;
-            if (this.quizIndex >= this.questions.length) {
-              this.step = 1; this.progress = 1;
-              ['quiz-btn-0', 'quiz-btn-1', 'quiz-btn-2'].forEach(id => {
-                const el = document.getElementById(id);
-                el.classList.remove('clickable');
-                el.setAttribute('visible', false);
-              });
-              const key1 = document.getElementById('key-1');
-              key1.setAttribute('visible', true);
-              key1.setAttribute('grabbable-item', 'enabled: true');
-              document.getElementById('snap-almacen').setAttribute('snap-zone', 'active: true');
-              document.getElementById('snap-mecanica').setAttribute('snap-zone', 'active: true');
-              this.renderQuiz();
-              this.updateMonitor('2/4: Coge la llave dorada del banco e intenta abrir el Almacén.', '#fbbf24');
-              this.moveBeacon(-2.35, -0.50, '#facc15');
+            this.streak++;
+            this.renderQuiz(idx, true);
+
+            if (this.streak >= 3) {
+              setTimeout(() => {
+                this.quizLock = false;
+                this.step = 1; this.progress = 1;
+                ['quiz-btn-0', 'quiz-btn-1', 'quiz-btn-2'].forEach(id => {
+                  const el = document.getElementById(id);
+                  el.classList.remove('clickable');
+                  el.setAttribute('visible', false);
+                });
+                const key1 = document.getElementById('key-1');
+                key1.setAttribute('visible', true);
+                key1.setAttribute('grabbable-item', 'enabled: true');
+                document.getElementById('snap-almacen').setAttribute('snap-zone', 'active: true');
+                document.getElementById('snap-mecanica').setAttribute('snap-zone', 'active: true');
+                this.renderQuiz();
+                this.updateMonitor('2/4: ¡3 seguidas! Coge la llave dorada del banco.', '#fbbf24');
+                this.moveBeacon(-2.35, -0.50, '#facc15');
+              }, 300);
             } else {
-              this.renderQuiz();
+              this.updateMonitor(`1/4: ¡Bien! Llevas ${this.streak}/3 aciertos seguidos.`, '#22c55e');
+              setTimeout(() => {
+                this.currentQ = this._drawQuestion();
+                this.renderQuiz();
+                this.quizLock = false;
+              }, 280);
             }
           } else {
+            // Fallo: reinicia progreso/racha a 0
             SoundFX.wrong();
-            this.renderQuiz(idx);
-            setTimeout(() => { if (this.step === 0) this.renderQuiz(); }, 450);
+            this.streak = 0;
+            this.progress = 0;
+            this.renderQuiz(idx, false);
+            this.updateMonitor('¡Fallo! Progreso reiniciado. Acierta 3 seguidas (0/3).', '#ef4444');
+            setTimeout(() => {
+              if (this.step === 0) {
+                this.currentQ = this._drawQuestion();
+                this.renderQuiz();
+              }
+              this.quizLock = false;
+            }, 650);
           }
         },
         onMecanicaUnlocked() {
@@ -1355,16 +1461,16 @@
         canvas-label="title: REINICIAR OBJETOS; bg: #111827; fg: #facc15; accent: #ef4444; w: 256; h: 80"></a-plane>
     </a-entity>
 
-    <!-- ESTACIÓN 1: CONSOLA PREGUNTAS + ENTREGA FINAL -->
+    <!-- ESTACIÓN 1: CONSOLA DE 50 PREGUNTAS (RACHA 3) + ENTREGA FINAL -->
     <a-entity id="console-pedestal" position="-1.65 0 1.85" rotation="0 38 0">
       <a-box position="0 0.46 0" width="0.86" height="0.92" depth="0.60" material="color: #1e293b"></a-box>
       <a-box position="0 0.93 0" width="0.90" height="0.04" depth="0.64" material="color: #64748b" proc-tex="kind: metal"></a-box>
       <a-entity position="0 1.32 -0.14" rotation="-18 0 0">
         <a-box width="0.90" height="0.64" depth="0.06" material="color: #0f172a"></a-box>
         <a-plane id="quiz-screen" position="0 0 0.036" width="0.82" height="0.56" material="shader: flat"></a-plane>
-        <a-box id="quiz-btn-0" class="clickable" hover-glow position="0 0.044 0.045" width="0.72" height="0.078" depth="0.03" material="color: #38bdf8; opacity: 0.16; transparent: true"></a-box>
-        <a-box id="quiz-btn-1" class="clickable" hover-glow position="0 -0.052 0.045" width="0.72" height="0.078" depth="0.03" material="color: #38bdf8; opacity: 0.16; transparent: true"></a-box>
-        <a-box id="quiz-btn-2" class="clickable" hover-glow position="0 -0.148 0.045" width="0.72" height="0.078" depth="0.03" material="color: #38bdf8; opacity: 0.16; transparent: true"></a-box>
+        <a-box id="quiz-btn-0" class="clickable" hover-glow position="0 0.024 0.045" width="0.72" height="0.082" depth="0.03" material="color: #38bdf8; opacity: 0.16; transparent: true"></a-box>
+        <a-box id="quiz-btn-1" class="clickable" hover-glow position="0 -0.075 0.045" width="0.72" height="0.082" depth="0.03" material="color: #38bdf8; opacity: 0.16; transparent: true"></a-box>
+        <a-box id="quiz-btn-2" class="clickable" hover-glow position="0 -0.173 0.045" width="0.72" height="0.082" depth="0.03" material="color: #38bdf8; opacity: 0.16; transparent: true"></a-box>
       </a-entity>
       <a-entity id="delivery-trays" visible="false" position="0 0.96 0.14">
         <a-entity id="snap-martillo" position="-0.24 0.04 0" snap-zone="accept: martillo; radius: 0.28; active: false; lockItem: true; color: #f59e0b">
@@ -1389,7 +1495,6 @@
       <a-box position="0 0.24 0" width="1.10" height="0.03" depth="2.26" material="color: #64748b" proc-tex="kind: metal"></a-box>
       <a-box position="0 0.825 0" width="1.20" height="0.05" depth="2.40" material="color: #b47d49; roughness: 0.7" proc-tex="kind: wood; repeatX: 2; repeatY: 3"></a-box>
       <a-box position="0.60 0.825 0" width="0.02" height="0.055" depth="2.40" material="color: #64748b"></a-box>
-      <!-- Base plana de la caja de llave (sin paredes que tapen el clic) -->
       <a-box position="0.22 0.855 -0.15" width="0.28" height="0.015" depth="0.28" material="color: #eab308"></a-box>
     </a-entity>
 
@@ -1403,7 +1508,7 @@
       <a-box position="0 0 0.13" width="0.06" height="0.022" depth="0.04" material="color: #cbd5e1; metalness: 0.8"></a-box>
     </a-entity>
 
-    <!-- LLAVE 1 (Dorada -> Mecánica) con hitbox invisible cómoda -->
+    <!-- LLAVE 1 (Dorada -> Mecánica) -->
     <a-entity id="key-1" class="grabbable" position="-2.93 0.90 -0.50" visible="false" grabbable-item="halfHeight: 0.04; radius: 0.08; enabled: false; label: Llave Dorada">
       <a-box width="0.16" height="0.10" depth="0.22" material="opacity: 0; transparent: true"></a-box>
       <a-torus position="0 0 0.065" rotation="90 0 0" radius="0.042" radius-tubular="0.012" segments-radial="6" segments-tubular="10" material="color: #facc15; emissive: #ca8a04; emissiveIntensity: 0.6"></a-torus>
