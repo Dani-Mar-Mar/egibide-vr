@@ -1,0 +1,2588 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EGIBIDE · Escape Room VR Electromecánica</title>
+  <meta name="description" content="Sala Escape Room WebXR (A-Frame 1.6.0 / Pico Neo 3 Pro) de taller de Electromecánica ambientado en Navidad en EGIBIDE." />
+  <meta property="og:title" content="EGIBIDE · Escape Room VR Electromecánica" />
+  <meta property="og:description" content="Sala Escape Room WebXR (A-Frame 1.6.0 / Pico Neo 3 Pro) de taller de Electromecánica ambientado en Navidad en EGIBIDE." />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
+  <script src="https://dani-mar-mar.github.io/egibide-vr/egibide-core.js"></script>
+  <style>
+    :root {
+      --bg-panel: rgba(14, 21, 33, 0.92);
+      --border-steel: #384962;
+      --accent-amber: #f59e0b;
+      --accent-emerald: #10b981;
+      --accent-sky: #38bdf8;
+      --accent-red: #ef4444;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0b111b;
+      color: var(--text-main);
+      font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+      user-select: none;
+    }
+
+    /* Hide default A-Frame VR button overlap on title screen; show during playing */
+    body[data-state="title"] .a-enter-vr {
+      bottom: 24px;
+      right: 24px;
+      z-index: 30;
+    }
+
+    /* Title Screen Overlay */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 36px 44px;
+      background: linear-gradient(105deg, rgba(9, 14, 24, 0.88) 0%, rgba(9, 14, 24, 0.62) 48%, rgba(9, 14, 24, 0.16) 100%);
+      pointer-events: none;
+      transition: opacity 0.35s ease;
+    }
+
+    body[data-state="playing"] #title-overlay,
+    body[data-state="gameover"] #title-overlay {
+      opacity: 0;
+      pointer-events: none;
+      visibility: hidden;
+    }
+
+    .title-card {
+      max-width: 500px;
+      margin-top: 2vh;
+      pointer-events: auto;
+    }
+
+    .title-emblem {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .title-emblem-text {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--accent-amber);
+    }
+
+    h1.hero-title {
+      font-size: clamp(32px, 4.2vw, 52px);
+      font-weight: 800;
+      line-height: 1.04;
+      letter-spacing: -0.02em;
+      color: #ffffff;
+      text-shadow: 0 3px 16px rgba(0, 0, 0, 0.6);
+      margin-bottom: 14px;
+    }
+
+    .hero-subtitle {
+      font-size: 16px;
+      line-height: 1.5;
+      color: #cbd5e1;
+      margin-bottom: 28px;
+      max-width: 44ch;
+    }
+
+    .cta-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .btn-primary {
+      appearance: none;
+      border: 2px solid #fbbf24;
+      background: #d97706;
+      color: #ffffff;
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 15px 30px;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      transition: background 0.16s ease, transform 0.12s ease;
+    }
+
+    .btn-primary:hover {
+      background: #b45309;
+      transform: translateY(-1px);
+    }
+
+    .btn-primary:active {
+      transform: translateY(0);
+    }
+
+    .btn-secondary {
+      appearance: none;
+      border: 1px solid var(--border-steel);
+      background: rgba(15, 23, 42, 0.9);
+      color: #e2e8f0;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      padding: 15px 20px;
+      cursor: pointer;
+      transition: background 0.16s ease, border-color 0.16s ease;
+    }
+
+    .btn-secondary:hover {
+      background: #1e293b;
+      border-color: var(--accent-sky);
+    }
+
+    .controls-footer {
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      color: #cbd5e1;
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.85);
+      pointer-events: none;
+    }
+
+    /* Playing HUD */
+    #hud-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 15;
+      pointer-events: none;
+      display: none;
+    }
+
+    body[data-state="playing"] #hud-overlay,
+    body[data-state="gameover"] #hud-overlay {
+      display: block;
+    }
+
+    .hud-top-left {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-steel);
+      border-left: 4px solid var(--accent-amber);
+      padding: 10px 16px;
+      min-width: 240px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+    }
+
+    .hud-kicker {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--accent-amber);
+      margin-bottom: 2px;
+    }
+
+    .hud-progress-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .hud-progress-val {
+      font-size: 26px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: #ffffff;
+      line-height: 1.1;
+    }
+
+    .hud-timer {
+      font-size: 15px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--accent-sky);
+    }
+
+    .hud-objective {
+      font-size: 12px;
+      color: #cbd5e1;
+      margin-top: 4px;
+      max-width: 310px;
+      line-height: 1.35;
+    }
+
+    .hud-top-right {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      display: flex;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .hud-icon-btn {
+      appearance: none;
+      width: 40px;
+      height: 40px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-steel);
+      color: #e2e8f0;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .hud-icon-btn:hover {
+      border-color: var(--accent-amber);
+      color: #ffffff;
+    }
+
+    .hud-held-badge {
+      position: fixed;
+      bottom: 48px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid var(--accent-amber);
+      padding: 6px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #fde68a;
+      display: none;
+    }
+
+    .hud-held-badge.visible {
+      display: block;
+    }
+
+    .hud-reticle-tip {
+      position: fixed;
+      top: calc(50% + 22px);
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(9, 14, 24, 0.9);
+      border: 1px solid #475569;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #f8fafc;
+      white-space: nowrap;
+      display: none;
+    }
+
+    .hud-reticle-tip.visible {
+      display: block;
+    }
+
+    .hud-toast {
+      position: fixed;
+      top: 88px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid var(--accent-sky);
+      padding: 9px 18px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #f8fafc;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+
+    .hud-toast.visible {
+      opacity: 1;
+    }
+
+    .hud-toast.error {
+      border-color: var(--accent-red);
+      color: #fecaca;
+    }
+
+    .hud-toast.success {
+      border-color: var(--accent-emerald);
+      color: #a7f3d0;
+    }
+
+    .hud-bottom-hint {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      color: rgba(226, 232, 240, 0.85);
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+      white-space: nowrap;
+    }
+
+    /* Desktop Victory Bar (Non-occluding Dock Below 3D Victory Panel) */
+    #victory-modal {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 25;
+      display: none;
+      pointer-events: auto;
+      width: min(680px, 94vw);
+    }
+
+    body[data-state="gameover"] #victory-modal {
+      display: block;
+    }
+
+    .victory-card {
+      background: rgba(10, 17, 29, 0.96);
+      border: 2px solid var(--accent-emerald);
+      padding: 14px 20px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.75);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .victory-card h2 {
+      font-size: 20px;
+      font-weight: 800;
+      color: #4ade80;
+      margin-bottom: 2px;
+    }
+
+    .victory-card p {
+      font-size: 12px;
+      color: #cbd5e1;
+      margin: 0;
+      line-height: 1.35;
+    }
+
+    .victory-stats {
+      display: flex;
+      gap: 10px;
+    }
+
+    .stat-box {
+      background: #1e293b;
+      border: 1px solid #334155;
+      padding: 6px 12px;
+      text-align: center;
+    }
+
+    .stat-label {
+      font-size: 9px;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--text-muted);
+    }
+
+    .stat-val {
+      font-size: 17px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: #ffffff;
+    }
+
+    .victory-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn-win-primary {
+      appearance: none;
+      border: 1px solid #22c55e;
+      background: #16a34a;
+      color: #ffffff;
+      font-size: 15px;
+      font-weight: 800;
+      padding: 13px 20px;
+      cursor: pointer;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .btn-win-primary:hover {
+      background: #15803d;
+    }
+
+    .btn-win-secondary {
+      appearance: none;
+      border: 1px solid #3b82f6;
+      background: #1d4ed8;
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 10px 18px;
+      cursor: pointer;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .btn-win-secondary:hover {
+      background: #1e40af;
+    }
+
+    @media (max-width: 640px) {
+      #title-overlay {
+        padding: 22px 20px;
+      }
+      .hud-bottom-hint {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body data-state="title">
+
+  <!-- TITLE OVERLAY -->
+  <div id="title-overlay">
+    <div class="title-card">
+      <div class="title-emblem">
+        <svg width="46" height="46" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+          <rect x="2" y="2" width="44" height="44" fill="#0f172a" stroke="#f59e0b" stroke-width="2.5"/>
+          <path d="M24 10L27 14.5L32 13.5L31.5 18.8L36 21.5L33.2 26L35.5 30.8L30.4 31.8L28.5 36.6L24 34L19.5 36.6L17.6 31.8L12.5 30.8L14.8 26L12 21.5L16.5 18.8L16 13.5L21 14.5L24 10Z" stroke="#fbbf24" stroke-width="2" fill="#1e293b"/>
+          <path d="M25.5 17L20 24.5H24.5L22.5 31L28 23.5H23.5L25.5 17Z" fill="#38bdf8"/>
+        </svg>
+        <span class="title-emblem-text">EGIBIDE · FP ELECTROMECÁNICA · NAVIDAD</span>
+      </div>
+      <h1 class="hero-title">Taller Blindado:<br>Código Arriaga</h1>
+      <p class="hero-subtitle">
+        Descubre la clave en el terminal de Vitoria-Álava o completando el circuito 24V, abre la cámara acorazada para recuperar la Llave de Oro y encuentra el cuadro que esconde el bombín correcto.
+      </p>
+      <div class="cta-row">
+        <button id="btn-start" class="btn-primary" data-start="true" type="button">Entrar al Taller</button>
+        <button id="btn-vr-info" class="btn-secondary" type="button" onclick="document.querySelector('a-scene')?.enterVR()">Modo Gafas VR</button>
+      </div>
+    </div>
+    <div class="controls-footer">
+      PC: WASD Mover · Ratón Mirar · Clic Coger/Usar · G Soltar · R Reiniciar &nbsp;|&nbsp; Pico Neo 3 Pro: Joystick + Grip/Gatillo
+    </div>
+  </div>
+
+  <!-- PLAYING HUD -->
+  <div id="hud-overlay">
+    <div class="hud-top-left">
+      <div class="hud-kicker">Electromecánica · Navidad</div>
+      <div class="hud-progress-row">
+        <span id="hud-progress" class="hud-progress-val" data-testid="progress-counter">Progreso: 0/3</span>
+        <span id="hud-timer" class="hud-timer">00:00</span>
+      </div>
+      <div id="hud-objective" class="hud-objective">Nivel 1: Consigue el código en el terminal o prueba 24V para abrir la puerta acorazada.</div>
+    </div>
+
+    <div class="hud-top-right">
+      <button id="btn-mute" class="hud-icon-btn" type="button" title="Silenciar / Activar Audio (M)" aria-label="Audio">SND</button>
+      <button id="btn-reset-hud" class="hud-icon-btn" type="button" title="Reiniciar Sala (R)" aria-label="Reiniciar Sala">RST</button>
+    </div>
+
+    <div id="hud-toast" class="hud-toast" role="status" aria-live="polite"></div>
+    <div id="hud-reticle-tip" class="hud-reticle-tip"></div>
+    <div id="hud-held-badge" class="hud-held-badge"></div>
+    <div class="hud-bottom-hint">WASD Mover · Arrastrar Ratón Mirar · Clic Coger / Interactuar · G Soltar Objeto · R Reiniciar</div>
+  </div>
+
+  <!-- VICTORY MODAL (PC / ACCESSIBLE MIRROR OF 3D VICTORY PANEL) -->
+  <div id="victory-modal" role="dialog" aria-modal="true" aria-labelledby="victory-title">
+    <div class="victory-card">
+      <h2 id="victory-title">¡SALA TERMINADA!</h2>
+      <p>Has abierto el cuadro secreto con la Llave de Oro y superado el taller de Electromecánica de Navidad en EGIBIDE.</p>
+      <div class="victory-stats">
+        <div class="stat-box">
+          <div class="stat-label">Progreso</div>
+          <div class="stat-val" id="win-progress">3/3</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Tiempo</div>
+          <div class="stat-val" id="win-time">00:00</div>
+        </div>
+      </div>
+      <div class="victory-actions">
+        <button id="btn-win-primary" class="btn-win-primary" type="button">TALLER COMPLETADO · MENU</button>
+        <button id="btn-win-secondary" class="btn-win-secondary" type="button">VOLVER AL MENU</button>
+        <button id="btn-win-replay" class="btn-secondary" type="button" onclick="location.reload()">Repetir Sala</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- A-FRAME 1.6.0 SCENE -->
+  <a-scene
+    id="scene"
+    background="color: #0e1624"
+    renderer="antialias: true; colorManagement: true; toneMapping: ACESFilmic; exposure: 1.12"
+    vr-mode-ui="enabled: true"
+    loading-screen="enabled: false"
+    workshop-game
+  >
+    <a-assets id="assets"></a-assets>
+
+    <!-- LIGHTING RIG (BRIGHT, WARM/COOL CONTRAST FOR WORKSHOP & VAULT) -->
+    <a-entity light="type: hemisphere; color: #e2eeff; groundColor: #475569; intensity: 0.95"></a-entity>
+    <a-entity id="key-light" light="type: directional; color: #fff7ed; intensity: 1.05; castShadow: false" position="1.8 3.0 1.4"></a-entity>
+    <a-entity id="workbench-light" light="type: point; color: #fef3c7; intensity: 1.25; distance: 5.5; decay: 1.4" position="0 2.55 -1.8"></a-entity>
+    <a-entity id="center-light" light="type: point; color: #e0f2fe; intensity: 1.15; distance: 6.5; decay: 1.4" position="0 2.75 1.1"></a-entity>
+    <a-entity id="tree-light" light="type: point; color: #fbbf24; intensity: 0.75; distance: 3.5; decay: 1.8" position="-2.15 2.05 2.05"></a-entity>
+    <a-entity id="vault-light" light="type: point; color: #fffbeb; intensity: 2.2; distance: 4.5; decay: 1.2" position="3.82 2.28 -0.80"></a-entity>
+    <a-entity id="victory-light" light="type: point; color: #22c55e; intensity: 0; distance: 8; decay: 1.2" position="0 2.4 0"></a-entity>
+
+    <!-- ROOM GEOMETRY: 6m x 6m x 3.2m MAIN WORKSHOP + SMALL VAULT ALCOVE -->
+    <a-entity id="room-structure">
+      <!-- Floor (6m x 6m) -->
+      <a-plane id="main-floor" position="0 0 0" rotation="-90 0 0" width="6" height="6"></a-plane>
+      <!-- Ceiling (6m x 6m at y=3.2) -->
+      <a-plane id="main-ceiling" position="0 3.2 0" rotation="90 0 0" width="6" height="6" material="color: #cbd5e1; roughness: 0.85; metalness: 0.05"></a-plane>
+
+      <!-- North Wall (z=-3, 6m wide x 3.2m high) -->
+      <a-box id="wall-north" position="0 1.6 -3.05" width="6.2" height="3.2" depth="0.1"></a-box>
+      <!-- South Wall (z=+3) -->
+      <a-box id="wall-south" position="0 1.6 3.05" width="6.2" height="3.2" depth="0.1"></a-box>
+      <!-- West Wall (x=-3) -->
+      <a-box id="wall-west" position="-3.05 1.6 0" width="0.1" height="3.2" depth="6.2"></a-box>
+
+      <!-- East Wall (x=+3) SPLIT AROUND ARMORED DOORWAY (z from -1.42 to -0.18, y from 0 to 2.35) -->
+      <a-box id="wall-east-north" position="3.05 1.6 -2.21" width="0.1" height="3.2" depth="1.58"></a-box>
+      <a-box id="wall-east-south" position="3.05 1.6 1.41" width="0.1" height="3.2" depth="3.18"></a-box>
+      <a-box id="wall-east-header" position="3.05 2.775 -0.80" width="0.1" height="0.85" depth="1.24"></a-box>
+
+      <!-- Industrial Ceiling Beams & Emissive Fluorescent Tubes -->
+      <a-entity id="ceiling-fixtures">
+        <a-box position="0 3.12 -1.35" width="4.8" height="0.12" depth="0.18" material="color: #334155; metalness: 0.6; roughness: 0.4"></a-box>
+        <a-box position="-1.1 3.04 -1.35" width="1.5" height="0.05" depth="0.12" material="color: #ffffff; emissive: #f8fafc; emissiveIntensity: 1.6"></a-box>
+        <a-box position="1.1 3.04 -1.35" width="1.5" height="0.05" depth="0.12" material="color: #ffffff; emissive: #f8fafc; emissiveIntensity: 1.6"></a-box>
+
+        <a-box position="0 3.12 1.25" width="4.8" height="0.12" depth="0.18" material="color: #334155; metalness: 0.6; roughness: 0.4"></a-box>
+        <a-box position="-1.1 3.04 1.25" width="1.5" height="0.05" depth="0.12" material="color: #ffffff; emissive: #f8fafc; emissiveIntensity: 1.6"></a-box>
+        <a-box position="1.1 3.04 1.25" width="1.5" height="0.05" depth="0.12" material="color: #ffffff; emissive: #f8fafc; emissiveIntensity: 1.6"></a-box>
+      </a-entity>
+
+      <!-- SMALL BRIGHTLY LIT VAULT ALCOVE BEHIND ARMORED DOOR (x: 3.0 to 4.55, z: -1.65 to +0.05) -->
+      <a-entity id="vault-alcove">
+        <a-plane position="3.78 0.005 -0.80" rotation="-90 0 0" width="1.6" height="1.75" material="color: #e2e8f0; roughness: 0.35; metalness: 0.2"></a-plane>
+        <a-plane position="3.78 2.48 -0.80" rotation="90 0 0" width="1.6" height="1.75" material="color: #f8fafc; emissive: #fef3c7; emissiveIntensity: 0.35"></a-plane>
+        <a-box position="4.58 1.24 -0.80" width="0.1" height="2.5" depth="1.8" material="color: #e2e8f0; roughness: 0.3; metalness: 0.25"></a-box>
+        <a-box position="3.78 1.24 -1.68" width="1.6" height="2.5" depth="0.1" material="color: #cbd5e1; roughness: 0.35; metalness: 0.25"></a-box>
+        <a-box position="3.78 1.24 0.08" width="1.6" height="2.5" depth="0.1" material="color: #cbd5e1; roughness: 0.35; metalness: 0.25"></a-box>
+        <!-- Vault Glowing Halo Panel -->
+        <a-plane position="4.52 1.45 -0.80" rotation="0 -90 0" width="0.95" height="0.55" material="color: #fef3c7; emissive: #fde68a; emissiveIntensity: 0.65"></a-plane>
+        <!-- Velvet Pedestal for Golden Key -->
+        <a-entity id="vault-pedestal" position="3.85 0 -0.80">
+          <a-cylinder position="0 0.04 0" radius="0.26" height="0.08" material="color: #334155; metalness: 0.8; roughness: 0.3"></a-cylinder>
+          <a-cylinder position="0 0.48 0" radius="0.11" height="0.82" material="color: #475569; metalness: 0.75; roughness: 0.35"></a-cylinder>
+          <a-box position="0 0.91 0" width="0.46" height="0.06" depth="0.46" material="color: #1e293b; metalness: 0.7; roughness: 0.25"></a-box>
+          <a-box position="0 0.945 0" width="0.38" height="0.015" depth="0.38" material="color: #991b1b; roughness: 0.9; metalness: 0.05"></a-box>
+        </a-entity>
+      </a-entity>
+    </a-entity>
+
+    <!-- EGIBIDE ILLUMINATED CORPORATE SIGN (MAIN NORTH WALL) -->
+    <a-entity id="egibide-sign" position="0.58 2.50 -2.97">
+      <!-- Outer Brushed Aluminum Lightbox Frame -->
+      <a-box position="0 0 -0.02" width="2.46" height="0.60" depth="0.06" material="color: #1e293b; metalness: 0.8; roughness: 0.25"></a-box>
+      <a-box position="0 0.30 0" width="2.48" height="0.03" depth="0.08" material="color: #f59e0b; emissive: #d97706; emissiveIntensity: 0.55"></a-box>
+      <a-box position="0 -0.30 0" width="2.48" height="0.03" depth="0.08" material="color: #f59e0b; emissive: #d97706; emissiveIntensity: 0.55"></a-box>
+      <!-- Backlit Corporate Header Canvas -->
+      <a-plane id="egibide-banner-plane" position="0 0 0.015" width="2.38" height="0.52"></a-plane>
+      <!-- Required EGIBIDE PNG Logo Mount -->
+      <a-image
+        id="egibide-logo-img"
+        src="https://dani-mar-mar.github.io/egibide-vr/logo-egibide.png"
+        crossorigin="anonymous"
+        position="-0.88 0 0.025"
+        width="0.40"
+        height="0.40"
+        material="transparent: true; alphaTest: 0.05"
+      ></a-image>
+    </a-entity>
+
+    <!-- WORKSHOP PROGRESS MONITOR (NORTH WALL LEFT) -->
+    <a-entity id="progress-monitor" position="-1.68 2.48 -2.95">
+      <a-box position="0 0 -0.02" width="1.16" height="0.64" depth="0.07" material="color: #0f172a; metalness: 0.7; roughness: 0.35"></a-box>
+      <a-plane id="monitor-screen-plane" position="0 0 0.02" width="1.08" height="0.55"></a-plane>
+    </a-entity>
+
+    <!-- ERGONOMIC WORKBENCH (HEIGHT 0.85m, CENTER NORTH) -->
+    <a-entity id="workbench" position="0 0 -2.42">
+      <!-- Butcher-block Wooden Top -->
+      <a-box id="workbench-top" position="0 0.82 0" width="2.30" height="0.06" depth="0.86"></a-box>
+      <!-- Steel Frame Apron & Trim -->
+      <a-box position="0 0.76 0" width="2.24" height="0.07" depth="0.80" material="color: #1e293b; metalness: 0.75; roughness: 0.35"></a-box>
+      <!-- 4 Heavy Steel Legs + Rubber Feet -->
+      <a-box position="-1.05 0.39 -0.35" width="0.07" height="0.74" depth="0.07" material="color: #334155; metalness: 0.7; roughness: 0.4"></a-box>
+      <a-box position="1.05 0.39 -0.35" width="0.07" height="0.74" depth="0.07" material="color: #334155; metalness: 0.7; roughness: 0.4"></a-box>
+      <a-box position="-1.05 0.39 0.35" width="0.07" height="0.74" depth="0.07" material="color: #334155; metalness: 0.7; roughness: 0.4"></a-box>
+      <a-box position="1.05 0.39 0.35" width="0.07" height="0.74" depth="0.07" material="color: #334155; metalness: 0.7; roughness: 0.4"></a-box>
+      <!-- Lower Storage Shelf -->
+      <a-box position="0 0.22 0" width="2.14" height="0.03" depth="0.72" material="color: #475569; metalness: 0.7; roughness: 0.45"></a-box>
+
+      <!-- Industrial Bench Vise (Tornillo de Banco) on Left Corner -->
+      <a-entity position="-0.88 0.85 0.24">
+        <a-box position="0 0.03 0" width="0.16" height="0.06" depth="0.18" material="color: #1d4ed8; metalness: 0.5; roughness: 0.45"></a-box>
+        <a-box position="0 0.09 -0.04" width="0.12" height="0.08" depth="0.05" material="color: #1e40af; metalness: 0.5; roughness: 0.45"></a-box>
+        <a-box position="0 0.09 0.05" width="0.12" height="0.08" depth="0.05" material="color: #2563eb; metalness: 0.5; roughness: 0.45"></a-box>
+        <a-cylinder position="0 0.08 0.11" rotation="90 0 0" radius="0.015" height="0.14" material="color: #cbd5e1; metalness: 0.9; roughness: 0.2"></a-cylinder>
+        <a-cylinder position="0 0.08 0.16" rotation="0 0 90" radius="0.008" height="0.16" material="color: #e2e8f0; metalness: 0.9; roughness: 0.2"></a-cylinder>
+      </a-entity>
+
+      <!-- Decorative Multimeter & Screwdriver on Bench -->
+      <a-entity position="-0.56 0.85 0.18" rotation="0 18 0">
+        <a-box position="0 0.02 0" width="0.10" height="0.04" depth="0.16" material="color: #eab308; roughness: 0.5"></a-box>
+        <a-box position="0 0.042 -0.035" width="0.075" height="0.005" depth="0.05" material="color: #0f172a"></a-box>
+        <a-cylinder position="0 0.045 0.02" radius="0.022" height="0.012" material="color: #1e293b"></a-cylinder>
+      </a-entity>
+
+      <!-- ELECTROMECÁNICA 24V TEST RIG (PATH B TO OBTAIN CODE "ARRIAGA") -->
+      <a-entity id="test-rig-24v" position="0.08 0.85 -0.06">
+        <!-- Steel Chassis Box -->
+        <a-box position="0 0.07 0" width="0.76" height="0.14" depth="0.40" material="color: #1e293b; metalness: 0.75; roughness: 0.35"></a-box>
+        <a-box position="0 0.145 0" width="0.72" height="0.01" depth="0.36" material="color: #334155; metalness: 0.8; roughness: 0.3"></a-box>
+
+        <!-- Snap Zone 1: Fuse Holder -->
+        <a-entity id="snap-fuse" class="clickable" position="-0.22 0.17 0.04" snap-target="item: fuse; label: Zócalo Fusible 24V">
+          <a-box position="0 0 0" width="0.14" height="0.03" depth="0.07" material="color: #0f172a; metalness: 0.6; roughness: 0.4"></a-box>
+          <a-box position="-0.055 0.02 0" width="0.02" height="0.03" depth="0.04" material="color: #f59e0b; metalness: 0.85; roughness: 0.25"></a-box>
+          <a-box position="0.055 0.02 0" width="0.02" height="0.03" depth="0.04" material="color: #f59e0b; metalness: 0.85; roughness: 0.25"></a-box>
+          <a-ring class="snap-halo" position="0 0.045 0" rotation="-90 0 0" radius-inner="0.055" radius-outer="0.078" material="color: #38bdf8; emissive: #38bdf8; emissiveIntensity: 0.8; transparent: true; opacity: 0.45"></a-ring>
+        </a-entity>
+
+        <!-- Snap Zone 2: 3-Phase Copper Jumper Socket -->
+        <a-entity id="snap-jumper" class="clickable" position="0.04 0.17 0.04" snap-target="item: jumper; label: Borne Puente Trifásico">
+          <a-box position="0 0 0" width="0.14" height="0.03" depth="0.09" material="color: #0f172a; metalness: 0.6; roughness: 0.4"></a-box>
+          <a-cylinder position="-0.035 0.015 0" radius="0.014" height="0.02" material="color: #d97706; metalness: 0.9; roughness: 0.2"></a-cylinder>
+          <a-cylinder position="0.035 0.015 0" radius="0.014" height="0.02" material="color: #d97706; metalness: 0.9; roughness: 0.2"></a-cylinder>
+          <a-ring class="snap-halo" position="0 0.045 0" rotation="-90 0 0" radius-inner="0.055" radius-outer="0.078" material="color: #38bdf8; emissive: #38bdf8; emissiveIntensity: 0.8; transparent: true; opacity: 0.45"></a-ring>
+        </a-entity>
+
+        <!-- Visible 24V DC Motor with Rotating Rotor -->
+        <a-entity position="0.25 0.20 0.03">
+          <a-cylinder rotation="0 0 90" radius="0.055" height="0.13" material="color: #2563eb; metalness: 0.7; roughness: 0.3"></a-cylinder>
+          <a-cylinder position="0.08 0 0" rotation="0 0 90" radius="0.012" height="0.05" material="color: #e2e8f0; metalness: 0.95; roughness: 0.15"></a-cylinder>
+          <a-entity id="motor-rotor" position="0.105 0 0">
+            <a-box width="0.012" height="0.11" depth="0.022" material="color: #f59e0b; metalness: 0.7; roughness: 0.3"></a-box>
+            <a-box width="0.012" height="0.022" depth="0.11" material="color: #f59e0b; metalness: 0.7; roughness: 0.3"></a-box>
+          </a-entity>
+        </a-entity>
+
+        <!-- Status LED + Output Note Plaque -->
+        <a-sphere id="rig-pilot-led" position="-0.31 0.17 -0.11" radius="0.018" material="color: #7f1d1d; emissive: #ef4444; emissiveIntensity: 0.8"></a-sphere>
+        <a-plane id="rig-note-plane" position="0 0.27 -0.18" rotation="-18 0 0" width="0.62" height="0.22"></a-plane>
+      </a-entity>
+    </a-entity>
+
+    <!-- METAL SHELVING UNIT (WEST WALL) -->
+    <a-entity id="metal-shelf" position="-2.52 0 -0.35">
+      <!-- 4 Slotted Angle Uprights -->
+      <a-box position="-0.26 0.90 -0.56" width="0.04" height="1.80" depth="0.04" material="color: #334155; metalness: 0.75; roughness: 0.35"></a-box>
+      <a-box position="0.26 0.90 -0.56" width="0.04" height="1.80" depth="0.04" material="color: #334155; metalness: 0.75; roughness: 0.35"></a-box>
+      <a-box position="-0.26 0.90 0.56" width="0.04" height="1.80" depth="0.04" material="color: #334155; metalness: 0.75; roughness: 0.35"></a-box>
+      <a-box position="0.26 0.90 0.56" width="0.04" height="1.80" depth="0.04" material="color: #334155; metalness: 0.75; roughness: 0.35"></a-box>
+      <!-- 3 Shelf Decks (y=0.48, 0.96, 1.44) -->
+      <a-box position="0 0.47 0" width="0.54" height="0.025" depth="1.16" material="color: #64748b; metalness: 0.7; roughness: 0.4"></a-box>
+      <a-box position="0 0.95 0" width="0.54" height="0.025" depth="1.16" material="color: #64748b; metalness: 0.7; roughness: 0.4"></a-box>
+      <a-box position="0 1.43 0" width="0.54" height="0.025" depth="1.16" material="color: #64748b; metalness: 0.7; roughness: 0.4"></a-box>
+      <!-- Decorative Workshop Bins & Copper Spools -->
+      <a-box position="0.02 0.56 -0.28" width="0.34" height="0.16" depth="0.28" material="color: #1d4ed8; roughness: 0.55"></a-box>
+      <a-box position="0.02 0.56 0.22" width="0.34" height="0.16" depth="0.28" material="color: #ca8a04; roughness: 0.55"></a-box>
+      <a-cylinder position="0.04 1.54 -0.25" radius="0.11" height="0.18" material="color: #b45309; metalness: 0.8; roughness: 0.25"></a-cylinder>
+      <a-box position="0.02 1.51 0.24" width="0.26" height="0.14" depth="0.24" material="color: #334155; metalness: 0.6; roughness: 0.4"></a-box>
+    </a-entity>
+
+    <!-- TRIVIA KIOSK: CULTURA GENERAL DE VITORIA / ÁLAVA / PAÍS VASCO (PATH A FOR CODE "ARRIAGA") -->
+    <a-entity id="trivia-kiosk" position="-1.58 0 -1.48" rotation="0 34 0">
+      <!-- Industrial Pedestal Base & Stand -->
+      <a-box position="0 0.03 0" width="0.52" height="0.06" depth="0.44" material="color: #1e293b; metalness: 0.75; roughness: 0.35"></a-box>
+      <a-box position="0 0.58 -0.06" width="0.14" height="1.08" depth="0.14" material="color: #334155; metalness: 0.75; roughness: 0.35"></a-box>
+      <!-- Slanted Console Head -->
+      <a-entity position="0 1.24 0.02" rotation="-22 0 0">
+        <a-box position="0 0 -0.03" width="0.86" height="0.62" depth="0.08" material="color: #0f172a; metalness: 0.7; roughness: 0.35"></a-box>
+        <a-plane id="trivia-screen-plane" position="0 0.06 0.015" width="0.78" height="0.44"></a-plane>
+        <!-- 3 Clickable Answer Buttons (A, B, C) -->
+        <a-box id="trivia-btn-0" class="clickable" position="-0.25 -0.22 0.025" width="0.22" height="0.09" depth="0.03" material="color: #1d4ed8; roughness: 0.4" trivia-btn="0">
+          <a-plane id="trivia-lbl-0" position="0 0 0.017" width="0.21" height="0.08"></a-plane>
+        </a-box>
+        <a-box id="trivia-btn-1" class="clickable" position="0 -0.22 0.025" width="0.22" height="0.09" depth="0.03" material="color: #1d4ed8; roughness: 0.4" trivia-btn="1">
+          <a-plane id="trivia-lbl-1" position="0 0 0.017" width="0.21" height="0.08"></a-plane>
+        </a-box>
+        <a-box id="trivia-btn-2" class="clickable" position="0.25 -0.22 0.025" width="0.22" height="0.09" depth="0.03" material="color: #1d4ed8; roughness: 0.4" trivia-btn="2">
+          <a-plane id="trivia-lbl-2" position="0 0 0.017" width="0.21" height="0.08"></a-plane>
+        </a-box>
+      </a-entity>
+    </a-entity>
+
+    <!-- CHRISTMAS ELECTROMECÁNICA TREE (SOUTH-WEST CORNER) -->
+    <a-entity id="christmas-tree" position="-2.28 0 2.18">
+      <!-- Gear & Brake-Disc Base -->
+      <a-cylinder position="0 0.05 0" radius="0.40" height="0.10" material="color: #334155; metalness: 0.85; roughness: 0.3"></a-cylinder>
+      <a-cylinder position="0 0.95 0" radius="0.06" height="1.80" material="color: #78350f; metalness: 0.4; roughness: 0.6"></a-cylinder>
+      <!-- 4 Conical Industrial Tiers -->
+      <a-cone position="0 0.56 0" radius-bottom="0.56" radius-top="0.18" height="0.62" material="color: #14532d; roughness: 0.65; metalness: 0.15"></a-cone>
+      <a-cone position="0 0.98 0" radius-bottom="0.45" radius-top="0.14" height="0.54" material="color: #166534; roughness: 0.65; metalness: 0.15"></a-cone>
+      <a-cone position="0 1.36 0" radius-bottom="0.34" radius-top="0.09" height="0.46" material="color: #15803d; roughness: 0.65; metalness: 0.15"></a-cone>
+      <a-cone position="0 1.68 0" radius-bottom="0.22" radius-top="0.02" height="0.38" material="color: #16a34a; roughness: 0.65; metalness: 0.15"></a-cone>
+      <!-- Copper Wire Garland Rings -->
+      <a-torus position="0 0.64 0" rotation="82 8 0" radius="0.44" radius-tubular="0.014" material="color: #f59e0b; metalness: 0.9; roughness: 0.2"></a-torus>
+      <a-torus position="0 1.08 0" rotation="82 -10 0" radius="0.33" radius-tubular="0.013" material="color: #f59e0b; metalness: 0.9; roughness: 0.2"></a-torus>
+      <a-torus position="0 1.44 0" rotation="82 12 0" radius="0.22" radius-tubular="0.011" material="color: #f59e0b; metalness: 0.9; roughness: 0.2"></a-torus>
+      <!-- Glowing LED Ornaments -->
+      <a-sphere class="xmas-bulb" position="0.42 0.56 0.16" radius="0.04" material="color: #ef4444; emissive: #ef4444; emissiveIntensity: 1.3"></a-sphere>
+      <a-sphere class="xmas-bulb" position="-0.34 0.62 0.30" radius="0.04" material="color: #fbbf24; emissive: #fbbf24; emissiveIntensity: 1.3"></a-sphere>
+      <a-sphere class="xmas-bulb" position="0.28 1.02 -0.24" radius="0.038" material="color: #38bdf8; emissive: #38bdf8; emissiveIntensity: 1.3"></a-sphere>
+      <a-sphere class="xmas-bulb" position="-0.26 1.08 0.22" radius="0.038" material="color: #ef4444; emissive: #ef4444; emissiveIntensity: 1.3"></a-sphere>
+      <a-sphere class="xmas-bulb" position="0.18 1.42 0.18" radius="0.035" material="color: #fbbf24; emissive: #fbbf24; emissiveIntensity: 1.3"></a-sphere>
+      <!-- Golden Cogwheel Topper Star -->
+      <a-entity id="tree-star" position="0 1.96 0">
+        <a-torus radius="0.09" radius-tubular="0.022" material="color: #fbbf24; emissive: #f59e0b; emissiveIntensity: 0.9; metalness: 0.9; roughness: 0.15"></a-torus>
+        <a-box width="0.24" height="0.035" depth="0.035" material="color: #fde68a; emissive: #f59e0b; emissiveIntensity: 0.9"></a-box>
+        <a-box width="0.035" height="0.24" depth="0.035" material="color: #fde68a; emissive: #f59e0b; emissiveIntensity: 0.9"></a-box>
+      </a-entity>
+    </a-entity>
+
+    <!-- WARM CHRISTMAS LED GARLAND AROUND UPPER WALLS -->
+    <a-entity id="led-garland"></a-entity>
+
+    <!-- ARMORED DOOR ASSEMBLY (EAST WALL, z=-0.80) -->
+    <a-entity id="armored-door-assembly" position="2.96 0 -0.80" rotation="0 -90 0">
+      <!-- Heavy Riveted Steel Frame -->
+      <a-box position="-0.64 1.20 0" width="0.12" height="2.42" depth="0.22" material="color: #1e293b; metalness: 0.85; roughness: 0.3"></a-box>
+      <a-box position="0.64 1.20 0" width="0.12" height="2.42" depth="0.22" material="color: #1e293b; metalness: 0.85; roughness: 0.3"></a-box>
+      <a-box position="0 2.38 0" width="1.44" height="0.16" depth="0.22" material="color: #1e293b; metalness: 0.85; roughness: 0.3"></a-box>
+      <!-- Door Status Beacon -->
+      <a-sphere id="door-status-led" position="0 2.38 0.13" radius="0.045" material="color: #dc2626; emissive: #ef4444; emissiveIntensity: 1.5"></a-sphere>
+
+      <!-- Sliding Armored Door Leaf -->
+      <a-entity id="door-leaf" position="0 1.15 0">
+        <a-box id="door-slab" width="1.18" height="2.28" depth="0.12"></a-box>
+        <!-- Armor Reinforcement Ribs -->
+        <a-box position="0 0.68 0.07" width="1.08" height="0.10" depth="0.03" material="color: #1e293b; metalness: 0.8; roughness: 0.3"></a-box>
+        <a-box position="0 0 0.07" width="1.08" height="0.10" depth="0.03" material="color: #1e293b; metalness: 0.8; roughness: 0.3"></a-box>
+        <a-box position="0 -0.68 0.07" width="1.08" height="0.10" depth="0.03" material="color: #1e293b; metalness: 0.8; roughness: 0.3"></a-box>
+        <!-- Vault Wheel & Force Interaction -->
+        <a-entity id="door-wheel" position="0 0.05 0.11">
+          <a-torus radius="0.18" radius-tubular="0.022" material="color: #cbd5e1; metalness: 0.92; roughness: 0.2"></a-torus>
+          <a-cylinder rotation="90 0 0" radius="0.045" height="0.07" material="color: #94a3b8; metalness: 0.9; roughness: 0.25"></a-cylinder>
+          <a-box width="0.34" height="0.028" depth="0.028" material="color: #e2e8f0; metalness: 0.9; roughness: 0.2"></a-box>
+          <a-box width="0.028" height="0.34" depth="0.028" material="color: #e2e8f0; metalness: 0.9; roughness: 0.2"></a-box>
+        </a-entity>
+        <!-- Clickable "FORZAR PUERTA" Lever + Crowbar Snap Zone -->
+        <a-box id="door-force-btn" class="clickable" position="-0.36 -0.28 0.09" width="0.34" height="0.13" depth="0.05" material="color: #b91c1c; roughness: 0.4" force-door-btn>
+          <a-plane id="door-force-lbl" position="0 0 0.027" width="0.32" height="0.11"></a-plane>
+        </a-box>
+        <a-entity id="snap-crowbar" class="clickable" position="-0.52 0.05 0.09" snap-target="item: crowbar; label: Ranura Palanca">
+          <a-ring class="snap-halo" radius-inner="0.06" radius-outer="0.085" material="color: #f97316; emissive: #f97316; emissiveIntensity: 0.7; transparent: true; opacity: 0.45"></a-ring>
+        </a-entity>
+        <a-plane id="door-title-plane" position="0 0.90 0.075" width="0.88" height="0.22"></a-plane>
+      </a-entity>
+    </a-entity>
+
+    <!-- ALPHANUMERIC 3D KEYPAD FOR DOOR CODE ("ARRIAGA") -->
+    <a-entity id="keypad-panel" position="2.93 1.38 0.18" rotation="0 -90 0">
+      <a-box position="0 0 -0.02" width="0.54" height="0.66" depth="0.06" material="color: #0f172a; metalness: 0.75; roughness: 0.3"></a-box>
+      <a-plane id="keypad-screen-plane" position="0 0.21 0.015" width="0.46" height="0.15"></a-plane>
+      <a-entity id="keypad-buttons" position="0 -0.04 0.02"></a-entity>
+    </a-entity>
+
+    <!-- EMERGENCY RESET WALL BUTTON -->
+    <a-entity id="emergency-reset-panel" position="2.95 1.38 2.25" rotation="0 -90 0">
+      <a-box position="0 0 -0.01" width="0.46" height="0.38" depth="0.04" material="color: #eab308; roughness: 0.4; metalness: 0.2"></a-box>
+      <a-cylinder id="btn-emergency-reset" class="clickable" position="0 0.05 0.03" rotation="90 0 0" radius="0.085" height="0.06" material="color: #dc2626; emissive: #991b1b; emissiveIntensity: 0.5; roughness: 0.3" emergency-reset>
+      </a-cylinder>
+      <a-plane id="emergency-reset-lbl" position="0 -0.10 0.015" width="0.42" height="0.09"></a-plane>
+    </a-entity>
+
+    <!-- 8 FRAMED PAINTINGS + 8 HIDDEN LOCK CYLINDERS (BOMBINES) CONTAINER -->
+    <a-entity id="paintings-container"></a-entity>
+
+    <!-- GRABBABLE OBJECTS -->
+    <!-- 1. Palanca de Acero (Crowbar) on Workbench -->
+    <a-entity id="item-crowbar" class="grabbable" position="0.78 0.89 -2.24" rotation="0 28 0" grabbable-physics="itemId: crowbar; label: Palanca de Acero; halfH: 0.03">
+      <a-box position="0 0 0" width="0.42" height="0.024" depth="0.024" material="color: #dc2626; metalness: 0.55; roughness: 0.35"></a-box>
+      <a-box position="0.22 0.015 0" rotation="0 0 28" width="0.09" height="0.018" depth="0.026" material="color: #94a3b8; metalness: 0.9; roughness: 0.2"></a-box>
+      <a-box position="-0.21 0.022 0" rotation="0 0 -42" width="0.08" height="0.02" depth="0.026" material="color: #94a3b8; metalness: 0.9; roughness: 0.2"></a-box>
+    </a-entity>
+
+    <!-- 2. Fusible Industrial 24V on Workbench Left -->
+    <a-entity id="item-fuse" class="grabbable" position="-0.62 0.88 -2.52" grabbable-physics="itemId: fuse; label: Fusible 24V; halfH: 0.025">
+      <a-cylinder rotation="0 0 90" radius="0.022" height="0.09" material="color: #34d399; emissive: #059669; emissiveIntensity: 0.35; opacity: 0.85; transparent: true"></a-cylinder>
+      <a-cylinder position="-0.048 0 0" rotation="0 0 90" radius="0.024" height="0.022" material="color: #f59e0b; metalness: 0.9; roughness: 0.2"></a-cylinder>
+      <a-cylinder position="0.048 0 0" rotation="0 0 90" radius="0.024" height="0.022" material="color: #f59e0b; metalness: 0.9; roughness: 0.2"></a-cylinder>
+      <a-cylinder rotation="0 0 90" radius="0.005" height="0.08" material="color: #fef08a; emissive: #facc15; emissiveIntensity: 1.0"></a-cylinder>
+    </a-entity>
+
+    <!-- 3. Puente Trifásico on Metal Shelf Middle Tier (y=0.96) -->
+    <a-entity id="item-jumper" class="grabbable" position="-2.46 0.99 -0.32" grabbable-physics="itemId: jumper; label: Puente Trifásico; halfH: 0.03">
+      <a-box position="0 0.02 0" width="0.11" height="0.032" depth="0.038" material="color: #ef4444; roughness: 0.45"></a-box>
+      <a-cylinder position="-0.035 -0.015 0" radius="0.009" height="0.04" material="color: #f59e0b; metalness: 0.92; roughness: 0.18"></a-cylinder>
+      <a-cylinder position="0.035 -0.015 0" radius="0.009" height="0.04" material="color: #f59e0b; metalness: 0.92; roughness: 0.18"></a-cylinder>
+      <a-box position="0 0.02 0" width="0.05" height="0.036" depth="0.042" material="color: #1e293b; roughness: 0.6"></a-box>
+    </a-entity>
+
+    <!-- 4. LLAVE DE ORO (Inside Brightly Lit Vault Alcove on Velvet Pedestal) -->
+    <a-entity id="item-golden-key" class="grabbable" position="3.85 0.985 -0.80" rotation="0 -90 0" grabbable-physics="itemId: golden-key; label: Llave de Oro; halfH: 0.03">
+      <!-- Ornate Golden Bow -->
+      <a-torus position="-0.08 0 0" rotation="90 0 0" radius="0.042" radius-tubular="0.011" material="color: #fbbf24; emissive: #d97706; emissiveIntensity: 0.45; metalness: 0.95; roughness: 0.12"></a-torus>
+      <a-torus position="-0.08 0 0" rotation="90 0 0" radius="0.022" radius-tubular="0.006" material="color: #fde68a; metalness: 0.95; roughness: 0.12"></a-torus>
+      <!-- Key Shaft & Collar -->
+      <a-cylinder position="0.03 0 0" rotation="0 0 90" radius="0.011" height="0.16" material="color: #fbbf24; emissive: #d97706; emissiveIntensity: 0.4; metalness: 0.95; roughness: 0.12"></a-cylinder>
+      <a-cylinder position="-0.03 0 0" rotation="0 0 90" radius="0.017" height="0.016" material="color: #fde68a; metalness: 0.95; roughness: 0.12"></a-cylinder>
+      <!-- Precision Ward Teeth -->
+      <a-box position="0.085 0 0.022" width="0.016" height="0.012" depth="0.032" material="color: #fbbf24; metalness: 0.95; roughness: 0.12"></a-box>
+      <a-box position="0.108 0 0.018" width="0.012" height="0.012" depth="0.024" material="color: #fbbf24; metalness: 0.95; roughness: 0.12"></a-box>
+    </a-entity>
+
+    <!-- 3D VICTORY PANEL (DEPLOYED IN FRONT OF PLAYER ON COMPLETION) -->
+    <a-entity id="victory-panel-3d" visible="false" position="0 -10 0">
+      <a-box position="0 0 -0.02" width="1.65" height="0.98" depth="0.05" material="color: #0f172a; metalness: 0.7; roughness: 0.3"></a-box>
+      <a-box position="0 0.48 0" width="1.68" height="0.03" depth="0.07" material="color: #22c55e; emissive: #22c55e; emissiveIntensity: 0.8"></a-box>
+      <a-plane id="win3d-header-plane" position="0 0.24 0.015" width="1.50" height="0.34"></a-plane>
+      <!-- Primary Green Button -->
+      <a-box id="win3d-btn-primary" class="clickable" position="0 -0.07 0.03" width="1.25" height="0.18" depth="0.04" material="color: #16a34a; emissive: #15803d; emissiveIntensity: 0.35">
+        <a-plane id="win3d-btn-primary-plane" position="0 0 0.023" width="1.20" height="0.15"></a-plane>
+      </a-box>
+      <!-- Secondary Smaller Blue Button -->
+      <a-box id="win3d-btn-secondary" class="clickable" position="0 -0.30 0.03" width="0.88" height="0.13" depth="0.04" material="color: #2563eb; emissive: #1d4ed8; emissiveIntensity: 0.3">
+        <a-plane id="win3d-btn-secondary-plane" position="0 0 0.023" width="0.84" height="0.11"></a-plane>
+      </a-box>
+    </a-entity>
+
+    <!-- SPARK PARTICLE BURST CONTAINER -->
+    <a-entity id="spark-fx"></a-entity>
+
+    <!-- PLAYER RIG: PICO NEO 3 PRO + PC CONTROLS -->
+    <a-entity id="rig" position="0 0 1.45" rig-locomotion>
+      <a-camera id="player-cam" position="0 1.6 0" look-controls="pointerLockEnabled: false" wasd-controls="enabled: false">
+        <a-cursor
+          id="pc-cursor"
+          raycaster="objects: .clickable, .grabbable; far: 4.8"
+          fuse="false"
+          geometry="primitive: ring; radiusInner: 0.008; radiusOuter: 0.013"
+          material="color: #fbbf24; shader: flat; opacity: 0.9"
+          position="0 0 -1"
+        ></a-cursor>
+        <!-- PC Hand Anchor for Carried Grabbable Objects -->
+        <a-entity id="pc-hold-anchor" position="0.22 -0.20 -0.58"></a-entity>
+      </a-camera>
+
+      <!-- Left Pico Neo 3 Pro Controller -->
+      <a-entity
+        id="leftHand"
+        hand-controls="hand: left; handModelStyle: lowPoly; color: #cbd5e1"
+        raycaster="objects: .clickable; far: 2.5; showLine: true; lineColor: #38bdf8"
+        cursor="rayOrigin: entity; fuse: false"
+        vr-hand-grab="hand: left"
+      ></a-entity>
+
+      <!-- Right Pico Neo 3 Pro Controller -->
+      <a-entity
+        id="rightHand"
+        hand-controls="hand: right; handModelStyle: lowPoly; color: #cbd5e1"
+        raycaster="objects: .clickable; far: 2.5; showLine: true; lineColor: #fbbf24"
+        cursor="rayOrigin: entity; fuse: false"
+        vr-hand-grab="hand: right"
+      ></a-entity>
+    </a-entity>
+  </a-scene>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. PURE STATE & PUZZLE LOGIC (TESTABLE / DETERMINISTIC)
+      // =========================================================================
+      const CORRECT_CODE = 'ARRIAGA';
+      const WINNING_PAINTING_INDEX = 5; // Cuadro #6 (0-based index 5: Parque de Arriaga)
+
+      const TRIVIA_QUESTIONS = [
+        {
+          q: '1/3 · ¿Cuál es la capital de Álava y sede de EGIBIDE?',
+          options: ['A) Vitoria-Gasteiz', 'B) Bilbao', 'C) Donostia'],
+          correct: 0,
+          clue: 'Letra clave: A ··· A'
+        },
+        {
+          q: '2/3 · ¿Qué famoso parque de Vitoria da nombre a la clave?',
+          options: ['A) La Florida', 'B) Parque de Arriaga', 'C) Salburua'],
+          correct: 1,
+          clue: '¡Nombre del parque: ARRIAGA!'
+        },
+        {
+          q: '3/3 · ¿En qué territorio histórico está la Llanada Alavesa?',
+          options: ['A) Bizkaia', 'B) Gipuzkoa', 'C) Álava (Araba)'],
+          correct: 2,
+          clue: 'CÓDIGO CONFIRMADO: ARRIAGA'
+        }
+      ];
+
+      const PAINTINGS_META = [
+        { title: '1 · Motor Trifásico 400V', wall: 'north', pos: [-2.35, 1.50, -2.96], rot: [0, 0, 0], theme: 'motor' },
+        { title: '2 · Catedral Santa María', wall: 'north', pos: [2.28, 1.65, -2.96], rot: [0, 0, 0], theme: 'cathedral' },
+        { title: '3 · Transformador AC/DC', wall: 'west', pos: [-2.96, 1.72, -2.02], rot: [0, 90, 0], theme: 'transformer' },
+        { title: '4 · Virgen Blanca · Navidad', wall: 'west', pos: [-2.96, 1.72, 0.92], rot: [0, 90, 0], theme: 'plaza' },
+        { title: '5 · Ley de Ohm · 24V', wall: 'west', pos: [-2.96, 1.72, 2.15], rot: [0, 90, 0], theme: 'ohm' },
+        { title: '6 · Parque de Arriaga', wall: 'south', pos: [-1.05, 1.68, 2.96], rot: [0, 180, 0], theme: 'arriaga' },
+        { title: '7 · Armario PLC', wall: 'south', pos: [1.15, 1.68, 2.96], rot: [0, 180, 0], theme: 'plc' },
+        { title: '8 · Taller EGIBIDE', wall: 'east', pos: [2.96, 1.68, 1.25], rot: [0, -90, 0], theme: 'egibide' }
+      ];
+
+      const GameState = {
+        phase: 'title', // 'title' | 'playing' | 'gameover'
+        startTimeMs: 0,
+        elapsedSec: 0,
+        muted: false,
+        triviaIndex: 0,
+        triviaSolved: false,
+        fusePlaced: false,
+        jumperPlaced: false,
+        electromecSolved: false,
+        enteredCode: '',
+        doorUnlocked: false,
+        keyCollected: false,
+        paintingsRemoved: new Array(8).fill(false),
+        winningLockOpened: false,
+        heldByPC: null,
+        heldByHand: { left: null, right: null }
+      };
+
+      function getProgressCount() {
+        let count = 0;
+        if (GameState.doorUnlocked) count++;
+        if (GameState.keyCollected) count++;
+        if (GameState.winningLockOpened) count++;
+        return count;
+      }
+
+      // =========================================================================
+      // 2. WEB AUDIO API PROCEDURAL SOUND SYNTHESIZER
+      // =========================================================================
+      const SoundFX = (() => {
+        let ctx = null;
+        function ensureCtx() {
+          if (GameState.muted) return null;
+          if (!ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) ctx = new AC();
+          }
+          if (ctx && ctx.state === 'suspended') {
+            ctx.resume().catch(() => {});
+          }
+          return ctx;
+        }
+        function tone(freq, dur, type = 'sine', gainVal = 0.14, delay = 0) {
+          const c = ensureCtx();
+          if (!c) return;
+          const t = c.currentTime + delay;
+          const osc = c.createOscillator();
+          const gain = c.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, t);
+          gain.gain.setValueAtTime(gainVal, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+          osc.connect(gain);
+          gain.connect(c.destination);
+          osc.start(t);
+          osc.stop(t + dur);
+        }
+        return {
+          beep: (f = 680) => tone(f, 0.08, 'triangle', 0.12),
+          snap: () => { tone(520, 0.09, 'triangle', 0.15, 0); tone(880, 0.14, 'sine', 0.16, 0.07); },
+          clang: () => {
+            tone(130, 0.25, 'sawtooth', 0.22, 0);
+            tone(195, 0.18, 'square', 0.14, 0.03);
+          },
+          wrong: () => { tone(220, 0.12, 'sawtooth', 0.14, 0); tone(165, 0.18, 'sawtooth', 0.14, 0.11); },
+          doorOpen: () => {
+            tone(140, 0.45, 'sawtooth', 0.14, 0);
+            tone(340, 0.22, 'triangle', 0.14, 0.15);
+            tone(660, 0.25, 'sine', 0.16, 0.3);
+          },
+          victory: () => {
+            [523.25, 659.25, 783.99, 1046.5].forEach((n, i) => {
+              tone(n, 0.28, 'triangle', 0.18, i * 0.1);
+            });
+          }
+        };
+      })();
+
+      // =========================================================================
+      // 3. PROCEDURAL CANVAS TEXTURES (CONCRETE, WOOD, BRUSHED STEEL, ARTWORKS)
+      // =========================================================================
+      function makeCanvas(w, h) {
+        const c = document.createElement('canvas');
+        c.width = w;
+        c.height = h;
+        return c;
+      }
+
+      function toTex(canvas, repeatX = 1, repeatY = 1) {
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(repeatX, repeatY);
+        tex.needsUpdate = true;
+        return tex;
+      }
+
+      function buildConcreteTexture() {
+        const c = makeCanvas(512, 512);
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#535d6b';
+        ctx.fillRect(0, 0, 512, 512);
+        // Subtle mottled concrete noise
+        for (let i = 0; i < 4200; i++) {
+          const x = (i * 73) % 512;
+          const y = ((i * 197) + Math.floor(i / 7)) % 512;
+          const v = 70 + (i % 35);
+          ctx.fillStyle = `rgb(${v},${v + 6},${v + 12})`;
+          ctx.fillRect(x, y, 2, 2);
+        }
+        // Expansion joints
+        ctx.strokeStyle = 'rgba(20, 28, 38, 0.45)';
+        ctx.lineWidth = 3;
+        for (let g = 128; g < 512; g += 128) {
+          ctx.beginPath(); ctx.moveTo(g, 0); ctx.lineTo(g, 512); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(0, g); ctx.lineTo(512, g); ctx.stroke();
+        }
+        // Yellow workshop safety border markings
+        ctx.strokeStyle = '#eab308';
+        ctx.lineWidth = 10;
+        ctx.strokeRect(22, 22, 468, 468);
+        // Hazard zone hatch near right armored door
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(420, 150, 74, 130);
+        ctx.clip();
+        ctx.fillStyle = '#eab308';
+        ctx.fillRect(420, 150, 74, 130);
+        ctx.fillStyle = '#18181b';
+        for (let s = -140; s < 280; s += 24) {
+          ctx.beginPath();
+          ctx.moveTo(420 + s, 150);
+          ctx.lineTo(434 + s, 150);
+          ctx.lineTo(420 + s - 80, 280);
+          ctx.lineTo(406 + s - 80, 280);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+        return toTex(c, 1, 1);
+      }
+
+      function buildWallTexture() {
+        const c = makeCanvas(512, 512);
+        const ctx = c.getContext('2d');
+        // Bright upper workshop wall
+        ctx.fillStyle = '#d4dde8';
+        ctx.fillRect(0, 0, 512, 344);
+        // Subtle panel seams
+        ctx.strokeStyle = 'rgba(100, 116, 139, 0.25)';
+        ctx.lineWidth = 2;
+        for (let x = 128; x < 512; x += 128) {
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 344); ctx.stroke();
+        }
+        // Industrial Yellow Safety Band
+        ctx.fillStyle = '#eab308';
+        ctx.fillRect(0, 344, 512, 16);
+        // Dark Steel Industrial Lower Zocalo
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(0, 360, 512, 152);
+        ctx.fillStyle = '#273549';
+        for (let x = 0; x < 512; x += 24) {
+          ctx.fillRect(x, 366, 10, 146);
+        }
+        return toTex(c, 2, 1);
+      }
+
+      function buildWoodBenchTexture() {
+        const c = makeCanvas(512, 256);
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#9c6635';
+        ctx.fillRect(0, 0, 512, 256);
+        const tones = ['#8a572a', '#a9713d', '#935d2d', '#b37b46'];
+        for (let y = 0; y < 256; y += 16) {
+          ctx.fillStyle = tones[(y / 16) % tones.length];
+          ctx.fillRect(0, y, 512, 15);
+          ctx.fillStyle = 'rgba(45, 22, 6, 0.28)';
+          ctx.fillRect(0, y + 15, 512, 1);
+        }
+        return toTex(c, 1, 1);
+      }
+
+      function buildBrushedSteelTexture() {
+        const c = makeCanvas(256, 256);
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#64748b';
+        ctx.fillRect(0, 0, 256, 256);
+        for (let y = 0; y < 256; y += 2) {
+          const v = 90 + ((y * 17) % 34);
+          ctx.fillStyle = `rgb(${v},${v + 8},${v + 16})`;
+          ctx.fillRect(0, y, 256, 1);
+        }
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 6;
+        ctx.strokeRect(4, 4, 248, 248);
+        return toTex(c, 1, 1);
+      }
+
+      function buildEgibideBannerTexture() {
+        const c = makeCanvas(1024, 256);
+        const ctx = c.getContext('2d');
+        const grad = ctx.createLinearGradient(0, 0, 1024, 256);
+        grad.addColorStop(0, '#0b1628');
+        grad.addColorStop(1, '#162844');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 1024, 256);
+
+        // Clean Ivory Backlit Badge for logo-egibide.png
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 5;
+        ctx.strokeRect(36, 36, 184, 184);
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(40, 40, 176, 176);
+
+        // Main Sign Text (sized cleanly to never clip on right edge)
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '800 42px sans-serif';
+        ctx.fillText('EGIBIDE · TALLER DE NAVIDAD', 248, 120);
+        ctx.fillStyle = '#fbbf24';
+        ctx.font = '700 22px sans-serif';
+        ctx.fillText('ESPECIALIDAD ELECTROMECÁNICA · VITORIA-GASTEIZ', 250, 174);
+
+        // Festive accent lights along top edge
+        const bulbCols = ['#ef4444', '#22c55e', '#fbbf24', '#38bdf8'];
+        for (let i = 0; i < 15; i++) {
+          ctx.fillStyle = bulbCols[i % bulbCols.length];
+          ctx.beginPath();
+          ctx.arc(260 + i * 48, 28, 7, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        return toTex(c, 1, 1);
+      }
+
+      function buildPaintingTexture(meta, idx) {
+        const c = makeCanvas(512, 384);
+        const ctx = c.getContext('2d');
+
+        // Background gradient per theme
+        const bg = ctx.createLinearGradient(0, 0, 0, 384);
+        if (meta.theme === 'motor' || meta.theme === 'transformer' || meta.theme === 'plc') {
+          bg.addColorStop(0, '#0c2340');
+          bg.addColorStop(1, '#10345e');
+        } else if (meta.theme === 'arriaga') {
+          bg.addColorStop(0, '#1e3a5f');
+          bg.addColorStop(0.6, '#b45309');
+          bg.addColorStop(1, '#14532d');
+        } else if (meta.theme === 'plaza' || meta.theme === 'cathedral') {
+          bg.addColorStop(0, '#0f172a');
+          bg.addColorStop(1, '#312e81');
+        } else {
+          bg.addColorStop(0, '#1e293b');
+          bg.addColorStop(1, '#0f172a');
+        }
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, 512, 384);
+
+        // Blueprint grid for technical frames
+        if (['motor', 'transformer', 'ohm', 'plc'].includes(meta.theme)) {
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.16)';
+          ctx.lineWidth = 1;
+          for (let x = 24; x < 512; x += 24) {
+            ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 384); ctx.stroke();
+          }
+          for (let y = 24; y < 384; y += 24) {
+            ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(512, y); ctx.stroke();
+          }
+        }
+
+        // Theme Illustration
+        if (meta.theme === 'motor') {
+          ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 5;
+          ctx.beginPath(); ctx.arc(256, 180, 96, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 6;
+          for (let a = 0; a < 8; a++) {
+            const ang = (a / 8) * Math.PI * 2;
+            ctx.beginPath();
+            ctx.arc(256 + Math.cos(ang) * 68, 180 + Math.sin(ang) * 68, 16, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          ctx.fillStyle = '#e2e8f0';
+          ctx.beginPath(); ctx.arc(256, 180, 28, 0, Math.PI * 2); ctx.fill();
+        } else if (meta.theme === 'cathedral') {
+          ctx.fillStyle = '#e2e8f0';
+          ctx.fillRect(156, 145, 200, 165);
+          ctx.beginPath(); ctx.moveTo(216, 145); ctx.lineTo(256, 48); ctx.lineTo(296, 145); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = '#f59e0b';
+          ctx.beginPath(); ctx.arc(256, 195, 24, 0, Math.PI * 2); ctx.fill();
+          ctx.fillRect(182, 205, 22, 48); ctx.fillRect(308, 205, 22, 48);
+        } else if (meta.theme === 'transformer') {
+          ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 7;
+          ctx.strokeRect(160, 108, 192, 150);
+          ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 5;
+          for (let i = 0; i < 5; i++) {
+            ctx.beginPath(); ctx.arc(146, 132 + i * 24, 14, Math.PI * 0.5, Math.PI * 1.5); ctx.stroke();
+            ctx.beginPath(); ctx.arc(366, 132 + i * 24, 14, -Math.PI * 0.5, Math.PI * 0.5); ctx.stroke();
+          }
+        } else if (meta.theme === 'plaza') {
+          // Virgen Blanca festive lanterns & snow
+          ctx.fillStyle = '#f8fafc';
+          ctx.fillRect(0, 278, 512, 106);
+          ctx.fillStyle = '#334155';
+          ctx.fillRect(236, 130, 40, 148);
+          ctx.fillStyle = '#fbbf24';
+          ctx.beginPath(); ctx.arc(256, 114, 20, 0, Math.PI * 2); ctx.fill();
+          for (let i = 0; i < 40; i++) {
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath(); ctx.arc((i * 53) % 512, (i * 29) % 270, 3, 0, Math.PI * 2); ctx.fill();
+          }
+        } else if (meta.theme === 'ohm') {
+          ctx.fillStyle = '#fbbf24';
+          ctx.font = '800 72px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('V = I · R', 256, 185);
+          ctx.fillStyle = '#38bdf8';
+          ctx.font = '700 28px sans-serif';
+          ctx.fillText('24V DC · SEGURIDAD ELÉCTRICA', 256, 236);
+        } else if (meta.theme === 'arriaga') {
+          // Parque de Arriaga: lake, bridge, trees, subtle golden keyhole glint
+          ctx.fillStyle = '#0ea5e9';
+          ctx.fillRect(0, 240, 512, 85);
+          ctx.fillStyle = '#78350f';
+          ctx.fillRect(140, 224, 232, 18);
+          ctx.fillStyle = '#15803d';
+          ctx.beginPath(); ctx.arc(120, 175, 48, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(392, 168, 54, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#fef3c7';
+          ctx.fillRect(222, 142, 68, 82);
+          ctx.fillStyle = '#b45309';
+          ctx.beginPath(); ctx.moveTo(212, 142); ctx.lineTo(256, 98); ctx.lineTo(300, 142); ctx.closePath(); ctx.fill();
+          // Subtle golden key silhouette watermark
+          ctx.fillStyle = 'rgba(251, 191, 36, 0.25)';
+          ctx.beginPath(); ctx.arc(256, 186, 12, 0, Math.PI * 2); ctx.fill();
+        } else if (meta.theme === 'plc') {
+          ctx.fillStyle = '#334155'; ctx.fillRect(156, 92, 200, 192);
+          for (let r = 0; r < 3; r++) {
+            ctx.fillStyle = '#0f172a'; ctx.fillRect(174, 110 + r * 54, 164, 38);
+            ctx.fillStyle = r === 1 ? '#22c55e' : '#f59e0b';
+            ctx.beginPath(); ctx.arc(194, 129 + r * 54, 7, 0, Math.PI * 2); ctx.fill();
+          }
+        } else {
+          ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 8;
+          ctx.beginPath(); ctx.arc(256, 175, 72, 0, Math.PI * 2); ctx.stroke();
+          ctx.fillStyle = '#38bdf8';
+          ctx.font = '800 44px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('EGIBIDE', 256, 190);
+        }
+
+        // Caption Bar at bottom
+        ctx.fillStyle = 'rgba(10, 16, 26, 0.88)';
+        ctx.fillRect(0, 326, 512, 58);
+        ctx.fillStyle = '#fbbf24';
+        ctx.font = '700 22px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(meta.title, 256, 362);
+
+        return toTex(c, 1, 1);
+      }
+
+      // =========================================================================
+      // 4. DYNAMIC CANVAS SCREENS (MONITOR, TRIVIA, KEYPAD, 24V NOTE)
+      // =========================================================================
+      const monitorCanvas = makeCanvas(1024, 512);
+      const monitorTex = toTex(monitorCanvas);
+      function refreshMonitorScreen() {
+        const ctx = monitorCanvas.getContext('2d');
+        ctx.fillStyle = '#08121e';
+        ctx.fillRect(0, 0, 1024, 512);
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 8;
+        ctx.strokeRect(14, 14, 996, 484);
+
+        const prog = getProgressCount();
+        ctx.fillStyle = '#38bdf8';
+        ctx.font = '700 32px sans-serif';
+        ctx.fillText('PANEL DE CONTROL · TALLER ELECTROMECÁNICA', 44, 72);
+
+        ctx.fillStyle = prog === 3 ? '#4ade80' : '#fbbf24';
+        ctx.font = '800 72px sans-serif';
+        ctx.fillText(`Progreso: ${prog}/3`, 44, 165);
+
+        let line1 = '';
+        let line2 = '';
+        if (!GameState.doorUnlocked) {
+          line1 = '1) Resuelve Vitoria-Álava o el circuito 24V para hallar la clave.';
+          line2 = '2) Teclea la clave en la puerta acorazada para abrir la cámara.';
+        } else if (!GameState.keyCollected) {
+          line1 = '¡Puerta abierta! Entra en la cámara iluminada.';
+          line2 = 'Recoge la LLAVE DE ORO del pedestal.';
+        } else if (!GameState.winningLockOpened) {
+          line1 = 'Nivel 2: Retira los 8 cuadros de las paredes.';
+          line2 = 'Prueba la Llave de Oro en el bombín correcto.';
+        } else {
+          line1 = '¡TALLER COMPLETADO CON ÉXITO!';
+          line2 = 'Dirígete al panel de salida delante de ti.';
+        }
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = '600 30px sans-serif';
+        ctx.fillText(line1, 44, 285);
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillText(line2, 44, 345);
+
+        // Progress bar
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(44, 405, 936, 42);
+        ctx.fillStyle = prog === 3 ? '#22c55e' : '#f59e0b';
+        ctx.fillRect(44, 405, (936 * prog) / 3, 42);
+        monitorTex.needsUpdate = true;
+      }
+
+      const triviaCanvas = makeCanvas(1024, 640);
+      const triviaTex = toTex(triviaCanvas);
+      function refreshTriviaScreen() {
+        const ctx = triviaCanvas.getContext('2d');
+        ctx.fillStyle = '#071423';
+        ctx.fillRect(0, 0, 1024, 640);
+        ctx.strokeStyle = GameState.triviaSolved ? '#22c55e' : '#f59e0b';
+        ctx.lineWidth = 10;
+        ctx.strokeRect(12, 12, 1000, 616);
+
+        ctx.fillStyle = '#fbbf24';
+        ctx.font = '800 32px sans-serif';
+        ctx.fillText('TERMINAL CULTURA: VITORIA · ÁLAVA · EUSKADI', 42, 66);
+
+        if (GameState.triviaSolved) {
+          ctx.fillStyle = '#4ade80';
+          ctx.font = '800 54px sans-serif';
+          ctx.fillText('¡TRIVIA SUPERADO!', 42, 200);
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '700 44px sans-serif';
+          ctx.fillText('CÓDIGO DE LA PUERTA:', 42, 305);
+          ctx.fillStyle = '#fbbf24';
+          ctx.font = '800 96px sans-serif';
+          ctx.fillText('A R R I A G A', 42, 425);
+          ctx.fillStyle = '#cbd5e1';
+          ctx.font = '600 28px sans-serif';
+          ctx.fillText('Introdúcelo en el teclado junto a la puerta acorazada.', 42, 520);
+        } else {
+          const item = TRIVIA_QUESTIONS[GameState.triviaIndex];
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '700 36px sans-serif';
+          // Wrap question cleanly
+          const words = item.q.split(' ');
+          let line = '';
+          let y = 148;
+          words.forEach((w) => {
+            if ((line + w).length > 42) {
+              ctx.fillText(line, 42, y);
+              line = w + ' ';
+              y += 46;
+            } else {
+              line += w + ' ';
+            }
+          });
+          ctx.fillText(line, 42, y);
+
+          item.options.forEach((opt, idx) => {
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(42, 285 + idx * 96, 940, 74);
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(42, 285 + idx * 96, 940, 74);
+            ctx.fillStyle = '#f8fafc';
+            ctx.font = '700 34px sans-serif';
+            ctx.fillText(opt, 68, 334 + idx * 96);
+          });
+        }
+        triviaTex.needsUpdate = true;
+      }
+
+      const keypadCanvas = makeCanvas(512, 192);
+      const keypadTex = toTex(keypadCanvas);
+      function refreshKeypadScreen(statusText, color = '#38bdf8') {
+        const ctx = keypadCanvas.getContext('2d');
+        ctx.fillStyle = '#041218';
+        ctx.fillRect(0, 0, 512, 192);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 6;
+        ctx.strokeRect(6, 6, 500, 180);
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '700 24px sans-serif';
+        ctx.fillText(statusText || 'INTRODUCE CLAVE (7 LETRAS)', 24, 46);
+        ctx.fillStyle = color;
+        ctx.font = '800 58px monospace';
+        const display = GameState.enteredCode.padEnd(7, '_').split('').join(' ');
+        ctx.fillText(display, 24, 134);
+        keypadTex.needsUpdate = true;
+      }
+
+      const rigNoteCanvas = makeCanvas(512, 192);
+      const rigNoteTex = toTex(rigNoteCanvas);
+      function refreshRigNote() {
+        const ctx = rigNoteCanvas.getContext('2d');
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(0, 0, 512, 192);
+        ctx.strokeStyle = GameState.electromecSolved ? '#22c55e' : '#f59e0b';
+        ctx.lineWidth = 6;
+        ctx.strokeRect(6, 6, 500, 180);
+        if (GameState.electromecSolved) {
+          ctx.fillStyle = '#4ade80';
+          ctx.font = '800 32px sans-serif';
+          ctx.fillText('TEST 24V OK · MOTOR ACTIVO', 24, 62);
+          ctx.fillStyle = '#fbbf24';
+          ctx.font = '800 46px sans-serif';
+          ctx.fillText('CLAVE: ARRIAGA', 24, 138);
+        } else {
+          ctx.fillStyle = '#fbbf24';
+          ctx.font = '800 28px sans-serif';
+          ctx.fillText('PRUEBA FÁCIL 24V', 24, 54);
+          ctx.fillStyle = '#e2e8f0';
+          ctx.font = '600 24px sans-serif';
+          ctx.fillText('1. Coloca el Fusible 24V (banco)', 24, 106);
+          ctx.fillText('2. Coloca el Puente (estantería)', 24, 148);
+        }
+        rigNoteTex.needsUpdate = true;
+      }
+
+      // =========================================================================
+      // 5. UI HELPERS (TOASTS, HUD SYNC, PARTICLE SPARKS)
+      // =========================================================================
+      let toastTimer = null;
+      function showToast(msg, kind = '') {
+        const el = document.getElementById('hud-toast');
+        if (!el) return;
+        el.textContent = msg;
+        el.className = 'hud-toast visible ' + kind;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.classList.remove('visible');
+        }, 3200);
+      }
+
+      function updateHUD() {
+        const prog = getProgressCount();
+        const progEl = document.getElementById('hud-progress');
+        if (progEl) progEl.textContent = `Progreso: ${prog}/3`;
+
+        const objEl = document.getElementById('hud-objective');
+        if (objEl) {
+          if (!GameState.doorUnlocked) {
+            objEl.textContent = 'Nivel 1: Obtén la clave en el terminal Vitoria-Álava o test 24V y ábrela.';
+          } else if (!GameState.keyCollected) {
+            objEl.textContent = 'Entra en la cámara iluminada y coge la Llave de Oro.';
+          } else if (!GameState.winningLockOpened) {
+            objEl.textContent = 'Nivel 2: Retira los 8 cuadros y usa la Llave de Oro en el bombín correcto.';
+          } else {
+            objEl.textContent = '¡Sala completada! Pulsa el botón de salida.';
+          }
+        }
+
+        const heldEl = document.getElementById('hud-held-badge');
+        if (heldEl) {
+          if (GameState.heldByPC) {
+            const label = GameState.heldByPC.getAttribute('grabbable-physics')?.label || 'Objeto';
+            heldEl.textContent = `En la mano: ${label} (Pulsa G para soltar o clic para usar)`;
+            heldEl.classList.add('visible');
+          } else {
+            heldEl.classList.remove('visible');
+          }
+        }
+        refreshMonitorScreen();
+      }
+
+      function spawnSparks(worldPos, colorHex = '#fbbf24', count = 14) {
+        const fxRoot = document.getElementById('spark-fx');
+        if (!fxRoot) return;
+        for (let i = 0; i < count; i++) {
+          const p = document.createElement('a-box');
+          p.setAttribute('width', '0.024');
+          p.setAttribute('height', '0.024');
+          p.setAttribute('depth', '0.024');
+          p.setAttribute('material', `color: ${colorHex}; emissive: ${colorHex}; emissiveIntensity: 1.8`);
+          p.setAttribute('position', `${worldPos.x} ${worldPos.y} ${worldPos.z}`);
+          const vx = (Math.random() - 0.5) * 1.8;
+          const vy = 0.6 + Math.random() * 1.6;
+          const vz = (Math.random() - 0.5) * 1.8;
+          p.setAttribute('animation__move', `property: position; to: ${worldPos.x + vx * 0.4} ${Math.max(0.05, worldPos.y + vy * 0.35 - 0.4)} ${worldPos.z + vz * 0.4}; dur: 420; easing: easeOutQuad`);
+          p.setAttribute('animation__scale', 'property: scale; to: 0.01 0.01 0.01; dur: 420; easing: easeInQuad');
+          fxRoot.appendChild(p);
+          setTimeout(() => { if (p.parentNode) p.parentNode.removeChild(p); }, 450);
+        }
+      }
+
+      // =========================================================================
+      // 6. PUZZLE ACTIONS (UNLOCK DOOR, TRIVIA, KEYPAD, PAINTINGS, LOCKS, WIN)
+      // =========================================================================
+      function triggerDoorForce() {
+        SoundFX.clang();
+        const doorLeaf = document.getElementById('door-leaf');
+        if (doorLeaf && !GameState.doorUnlocked) {
+          const wp = new THREE.Vector3();
+          doorLeaf.object3D.getWorldPosition(wp);
+          spawnSparks(new THREE.Vector3(2.85, 1.15, -0.80), '#f97316', 16);
+          doorLeaf.removeAttribute('animation__shake');
+          doorLeaf.setAttribute('animation__shake', 'property: position; from: -0.025 1.15 0; to: 0 1.15 0; dir: alternate; loop: 4; dur: 45');
+          showToast('¡Acero blindado! Forzarla no sirve. Necesitas el código.', 'error');
+        }
+      }
+
+      function unlockArmoredDoor() {
+        if (GameState.doorUnlocked) return;
+        GameState.doorUnlocked = true;
+        SoundFX.doorOpen();
+        refreshKeypadScreen('ACCESO CONCEDIDO', '#22c55e');
+
+        const led = document.getElementById('door-status-led');
+        if (led) led.setAttribute('material', 'color: #22c55e; emissive: #22c55e; emissiveIntensity: 1.8');
+
+        const leaf = document.getElementById('door-leaf');
+        if (leaf) {
+          // Slide door up/aside cleanly into wall recess
+          leaf.setAttribute('animation__open', 'property: position; to: -1.25 1.15 -0.05; dur: 950; easing: easeInOutCubic');
+        }
+        spawnSparks(new THREE.Vector3(2.85, 1.35, -0.80), '#4ade80', 18);
+        showToast('¡Puerta acorazada abierta! Recoge la Llave de Oro dentro.', 'success');
+        updateHUD();
+      }
+
+      function completeElectromecRig() {
+        if (GameState.electromecSolved) return;
+        GameState.electromecSolved = true;
+        SoundFX.snap();
+        const led = document.getElementById('rig-pilot-led');
+        if (led) led.setAttribute('material', 'color: #22c55e; emissive: #22c55e; emissiveIntensity: 1.8');
+        refreshRigNote();
+        showToast('¡Circuito 24V activo! Nota técnica revela la clave: ARRIAGA', 'success');
+      }
+
+      function handleKeyPress(ch) {
+        if (GameState.doorUnlocked) return;
+        SoundFX.beep(760);
+        if (ch === '⌫') {
+          GameState.enteredCode = GameState.enteredCode.slice(0, -1);
+          refreshKeypadScreen('INTRODUCE CLAVE', '#38bdf8');
+          return;
+        }
+        if (ch === 'OK') {
+          if (GameState.enteredCode === CORRECT_CODE) {
+            unlockArmoredDoor();
+          } else {
+            SoundFX.wrong();
+            refreshKeypadScreen('CLAVE INCORRECTA', '#ef4444');
+            showToast(`Código "${GameState.enteredCode || '---'}" incorrecto. Pista: Vitoria / Prueba 24V.`, 'error');
+            GameState.enteredCode = '';
+          }
+          return;
+        }
+        if (GameState.enteredCode.length < 7) {
+          GameState.enteredCode += ch;
+          refreshKeypadScreen('INTRODUCE CLAVE', '#38bdf8');
+          if (GameState.enteredCode === CORRECT_CODE) {
+            setTimeout(() => unlockArmoredDoor(), 220);
+          }
+        }
+      }
+
+      function togglePainting(idx) {
+        if (GameState.paintingsRemoved[idx]) return;
+        GameState.paintingsRemoved[idx] = true;
+        SoundFX.beep(480);
+        const frame = document.getElementById(`painting-frame-${idx}`);
+        if (frame) {
+          frame.setAttribute('animation__slide', 'property: position; to: 0.56 -0.08 0.08; dur: 450; easing: easeOutCubic');
+          frame.setAttribute('animation__tilt', 'property: rotation; to: 0 0 -14; dur: 450; easing: easeOutCubic');
+        }
+        showToast(`Cuadro #${idx + 1} retirado: bombín al descubierto.`, '');
+      }
+
+      function testLockCylinder(idx) {
+        if (GameState.winningLockOpened) return;
+        if (!GameState.paintingsRemoved[idx]) {
+          togglePainting(idx);
+          return;
+        }
+        const held = GameState.heldByPC || GameState.heldByHand.right || GameState.heldByHand.left;
+        const heldId = held ? held.getAttribute('grabbable-physics')?.itemId : null;
+        if (heldId !== 'golden-key') {
+          SoundFX.beep(320);
+          showToast(`Bombín #${idx + 1}: Necesitas la Llave de Oro de la cámara acorazada.`, 'error');
+          return;
+        }
+
+        if (idx === WINNING_PAINTING_INDEX) {
+          // WIN CONDITION!
+          GameState.winningLockOpened = true;
+          const lockSlot = document.getElementById(`lock-slot-${idx}`);
+          if (held && lockSlot) {
+            // Snap golden key into winning keyhole and turn it
+            held.setAttribute('grabbable-physics', 'locked: true');
+            GameState.heldByPC = null;
+            GameState.heldByHand.left = null;
+            GameState.heldByHand.right = null;
+            lockSlot.object3D.attach(held.object3D);
+            held.object3D.position.set(0, 0, 0.06);
+            held.object3D.rotation.set(0, Math.PI / 2, 0);
+            held.setAttribute('animation__turn', 'property: rotation; to: 90 90 0; dur: 500; easing: easeOutBack');
+            const wp = new THREE.Vector3();
+            lockSlot.object3D.getWorldPosition(wp);
+            spawnSparks(wp, '#4ade80', 24);
+          }
+          const led = document.getElementById(`lock-led-${idx}`);
+          if (led) led.setAttribute('material', 'color: #22c55e; emissive: #22c55e; emissiveIntensity: 2.0');
+          triggerVictory();
+        } else {
+          SoundFX.wrong();
+          const led = document.getElementById(`lock-led-${idx}`);
+          if (led) led.setAttribute('material', 'color: #ef4444; emissive: #ef4444; emissiveIntensity: 2.0');
+          showToast(`Bombín #${idx + 1}: La Llave de Oro no gira aquí. Prueba otro cuadro.`, 'error');
+        }
+      }
+
+      function triggerVictory() {
+        GameState.phase = 'gameover';
+        document.body.dataset.state = 'gameover';
+        document.exitPointerLock?.();
+
+        // Green celebration lighting
+        const winLight = document.getElementById('victory-light');
+        if (winLight) winLight.setAttribute('light', 'intensity: 1.85');
+        SoundFX.victory();
+        updateHUD();
+
+        // Mandatory EgibideVR integration call
+        const info = window.EgibideVR ? window.EgibideVR.registrarVictoria() : { haySiguiente: false };
+
+        // Configure 3D Victory Panel buttons
+        const pBtn = document.getElementById('win3d-btn-primary');
+        const sBtn = document.getElementById('win3d-btn-secondary');
+        const pBtnPlane = document.getElementById('win3d-btn-primary-plane');
+        const domPrimary = document.getElementById('btn-win-primary');
+        const domSecondary = document.getElementById('btn-win-secondary');
+
+        const primaryLabel = info && info.haySiguiente ? 'SIGUIENTE SALA' : 'TALLER COMPLETADO · MENU';
+        if (domPrimary) domPrimary.textContent = primaryLabel;
+        if (pBtnPlane && pBtnPlane.getObject3D('mesh') && window.makeLabelTex) {
+          const tex = window.makeLabelTex(primaryLabel, '#16a34a', '#ffffff', 768, 128, '800 42px sans-serif');
+          pBtnPlane.getObject3D('mesh').material = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: '#ffffff', emissiveIntensity: 0.45, roughness: 0.35 });
+        }
+
+        const onPrimaryAction = () => {
+          if (window.EgibideVR) {
+            if (info && info.haySiguiente) window.EgibideVR.irSiguiente();
+            else window.EgibideVR.volverMenu();
+          } else {
+            location.reload();
+          }
+        };
+        const onMenuAction = () => {
+          if (window.EgibideVR) window.EgibideVR.volverMenu();
+          else location.reload();
+        };
+
+        if (pBtn) pBtn.onclick = onPrimaryAction;
+        if (sBtn) sBtn.onclick = onMenuAction;
+        if (domPrimary) domPrimary.onclick = onPrimaryAction;
+        if (domSecondary) domSecondary.onclick = onMenuAction;
+
+        // Deploy 3D panel directly in front of player
+        const cam = document.getElementById('player-cam');
+        const panel = document.getElementById('victory-panel-3d');
+        if (cam && panel) {
+          const camPos = new THREE.Vector3();
+          const camQuat = new THREE.Quaternion();
+          const dir = new THREE.Vector3(0, 0, -1);
+          cam.object3D.getWorldPosition(camPos);
+          cam.object3D.getWorldQuaternion(camQuat);
+          dir.applyQuaternion(camQuat);
+          dir.y = 0;
+          if (dir.lengthSq() < 0.001) dir.set(0, 0, -1);
+          dir.normalize();
+          const targetPos = camPos.clone().addScaledVector(dir, 1.75);
+          targetPos.x = THREE.MathUtils.clamp(targetPos.x, -2.0, 2.0);
+          targetPos.z = THREE.MathUtils.clamp(targetPos.z, -2.0, 2.0);
+          targetPos.y = 1.58;
+          panel.object3D.position.copy(targetPos);
+          panel.object3D.lookAt(camPos.x, 1.58, camPos.z);
+          panel.setAttribute('visible', 'true');
+        }
+
+        const timeStr = document.getElementById('hud-timer')?.textContent || '00:00';
+        const winTimeEl = document.getElementById('win-time');
+        if (winTimeEl) winTimeEl.textContent = timeStr;
+      }
+
+      // =========================================================================
+      // 7. A-FRAME CUSTOM COMPONENTS (LOCOMOTION, PHYSICS, VR GRAB, INTERACT)
+      // =========================================================================
+
+      // Unified Room Boundary Clamp (6x6 main room + vault alcove when unlocked)
+      function clampRigPosition(pos) {
+        if (GameState.doorUnlocked && pos.z > -1.42 && pos.z < -0.18 && pos.x > 2.55) {
+          pos.x = THREE.MathUtils.clamp(pos.x, -2.65, 4.15);
+          pos.z = THREE.MathUtils.clamp(pos.z, -1.35, -0.25);
+        } else {
+          pos.x = THREE.MathUtils.clamp(pos.x, -2.65, 2.65);
+          pos.z = THREE.MathUtils.clamp(pos.z, -2.65, 2.65);
+          // Keep out of workbench footprint
+          if (pos.z < -1.72 && pos.x > -1.35 && pos.x < 1.35) {
+            pos.z = -1.72;
+          }
+        }
+      }
+
+      const pcKeys = new Set();
+
+      AFRAME.registerComponent('rig-locomotion', {
+        init: function () {
+          this.stickMove = new THREE.Vector2(0, 0);
+          this.snapCooldown = 0;
+          this.tourAngle = 0;
+          this._fwd = new THREE.Vector3();
+          this._right = new THREE.Vector3();
+          this._up = new THREE.Vector3(0, 1, 0);
+          this._quat = new THREE.Quaternion();
+
+          const leftHand = document.getElementById('leftHand');
+          const rightHand = document.getElementById('rightHand');
+
+          if (leftHand) {
+            leftHand.addEventListener('thumbstickmoved', (e) => {
+              this.stickMove.set(e.detail.x, e.detail.y);
+            });
+          }
+          if (rightHand) {
+            rightHand.addEventListener('thumbstickmoved', (e) => {
+              if (this.snapCooldown > 0) return;
+              if (Math.abs(e.detail.x) > 0.65) {
+                const deg = e.detail.x > 0 ? -30 : 30;
+                this.el.object3D.rotation.y += THREE.MathUtils.degToRad(deg);
+                this.snapCooldown = 0.28;
+              }
+            });
+          }
+        },
+        tick: function (time, rawDt) {
+          const dt = Math.min((rawDt || 16) / 1000, 0.05);
+          if (this.snapCooldown > 0) this.snapCooldown -= dt;
+
+          // Title Screen Live World Camera Tour
+          if (GameState.phase === 'title') {
+            this.tourAngle += dt * 0.22;
+            const rigObj = this.el.object3D;
+            rigObj.position.set(Math.sin(this.tourAngle) * 0.8, 0, 1.35 + Math.cos(this.tourAngle) * 0.25);
+            rigObj.rotation.y = Math.sin(this.tourAngle * 0.7) * 0.35;
+            return;
+          }
+          if (GameState.phase !== 'playing') return;
+
+          // Update game timer
+          GameState.elapsedSec = Math.floor((performance.now() - GameState.startTimeMs) / 1000);
+          const mins = String(Math.floor(GameState.elapsedSec / 60)).padStart(2, '0');
+          const secs = String(GameState.elapsedSec % 60).padStart(2, '0');
+          const timerEl = document.getElementById('hud-timer');
+          if (timerEl) timerEl.textContent = `${mins}:${secs}`;
+
+          // Compute movement vector from WASD + Pico Left Thumbstick
+          let moveX = this.stickMove.x;
+          let moveZ = this.stickMove.y;
+          if (pcKeys.has('KeyA')) moveX -= 1;
+          if (pcKeys.has('KeyD')) moveX += 1;
+          if (pcKeys.has('KeyW') || pcKeys.has('ArrowUp')) moveZ -= 1;
+          if (pcKeys.has('KeyS') || pcKeys.has('ArrowDown')) moveZ += 1;
+
+          // PC ArrowLeft / ArrowRight / Q / E yaw turn
+          if (pcKeys.has('KeyQ') || pcKeys.has('ArrowLeft')) this.el.object3D.rotation.y += 1.8 * dt;
+          if (pcKeys.has('KeyE') || pcKeys.has('ArrowRight')) this.el.object3D.rotation.y -= 1.8 * dt;
+
+          if (Math.abs(moveX) > 0.1 || Math.abs(moveZ) > 0.1) {
+            const cam = document.getElementById('player-cam');
+            cam.object3D.getWorldQuaternion(this._quat);
+            this._fwd.set(0, 0, -1).applyQuaternion(this._quat);
+            this._fwd.y = 0;
+            if (this._fwd.lengthSq() > 0.0001) this._fwd.normalize();
+            this._right.crossVectors(this._fwd, this._up).normalize();
+
+            const speed = 2.35;
+            const pos = this.el.object3D.position;
+            pos.addScaledVector(this._fwd, -moveZ * speed * dt);
+            pos.addScaledVector(this._right, moveX * speed * dt);
+            clampRigPosition(pos);
+          }
+        }
+      });
+
+      // Custom Lightweight Physics + Snap Check for .grabbable objects
+      AFRAME.registerComponent('grabbable-physics', {
+        schema: {
+          itemId: { type: 'string' },
+          label: { type: 'string' },
+          halfH: { type: 'number', default: 0.03 },
+          locked: { type: 'boolean', default: false }
+        },
+        init: function () {
+          this.vel = new THREE.Vector3();
+          this.isHeld = false;
+          this.isFalling = false;
+          this._wp = new THREE.Vector3();
+          this._tp = new THREE.Vector3();
+
+          // PC Click to Grab
+          this.el.addEventListener('click', (evt) => {
+            if (GameState.phase !== 'playing' || this.data.locked) return;
+            // Ignore clicks originating from VR raycaster if hand already handles grip
+            if (evt.detail && evt.detail.cursorEl && evt.detail.cursorEl.id !== 'pc-cursor') return;
+            if (GameState.heldByPC === this.el) return;
+            if (GameState.heldByPC) dropFromPC();
+            grabByPC(this.el);
+          });
+        },
+        tick: function (t, rawDt) {
+          if (this.data.locked) return;
+          const dt = Math.min((rawDt || 16) / 1000, 0.05);
+
+          // Check proximity to active Snap Zones while held
+          if (this.isHeld) {
+            this.el.object3D.getWorldPosition(this._wp);
+            checkSnapProximity(this.el, this.data.itemId, this._wp, false);
+            return;
+          }
+
+          if (!this.isFalling) return;
+
+          // Gravity -9.8 m/s^2
+          this.vel.y -= 9.8 * dt;
+          const obj = this.el.object3D;
+          const prevY = obj.position.y;
+          obj.position.addScaledVector(this.vel, dt);
+
+          // Room wall bounds
+          obj.position.x = THREE.MathUtils.clamp(obj.position.x, -2.85, GameState.doorUnlocked ? 4.35 : 2.85);
+          obj.position.z = THREE.MathUtils.clamp(obj.position.z, -2.85, 2.85);
+
+          // Support Surfaces (Workbench, Metal Shelf, Pedestal, Floor)
+          let supportY = 0;
+          const x = obj.position.x;
+          const z = obj.position.z;
+          const halfH = this.data.halfH;
+
+          // Workbench top (x: -1.15..1.15, z: -2.85..-1.98, y=0.85)
+          if (x > -1.15 && x < 1.15 && z > -2.85 && z < -1.98 && prevY >= 0.83) {
+            supportY = 0.85;
+          }
+          // Metal Shelf tiers (x: -2.80..-2.24, z: -0.95..0.25)
+          else if (x > -2.80 && x < -2.24 && z > -0.95 && z < 0.25) {
+            if (prevY >= 1.42) supportY = 1.445;
+            else if (prevY >= 0.94) supportY = 0.965;
+            else if (prevY >= 0.46) supportY = 0.485;
+          }
+          // Vault Pedestal (x: 3.60..4.10, z: -1.05..-0.55, y=0.955)
+          else if (x > 3.60 && x < 4.10 && z > -1.05 && z < -0.55 && prevY >= 0.92) {
+            supportY = 0.955;
+          }
+
+          if (obj.position.y <= supportY + halfH) {
+            obj.position.y = supportY + halfH;
+            if (Math.abs(this.vel.y) > 0.65) {
+              this.vel.y = -this.vel.y * 0.34;
+              this.vel.x *= 0.65;
+              this.vel.z *= 0.65;
+            } else {
+              this.vel.set(0, 0, 0);
+              this.isFalling = false;
+            }
+          }
+        }
+      });
+
+      function grabByPC(el) {
+        const comp = el.components['grabbable-physics'];
+        if (!comp || comp.data.locked) return;
+        const anchor = document.getElementById('pc-hold-anchor');
+        if (!anchor) return;
+        anchor.object3D.attach(el.object3D);
+        el.object3D.position.set(0, 0, 0);
+        el.object3D.rotation.set(0, 0, 0);
+        comp.isHeld = true;
+        comp.isFalling = false;
+        comp.vel.set(0, 0, 0);
+        GameState.heldByPC = el;
+        SoundFX.beep(620);
+
+        if (comp.data.itemId === 'golden-key' && !GameState.keyCollected) {
+          GameState.keyCollected = true;
+          showToast('¡Llave de Oro recogida! Retira los 8 cuadros y busca el bombín correcto.', 'success');
+          updateHUD();
+        }
+        updateHUD();
+      }
+
+      function dropFromPC(throwForward = true) {
+        const el = GameState.heldByPC;
+        if (!el) return;
+        const comp = el.components['grabbable-physics'];
+        const scene = document.getElementById('scene');
+        scene.object3D.attach(el.object3D);
+        GameState.heldByPC = null;
+        if (comp) {
+          comp.isHeld = false;
+          comp.isFalling = true;
+          if (throwForward) {
+            const cam = document.getElementById('player-cam');
+            const q = new THREE.Quaternion();
+            cam.object3D.getWorldQuaternion(q);
+            const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(q);
+            comp.vel.copy(dir).multiplyScalar(2.4);
+            comp.vel.y += 0.8;
+          }
+        }
+        updateHUD();
+      }
+
+      // Snap Zone Manager
+      const registeredSnaps = [];
+      AFRAME.registerComponent('snap-target', {
+        schema: {
+          item: { type: 'string' },
+          label: { type: 'string' },
+          paintingIdx: { type: 'number', default: -1 }
+        },
+        init: function () {
+          registeredSnaps.push(this);
+          this.el.addEventListener('click', () => {
+            if (GameState.phase !== 'playing') return;
+            const held = GameState.heldByPC || GameState.heldByHand.right || GameState.heldByHand.left;
+            if (this.data.item === 'golden-key' && this.data.paintingIdx >= 0) {
+              testLockCylinder(this.data.paintingIdx);
+              return;
+            }
+            if (this.data.item === 'crowbar') {
+              triggerDoorForce();
+              return;
+            }
+            if (held) {
+              const heldId = held.getAttribute('grabbable-physics')?.itemId;
+              if (heldId === this.data.item) {
+                snapItemIntoZone(held, this);
+              } else {
+                SoundFX.wrong();
+                showToast(`Este zócalo necesita: ${this.data.label}`, 'error');
+              }
+            } else {
+              showToast(`Necesitas colocar aquí: ${this.data.label}`, '');
+            }
+          });
+        }
+      });
+
+      function snapItemIntoZone(itemEl, snapComp) {
+        const phys = itemEl.components['grabbable-physics'];
+        if (!phys || phys.data.locked) return;
+
+        if (snapComp.data.item === 'crowbar') {
+          triggerDoorForce();
+          return;
+        }
+        if (snapComp.data.item === 'golden-key' && snapComp.data.paintingIdx >= 0) {
+          testLockCylinder(snapComp.data.paintingIdx);
+          return;
+        }
+
+        // Lock Fuse or Jumper into 24V test rig
+        phys.data.locked = true;
+        phys.isHeld = false;
+        phys.isFalling = false;
+        if (GameState.heldByPC === itemEl) GameState.heldByPC = null;
+        if (GameState.heldByHand.left === itemEl) GameState.heldByHand.left = null;
+        if (GameState.heldByHand.right === itemEl) GameState.heldByHand.right = null;
+
+        snapComp.el.object3D.attach(itemEl.object3D);
+        itemEl.object3D.position.set(0, 0.032, 0);
+        itemEl.object3D.rotation.set(0, 0, 0);
+
+        const halo = snapComp.el.querySelector('.snap-halo');
+        if (halo) halo.setAttribute('material', 'color: #22c55e; emissive: #22c55e; opacity: 0.9');
+
+        const wp = new THREE.Vector3();
+        snapComp.el.object3D.getWorldPosition(wp);
+        spawnSparks(wp, '#38bdf8', 14);
+        SoundFX.snap();
+
+        if (snapComp.data.item === 'fuse') GameState.fusePlaced = true;
+        if (snapComp.data.item === 'jumper') GameState.jumperPlaced = true;
+
+        if (GameState.fusePlaced && GameState.jumperPlaced) {
+          completeElectromecRig();
+        } else {
+          showToast(`${phys.data.label} conectado. Falta el otro componente 24V.`, 'success');
+        }
+        updateHUD();
+      }
+
+      function checkSnapProximity(itemEl, itemId, itemWorldPos, onRelease) {
+        const tmp = new THREE.Vector3();
+        for (const snap of registeredSnaps) {
+          snap.el.object3D.getWorldPosition(tmp);
+          const dist = itemWorldPos.distanceTo(tmp);
+          const halo = snap.el.querySelector('.snap-halo');
+          const matches = snap.data.item === itemId;
+          if (halo) {
+            if (matches && dist < 0.45) {
+              halo.setAttribute('material', 'color: #22c55e; emissive: #22c55e; opacity: 0.95');
+            } else if (matches) {
+              halo.setAttribute('material', 'color: #38bdf8; emissive: #38bdf8; opacity: 0.45');
+            }
+          }
+          const triggerDist = (itemId === 'golden-key' || itemId === 'crowbar') ? 0.22 : 0.28;
+          if (matches && (dist < 0.16 || (onRelease && dist < triggerDist))) {
+            if (itemId === 'golden-key' && snap.data.paintingIdx >= 0) {
+              if (GameState.paintingsRemoved[snap.data.paintingIdx]) {
+                testLockCylinder(snap.data.paintingIdx);
+              }
+            } else {
+              snapItemIntoZone(itemEl, snap);
+            }
+            return true;
+          }
+        }
+        return false;
+      }
+
+      // Pico Neo 3 Pro Hand Grab + Throw Velocity
+      AFRAME.registerComponent('vr-hand-grab', {
+        schema: { hand: { type: 'string' } },
+        init: function () {
+          this.heldEl = null;
+          this.prevWorldPos = new THREE.Vector3();
+          this.currWorldPos = new THREE.Vector3();
+          this.handVel = new THREE.Vector3();
+          this._tmp = new THREE.Vector3();
+
+          const tryGrab = (evt) => {
+            if (this.heldEl || GameState.phase !== 'playing') return;
+            if (evt && evt.type === 'triggerdown' && this.el.components.raycaster?.intersectedEls?.length) return;
+            this.el.object3D.getWorldPosition(this.currWorldPos);
+            let best = null;
+            let bestDist = 0.28;
+            document.querySelectorAll('.grabbable').forEach((g) => {
+              const phys = g.components['grabbable-physics'];
+              if (!phys || phys.data.locked) return;
+              g.object3D.getWorldPosition(this._tmp);
+              const d = this.currWorldPos.distanceTo(this._tmp);
+              if (d < bestDist) {
+                bestDist = d;
+                best = g;
+              }
+            });
+            if (best) {
+              this.heldEl = best;
+              GameState.heldByHand[this.data.hand] = best;
+              this.el.object3D.attach(best.object3D);
+              const phys = best.components['grabbable-physics'];
+              phys.isHeld = true;
+              phys.isFalling = false;
+              SoundFX.beep(620);
+              if (phys.data.itemId === 'golden-key' && !GameState.keyCollected) {
+                GameState.keyCollected = true;
+                updateHUD();
+              }
+            }
+          };
+
+          const tryRelease = () => {
+            if (!this.heldEl) return;
+            const item = this.heldEl;
+            const phys = item.components['grabbable-physics'];
+            this.heldEl = null;
+            GameState.heldByHand[this.data.hand] = null;
+
+            item.object3D.getWorldPosition(this._tmp);
+            if (phys && checkSnapProximity(item, phys.data.itemId, this._tmp, true)) {
+              return;
+            }
+            document.getElementById('scene').object3D.attach(item.object3D);
+            if (phys) {
+              phys.isHeld = false;
+              phys.isFalling = true;
+              phys.vel.copy(this.handVel).clampLength(0, 6.0);
+            }
+          };
+
+          this.el.addEventListener('gripdown', tryGrab);
+          this.el.addEventListener('triggerdown', tryGrab);
+          this.el.addEventListener('gripup', tryRelease);
+          this.el.addEventListener('triggerup', tryRelease);
+        },
+        tick: function (t, rawDt) {
+          const dt = Math.min((rawDt || 16) / 1000, 0.05);
+          this.el.object3D.getWorldPosition(this.currWorldPos);
+          if (dt > 0.001) {
+            this.handVel.subVectors(this.currWorldPos, this.prevWorldPos).divideScalar(dt);
+          }
+          this.prevWorldPos.copy(this.currWorldPos);
+        }
+      });
+
+      // Button Components
+      AFRAME.registerComponent('force-door-btn', {
+        init: function () {
+          this.el.addEventListener('click', () => {
+            if (GameState.phase === 'playing') triggerDoorForce();
+          });
+        }
+      });
+
+      AFRAME.registerComponent('emergency-reset', {
+        init: function () {
+          this.el.addEventListener('click', () => {
+            SoundFX.beep(300);
+            location.reload();
+          });
+        }
+      });
+
+      AFRAME.registerComponent('trivia-btn', {
+        schema: { type: 'number' },
+        init: function () {
+          this.el.addEventListener('click', () => {
+            if (GameState.phase !== 'playing' || GameState.triviaSolved) return;
+            const cur = TRIVIA_QUESTIONS[GameState.triviaIndex];
+            if (this.data === cur.correct) {
+              SoundFX.snap();
+              showToast(cur.clue, 'success');
+              if (GameState.triviaIndex < TRIVIA_QUESTIONS.length - 1) {
+                GameState.triviaIndex++;
+              } else {
+                GameState.triviaSolved = true;
+              }
+              refreshTriviaScreen();
+            } else {
+              SoundFX.wrong();
+              showToast('Respuesta incorrecta. ¡Prueba otra opción!', 'error');
+            }
+          });
+        }
+      });
+
+      // =========================================================================
+      // 8. MAIN SCENE BUILDER (TEXTURES, 8 PAINTINGS + BOMBINES, KEYPAD, GARLAND)
+      // =========================================================================
+      AFRAME.registerComponent('workshop-game', {
+        init: function () {
+          const scene = this.el;
+          const isSoftwareGl = (() => {
+            try {
+              const gl = document.createElement('canvas').getContext('webgl2');
+              if (!gl) return true;
+              const ext = gl.getExtension('WEBGL_debug_renderer_info');
+              const gpu = String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+              gl.getExtension('WEBGL_lose_context')?.loseContext();
+              return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
+            } catch (_) { return false; }
+          })();
+
+          scene.addEventListener('renderstart', () => {
+            if (isSoftwareGl && scene.renderer) {
+              scene.renderer.setPixelRatio(1);
+            }
+          });
+
+          // Apply procedural textures to room & hero surfaces
+          const concreteTex = buildConcreteTexture();
+          const wallTex = buildWallTexture();
+          const woodTex = buildWoodBenchTexture();
+          const steelTex = buildBrushedSteelTexture();
+          const bannerTex = buildEgibideBannerTexture();
+
+          // Helper for crisp canvas-drawn 3D labels (eliminates MSDF glyph box artifacts)
+          function makeLabelTex(text, bg, fg, w = 256, h = 128, font = '800 44px sans-serif') {
+            const c = makeCanvas(w, h);
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = bg;
+            ctx.fillRect(0, 0, w, h);
+            ctx.fillStyle = fg;
+            ctx.font = font;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            const lines = String(text).split('\n');
+            if (lines.length === 1) {
+              ctx.fillText(lines[0], w / 2, h / 2);
+            } else {
+              const step = h / (lines.length + 0.6);
+              lines.forEach((ln, i) => ctx.fillText(ln, w / 2, step * (i + 0.8)));
+            }
+            return toTex(c, 1, 1);
+          }
+          window.makeLabelTex = makeLabelTex;
+
+          const bindMatAfterLoad = (el, opts) => {
+            if (!el) return;
+            const apply = () => {
+              const m = el.getObject3D('mesh');
+              if (m) m.material = new THREE.MeshStandardMaterial(opts);
+            };
+            if (el.hasLoaded && el.getObject3D('mesh')) apply();
+            el.addEventListener('loaded', apply);
+          };
+
+          const applyMat = (id, opts) => {
+            bindMatAfterLoad(document.getElementById(id), opts);
+          };
+
+          applyMat('main-floor', { map: concreteTex, roughness: 0.85, metalness: 0.08 });
+          ['wall-north', 'wall-south', 'wall-west', 'wall-east-north', 'wall-east-south'].forEach((id) => {
+            applyMat(id, { map: wallTex, roughness: 0.72, metalness: 0.12 });
+          });
+          applyMat('wall-east-header', { color: '#d4dde8', roughness: 0.75, metalness: 0.08 });
+          applyMat('workbench-top', { map: woodTex, roughness: 0.55, metalness: 0.08 });
+          applyMat('door-slab', { map: steelTex, roughness: 0.32, metalness: 0.78 });
+          applyMat('egibide-banner-plane', { map: bannerTex, emissiveMap: bannerTex, emissive: '#ffffff', emissiveIntensity: 0.48, roughness: 0.4 });
+
+          refreshMonitorScreen();
+          refreshTriviaScreen();
+          refreshKeypadScreen('INTRODUCE CLAVE', '#38bdf8');
+          refreshRigNote();
+
+          applyMat('monitor-screen-plane', { map: monitorTex, emissiveMap: monitorTex, emissive: '#ffffff', emissiveIntensity: 0.65, roughness: 0.3 });
+          applyMat('trivia-screen-plane', { map: triviaTex, emissiveMap: triviaTex, emissive: '#ffffff', emissiveIntensity: 0.65, roughness: 0.3 });
+          applyMat('keypad-screen-plane', { map: keypadTex, emissiveMap: keypadTex, emissive: '#ffffff', emissiveIntensity: 0.7, roughness: 0.25 });
+          applyMat('rig-note-plane', { map: rigNoteTex, emissiveMap: rigNoteTex, emissive: '#ffffff', emissiveIntensity: 0.55, roughness: 0.3 });
+
+          // Static Crisp Canvas Labels (replacing MSDF a-text)
+          const forceTex = makeLabelTex('FORZAR PUERTA', '#991b1b', '#ffffff', 384, 128, '800 36px sans-serif');
+          applyMat('door-force-lbl', { map: forceTex, emissiveMap: forceTex, emissive: '#ffffff', emissiveIntensity: 0.35, roughness: 0.4 });
+
+          const doorTitleTex = makeLabelTex('CÁMARA ACORAZADA\nNIVEL 1', '#1e293b', '#fbbf24', 512, 160, '800 42px sans-serif');
+          applyMat('door-title-plane', { map: doorTitleTex, emissiveMap: doorTitleTex, emissive: '#ffffff', emissiveIntensity: 0.4, roughness: 0.35 });
+
+          const resetTex = makeLabelTex('REINICIAR OBJETOS', '#eab308', '#0f172a', 512, 128, '800 38px sans-serif');
+          applyMat('emergency-reset-lbl', { map: resetTex, emissiveMap: resetTex, emissive: '#ffffff', emissiveIntensity: 0.25, roughness: 0.45 });
+
+          ['OPCIÓN A', 'OPCIÓN B', 'OPCIÓN C'].forEach((t, i) => {
+            const tex = makeLabelTex(t, '#1d4ed8', '#ffffff', 256, 96, '800 36px sans-serif');
+            applyMat(`trivia-lbl-${i}`, { map: tex, emissiveMap: tex, emissive: '#ffffff', emissiveIntensity: 0.4, roughness: 0.4 });
+          });
+
+          const winHdrC = makeCanvas(1024, 256);
+          const wctx = winHdrC.getContext('2d');
+          wctx.fillStyle = '#0f172a';
+          wctx.fillRect(0, 0, 1024, 256);
+          wctx.fillStyle = '#4ade80';
+          wctx.font = '800 84px sans-serif';
+          wctx.textAlign = 'center';
+          wctx.fillText('¡SALA TERMINADA!', 512, 128);
+          wctx.fillStyle = '#e2e8f0';
+          wctx.font = '600 36px sans-serif';
+          wctx.fillText('Taller de Electromecánica · EGIBIDE', 512, 200);
+          const winHdrTex = toTex(winHdrC);
+          applyMat('win3d-header-plane', { map: winHdrTex, emissiveMap: winHdrTex, emissive: '#ffffff', emissiveIntensity: 0.7, roughness: 0.3 });
+
+          const winSecTex = makeLabelTex('VOLVER AL MENU', '#2563eb', '#ffffff', 512, 96, '800 34px sans-serif');
+          applyMat('win3d-btn-secondary-plane', { map: winSecTex, emissiveMap: winSecTex, emissive: '#ffffff', emissiveIntensity: 0.4, roughness: 0.35 });
+
+          // Build 3D Keypad Buttons (A R I G E B O L N T ⌫ OK)
+          const keypadRoot = document.getElementById('keypad-buttons');
+          const chars = ['A', 'R', 'I', 'G', 'E', 'B', 'O', 'L', 'N', 'T', '⌫', 'OK'];
+          chars.forEach((ch, idx) => {
+            const col = idx % 4;
+            const row = Math.floor(idx / 4);
+            const bx = -0.165 + col * 0.11;
+            const by = 0.08 - row * 0.115;
+            const btn = document.createElement('a-box');
+            btn.setAttribute('class', 'clickable');
+            btn.setAttribute('position', `${bx} ${by} 0`);
+            btn.setAttribute('width', '0.092');
+            btn.setAttribute('height', '0.092');
+            btn.setAttribute('depth', '0.025');
+            const bgCol = ch === 'OK' ? '#16a34a' : (ch === '⌫' ? '#dc2626' : '#334155');
+            btn.setAttribute('material', `color: ${bgCol}; roughness: 0.35; metalness: 0.4`);
+
+            const lblPlane = document.createElement('a-plane');
+            lblPlane.setAttribute('position', '0 0 0.015');
+            lblPlane.setAttribute('width', '0.084');
+            lblPlane.setAttribute('height', '0.084');
+            const kTex = makeLabelTex(ch, bgCol, '#ffffff', 128, 128, '800 56px sans-serif');
+            bindMatAfterLoad(lblPlane, { map: kTex, emissiveMap: kTex, emissive: '#ffffff', emissiveIntensity: 0.45, roughness: 0.35 });
+            btn.appendChild(lblPlane);
+
+            btn.addEventListener('click', () => {
+              if (GameState.phase === 'playing') handleKeyPress(ch);
+            });
+            keypadRoot.appendChild(btn);
+          });
+
+          // Build 8 Framed Paintings + 8 Hidden Lock Cylinders (Bombines)
+          const pContainer = document.getElementById('paintings-container');
+          PAINTINGS_META.forEach((meta, idx) => {
+            const group = document.createElement('a-entity');
+            group.setAttribute('id', `painting-group-${idx}`);
+            group.setAttribute('position', `${meta.pos[0]} ${meta.pos[1]} ${meta.pos[2]}`);
+            group.setAttribute('rotation', `${meta.rot[0]} ${meta.rot[1]} ${meta.rot[2]}`);
+
+            // 1. HIDDEN LOCK CYLINDER ("BOMBÍN") FLUSH AGAINST WALL
+            const bombin = document.createElement('a-entity');
+            bombin.setAttribute('id', `lock-slot-${idx}`);
+            bombin.setAttribute('class', 'clickable');
+            bombin.setAttribute('position', '0 0 0.01');
+            bombin.setAttribute('snap-target', `item: golden-key; label: Bombín #${idx + 1}; paintingIdx: ${idx}`);
+
+            const escutcheon = document.createElement('a-box');
+            escutcheon.setAttribute('width', '0.18');
+            escutcheon.setAttribute('height', '0.24');
+            escutcheon.setAttribute('depth', '0.02');
+            escutcheon.setAttribute('material', 'color: #b45309; metalness: 0.85; roughness: 0.25');
+            bombin.appendChild(escutcheon);
+
+            const cyl = document.createElement('a-cylinder');
+            cyl.setAttribute('rotation', '90 0 0');
+            cyl.setAttribute('position', '0 -0.02 0.018');
+            cyl.setAttribute('radius', '0.045');
+            cyl.setAttribute('height', '0.03');
+            cyl.setAttribute('material', 'color: #e2e8f0; metalness: 0.92; roughness: 0.18');
+            bombin.appendChild(cyl);
+
+            const keyhole = document.createElement('a-box');
+            keyhole.setAttribute('position', '0 -0.02 0.034');
+            keyhole.setAttribute('width', '0.012');
+            keyhole.setAttribute('height', '0.044');
+            keyhole.setAttribute('depth', '0.008');
+            keyhole.setAttribute('material', 'color: #090d16');
+            bombin.appendChild(keyhole);
+
+            const lockLed = document.createElement('a-sphere');
+            lockLed.setAttribute('id', `lock-led-${idx}`);
+            lockLed.setAttribute('position', '0 0.07 0.02');
+            lockLed.setAttribute('radius', '0.014');
+            lockLed.setAttribute('material', 'color: #64748b; emissive: #475569; emissiveIntensity: 0.6');
+            bombin.appendChild(lockLed);
+
+            const halo = document.createElement('a-ring');
+            halo.setAttribute('class', 'snap-halo');
+            halo.setAttribute('position', '0 -0.02 0.036');
+            halo.setAttribute('radius-inner', '0.055');
+            halo.setAttribute('radius-outer', '0.072');
+            halo.setAttribute('material', 'color: #fbbf24; emissive: #fbbf24; emissiveIntensity: 0.6; transparent: true; opacity: 0.45');
+            bombin.appendChild(halo);
+
+            const lockLblPlane = document.createElement('a-plane');
+            lockLblPlane.setAttribute('position', '0 -0.095 0.015');
+            lockLblPlane.setAttribute('width', '0.16');
+            lockLblPlane.setAttribute('height', '0.04');
+            const lTex = makeLabelTex(`BOMBÍN #${idx + 1}`, '#78350f', '#fef3c7', 256, 64, '800 28px sans-serif');
+            bindMatAfterLoad(lockLblPlane, { map: lTex, emissiveMap: lTex, emissive: '#ffffff', emissiveIntensity: 0.35, roughness: 0.4 });
+            bombin.appendChild(lockLblPlane);
+
+            group.appendChild(bombin);
+
+            // 2. REMOVABLE FRAMED PAINTING COVERING THE BOMBÍN
+            const frame = document.createElement('a-entity');
+            frame.setAttribute('id', `painting-frame-${idx}`);
+            frame.setAttribute('class', 'clickable');
+            frame.setAttribute('position', '0 0 0.055');
+            frame.setAttribute('data-painting-idx', String(idx));
+
+            // 4 Frame Trim Bars (Dark Walnut + Brass Accent)
+            const topBar = document.createElement('a-box');
+            topBar.setAttribute('position', '0 0.31 0'); topBar.setAttribute('width', '0.84'); topBar.setAttribute('height', '0.05'); topBar.setAttribute('depth', '0.045');
+            topBar.setAttribute('material', 'color: #451a03; roughness: 0.45; metalness: 0.15');
+            frame.appendChild(topBar);
+
+            const botBar = document.createElement('a-box');
+            botBar.setAttribute('position', '0 -0.31 0'); botBar.setAttribute('width', '0.84'); botBar.setAttribute('height', '0.05'); botBar.setAttribute('depth', '0.045');
+            botBar.setAttribute('material', 'color: #451a03; roughness: 0.45; metalness: 0.15');
+            frame.appendChild(botBar);
+
+            const leftBar = document.createElement('a-box');
+            leftBar.setAttribute('position', '-0.395 0 0'); leftBar.setAttribute('width', '0.05'); leftBar.setAttribute('height', '0.57'); leftBar.setAttribute('depth', '0.045');
+            leftBar.setAttribute('material', 'color: #451a03; roughness: 0.45; metalness: 0.15');
+            frame.appendChild(leftBar);
+
+            const rightBar = document.createElement('a-box');
+            rightBar.setAttribute('position', '0.395 0 0'); rightBar.setAttribute('width', '0.05'); rightBar.setAttribute('height', '0.57'); rightBar.setAttribute('depth', '0.045');
+            rightBar.setAttribute('material', 'color: #451a03; roughness: 0.45; metalness: 0.15');
+            frame.appendChild(rightBar);
+
+            // Canvas Plane with Procedural Artwork (bound after A-Frame loaded)
+            const artPlane = document.createElement('a-plane');
+            artPlane.setAttribute('width', '0.74');
+            artPlane.setAttribute('height', '0.57');
+            artPlane.setAttribute('position', '0 0 0.005');
+            const artTex = buildPaintingTexture(meta, idx);
+            bindMatAfterLoad(artPlane, { map: artTex, emissiveMap: artTex, emissive: '#ffffff', emissiveIntensity: 0.22, roughness: 0.35, metalness: 0.05 });
+            frame.appendChild(artPlane);
+
+            frame.addEventListener('click', () => {
+              if (GameState.phase === 'playing') togglePainting(idx);
+            });
+
+            group.appendChild(frame);
+            pContainer.appendChild(group);
+          });
+
+          // Build Festive LED Garland around Upper Perimeter
+          const garlandRoot = document.getElementById('led-garland');
+          const gColors = ['#fbbf24', '#ef4444', '#22c55e', '#38bdf8'];
+          let bIdx = 0;
+          for (let x = -2.6; x <= 2.6; x += 0.65) {
+            const sag = Math.sin(((x + 2.6) / 5.2) * Math.PI) * 0.12;
+            [ -2.92, 2.92 ].forEach((zPos) => {
+              const bulb = document.createElement('a-sphere');
+              const col = gColors[bIdx % gColors.length];
+              bulb.setAttribute('class', 'xmas-bulb');
+              bulb.setAttribute('position', `${x} ${2.96 - sag} ${zPos}`);
+              bulb.setAttribute('radius', '0.032');
+              bulb.setAttribute('material', `color: ${col}; emissive: ${col}; emissiveIntensity: 1.4`);
+              garlandRoot.appendChild(bulb);
+              bIdx++;
+            });
+          }
+
+          // Reticle hover tip for PC testing
+          const cursorEl = document.getElementById('pc-cursor');
+          const tipEl = document.getElementById('hud-reticle-tip');
+          if (cursorEl && tipEl) {
+            cursorEl.addEventListener('mouseenter', (evt) => {
+              const target = evt.detail?.intersectedEl;
+              if (!target || GameState.phase !== 'playing') return;
+              let msg = '';
+              if (target.classList.contains('grabbable')) {
+                msg = `[CLIC] Coger ${target.getAttribute('grabbable-physics')?.label || 'objeto'}`;
+              } else if (target.hasAttribute('data-painting-idx')) {
+                const pIdx = Number(target.getAttribute('data-painting-idx'));
+                if (!GameState.paintingsRemoved[pIdx]) msg = `[CLIC] Retirar Cuadro #${pIdx + 1}`;
+              } else if (target.id === 'door-force-btn') {
+                msg = '[CLIC] Forzar puerta acorazada';
+              } else if (target.id === 'btn-emergency-reset') {
+                msg = '[CLIC] Reiniciar objetos de la sala';
+              } else if (target.hasAttribute('snap-target')) {
+                const st = target.getAttribute('snap-target');
+                msg = `[CLIC] Usar / Probar en ${st.label}`;
+              } else if (target.classList.contains('clickable')) {
+                msg = '[CLIC] Pulsar';
+              }
+              if (msg) {
+                tipEl.textContent = msg;
+                tipEl.classList.add('visible');
+              }
+            });
+            cursorEl.addEventListener('mouseleave', () => {
+              tipEl.classList.remove('visible');
+            });
+          }
+
+          // Rotate 24V DC Motor Rotor & Christmas Star gently
+          this.motorEl = document.getElementById('motor-rotor');
+          this.starEl = document.getElementById('tree-star');
+          this.bulbs = null;
+        },
+        tick: function (time, rawDt) {
+          const dt = Math.min((rawDt || 16) / 1000, 0.05);
+          if (this.starEl) {
+            this.starEl.object3D.rotation.y += dt * 0.9;
+          }
+          if (GameState.electromecSolved && this.motorEl) {
+            this.motorEl.object3D.rotation.x += dt * 12.0;
+          }
+        }
+      });
+
+      // =========================================================================
+      // 9. START HANDSHAKE, KEYBOARD SHORTCUTS & FOCUS HYGIENE
+      // =========================================================================
+      function startGame() {
+        if (GameState.phase === 'playing') return;
+        GameState.phase = 'playing';
+        GameState.startTimeMs = performance.now();
+        document.body.dataset.state = 'playing';
+
+        // Reset rig from title tour back to spawn facing workbench
+        const rig = document.getElementById('rig');
+        if (rig) {
+          rig.object3D.position.set(0, 0, 1.45);
+          rig.object3D.rotation.set(0, 0, 0);
+        }
+        const startBtn = document.getElementById('btn-start');
+        if (startBtn) startBtn.blur();
+        updateHUD();
+      }
+
+      document.getElementById('btn-start').addEventListener('click', startGame);
+      document.getElementById('btn-reset-hud').addEventListener('click', () => location.reload());
+      document.getElementById('btn-mute').addEventListener('click', (e) => {
+        GameState.muted = !GameState.muted;
+        e.currentTarget.textContent = GameState.muted ? 'OFF' : 'SND';
+        e.currentTarget.blur();
+      });
+
+      // VR headset auto-starts gameplay if user enters VR directly
+      document.getElementById('scene').addEventListener('enter-vr', startGame);
+
+      window.addEventListener('keydown', (e) => {
+        if (GameState.phase === 'title' && (e.code === 'Enter' || e.code === 'Space')) {
+          e.preventDefault();
+          startGame();
+          return;
+        }
+        pcKeys.add(e.code);
+        if (GameState.phase === 'playing') {
+          if (e.code === 'KeyG') dropFromPC(true);
+          if (e.code === 'KeyR') location.reload();
+          if (e.code === 'KeyM') document.getElementById('btn-mute').click();
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        pcKeys.delete(e.code);
+      });
+
+      window.addEventListener('blur', () => { pcKeys.clear(); });
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) pcKeys.clear();
+      });
+
+      // ?autostart=1 support
+      if (new URLSearchParams(window.location.search).get('autostart') === '1') {
+        window.addEventListener('DOMContentLoaded', () => {
+          setTimeout(startGame, 100);
+        });
+      }
+
+      // Expose test hooks purely on window.__escapeDebug for automated verification (no UI)
+      window.__escapeState = GameState;
+      window.__escapeActions = {
+        startGame,
+        triggerDoorForce,
+        handleKeyPress,
+        unlockArmoredDoor,
+        togglePainting,
+        testLockCylinder,
+        grabByPC,
+        completeElectromecRig,
+        getProgressCount
+      };
+    })();
+  </script>
+</body>
+</html>
+
