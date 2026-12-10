@@ -3,163 +3,1449 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>EGIBIDE VR · Taller de Automoción de Navidad</title>
+  <title>EGIBIDE · Taller de Navidad VR Escape Room</title>
   <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
   <script src="https://dani-mar-mar.github.io/egibide-vr/egibide-core.js"></script>
   <style>
-    body { margin: 0; overflow: hidden; background: #0d1117; font-family: system-ui, -apple-system, sans-serif; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #0b0f17; font-family: 'Segoe UI', Roboto, Arial, sans-serif; user-select: none;
+    }
     #pc-hud {
       position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
-      background: rgba(15, 23, 42, 0.82); color: #f8fafc;
-      padding: 8px 16px; border-radius: 999px; font-size: 13px;
-      border: 1px solid rgba(148, 163, 184, 0.35); pointer-events: none; z-index: 10;
-      letter-spacing: 0.2px; text-align: center;
+      background: rgba(10, 16, 28, 0.86); border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #e2e8f0; padding: 8px 16px; border-radius: 999px; font-size: 13px;
+      pointer-events: none; z-index: 20; white-space: nowrap;
+      box-shadow: 0 4px 18px rgba(0,0,0,0.45);
     }
-    #pc-hud b { color: #38bdf8; }
+    #pc-hud strong { color: #38bdf8; }
+    #pc-tooltip {
+      position: fixed; top: 55%; left: 50%; transform: translate(-50%, 0);
+      background: rgba(15, 23, 42, 0.94); border: 2px solid #22c55e;
+      color: #f8fafc; padding: 6px 15px; border-radius: 8px; font-size: 14px; font-weight: 700;
+      pointer-events: none; z-index: 21; opacity: 0; transition: opacity 0.1s ease;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.5);
+    }
+    #pc-tooltip.visible { opacity: 1; }
+    #loading-overlay {
+      position: fixed; inset: 0;
+      background: radial-gradient(circle at center, #141e30 0%, #070b12 100%);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      z-index: 100; opacity: 0; pointer-events: none; transition: opacity 0.25s ease; color: #f8fafc;
+    }
+    #loading-overlay.active { opacity: 1; pointer-events: all; }
+    .spinner {
+      width: 60px; height: 60px; border: 5px solid rgba(255,255,255,0.12);
+      border-top-color: #22c55e; border-right-color: #ef4444; border-radius: 50%;
+      animation: spin 0.85s linear infinite; margin-bottom: 20px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    #loading-title { font-size: 22px; font-weight: 800; letter-spacing: 2px; }
+    #loading-sub { margin-top: 8px; font-size: 14px; color: #94a3b8; }
   </style>
 </head>
 <body>
   <div id="pc-hud">
-    <b>Modo PC:</b> WASD mover · Ratón mirar · <b>Clic izquierdo</b> coger/soltar o pulsar · <b>VR Pico Neo 3:</b> Joystick izq. mover · Joystick der. giro 30° · Grip/Gatillo agarrar
+    <strong>PC:</strong> Clic para activar cámara · <strong>WASD</strong> caminar · <strong>Clic Izq / E</strong> coger o soltar · <strong>ESC</strong> soltar ratón
+  </div>
+  <div id="pc-tooltip"></div>
+  <div id="loading-overlay">
+    <div class="spinner"></div>
+    <div id="loading-title">CARGANDO SIGUIENTE SALA...</div>
+    <div id="loading-sub">EGIBIDE · TALLER DE AUTOMOCIÓN</div>
   </div>
 
-  <a-scene
-    id="scene"
-    renderer="antialias: true; colorManagement: true; highRefreshRate: true; foveationLevel: 2"
-    background="color: #0b0f14"
-    fog="type: exponential; color: #0e131a; density: 0.035"
-  >
-    <a-assets timeout="3000">
-      <img id="logo-egibide" src="https://dani-mar-mar.github.io/egibide-vr/logo-egibide.png" crossorigin="anonymous" />
-    </a-assets>
+  <a-scene id="vr-scene"
+    renderer="antialias: true; colorManagement: true; highRefreshRate: true; powerPreference: high-performance; physicallyCorrectLights: false"
+    webxr="referenceSpaceType: local-floor; optionalFeatures: high-refresh-rate"
+    background="color: #0b0f17" vr-mode-ui="enabled: true" game-manager>
 
-    <!-- ILUMINACIÓN -->
-    <a-entity id="ambient-light" light="type: ambient; color: #b8c7d9; intensity: 0.55"></a-entity>
-    <a-entity id="main-dir-light" light="type: directional; color: #fff6e8; intensity: 0.9" position="1.5 3.0 1.2"></a-entity>
-    <a-entity id="warm-xmas-light" light="type: point; color: #ffaa44; intensity: 0.75; distance: 6.5; decay: 1.5" position="-2.1 1.7 -2.1"></a-entity>
-    <a-entity id="cabinet-light" light="type: point; color: #60a5fa; intensity: 0.65; distance: 4.5; decay: 1.6" position="2.1 1.9 -1.2"></a-entity>
-    <a-entity id="success-light" light="type: point; color: #22c55e; intensity: 0; distance: 9; decay: 1" position="0 2.5 0"></a-entity>
+    <a-assets id="assets"></a-assets>
 
-    <!-- ESTRUCTURA DE LA SALA (6m x 6m x 3.2m) -->
-    <a-entity id="room-structure">
-      <!-- Suelo -->
-      <a-plane id="floor" position="0 0 0" rotation="-90 0 0" width="6" height="6" material="roughness: 0.85; metalness: 0.08"></a-plane>
-      <!-- Techo -->
-      <a-plane id="ceiling" position="0 3.2 0" rotation="90 0 0" width="6" height="6" color="#1e2530" material="roughness: 0.9; metalness: 0.2"></a-plane>
-      <!-- Paredes -->
-      <a-plane id="wall-north" position="0 1.6 -3" rotation="0 0 0" width="6" height="3.2" material="roughness: 0.8; metalness: 0.1"></a-plane>
-      <a-plane id="wall-south" position="0 1.6 3" rotation="0 180 0" width="6" height="3.2" material="roughness: 0.8; metalness: 0.1"></a-plane>
-      <a-plane id="wall-west" position="-3 1.6 0" rotation="0 90 0" width="6" height="3.2" material="roughness: 0.8; metalness: 0.1"></a-plane>
-      <a-plane id="wall-east" position="3 1.6 0" rotation="0 -90 0" width="6" height="3.2" material="roughness: 0.8; metalness: 0.1"></a-plane>
+    <!-- ILUMINACIÓN OPTIMIZADA PARA 120 FPS -->
+    <a-light id="ambient-light" type="hemisphere" color="#e2ecf8" ground-color="#333b48" intensity="0.88"></a-light>
+    <a-light type="directional" color="#fff8e8" intensity="0.72" position="2 3.6 2.5"></a-light>
+    <a-light id="victory-light" type="point" color="#22c55e" intensity="0" distance="14" decay="1.5" position="0 2.8 0"></a-light>
 
-      <!-- Zócalos industriales -->
-      <a-box position="0 0.2 -2.97" width="6" height="0.4" depth="0.06" color="#1e293b" material="roughness: 0.6; metalness: 0.5"></a-box>
-      <a-box position="0 0.2 2.97" width="6" height="0.4" depth="0.06" color="#1e293b" material="roughness: 0.6; metalness: 0.5"></a-box>
-      <a-box position="-2.97 0.2 0" width="0.06" height="0.4" depth="6" color="#1e293b" material="roughness: 0.6; metalness: 0.5"></a-box>
-      <a-box position="2.97 0.2 0" width="0.06" height="0.4" depth="6" color="#1e293b" material="roughness: 0.6; metalness: 0.5"></a-box>
+    <!-- RIG DE JUGADOR (VR PICO NEO 3 PRO + PC) -->
+    <a-entity id="rig" position="0 0 3.3" rotation="0 0 0" player-controls>
+      <a-camera id="player-camera" position="0 1.6 0" look-controls="pointerLockEnabled: true; touchEnabled: true">
+        <!-- Raycaster exacto en el origen del ojo (0,0,0) para no perder objetos cercanos -->
+        <a-entity id="pc-raycaster" position="0 0 0" cursor="fuse: false; rayOrigin: entity"
+          raycaster="objects: .clickable, .grabbable; far: 4.5"></a-entity>
+        <!-- Retícula visual central -->
+        <a-ring id="pc-reticle" position="0 0 -0.55" radius-inner="0.005" radius-outer="0.009"
+          color="#38bdf8" material="shader: flat; opacity: 0.94; depthTest: false"></a-ring>
+        <a-entity id="pc-hold-anchor" position="0.18 -0.14 -0.52"></a-entity>
+        <a-entity id="vr-loading-card" position="0 0 -1.2" visible="false">
+          <a-plane width="1.35" height="0.55" color="#090e18" material="shader: flat; opacity: 0.96"></a-plane>
+          <a-ring position="0 0.09 0.01" radius-inner="0.06" radius-outer="0.085" color="#22c55e" material="shader: flat"
+            animation="property: rotation; to: 0 0 -360; loop: true; dur: 900; easing: linear"></a-ring>
+          <a-text value="CARGANDO SIGUIENTE SALA..." position="0 -0.11 0.01" align="center" width="1.9" color="#f8fafc"></a-text>
+        </a-entity>
+      </a-camera>
 
-      <!-- Vigas metálicas y tubos fluorescentes -->
-      <a-box position="0 3.12 -1.4" width="6" height="0.14" depth="0.16" color="#334155" material="metalness: 0.7; roughness: 0.4"></a-box>
-      <a-box position="0 3.12 1.4" width="6" height="0.14" depth="0.16" color="#334155" material="metalness: 0.7; roughness: 0.4"></a-box>
-      <!-- Luminarias -->
-      <a-entity position="-1.2 3.03 -1.4">
-        <a-box width="1.4" height="0.06" depth="0.22" color="#475569" material="metalness: 0.6; roughness: 0.4"></a-box>
-        <a-cylinder position="0 -0.04 -0.05" rotation="0 0 90" radius="0.018" height="1.32" color="#ffffff" material="emissive: #e0f2fe; emissiveIntensity: 1.8"></a-cylinder>
-        <a-cylinder position="0 -0.04 0.05" rotation="0 0 90" radius="0.018" height="1.32" color="#ffffff" material="emissive: #e0f2fe; emissiveIntensity: 1.8"></a-cylinder>
+      <!-- Mandos Pico Neo 3 Pro -->
+      <a-entity id="left-hand" hand-controls="hand: left; handModelStyle: lowPoly; color: #f1c29b" vr-hand="hand: left"
+        raycaster="objects: .clickable, .grabbable; far: 3.5; showLine: true; enabled: false" line="color: #38bdf8; opacity: 0.8"></a-entity>
+      <a-entity id="right-hand" hand-controls="hand: right; handModelStyle: lowPoly; color: #f1c29b" vr-hand="hand: right"
+        raycaster="objects: .clickable, .grabbable; far: 3.5; showLine: true; enabled: false" line="color: #38bdf8; opacity: 0.8"></a-entity>
+    </a-entity>
+
+    <!-- NAVE INDUSTRIAL 10m x 10m x 3.8m -->
+    <a-plane id="floor" rotation="-90 0 0" width="10" height="10" material="roughness: 0.85; metalness: 0.08"></a-plane>
+    <a-plane id="wall-north" position="0 1.9 -5" width="10" height="3.8" material="roughness: 0.82; metalness: 0.1"></a-plane>
+    <a-plane id="wall-south" position="0 1.9 5" width="10" height="3.8" rotation="0 180 0" material="roughness: 0.82; metalness: 0.1"></a-plane>
+    <a-plane id="wall-west" position="-5 1.9 0" width="10" height="3.8" rotation="0 90 0" material="roughness: 0.82; metalness: 0.1"></a-plane>
+    <a-plane id="wall-east" position="5 1.9 0" width="10" height="3.8" rotation="0 -90 0" material="roughness: 0.82; metalness: 0.1"></a-plane>
+    <a-plane position="0 3.8 0" rotation="90 0 0" width="10" height="10" color="#1e2530" material="roughness: 0.75; metalness: 0.4"></a-plane>
+    <a-entity id="ceiling-trusses"></a-entity>
+    <a-entity id="festive-garlands"></a-entity>
+
+    <!-- CARTEL CORPORATIVO ILUMINADO EGIBIDE + CORONA NAVIDEÑA -->
+    <a-entity id="egibide-sign" position="0 2.95 -4.92">
+      <a-box width="3.7" height="1.15" depth="0.06" color="#0f172a" material="metalness: 0.5; roughness: 0.35"></a-box>
+      <a-box width="3.76" height="1.21" depth="0.03" position="0 0 -0.02" color="#38bdf8" material="emissive: #0ea5e9; emissiveIntensity: 0.65; shader: flat"></a-box>
+      <a-image src="https://dani-mar-mar.github.io/egibide-vr/logo-egibide.png" crossorigin="anonymous" position="-1.05 0 0.045" width="1.25" height="0.72"></a-image>
+      <a-text value="EGIBIDE" position="0.58 0.18 0.045" align="center" width="3.6" color="#ffffff"></a-text>
+      <a-text value="TALLER DE NAVIDAD" position="0.58 -0.18 0.045" align="center" width="2.7" color="#facc15"></a-text>
+      <a-entity position="0 0.74 0.04">
+        <a-torus radius="0.18" radius-tubular="0.048" segments-tubular="14" segments-radial="8" color="#166534" material="roughness: 0.85"></a-torus>
+        <a-sphere position="0.13 0.11 0.04" radius="0.024" segments-width="8" segments-height="6" color="#ef4444" material="metalness: 0.6"></a-sphere>
+        <a-sphere position="-0.14 0.09 0.04" radius="0.024" segments-width="8" segments-height="6" color="#facc15" material="metalness: 0.7"></a-sphere>
+        <a-sphere position="0.11 -0.13 0.04" radius="0.024" segments-width="8" segments-height="6" color="#facc15" material="metalness: 0.7"></a-sphere>
+        <a-sphere position="-0.12 -0.12 0.04" radius="0.024" segments-width="8" segments-height="6" color="#ef4444" material="metalness: 0.6"></a-sphere>
+        <a-box position="0 -0.19 0.05" width="0.07" height="0.05" depth="0.02" color="#dc2626"></a-box>
       </a-entity>
-      <a-entity position="1.2 3.03 -1.4">
-        <a-box width="1.4" height="0.06" depth="0.22" color="#475569" material="metalness: 0.6; roughness: 0.4"></a-box>
-        <a-cylinder position="0 -0.04 -0.05" rotation="0 0 90" radius="0.018" height="1.32" color="#ffffff" material="emissive: #e0f2fe; emissiveIntensity: 1.8"></a-cylinder>
-        <a-cylinder position="0 -0.04 0.05" rotation="0 0 90" radius="0.018" height="1.32" color="#ffffff" material="emissive: #e0f2fe; emissiveIntensity: 1.8"></a-cylinder>
+    </a-entity>
+
+    <!-- MONITOR INDUSTRIAL -->
+    <a-entity id="workshop-monitor" position="-2.4 2.02 -4.82">
+      <a-cylinder position="0 0 -0.08" rotation="90 0 0" radius="0.045" height="0.18" segments-radial="10" color="#334155" material="metalness: 0.7"></a-cylinder>
+      <a-box width="1.96" height="0.96" depth="0.08" color="#1e293b" material="metalness: 0.55; roughness: 0.4"></a-box>
+      <a-box width="1.86" height="0.86" depth="0.02" position="0 0 0.038" color="#020617"></a-box>
+      <a-plane id="monitor-screen" position="0 0 0.052" width="1.82" height="0.82" material="shader: flat"></a-plane>
+      <a-sphere position="0.86 -0.42 0.045" radius="0.014" segments-width="8" segments-height="6" color="#22c55e" material="emissive: #22c55e; emissiveIntensity: 1; shader: flat"></a-sphere>
+    </a-entity>
+
+    <!-- BANCO DE TRABAJO SÓLIDO (ALTURA 0.85m) -->
+    <a-entity id="workbench" position="-2.4 0 -4.52">
+      <a-box position="-1.18 0.405 0.34" width="0.07" height="0.81" depth="0.07" color="#1e293b" material="metalness: 0.75"></a-box>
+      <a-box position="1.18 0.405 0.34" width="0.07" height="0.81" depth="0.07" color="#1e293b" material="metalness: 0.75"></a-box>
+      <a-box position="-1.18 0.405 -0.34" width="0.07" height="0.81" depth="0.07" color="#1e293b" material="metalness: 0.75"></a-box>
+      <a-box position="1.18 0.405 -0.34" width="0.07" height="0.81" depth="0.07" color="#1e293b" material="metalness: 0.75"></a-box>
+      <a-box position="0.72 0.61 0" width="0.78" height="0.36" depth="0.66" color="#991b1b" material="metalness: 0.45"></a-box>
+      <a-box position="0.72 0.69 0.34" width="0.64" height="0.12" depth="0.02" color="#b91c1c"></a-box>
+      <a-box position="0.72 0.53 0.34" width="0.64" height="0.12" depth="0.02" color="#b91c1c"></a-box>
+      <a-box id="workbench-top" position="0 0.83 0" width="2.6" height="0.04" depth="0.85" material="roughness: 0.58; metalness: 0.05"></a-box>
+      <a-entity position="-1.05 0.85 0.25">
+        <a-box position="0 0.05 0" width="0.14" height="0.10" depth="0.18" color="#1d4ed8" material="metalness: 0.6"></a-box>
+        <a-cylinder position="0 0.05 0.16" rotation="90 0 0" radius="0.015" height="0.12" segments-radial="8" color="#94a3b8" material="metalness: 0.85"></a-cylinder>
       </a-entity>
-      <a-entity position="0 3.03 1.4">
-        <a-box width="1.6" height="0.06" depth="0.22" color="#475569" material="metalness: 0.6; roughness: 0.4"></a-box>
-        <a-cylinder position="0 -0.04 -0.05" rotation="0 0 90" radius="0.018" height="1.5" color="#ffffff" material="emissive: #e0f2fe; emissiveIntensity: 1.8"></a-cylinder>
-        <a-cylinder position="0 -0.04 0.05" rotation="0 0 90" radius="0.018" height="1.5" color="#ffffff" material="emissive: #e0f2fe; emissiveIntensity: 1.8"></a-cylinder>
+    </a-entity>
+
+    <!-- ARMARIO DE HERRAMIENTAS (SALA 1) -->
+    <a-entity id="tool-cabinet-unit" position="2.2 0 -4.55">
+      <a-box position="0 0.425 0" width="2.2" height="0.85" depth="0.75" color="#334155" material="metalness: 0.5"></a-box>
+      <a-box position="0 0.84 0" width="2.24" height="0.03" depth="0.78" color="#0f172a" material="metalness: 0.7"></a-box>
+      <a-box position="0 1.56 -0.26" width="2.15" height="1.15" depth="0.22" color="#1e293b" material="metalness: 0.55"></a-box>
+      <a-box position="0 1.56 -0.17" width="2.02" height="1.02" depth="0.03" color="#0f172a"></a-box>
+      <a-box position="0 2.09 -0.15" width="2.15" height="0.12" depth="0.24" color="#eab308"></a-box>
+      <a-text value="ARMARIO DE HERRAMIENTAS (5)" position="0 2.09 -0.025" align="center" width="2.4" color="#0f172a"></a-text>
+      <a-entity id="cabinet-slots"></a-entity>
+    </a-entity>
+
+    <!-- ESTANTERÍAS METÁLICAS Y BOTÓN EMERGENCIA -->
+    <a-entity id="shelf-1" position="-4.45 0 -2.2"></a-entity>
+    <a-entity id="shelf-2" position="-4.45 0 1.2"></a-entity>
+
+    <a-entity id="emergency-reset-panel" position="-4.92 1.35 3.15" rotation="0 90 0">
+      <a-box width="0.52" height="0.42" depth="0.04" color="#facc15"></a-box>
+      <a-box width="0.46" height="0.36" depth="0.045" color="#0f172a"></a-box>
+      <a-cylinder id="btn-reset" class="clickable" position="0 0.04 0.04" rotation="90 0 0" radius="0.095" height="0.06"
+        segments-radial="14" color="#dc2626" material="emissive: #991b1b; emissiveIntensity: 0.45; metalness: 0.3" reset-button-handler></a-cylinder>
+      <a-text value="REINICIAR OBJETOS" position="0 -0.12 0.03" align="center" width="1.1" color="#f8fafc"></a-text>
+    </a-entity>
+
+    <!-- CARRO RODANTE -->
+    <a-entity id="rolling-cart" position="-0.3 0 1.8">
+      <a-box position="0 0.48 0" width="0.72" height="0.04" depth="0.48" color="#b91c1c" material="metalness: 0.5"></a-box>
+      <a-box position="0 0.14 0" width="0.70" height="0.03" depth="0.46" color="#991b1b" material="metalness: 0.5"></a-box>
+      <a-cylinder position="-0.32 0.25 -0.20" radius="0.02" height="0.46" segments-radial="8" color="#cbd5e1" material="metalness: 0.8"></a-cylinder>
+      <a-cylinder position="0.32 0.25 -0.20" radius="0.02" height="0.46" segments-radial="8" color="#cbd5e1" material="metalness: 0.8"></a-cylinder>
+      <a-cylinder position="-0.32 0.25 0.20" radius="0.02" height="0.46" segments-radial="8" color="#cbd5e1" material="metalness: 0.8"></a-cylinder>
+      <a-cylinder position="0.32 0.25 0.20" radius="0.02" height="0.46" segments-radial="8" color="#cbd5e1" material="metalness: 0.8"></a-cylinder>
+    </a-entity>
+
+    <!-- PUERTA DE SALIDA (PARED ESTE) -->
+    <a-entity id="exit-door" position="4.93 0 -1.9" rotation="0 -90 0">
+      <a-box position="-0.62 1.15 0" width="0.12" height="2.3" depth="0.14" color="#334155" material="metalness: 0.65"></a-box>
+      <a-box position="0.62 1.15 0" width="0.12" height="2.3" depth="0.14" color="#334155" material="metalness: 0.65"></a-box>
+      <a-box position="0 2.26 0" width="1.36" height="0.14" depth="0.14" color="#334155" material="metalness: 0.65"></a-box>
+      <a-box position="0 1.1 0" width="1.12" height="2.18" depth="0.08" color="#1e293b" material="metalness: 0.55"></a-box>
+      <a-plane position="0 1.55 0.045" width="0.82" height="0.34" color="#0f172a"></a-plane>
+      <a-text id="door-label" value="PUERTA SALA 2" position="0 1.55 0.055" align="center" width="1.75" color="#facc15"></a-text>
+      <a-entity id="door-lock" position="0.38 1.02 0.055">
+        <a-cylinder rotation="90 0 0" radius="0.065" height="0.03" segments-radial="12" color="#94a3b8" material="metalness: 0.85"></a-cylinder>
+        <a-ring id="door-snap-ring" position="0 0 0.02" radius-inner="0.08" radius-outer="0.10" color="#facc15" material="shader: flat; opacity: 0.45"></a-ring>
+        <a-box position="0 0 0.018" width="0.016" height="0.05" depth="0.01" color="#020617"></a-box>
       </a-entity>
     </a-entity>
 
-    <!-- CARTEL CORPORATIVO EGIBIDE EN PARED PRINCIPAL (NORTE) -->
-    <a-entity id="egibide-banner" position="0 2.52 -2.94">
-      <a-box width="3.3" height="0.62" depth="0.05" color="#0f172a" material="metalness: 0.5; roughness: 0.35"></a-box>
-      <a-box position="0 0.31 0.01" width="3.34" height="0.03" depth="0.06" color="#009fe3" material="emissive: #009fe3; emissiveIntensity: 0.9"></a-box>
-      <a-box position="0 -0.31 0.01" width="3.34" height="0.03" depth="0.06" color="#e30613" material="emissive: #e30613; emissiveIntensity: 0.9"></a-box>
-      <!-- Logo EGIBIDE -->
-      <a-plane position="-1.12 0 0.03" width="0.82" height="0.44" color="#ffffff" material="shader: flat"></a-plane>
-      <a-image src="#logo-egibide" position="-1.12 0 0.035" width="0.78" height="0.40"></a-image>
-      <!-- Rótulo limpio -->
-      <a-text
-        value="EGIBIDE · TALLER DE NAVIDAD"
-        position="0.42 0.06 0.035"
-        align="center"
-        color="#f8fafc"
-        width="3.4"
-        font="mozillavr"
-      ></a-text>
-      <a-text
-        value="AUTOMOCION · DIAGNOSTICO Y MECANICA"
-        position="0.42 -0.14 0.035"
-        align="center"
-        color="#38bdf8"
-        width="2.3"
-        font="mozillavr"
-      ></a-text>
+    <!-- BANCO DE BATERÍAS (VISIBLE SOLO EN SALA 2) -->
+    <a-entity id="battery-bench" position="4.15 0 1.55" visible="false">
+      <a-box position="-0.38 0.415 -1.1" width="0.06" height="0.83" depth="0.06" color="#1e293b" material="metalness: 0.7"></a-box>
+      <a-box position="0.38 0.415 -1.1" width="0.06" height="0.83" depth="0.06" color="#1e293b" material="metalness: 0.7"></a-box>
+      <a-box position="-0.38 0.415 1.1" width="0.06" height="0.83" depth="0.06" color="#1e293b" material="metalness: 0.7"></a-box>
+      <a-box position="0.38 0.415 1.1" width="0.06" height="0.83" depth="0.06" color="#1e293b" material="metalness: 0.7"></a-box>
+      <a-box position="0 0.83 0" width="0.92" height="0.04" depth="2.4" color="#334155" material="metalness: 0.4; roughness: 0.55"></a-box>
+      <a-plane position="-0.47 0.72 0" rotation="0 -90 0" width="2.0" height="0.16" color="#0f172a"></a-plane>
+      <a-text value="BANCO DE BATERIAS" position="-0.475 0.72 0" rotation="0 -90 0" align="center" width="2.2" color="#38bdf8"></a-text>
     </a-entity>
 
-    <!-- MONITOR / PIZARRA INDUSTRIAL DE INSTRUCCIONES -->
-    <a-entity id="workshop-monitor" position="-1.45 1.85 -2.92" rotation="0 10 0">
-      <a-box width="1.45" height="0.82" depth="0.07" color="#1e293b" material="metalness: 0.7; roughness: 0.3"></a-box>
-      <a-plane id="monitor-screen" position="0 0 0.038" width="1.35" height="0.72" material="shader: flat"></a-plane>
-      <a-text
-        id="hud-instruction"
-        value="Busca las 5 herramientas y colocalas en el armario.\nLuego pide la llave al Duende Rockero."
-        position="0 0.11 0.045"
-        align="center"
-        color="#e2e8f0"
-        width="1.25"
-        wrap-count="36"
-      ></a-text>
-      <a-text
-        id="hud-progress"
-        value="Progreso: 0/5 herramientas"
-        position="0 -0.18 0.045"
-        align="center"
-        color="#38bdf8"
-        width="1.65"
-      ></a-text>
+    <!-- COCHE DE TALLER CON CAPÓ ABIERTO -->
+    <a-entity id="workshop-car" position="-1.65 0 0.2" rotation="0 14 0">
+      <a-plane position="0 0.005 0" rotation="-90 0 0" width="2.1" height="3.9" color="#020617" material="shader: flat; opacity: 0.45"></a-plane>
+      <a-box position="0 0.30 0" width="1.66" height="0.14" depth="3.45" color="#111827" material="roughness: 0.7"></a-box>
+      <a-box position="0 0.56 0.45" width="1.72" height="0.44" depth="2.45" color="#1e40af" material="metalness: 0.65; roughness: 0.25"></a-box>
+      <a-box position="-0.77 0.56 -1.18" width="0.18" height="0.44" depth="0.96" color="#1e40af" material="metalness: 0.65; roughness: 0.25"></a-box>
+      <a-box position="0.77 0.56 -1.18" width="0.18" height="0.44" depth="0.96" color="#1e40af" material="metalness: 0.65; roughness: 0.25"></a-box>
+      <a-box position="0 0.34 -1.68" width="1.70" height="0.22" depth="0.16" color="#0f172a"></a-box>
+      <a-box position="0 0.34 1.68" width="1.70" height="0.22" depth="0.16" color="#0f172a"></a-box>
+      <a-box position="0 0.50 -1.67" width="0.88" height="0.18" depth="0.06" color="#020617"></a-box>
+      <a-box id="car-headlight-l" position="-0.62 0.56 -1.67" width="0.26" height="0.12" depth="0.05" color="#cbd5e1" material="emissive: #ffffff; emissiveIntensity: 0.05"></a-box>
+      <a-box id="car-headlight-r" position="0.62 0.56 -1.67" width="0.26" height="0.12" depth="0.05" color="#cbd5e1" material="emissive: #ffffff; emissiveIntensity: 0.05"></a-box>
+      <a-box position="-0.64 0.62 1.69" width="0.28" height="0.11" depth="0.04" color="#dc2626" material="emissive: #991b1b; emissiveIntensity: 0.3"></a-box>
+      <a-box position="0.64 0.62 1.69" width="0.28" height="0.11" depth="0.04" color="#dc2626" material="emissive: #991b1b; emissiveIntensity: 0.3"></a-box>
+      <a-box position="0 1.00 0.35" width="1.46" height="0.46" depth="1.52" color="#1e3a8a" material="metalness: 0.65; roughness: 0.25"></a-box>
+      <a-box position="0 0.96 -0.49" rotation="-38 0 0" width="1.40" height="0.54" depth="0.04" color="#38bdf8" material="opacity: 0.45; transparent: true; metalness: 0.9"></a-box>
+      <a-box position="-0.74 0.98 0.35" width="0.02" height="0.34" depth="1.32" color="#38bdf8" material="opacity: 0.42; transparent: true; metalness: 0.85"></a-box>
+      <a-box position="0.74 0.98 0.35" width="0.02" height="0.34" depth="1.32" color="#38bdf8" material="opacity: 0.42; transparent: true; metalness: 0.85"></a-box>
+
+      <a-entity position="0.88 0.64 0.12">
+        <a-box width="0.03" height="0.05" depth="0.16" color="#0f172a" material="metalness: 0.8"></a-box>
+        <a-ring id="car-door-snap-ring" position="0.02 0 0.08" rotation="0 90 0" radius-inner="0.07" radius-outer="0.095"
+          color="#facc15" material="shader: flat; opacity: 0.45" visible="false"></a-ring>
+      </a-entity>
+
+      <a-entity id="car-wheels"></a-entity>
+
+      <a-entity id="engine-bay" position="0 0.44 -1.16">
+        <a-box position="0 -0.02 0" width="1.32" height="0.12" depth="0.88" color="#1f2937" material="metalness: 0.5"></a-box>
+        <a-box position="-0.14 0.16 0.04" width="0.54" height="0.26" depth="0.48" color="#64748b" material="metalness: 0.7"></a-box>
+        <a-box position="-0.14 0.31 0.04" width="0.46" height="0.06" depth="0.40" color="#1e293b"></a-box>
+        <a-cylinder position="-0.22 0.35 -0.04" radius="0.04" height="0.03" segments-radial="10" color="#eab308"></a-cylinder>
+        <a-box position="0 0.14 -0.38" width="1.10" height="0.28" depth="0.06" color="#475569" material="metalness: 0.75"></a-box>
+        <a-entity position="0.42 0.10 0.08">
+          <a-box width="0.30" height="0.03" depth="0.22" color="#0f172a"></a-box>
+          <a-cylinder position="-0.11 0.08 0.12" radius="0.015" height="0.12" segments-radial="8" color="#dc2626"></a-cylinder>
+          <a-cylinder position="0.11 0.08 0.12" radius="0.015" height="0.12" segments-radial="8" color="#111827"></a-cylinder>
+          <a-ring id="car-battery-snap-ring" position="0 0.12 0" rotation="-90 0 0" radius-inner="0.14" radius-outer="0.17"
+            color="#22c55e" material="shader: flat; opacity: 0.45" visible="false"></a-ring>
+        </a-entity>
+      </a-entity>
+      <a-entity position="0 0.78 -0.68" rotation="52 0 0">
+        <a-box position="0 0.02 -0.49" width="1.52" height="0.04" depth="0.98" color="#1e40af" material="metalness: 0.65; roughness: 0.25"></a-box>
+      </a-entity>
+      <a-cylinder position="-0.56 1.05 -1.16" rotation="24 0 0" radius="0.01" height="0.68" segments-radial="6" color="#94a3b8" material="metalness: 0.85"></a-cylinder>
     </a-entity>
 
-    <!-- BOTÓN ROJO DE EMERGENCIA "REINICIAR OBJETOS" (PARED OESTE) -->
-    <a-entity id="emergency-reset" position="-2.93 1.25 0.6" rotation="0 90 0">
-      <a-box width="0.46" height="0.54" depth="0.08" color="#facc15" material="roughness: 0.5; metalness: 0.3"></a-box>
-      <a-box position="0 0 0.04" width="0.40" height="0.48" depth="0.03" color="#1e293b"></a-box>
-      <a-cylinder
-        id="btn-reset-objects"
-        class="clickable"
-        position="0 0.05 0.075"
-        rotation="90 0 0"
-        radius="0.09"
-        height="0.07"
-        color="#dc2626"
-        material="emissive: #991b1b; emissiveIntensity: 0.6; roughness: 0.3"
-      ></a-cylinder>
-      <a-text
-        value="REINICIAR\nOBJETOS"
-        position="0 -0.14 0.06"
-        align="center"
-        color="#ffffff"
-        width="1.15"
-      ></a-text>
+    <!-- DUENDE ROCKERO NAVIDEÑO (~1.18m) -->
+    <a-entity id="duende-rockero" position="-0.2 0 -2.65" rotation="0 12 0">
+      <a-circle position="0 0.006 0" rotation="-90 0 0" radius="0.32" segments="14" color="#020617" material="shader: flat; opacity: 0.42"></a-circle>
+      <a-box position="-0.10 0.06 0.03" width="0.10" height="0.12" depth="0.18" color="#0f172a"></a-box>
+      <a-box position="0.10 0.06 0.03" width="0.10" height="0.12" depth="0.18" color="#0f172a"></a-box>
+      <a-cylinder position="-0.10 0.26 0" radius="0.055" height="0.30" segments-radial="10" color="#1e293b"></a-cylinder>
+      <a-cylinder position="0.10 0.26 0" radius="0.055" height="0.30" segments-radial="10" color="#1e293b"></a-cylinder>
+      <a-cylinder position="0 0.43 0" radius="0.148" height="0.05" segments-radial="14" color="#09090b"></a-cylinder>
+      <a-box position="0 0.43 0.145" width="0.07" height="0.055" depth="0.02" color="#e2e8f0" material="metalness: 0.9"></a-box>
+      <a-cylinder id="duende-shirt" position="0 0.60 0" radius="0.145" height="0.32" segments-radial="14" material="roughness: 0.85"></a-cylinder>
+      <a-box position="-0.085 0.60 0.015" width="0.11" height="0.30" depth="0.285" color="#090d16" material="roughness: 0.38; metalness: 0.25"></a-box>
+      <a-box position="0.085 0.60 0.015" width="0.11" height="0.30" depth="0.285" color="#090d16" material="roughness: 0.38; metalness: 0.25"></a-box>
+      <a-box position="0 0.60 -0.09" width="0.28" height="0.30" depth="0.12" color="#090d16" material="roughness: 0.38; metalness: 0.25"></a-box>
+      <a-entity id="duende-studs"></a-entity>
+      <a-entity position="-0.18 0.71 0" rotation="0 0 22">
+        <a-cylinder id="duende-sleeve-l" position="0 -0.11 0" radius="0.042" height="0.24" segments-radial="10" material="roughness: 0.85"></a-cylinder>
+        <a-sphere position="0 -0.24 0" radius="0.038" segments-width="10" segments-height="8" color="#f2c49c"></a-sphere>
+      </a-entity>
+      <a-entity id="duende-arm-r" position="0.18 0.71 0" rotation="0 0 -18">
+        <a-cylinder id="duende-sleeve-r" position="0 -0.11 0" radius="0.042" height="0.24" segments-radial="10" material="roughness: 0.85"></a-cylinder>
+        <a-sphere id="duende-hand-r" position="0 -0.24 0" radius="0.038" segments-width="10" segments-height="8" color="#f2c49c"></a-sphere>
+      </a-entity>
+      <a-cylinder position="0 0.78 0" radius="0.045" height="0.08" segments-radial="10" color="#f2c49c"></a-cylinder>
+      <a-entity position="0 0.89 0">
+        <a-sphere radius="0.11" segments-width="14" segments-height="10" scale="0.96 1.06 0.98" color="#f2c49c" material="roughness: 0.65"></a-sphere>
+        <a-sphere position="-0.038 0.02 0.095" radius="0.014" segments-width="8" segments-height="6" color="#ffffff"></a-sphere>
+        <a-sphere position="0.038 0.02 0.095" radius="0.014" segments-width="8" segments-height="6" color="#ffffff"></a-sphere>
+        <a-sphere position="-0.038 0.02 0.105" radius="0.008" segments-width="6" segments-height="6" color="#111827"></a-sphere>
+        <a-sphere position="0.038 0.02 0.105" radius="0.008" segments-width="6" segments-height="6" color="#111827"></a-sphere>
+        <a-box position="-0.038 0.042 0.098" rotation="0 0 -8" width="0.034" height="0.008" depth="0.01" color="#0f172a"></a-box>
+        <a-box position="0.038 0.042 0.098" rotation="0 0 8" width="0.034" height="0.008" depth="0.01" color="#0f172a"></a-box>
+        <a-sphere position="0 -0.005 0.112" radius="0.016" segments-width="8" segments-height="6" color="#eab68c"></a-sphere>
+        <a-cone position="-0.135 0.015 -0.01" rotation="0 0 72" radius-bottom="0.028" height="0.10" segments-radial="8" color="#f2c49c"></a-cone>
+        <a-cone position="0.135 0.015 -0.01" rotation="0 0 -72" radius-bottom="0.028" height="0.10" segments-radial="8" color="#f2c49c"></a-cone>
+        <a-sphere position="0 0.025 -0.02" radius="0.108" segments-width="12" segments-height="10" color="#09090b"></a-sphere>
+        <a-cone position="0 -0.08 -0.13" rotation="-162 0 0" radius-bottom="0.036" height="0.26" segments-radial="8" color="#09090b"></a-cone>
+        <a-torus position="0 0 -0.108" rotation="20 0 0" radius="0.022" radius-tubular="0.006" segments-tubular="10" segments-radial="6" color="#dc2626"></a-torus>
+        <a-cone position="-0.028 -0.048 0.102" rotation="0 0 155" radius-bottom="0.007" height="0.068" segments-radial="6" color="#09090b"></a-cone>
+        <a-cone position="0.028 -0.048 0.102" rotation="0 0 -155" radius-bottom="0.007" height="0.068" segments-radial="6" color="#09090b"></a-cone>
+        <a-cone position="0 -0.115 0.085" rotation="175 0 0" radius-bottom="0.014" height="0.11" segments-radial="6" color="#09090b"></a-cone>
+        <a-entity position="0 0.075 -0.01" rotation="-12 0 0">
+          <a-torus rotation="90 0 0" radius="0.105" radius-tubular="0.024" segments-tubular="12" segments-radial="8" color="#f8fafc"></a-torus>
+          <a-cone position="0 0.065 0" radius-bottom="0.10" radius-top="0.055" height="0.12" segments-radial="12" color="#16a34a"></a-cone>
+          <a-cone position="0 0.155 -0.015" rotation="-14 0 0" radius-bottom="0.056" height="0.13" segments-radial="10" color="#dc2626"></a-cone>
+          <a-sphere position="0 0.215 -0.032" radius="0.028" segments-width="8" segments-height="6" color="#ffffff"></a-sphere>
+        </a-entity>
+      </a-entity>
     </a-entity>
 
-    <!-- COCHE DE TALLER EN EL CENTRO (MULTI-PRIMITIVAS) -->
-    <a-entity id="workshop-car" position="-0.35 0 -0.25" rotation="0 16 0">
-      <!-- Chasis inferior -->
-      <a-box position="0 0.44 0" width="1.58" height="0.46" depth="3.35" color="#b91c1c" material="metalness: 0.65; roughness: 0.25"></a-box>
-      <!-- Paragolpes delantero y trasero -->
-      <a-box position="0 0.36 1.71" width="1.60" height="0.28" depth="0.16" color="#1e293b" material="roughness: 0.5; metalness: 0.3"></a-box>
-      <a-box position="0 0.36 -1.71" width="1.60" height="0.28" depth="0.16" color="#1e293b" material="roughness: 0.5; metalness: 0.3"></a-box>
-      <!-- Habitáculo / Cabina -->
-      <a-box position="0 0.88 -0.18" width="1.42" height="0.46" depth="1.78" color="#dc2626" material="metalness: 0.65; roughness: 0.25"></a-box>
-      <!-- Parabrisas y lunas -->
-      <a-box
+    <!-- OBJETOS INTERACTIVOS -->
+    <a-entity id="world-items"></a-entity>
+
+    <!-- SALA 3: ÁRBOL DE NAVIDAD, REGALOS Y CAJA FUERTE -->
+    <a-entity id="room3-props" visible="false">
+      <a-entity id="christmas-tree" position="1.65 0 0.45">
+        <a-circle position="0 0.006 0" rotation="-90 0 0" radius="1.05" segments="18" color="#991b1b"></a-circle>
+        <a-cylinder position="0 0.35 0" radius="0.16" height="0.7" segments-radial="10" color="#5c3a21"></a-cylinder>
+        <a-cone position="0 0.95 0" radius-bottom="0.98" height="1.15" segments-radial="14" color="#14532d"></a-cone>
+        <a-cone position="0 1.55 0" radius-bottom="0.76" height="0.95" segments-radial="14" color="#166534"></a-cone>
+        <a-cone position="0 2.10 0" radius-bottom="0.54" height="0.80" segments-radial="12" color="#15803d"></a-cone>
+        <a-cone position="0 2.55 0" radius-bottom="0.34" height="0.60" segments-radial="12" color="#16a34a"></a-cone>
+        <a-octahedron position="0 2.95 0" radius="0.16" color="#facc15"
+          material="emissive: #eab308; emissiveIntensity: 0.85; metalness: 0.6"
+          animation="property: rotation; to: 0 360 0; loop: true; dur: 6000; easing: linear"></a-octahedron>
+        <a-entity id="tree-ornaments"></a-entity>
+      </a-entity>
+      <a-entity id="gifts-container"></a-entity>
+      <a-entity id="safe-station" position="0.45 0 -2.45">
+        <a-box position="0 0.40 0" width="0.72" height="0.80" depth="0.64" color="#1e293b" material="metalness: 0.6"></a-box>
+        <a-box position="0 1.15 -0.02" width="0.68" height="0.70" depth="0.56" color="#334155" material="metalness: 0.72"></a-box>
+        <a-box position="0 1.15 0.02" width="0.56" height="0.56" depth="0.46" color="#090d16"></a-box>
+        <a-entity id="safe-door-pivot" position="-0.31 1.15 0.27">
+          <a-box position="0.31 0 0" width="0.62" height="0.62" depth="0.06" color="#475569" material="metalness: 0.78"></a-box>
+          <a-plane id="safe-lcd" position="0.31 0.20 0.036" width="0.44" height="0.11" material="shader: flat"></a-plane>
+          <a-entity id="safe-keypad" position="0.31 -0.04 0.04"></a-entity>
+          <a-cylinder position="0.08 -0.02 0.045" rotation="90 0 0" radius="0.04" height="0.03" segments-radial="10" color="#cbd5e1" material="metalness: 0.9"></a-cylinder>
+        </a-entity>
+      </a-entity>
+    </a-entity>
+
+    <a-entity id="fx-container"></a-entity>
+
+    <!-- PANEL 3D DE VICTORIA FINAL -->
+    <a-entity id="victory-panel" visible="false" position="0 1.65 0.8">
+      <a-box width="1.95" height="1.18" depth="0.06" color="#09111f" material="metalness: 0.45"></a-box>
+      <a-box width="2.01" height="1.24" depth="0.03" position="0 0 -0.02" color="#22c55e" material="emissive: #16a34a; emissiveIntensity: 0.7; shader: flat"></a-box>
+      <a-text value="¡SALA TERMINADA!" position="0 0.36 0.04" align="center" width="3.0" color="#4ade80"></a-text>
+      <a-text value="EGIBIDE · ESCAPE COMPLETADO" position="0 0.18 0.04" align="center" width="1.8" color="#e2e8f0"></a-text>
+      <a-entity id="btn-victory-primary" class="clickable" position="0 -0.08 0.05">
+        <a-box width="1.38" height="0.24" depth="0.05" color="#16a34a" material="emissive: #15803d; emissiveIntensity: 0.35"></a-box>
+        <a-text id="btn-victory-primary-txt" value="SIGUIENTE SALA" position="0 0 0.032" align="center" width="2.0" color="#ffffff"></a-text>
+      </a-entity>
+      <a-entity id="btn-victory-menu" class="clickable" position="0 -0.39 0.05">
+        <a-box width="0.96" height="0.17" depth="0.04" color="#2563eb" material="emissive: #1d4ed8; emissiveIntensity: 0.3"></a-box>
+        <a-text value="VOLVER AL MENU" position="0 0 0.026" align="center" width="1.5" color="#ffffff"></a-text>
+      </a-entity>
+    </a-entity>
+  </a-scene>
+
+  <script>
+  (function () {
+    'use strict';
+
+    // Vectores reutilizables globales para 0 GC en el bucle de 120 FPS
+    const _v1 = new THREE.Vector3();
+    const _v2 = new THREE.Vector3();
+    const _v3 = new THREE.Vector3();
+
+    // 1. WEB AUDIO API (SONIDOS SINTÉTICOS)
+    const SoundFX = {
+      ctx: null,
+      ensure() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+        return this.ctx;
+      },
+      tone(freq, dur, type = 'sine', vol = 0.15, delay = 0) {
+        const ctx = this.ensure();
+        if (!ctx) return;
+        const now = ctx.currentTime + delay;
+        const osc = ctx.createOscillator(), gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(vol, now + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(now); osc.stop(now + dur + 0.02);
+      },
+      playGrab() { this.tone(240, 0.06, 'triangle', 0.12); this.tone(360, 0.05, 'sine', 0.08, 0.02); },
+      playSnap() { this.tone(523.25, 0.11, 'triangle', 0.18, 0); this.tone(659.25, 0.12, 'triangle', 0.18, 0.07); this.tone(1046.5, 0.22, 'sine', 0.16, 0.14); },
+      playKeyClick() { this.tone(820, 0.05, 'square', 0.07); },
+      playBeepGood() { this.tone(1420, 0.14, 'sine', 0.13); },
+      playBeepBad() { this.tone(340, 0.12, 'sawtooth', 0.08); },
+      playError() { this.tone(190, 0.16, 'sawtooth', 0.14, 0); this.tone(150, 0.22, 'sawtooth', 0.14, 0.14); },
+      playUnlock() { this.tone(330, 0.10, 'triangle', 0.16, 0); this.tone(440, 0.12, 'triangle', 0.16, 0.09); this.tone(660, 0.24, 'sine', 0.18, 0.18); },
+      playGiftOpen() { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.tone(f, 0.18, 'triangle', 0.14, i * 0.065)); },
+      playVictory() { [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5].forEach((f, i) => this.tone(f, i === 5 ? 0.65 : 0.16, 'triangle', 0.2, [0, 0.12, 0.24, 0.36, 0.52, 0.66][i])); }
+    };
+
+    // 2. TEXTURAS PROCEDURALES (<canvas>) OPTIMIZADAS
+    function makeCanvasTex(w, h, drawFn, rx = 1, ry = 1) {
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      const ctx = c.getContext('2d'); drawFn(ctx, w, h);
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(rx, ry); tex.colorSpace = THREE.SRGBColorSpace;
+      return { canvas: c, ctx, tex };
+    }
+
+    function applyTexture(sel, tex) {
+      const el = document.querySelector(sel);
+      if (!el) return;
+      const apply = () => {
+        const mesh = el.getObject3D('mesh');
+        if (mesh && mesh.material) { mesh.material.map = tex; mesh.material.needsUpdate = true; }
+      };
+      if (el.getObject3D('mesh')) apply();
+      else el.addEventListener('object3dset', apply, { once: true });
+    }
+
+    function buildProceduralTextures() {
+      const floorTex = makeCanvasTex(512, 512, (ctx, w, h) => {
+        ctx.fillStyle = '#3c424c'; ctx.fillRect(0, 0, w, h);
+        for (let i = 0; i < 4500; i++) {
+          const v = 50 + ((Math.random() * 26) | 0);
+          ctx.fillStyle = `rgb(${v},${v + 4},${v + 9})`;
+          ctx.fillRect(Math.random() * w, Math.random() * h, 2, 2);
+        }
+        ctx.strokeStyle = 'rgba(18,22,28,0.55)'; ctx.lineWidth = 2;
+        for (let g = 128; g < w; g += 128) {
+          ctx.beginPath(); ctx.moveTo(g, 0); ctx.lineTo(g, h); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(0, g); ctx.lineTo(w, g); ctx.stroke();
+        }
+        ctx.strokeStyle = '#eab308'; ctx.lineWidth = 7; ctx.setLineDash([14, 8]);
+        ctx.strokeRect(95, 145, 160, 230); ctx.setLineDash([]);
+        ctx.strokeStyle = 'rgba(234,179,8,0.72)'; ctx.lineWidth = 5;
+        ctx.strokeRect(18, 18, w - 36, h - 36);
+      });
+      applyTexture('#floor', floorTex.tex);
+
+      const wallTex = makeCanvasTex(512, 256, (ctx, w, h) => {
+        ctx.fillStyle = '#64748b'; ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = 'rgba(30,41,59,0.25)'; ctx.lineWidth = 2;
+        for (let x = 0; x < w; x += 64) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+        const zY = Math.floor(h * 0.71);
+        ctx.fillStyle = '#1e293b'; ctx.fillRect(0, zY, w, h - zY);
+        ctx.fillStyle = '#eab308'; ctx.fillRect(0, zY - 4, w, 5);
+      });
+      ['#wall-north', '#wall-south', '#wall-west', '#wall-east'].forEach(id => applyTexture(id, wallTex.tex));
+
+      const woodTex = makeCanvasTex(256, 128, (ctx, w, h) => {
+        ctx.fillStyle = '#9a6b3e'; ctx.fillRect(0, 0, w, h);
+        for (let y = 0; y < h; y += 8) {
+          ctx.fillStyle = y % 16 === 0 ? '#8d5f35' : '#a87748'; ctx.fillRect(0, y, w, 7);
+        }
+      });
+      applyTexture('#workbench-top', woodTex.tex);
+
+      const plaidTex = makeCanvasTex(128, 128, (ctx, w, h) => {
+        ctx.fillStyle = '#b91c1c'; ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = 'rgba(20,83,45,0.72)';
+        for (let i = 0; i < w; i += 24) { ctx.fillRect(i, 0, 11, h); ctx.fillRect(0, i, w, 11); }
+        ctx.fillStyle = 'rgba(15,23,42,0.6)';
+        for (let i = 5; i < w; i += 24) { ctx.fillRect(i, 0, 3, h); ctx.fillRect(0, i, w, 3); }
+      }, 2, 2);
+      ['#duende-shirt', '#duende-sleeve-l', '#duende-sleeve-r'].forEach(id => applyTexture(id, plaidTex.tex));
+    }
+
+    const MonitorDisplay = {
+      canvas: null, ctx: null, tex: null,
+      init() { Object.assign(this, makeCanvasTex(1024, 512, () => {})); applyTexture('#monitor-screen', this.tex); },
+      update(roomLabel, line1, line2, progressText, accent = '#38bdf8') {
+        if (!this.ctx) return;
+        const { ctx, canvas } = this, w = canvas.width, h = canvas.height;
+        ctx.fillStyle = '#07111e'; ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = accent; ctx.lineWidth = 8; ctx.strokeRect(14, 14, w - 28, h - 28);
+        ctx.fillStyle = '#0f2138'; ctx.fillRect(18, 18, w - 36, 92);
+        ctx.fillStyle = accent; ctx.font = 'bold 40px sans-serif'; ctx.textAlign = 'left'; ctx.fillText(roomLabel, 44, 78);
+        ctx.fillStyle = '#facc15'; ctx.font = 'bold 44px sans-serif'; ctx.textAlign = 'right'; ctx.fillText(progressText, w - 44, 80);
+        ctx.textAlign = 'center'; ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 42px sans-serif'; ctx.fillText(line1, w / 2, 250);
+        ctx.fillStyle = '#cbd5e1'; ctx.font = '36px sans-serif'; ctx.fillText(line2, w / 2, 326);
+        ctx.fillStyle = '#64748b'; ctx.font = '24px monospace'; ctx.fillText('EGIBIDE AUTOMOCION · SISTEMA DIAGNOSTICO VR', w / 2, 456);
+        this.tex.needsUpdate = true;
+      }
+    };
+
+    const PolimetroLCD = {
+      canvas: null, ctx: null, tex: null, lastKey: '',
+      init() { Object.assign(this, makeCanvasTex(512, 256, () => {})); },
+      update(valText, subText, status = 'idle') {
+        const key = valText + '|' + subText + '|' + status;
+        if (key === this.lastKey) return;
+        this.lastKey = key;
+        const { ctx, canvas } = this, w = canvas.width, h = canvas.height;
+        ctx.fillStyle = status === 'good' ? '#86efac' : (status === 'bad' ? '#fde68a' : '#a7f3d0');
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = '#064e3b'; ctx.lineWidth = 8; ctx.strokeRect(6, 6, w - 12, h - 12);
+        ctx.fillStyle = '#022c22'; ctx.font = 'bold 28px monospace';
+        ctx.textAlign = 'left'; ctx.fillText('DC VOLTS', 24, 44);
+        ctx.textAlign = 'right'; ctx.fillText(subText, w - 24, 44);
+        ctx.textAlign = 'center'; ctx.font = 'bold 92px monospace';
+        ctx.fillStyle = status === 'bad' ? '#991b1b' : '#022c22'; ctx.fillText(valText, w / 2, 168);
+        ctx.font = 'bold 28px sans-serif';
+        ctx.fillText(status === 'good' ? 'BATERIA CORRECTA!' : (status === 'bad' ? 'DEFECTUOSA (<12V)' : 'ACERCA A BATERIA'), w / 2, 224);
+        this.tex.needsUpdate = true;
+      }
+    };
+
+    const SafeLCD = {
+      canvas: null, ctx: null, tex: null,
+      init() { Object.assign(this, makeCanvasTex(512, 128, () => {})); applyTexture('#safe-lcd', this.tex); this.update('', 'INTRODUCE CLAVE', '#38bdf8'); },
+      update(code, status, color = '#38bdf8') {
+        const { ctx, canvas } = this;
+        ctx.fillStyle = '#020617'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.strokeStyle = color; ctx.lineWidth = 6; ctx.strokeRect(4, 4, canvas.width - 8, canvas.height - 8);
+        ctx.fillStyle = color; ctx.font = 'bold 54px monospace'; ctx.textAlign = 'center';
+        ctx.fillText(code.padEnd(5, '_').split('').join(' '), canvas.width / 2, 70);
+        ctx.fillStyle = '#cbd5e1'; ctx.font = 'bold 22px sans-serif'; ctx.fillText(status, canvas.width / 2, 108);
+        this.tex.needsUpdate = true;
+      }
+    };
+
+    // 3. ARQUITECTURA ESTÁTICA
+    function buildStaticSceneDetails() {
+      const el = (tag, attrs) => {
+        const n = document.createElement(tag);
+        for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+        return n;
+      };
+
+      const trusses = document.getElementById('ceiling-trusses');
+      [-3.5, -1.2, 1.2, 3.5].forEach(z => {
+        trusses.appendChild(el('a-box', { position: `0 3.68 ${z}`, width: 9.9, height: 0.16, depth: 0.14, color: '#334155', material: 'metalness: 0.75' }));
+        [-2.2, 2.2].forEach(x => {
+          trusses.appendChild(el('a-box', { position: `${x} 3.57 ${z}`, width: 1.6, height: 0.05, depth: 0.18, color: '#475569' }));
+          trusses.appendChild(el('a-cylinder', { position: `${x} 3.53 ${z}`, rotation: '0 0 90', radius: 0.025, height: 1.5, 'segments-radial': 8, color: '#f0f9ff', material: 'emissive: #e0f2fe; emissiveIntensity: 1; shader: flat' }));
+        });
+      });
+
+      ['#shelf-1', '#shelf-2'].forEach(sel => {
+        const root = document.querySelector(sel);
+        [[-0.38, -0.75], [0.38, -0.75], [-0.38, 0.75], [0.38, 0.75]].forEach(([px, pz]) =>
+          root.appendChild(el('a-box', { position: `${px} 0.95 ${pz}`, width: 0.05, height: 1.9, depth: 0.05, color: '#334155', material: 'metalness: 0.7' })));
+        [0.45, 1.05, 1.65].forEach(y =>
+          root.appendChild(el('a-box', { position: `0 ${y - 0.02} 0`, width: 0.84, height: 0.04, depth: 1.56, color: '#475569', material: 'metalness: 0.55' })));
+      });
+
+      const garlands = document.getElementById('festive-garlands');
+      const pal = ['#fde047', '#fb923c', '#f87171', '#4ade80'];
+      for (let i = 0; i < 18; i++) {
+        const t = i / 17, c = pal[i % 4];
+        garlands.appendChild(el('a-sphere', {
+          position: `${(-4.5 + t * 9).toFixed(2)} ${(3.38 - Math.abs(Math.sin(t * Math.PI * 3) * 0.14)).toFixed(2)} -4.91`,
+          radius: 0.032, 'segments-width': 8, 'segments-height': 6, color: c, material: `emissive: ${c}; emissiveIntensity: 1; shader: flat`
+        }));
+      }
+
+      const slotsRoot = document.getElementById('cabinet-slots');
+      [
+        { x: -0.76, id: 'snap-ring-dinamo', txt: 'DINAMOMETRICA' },
+        { x: -0.38, id: 'snap-ring-polimetro', txt: 'POLIMETRO' },
+        { x: 0, id: 'snap-ring-impacto', txt: 'IMPACTO' },
+        { x: 0.38, id: 'snap-ring-aire', txt: 'PIST. AIRE' },
+        { x: 0.76, id: 'snap-ring-martillo', txt: 'MARTILLO' }
+      ].forEach(s => {
+        const wrap = el('a-entity', { position: `${s.x} 1.56 -0.13` });
+        wrap.appendChild(el('a-plane', { width: 0.34, height: 0.72, color: '#1e293b' }));
+        wrap.appendChild(el('a-text', { value: s.txt, position: '0 -0.41 0.01', align: 'center', width: 1.1, color: '#cbd5e1' }));
+        wrap.appendChild(el('a-ring', { id: s.id, position: '0 0 0.015', 'radius-inner': 0.11, 'radius-outer': 0.13, color: '#38bdf8', material: 'shader: flat; opacity: 0.35' }));
+        slotsRoot.appendChild(wrap);
+      });
+
+      const wheels = document.getElementById('car-wheels');
+      [[-0.82, -1.08], [0.82, -1.08], [-0.82, 1.08], [0.82, 1.08]].forEach(([wx, wz]) => {
+        const w = el('a-entity', { position: `${wx} 0.31 ${wz}` });
+        w.appendChild(el('a-cylinder', { rotation: '0 0 90', radius: 0.31, height: 0.22, 'segments-radial': 16, color: '#111827', material: 'roughness: 0.85' }));
+        w.appendChild(el('a-cylinder', { rotation: '0 0 90', radius: 0.19, height: 0.23, 'segments-radial': 14, color: '#cbd5e1', material: 'metalness: 0.85; roughness: 0.2' }));
+        wheels.appendChild(w);
+      });
+
+      const studs = document.getElementById('duende-studs');
+      [-0.11, 0.11].forEach(sx => [0.57, 0.64, 0.71].forEach(sy =>
+        studs.appendChild(el('a-sphere', { position: `${sx} ${sy} 0.16`, radius: 0.01, 'segments-width': 6, 'segments-height': 6, color: '#e2e8f0', material: 'metalness: 0.9' }))));
+    }
+
+    // 4. FÍSICA PROPIA LIGERA Y COLISIONES
+    const BASE_SURFACES = [
+      { minX: -3.72, maxX: -1.08, minZ: -4.96, maxZ: -4.08, topY: 0.85 },
+      { minX: 1.08, maxX: 3.32, minZ: -4.96, maxZ: -4.14, topY: 0.85 },
+      { minX: -0.68, maxX: 0.08, minZ: 1.54, maxZ: 2.06, topY: 0.50 },
+      { minX: -4.90, maxX: -4.00, minZ: -3.00, maxZ: -1.40, topY: 1.65 },
+      { minX: -4.90, maxX: -4.00, minZ: -3.00, maxZ: -1.40, topY: 1.05 },
+      { minX: -4.90, maxX: -4.00, minZ: -3.00, maxZ: -1.40, topY: 0.45 },
+      { minX: -4.90, maxX: -4.00, minZ: 0.40, maxZ: 2.00, topY: 1.65 },
+      { minX: -4.90, maxX: -4.00, minZ: 0.40, maxZ: 2.00, topY: 1.05 },
+      { minX: -4.90, maxX: -4.00, minZ: 0.40, maxZ: 2.00, topY: 0.45 },
+      { minX: 0.08, maxX: 0.82, minZ: -2.78, maxZ: -2.12, topY: 0.80 }
+    ];
+    let BATTERY_BENCH_ACTIVE = false;
+    const BATTERY_BENCH_SURFACE = { minX: 3.66, maxX: 4.64, minZ: 0.32, maxZ: 2.78, topY: 0.85 };
+    const PhysicsRegistry = new Set();
+
+    AFRAME.registerComponent('physics-item', {
+      schema: { halfHeight: { type: 'number', default: 0.05 }, label: { type: 'string', default: '' }, itemType: { type: 'string', default: '' } },
+      init() {
+        this.held = false; this.snapped = false; this.resting = true; this.vx = this.vy = this.vz = 0;
+        this.haloEl = null; this.hovered = false;
+        PhysicsRegistry.add(this);
+      },
+      remove() { PhysicsRegistry.delete(this); },
+      setHighlight(active) {
+        if (this.hovered === active) return;
+        this.hovered = active;
+        if (!this.haloEl) this.haloEl = this.el.querySelector('.grab-halo');
+        if (this.haloEl) {
+          this.haloEl.setAttribute('color', active ? '#22c55e' : '#38bdf8');
+          this.haloEl.setAttribute('material', 'opacity', active ? 0.92 : 0.38);
+          this.haloEl.object3D.scale.setScalar(active ? 1.28 : 1.0);
+        }
+      },
+      wake(vx = 0, vy = 0, vz = 0) { this.held = false; this.snapped = false; this.resting = false; this.vx = vx; this.vy = vy; this.vz = vz; },
+      tick(time, dtMs) {
+        if (this.held || this.snapped || this.resting) return;
+        const dt = Math.min(dtMs / 1000, 0.045);
+        if (dt <= 0) return;
+        const pos = this.el.object3D.position, prevY = pos.y, hh = this.data.halfHeight;
+        this.vy -= 9.8 * dt;
+        pos.x += this.vx * dt; pos.y += this.vy * dt; pos.z += this.vz * dt;
+        if (pos.x < -4.75) { pos.x = -4.75; this.vx = Math.abs(this.vx) * 0.4; }
+        if (pos.x > 4.75) { pos.x = 4.75; this.vx = -Math.abs(this.vx) * 0.4; }
+        if (pos.z < -4.75) { pos.z = -4.75; this.vz = Math.abs(this.vz) * 0.4; }
+        if (pos.z > 4.75) { pos.z = 4.75; this.vz = -Math.abs(this.vz) * 0.4; }
+
+        let supportY = 0;
+        const surfaces = BATTERY_BENCH_ACTIVE ? BASE_SURFACES.concat([BATTERY_BENCH_SURFACE]) : BASE_SURFACES;
+        for (let i = 0; i < surfaces.length; i++) {
+          const s = surfaces[i];
+          if (pos.x >= s.minX && pos.x <= s.maxX && pos.z >= s.minZ && pos.z <= s.maxZ && prevY - hh >= s.topY - 0.10 && s.topY > supportY) {
+            supportY = s.topY;
+          }
+        }
+        if (pos.y - hh <= supportY) {
+          pos.y = supportY + hh;
+          if (this.vy < -0.55) {
+            this.vy = -this.vy * 0.28; this.vx *= 0.65; this.vz *= 0.65;
+          } else {
+            this.vy = 0; this.vx *= 0.72; this.vz *= 0.72;
+            if (Math.abs(this.vx) < 0.03 && Math.abs(this.vz) < 0.03) { this.vx = this.vz = 0; this.resting = true; }
+          }
+        }
+      }
+    });
+
+    // 5. SNAP ZONES & UTILIDADES
+    function findAncestorWithClass(el, cls) {
+      let cur = el;
+      while (cur && cur.tagName !== 'A-SCENE') {
+        if (cur.classList && cur.classList.contains(cls)) return cur;
+        cur = cur.parentElement;
+      }
+      return null;
+    }
+
+    function refreshAllRaycasters() {
+      ['#pc-raycaster', '#left-hand', '#right-hand'].forEach(sel => {
+        const el = document.querySelector(sel);
+        if (el && el.components && el.components.raycaster) el.components.raycaster.refreshObjects();
+      });
+    }
+
+    function spawnSparks(wp, color = '#facc15') {
+      const container = document.getElementById('fx-container');
+      for (let i = 0; i < 6; i++) {
+        const s = document.createElement('a-sphere');
+        s.setAttribute('radius', '0.016'); s.setAttribute('segments-width', '6'); s.setAttribute('segments-height', '4');
+        s.setAttribute('color', color);
+        s.setAttribute('material', `emissive: ${color}; emissiveIntensity: 1; shader: flat`);
+        s.setAttribute('position', `${wp.x} ${wp.y} ${wp.z}`);
+        s.setAttribute('animation__m', { property: 'position', to: `${wp.x + (Math.random() - 0.5) * 0.5} ${wp.y + Math.random() * 0.4} ${wp.z + (Math.random() - 0.5) * 0.5}`, dur: 380, easing: 'easeOutQuad' });
+        s.setAttribute('animation__s', { property: 'scale', to: '0.01 0.01 0.01', dur: 380 });
+        container.appendChild(s);
+        setTimeout(() => s.parentNode && s.parentNode.removeChild(s), 410);
+      }
+    }
+
+    const SnapSystem = {
+      zones: [],
+      register(z) { this.zones.push(z); },
+      updateHighlights(heldItems) {
+        for (let i = 0; i < this.zones.length; i++) {
+          const z = this.zones[i];
+          if (!z.ringEl) continue;
+          if (!z.active || z.filled) { z.ringEl.setAttribute('material', 'opacity', z.filled ? 0 : 0.25); continue; }
+          let near = false;
+          for (let j = 0; j < heldItems.length; j++) {
+            const item = heldItems[j], comp = item && item.components['physics-item'];
+            if (!comp || (!z.acceptTypes.includes(comp.data.itemType) && !z.acceptTypes.includes(item.id))) continue;
+            item.object3D.getWorldPosition(_v1);
+            if (_v1.distanceTo(z.worldPos) < z.radius + 0.30) { near = true; break; }
+          }
+          z.ringEl.setAttribute('color', near ? '#22c55e' : '#38bdf8');
+          z.ringEl.setAttribute('material', 'opacity', near ? 0.95 : 0.45);
+          z.ringEl.object3D.scale.setScalar(near ? 1.26 : 1.0);
+        }
+      },
+      trySnap(itemEl, forceInstant = false) {
+        const comp = itemEl.components['physics-item'];
+        if (!comp || comp.snapped) return false;
+        itemEl.object3D.getWorldPosition(_v1);
+        for (let i = 0; i < this.zones.length; i++) {
+          const z = this.zones[i];
+          if (!z.active || z.filled) continue;
+          if (!z.acceptTypes.includes(comp.data.itemType) && !z.acceptTypes.includes(itemEl.id)) continue;
+          if (_v1.distanceTo(z.worldPos) <= (forceInstant ? z.radius * 0.72 : z.radius)) {
+            if (z.canAccept && !z.canAccept(itemEl)) {
+              if (!forceInstant) { SoundFX.playError(); spawnSparks(z.worldPos, '#ef4444'); }
+              return false;
+            }
+            document.getElementById('world-items').object3D.attach(itemEl.object3D);
+            comp.held = false; comp.snapped = true; comp.resting = true; comp.vx = comp.vy = comp.vz = 0;
+            comp.setHighlight(false);
+            const halo = itemEl.querySelector('.grab-halo');
+            if (halo) halo.setAttribute('visible', 'false');
+            itemEl.object3D.position.copy(z.worldPos);
+            if (z.worldEuler) itemEl.object3D.rotation.set(z.worldEuler.x, z.worldEuler.y, z.worldEuler.z);
+            z.filled = true;
+            SoundFX.playSnap(); spawnSparks(z.worldPos, '#22c55e');
+            if (z.onSnap) z.onSnap(itemEl, z);
+            return true;
+          }
+        }
+        return false;
+      }
+    };
+
+    // 6. AGARRE CON object3D.attach() + CONTROLES PICO NEO 3 PRO + PC
+    const HeldState = { left: null, right: null, pc: null, getAll() { return [this.left, this.right, this.pc].filter(Boolean); } };
+
+    function grabObject(itemEl, anchorObj3D, slot, snapToAnchor = false) {
+      const comp = itemEl && itemEl.components['physics-item'];
+      if (!comp || comp.snapped) return false;
+      if (HeldState.left === itemEl) HeldState.left = null;
+      if (HeldState.right === itemEl) HeldState.right = null;
+      if (HeldState.pc === itemEl) HeldState.pc = null;
+
+      anchorObj3D.attach(itemEl.object3D);
+      if (snapToAnchor) {
+        itemEl.object3D.position.set(0, 0, slot === 'pc' ? 0 : -0.05);
+        if (slot === 'pc') {
+          if (comp.data.itemType === 'polimetro') itemEl.object3D.rotation.set(0.55, 0, 0);
+          else itemEl.object3D.rotation.set(0.15, 0.4, 0);
+        }
+      } else if (itemEl.object3D.position.length() > 0.18) {
+        itemEl.object3D.position.setLength(0.10);
+      }
+      comp.held = true; comp.resting = false;
+      comp.setHighlight(true);
+      HeldState[slot] = itemEl;
+      SoundFX.playGrab();
+      return true;
+    }
+
+    function releaseObject(slot, vx = 0, vy = 0, vz = 0) {
+      const itemEl = HeldState[slot];
+      if (!itemEl) return;
+      HeldState[slot] = null;
+      document.getElementById('world-items').object3D.attach(itemEl.object3D);
+      const comp = itemEl.components['physics-item'];
+      if (comp) { comp.setHighlight(false); comp.wake(vx, vy, vz); }
+      SnapSystem.trySnap(itemEl, false);
+    }
+
+    AFRAME.registerComponent('vr-hand', {
+      schema: { hand: { type: 'string', default: 'right' } },
+      init() {
+        this.prevPos = new THREE.Vector3(); this.curPos = new THREE.Vector3(); this.vel = new THREE.Vector3(); this.hasPrev = false;
+        this.prevTrigger = false; this.prevGrip = false; this.hoveredGrab = null;
+        this.el.addEventListener('gripdown', () => this.onGripPress());
+        this.el.addEventListener('gripup', () => this.release());
+        this.el.addEventListener('triggerdown', () => this.onTriggerPress());
+        this.el.addEventListener('triggerup', () => this.release());
+      },
+      pulseHaptic(strength = 0.35, ms = 30) {
+        const s = this.el.sceneEl.xrSession;
+        if (!s || !s.inputSources) return;
+        for (const src of s.inputSources) {
+          if (src.handedness === this.data.hand && src.gamepad && src.gamepad.hapticActuators && src.gamepad.hapticActuators[0]) {
+            src.gamepad.hapticActuators[0].pulse(strength, ms).catch(() => {});
+          }
+        }
+      },
+      findGrabbableCandidate() {
+        this.el.object3D.getWorldPosition(this.curPos);
+        let best = null, bestD = 0.50;
+        PhysicsRegistry.forEach(c => {
+          if (c.snapped || c.held || !c.el.object3D.visible) return;
+          c.el.object3D.getWorldPosition(_v1);
+          const d = this.curPos.distanceTo(_v1);
+          if (d < bestD) { bestD = d; best = { el: c.el, near: true }; }
+        });
+        if (best) return best;
+
+        const rc = this.el.components.raycaster;
+        if (rc && rc.intersectedEls && rc.intersectedEls.length > 0) {
+          const grabEl = findAncestorWithClass(rc.intersectedEls[0], 'grabbable');
+          if (grabEl && !grabEl.components['physics-item']?.snapped) return { el: grabEl, near: false };
+        }
+        return null;
+      },
+      onGripPress() {
+        SoundFX.ensure();
+        if (HeldState[this.data.hand]) return;
+        const cand = this.findGrabbableCandidate();
+        if (cand) { grabObject(cand.el, this.el.object3D, this.data.hand, !cand.near); this.pulseHaptic(0.55, 45); }
+      },
+      onTriggerPress() {
+        SoundFX.ensure();
+        if (HeldState[this.data.hand]) return;
+        const rc = this.el.components.raycaster;
+        if (rc && rc.intersectedEls && rc.intersectedEls.length > 0) {
+          const clickEl = findAncestorWithClass(rc.intersectedEls[0], 'clickable');
+          if (clickEl) { clickEl.emit('click', null, false); this.pulseHaptic(0.4, 30); return; }
+        }
+        const cand = this.findGrabbableCandidate();
+        if (cand) { grabObject(cand.el, this.el.object3D, this.data.hand, !cand.near); this.pulseHaptic(0.55, 45); }
+      },
+      release() {
+        if (HeldState[this.data.hand]) {
+          releaseObject(this.data.hand, THREE.MathUtils.clamp(this.vel.x, -4.2, 4.2), THREE.MathUtils.clamp(this.vel.y, -4.2, 4.2), THREE.MathUtils.clamp(this.vel.z, -4.2, 4.2));
+        }
+      },
+      pollPicoButtonsFallback() {
+        const s = this.el.sceneEl.xrSession;
+        if (!s || !s.inputSources) return;
+        for (const src of s.inputSources) {
+          if (src.handedness !== this.data.hand || !src.gamepad || !src.gamepad.buttons) continue;
+          const b0 = src.gamepad.buttons[0], b1 = src.gamepad.buttons[1];
+          const trig = !!(b0 && (b0.pressed || b0.value > 0.6));
+          const grip = !!(b1 && (b1.pressed || b1.value > 0.6));
+          if (grip && !this.prevGrip) this.onGripPress();
+          else if (!grip && this.prevGrip && !trig) this.release();
+          if (trig && !this.prevTrigger) this.onTriggerPress();
+          else if (!trig && this.prevTrigger && !grip) this.release();
+          this.prevTrigger = trig; this.prevGrip = grip;
+        }
+      },
+      tick(t, dtMs) {
+        const dt = Math.max(dtMs / 1000, 0.004);
+        this.el.object3D.getWorldPosition(this.curPos);
+        if (this.hasPrev) {
+          this.vel.x = this.vel.x * 0.65 + ((this.curPos.x - this.prevPos.x) / dt) * 0.35;
+          this.vel.y = this.vel.y * 0.65 + ((this.curPos.y - this.prevPos.y) / dt) * 0.35;
+          this.vel.z = this.vel.z * 0.65 + ((this.curPos.z - this.prevPos.z) / dt) * 0.35;
+        }
+        this.prevPos.copy(this.curPos); this.hasPrev = true;
+        if (this.el.sceneEl.is('vr-mode')) this.pollPicoButtonsFallback();
+
+        if (!HeldState[this.data.hand]) {
+          const cand = this.findGrabbableCandidate();
+          if (this.hoveredGrab && (!cand || cand.el !== this.hoveredGrab)) {
+            this.hoveredGrab.components['physics-item']?.setHighlight(false);
+          }
+          if (cand) {
+            cand.el.components['physics-item']?.setHighlight(true);
+            if (this.hoveredGrab !== cand.el) this.pulseHaptic(0.2, 18);
+            this.hoveredGrab = cand.el;
+            this.el.setAttribute('line', 'color', '#22c55e');
+          } else {
+            this.hoveredGrab = null;
+            const rc = this.el.components.raycaster;
+            const isClick = rc && rc.intersectedEls && rc.intersectedEls.length > 0 && !!findAncestorWithClass(rc.intersectedEls[0], 'clickable');
+            this.el.setAttribute('line', 'color', isClick ? '#facc15' : '#38bdf8');
+          }
+        } else if (SnapSystem.trySnap(HeldState[this.data.hand], true)) {
+          HeldState[this.data.hand] = null;
+          this.pulseHaptic(0.7, 55);
+        }
+      }
+    });
+
+    AFRAME.registerComponent('player-controls', {
+      init() {
+        this.keys = {}; this.stickL = { x: 0, y: 0 }; this.stickR = { x: 0, y: 0 }; this.snapReady = true;
+        this.camEl = document.getElementById('player-camera');
+        this.leftHand = document.getElementById('left-hand');
+        this.rightHand = document.getElementById('right-hand');
+        this.pcRayEl = document.getElementById('pc-raycaster');
+        this.pcReticle = document.getElementById('pc-reticle');
+        this.pcAnchor = document.getElementById('pc-hold-anchor');
+        this.tooltip = document.getElementById('pc-tooltip');
+        this.fwd = new THREE.Vector3(); this.right = new THREE.Vector3(); this.up = new THREE.Vector3(0, 1, 0);
+        this.pcHoveredGrab = null;
+
+        // Configurar pixelRatio óptimo para alcanzar 120 FPS fluidos
+        const setOptPixelRatio = () => {
+          const r = this.el.sceneEl.renderer;
+          if (r) r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+        };
+        if (this.el.sceneEl.renderer) setOptPixelRatio();
+        else this.el.sceneEl.addEventListener('renderstart', setOptPixelRatio, { once: true });
+
+        const findPCGrabTarget = () => {
+          const rc = this.pcRayEl.components.raycaster;
+          if (rc && rc.intersectedEls && rc.intersectedEls.length > 0) {
+            const gEl = findAncestorWithClass(rc.intersectedEls[0], 'grabbable');
+            if (gEl && !gEl.components['physics-item']?.snapped) return gEl;
+          }
+          // Respaldo de cono frontal cercano (<= 1.6m) para nunca fallar un agarre cercano
+          const cam3D = this.camEl.getObject3D('camera') || this.camEl.object3D;
+          cam3D.getWorldPosition(_v1);
+          cam3D.getWorldDirection(_v2);
+          let best = null, bestScore = 999;
+          PhysicsRegistry.forEach(c => {
+            if (c.snapped || c.held || !c.el.object3D.visible) return;
+            c.el.object3D.getWorldPosition(_v3);
+            const dist = _v1.distanceTo(_v3);
+            if (dist > 1.65) return;
+            _v3.sub(_v1).normalize();
+            const dot = _v2.dot(_v3);
+            if (dot > 0.94 && dist < bestScore) { bestScore = dist; best = c.el; }
+          });
+          return best;
+        };
+        this.findPCGrabTarget = findPCGrabTarget;
+
+        const tryPCGrabOrDrop = () => {
+          SoundFX.ensure();
+          if (HeldState.pc) {
+            const cam3D = this.camEl.getObject3D('camera') || this.camEl.object3D;
+            cam3D.getWorldDirection(this.fwd);
+            releaseObject('pc', this.fwd.x * 0.55, 0.12, this.fwd.z * 0.55);
+            return true;
+          }
+          const gEl = findPCGrabTarget();
+          if (gEl) return grabObject(gEl, this.pcAnchor.object3D, 'pc', true);
+          return false;
+        };
+
+        window.addEventListener('keydown', e => {
+          this.keys[e.code] = true;
+          if ((e.code === 'KeyE' || e.code === 'KeyF') && !this.el.sceneEl.is('vr-mode')) {
+            if (!tryPCGrabOrDrop()) {
+              const rc = this.pcRayEl.components.raycaster;
+              const hit = rc && rc.intersectedEls && rc.intersectedEls[0];
+              const clickEl = hit && findAncestorWithClass(hit, 'clickable');
+              if (clickEl) clickEl.emit('click', null, false);
+            }
+          }
+        });
+        window.addEventListener('keyup', e => { this.keys[e.code] = false; });
+
+        this.leftHand.addEventListener('thumbstickmoved', e => { this.stickL.x = e.detail.x || 0; this.stickL.y = e.detail.y || 0; });
+        this.rightHand.addEventListener('thumbstickmoved', e => { this.stickR.x = e.detail.x || 0; this.stickR.y = e.detail.y || 0; });
+
+        this.el.sceneEl.addEventListener('enter-vr', () => {
+          document.getElementById('pc-hud').style.display = 'none';
+          this.tooltip.classList.remove('visible');
+          this.pcReticle.setAttribute('visible', 'false');
+          this.pcRayEl.setAttribute('raycaster', 'enabled', false);
+          this.leftHand.setAttribute('raycaster', 'enabled', true);
+          this.rightHand.setAttribute('raycaster', 'enabled', true);
+          // Solicitar 120 Hz nativos en gafas WebXR si el visor lo soporta
+          const s = this.el.sceneEl.xrSession;
+          if (s && s.updateTargetFrameRate && s.supportedFrameRates && s.supportedFrameRates.length) {
+            const targetHz = s.supportedFrameRates.includes(120) ? 120 : Math.max(...s.supportedFrameRates);
+            s.updateTargetFrameRate(targetHz).catch(() => {});
+          }
+          setTimeout(refreshAllRaycasters, 120);
+        });
+        this.el.sceneEl.addEventListener('exit-vr', () => {
+          document.getElementById('pc-hud').style.display = 'block';
+          this.pcReticle.setAttribute('visible', 'true');
+          this.pcRayEl.setAttribute('raycaster', 'enabled', true);
+          this.leftHand.setAttribute('raycaster', 'enabled', false);
+          this.rightHand.setAttribute('raycaster', 'enabled', false);
+        });
+
+        const bindMouse = (cvs) => {
+          window.addEventListener('mousedown', e => {
+            if (e.button !== 0 || this.el.sceneEl.is('vr-mode')) return;
+            SoundFX.ensure();
+            tryPCGrabOrDrop();
+            if (document.pointerLockElement !== cvs && cvs.requestPointerLock) {
+              try { cvs.requestPointerLock(); } catch (_) {}
+            }
+          });
+        };
+        if (this.el.sceneEl.canvas) bindMouse(this.el.sceneEl.canvas);
+        else this.el.sceneEl.addEventListener('renderstart', () => bindMouse(this.el.sceneEl.canvas), { once: true });
+      },
+      readXR() {
+        const s = this.el.sceneEl.xrSession;
+        if (!s || !s.inputSources) return;
+        for (const src of s.inputSources) {
+          if (!src.gamepad || !src.gamepad.axes) continue;
+          const ax = src.gamepad.axes, x = ax.length >= 4 ? ax[2] : (ax[0] || 0), y = ax.length >= 4 ? ax[3] : (ax[1] || 0);
+          if (src.handedness === 'left' && (Math.abs(x) > 0.1 || Math.abs(y) > 0.1)) { this.stickL.x = x; this.stickL.y = y; }
+          if (src.handedness === 'right' && (Math.abs(x) > 0.1 || Math.abs(y) > 0.1)) { this.stickR.x = x; this.stickR.y = y; }
+        }
+      },
+      tick(t, dtMs) {
+        const dt = Math.min(dtMs / 1000, 0.05), isVR = this.el.sceneEl.is('vr-mode');
+        if (isVR) this.readXR();
+
+        if (Math.abs(this.stickR.x) > 0.65 && this.snapReady) {
+          this.el.object3D.rotation.y += THREE.MathUtils.degToRad(this.stickR.x > 0 ? -30 : 30);
+          this.snapReady = false;
+        } else if (Math.abs(this.stickR.x) < 0.35) this.snapReady = true;
+
+        let mx = 0, mz = 0;
+        if (this.keys['KeyW'] || this.keys['ArrowUp']) mz -= 1;
+        if (this.keys['KeyS'] || this.keys['ArrowDown']) mz += 1;
+        if (this.keys['KeyA'] || this.keys['ArrowLeft']) mx -= 1;
+        if (this.keys['KeyD'] || this.keys['ArrowRight']) mx += 1;
+        if (Math.abs(this.stickL.x) > 0.15) mx += this.stickL.x;
+        if (Math.abs(this.stickL.y) > 0.15) mz += this.stickL.y;
+
+        if (Math.abs(mx) > 0.05 || Math.abs(mz) > 0.05) {
+          const len = Math.hypot(mx, mz); if (len > 1) { mx /= len; mz /= len; }
+          const cam3D = this.camEl.getObject3D('camera') || this.camEl.object3D;
+          cam3D.getWorldDirection(this.fwd); this.fwd.y = 0; this.fwd.normalize();
+          this.right.crossVectors(this.fwd, this.up).normalize();
+          const speed = 0.85; // Caminata tranquila y precisa
+          const pos = this.el.object3D.position;
+          pos.x = THREE.MathUtils.clamp(pos.x + (this.right.x * mx - this.fwd.x * mz) * speed * dt, -4.45, 4.45);
+          pos.z = THREE.MathUtils.clamp(pos.z + (this.right.z * mx - this.fwd.z * mz) * speed * dt, -4.05, 4.45);
+        }
+
+        if (HeldState.pc && SnapSystem.trySnap(HeldState.pc, true)) HeldState.pc = null;
+
+        if (!isVR) {
+          if (HeldState.pc) {
+            this.pcReticle.setAttribute('color', '#22c55e');
+            this.pcReticle.object3D.scale.setScalar(1.3);
+            this.tooltip.textContent = `Sujetando: ${HeldState.pc.components['physics-item']?.data.label || 'Objeto'} (Clic Izq / E soltar)`;
+            this.tooltip.classList.add('visible');
+          } else {
+            const gEl = this.findPCGrabTarget();
+            if (this.pcHoveredGrab && this.pcHoveredGrab !== gEl) {
+              this.pcHoveredGrab.components['physics-item']?.setHighlight(false);
+            }
+            this.pcHoveredGrab = gEl;
+            if (gEl) {
+              gEl.components['physics-item']?.setHighlight(true);
+              this.pcReticle.setAttribute('color', '#22c55e');
+              this.pcReticle.object3D.scale.setScalar(1.45);
+              this.tooltip.textContent = `COGER [Clic Izq / E]: ${gEl.components['physics-item']?.data.label}`;
+              this.tooltip.classList.add('visible');
+            } else {
+              const rc = this.pcRayEl.components.raycaster, hit = rc && rc.intersectedEls && rc.intersectedEls[0];
+              const cEl = hit && findAncestorWithClass(hit, 'clickable');
+              if (cEl) {
+                this.pcReticle.setAttribute('color', '#facc15');
+                this.pcReticle.object3D.scale.setScalar(1.35);
+                this.tooltip.textContent = `PULSAR [Clic Izq / E]: ${cEl.dataset.tip || 'Interactuar'}`;
+                this.tooltip.classList.add('visible');
+              } else {
+                this.pcReticle.setAttribute('color', '#38bdf8');
+                this.pcReticle.object3D.scale.setScalar(1.0);
+                this.tooltip.classList.remove('visible');
+              }
+            }
+          }
+        }
+        SnapSystem.updateHighlights(HeldState.getAll());
+      }
+    });
+
+    AFRAME.registerComponent('reset-button-handler', {
+      init() {
+        this.el.dataset.tip = 'REINICIAR OBJETOS';
+        this.el.addEventListener('click', () => { SoundFX.playError(); setTimeout(() => location.reload(), 180); });
+      }
+    });
+
+    // 7. MODELOS DE HERRAMIENTAS, BATERÍAS Y LLAVES CON HALO LUMINOSO DISTINTIVO
+    function createToolEntity(id, type, label, pos, rot = '0 0 0') {
+      const el = document.createElement('a-entity');
+      el.id = id; el.setAttribute('class', 'grabbable'); el.setAttribute('position', pos); el.setAttribute('rotation', rot);
+      const hh = type === 'impacto' ? 0.075 : (type === 'aire' ? 0.06 : 0.05);
+      el.setAttribute('physics-item', `halfHeight: ${hh}; label: ${label}; itemType: ${type}`);
+
+      const hitbox = `<a-box width="0.40" height="0.28" depth="0.40" material="opacity: 0; transparent: true; depthWrite: false"></a-box>
+        <a-ring class="grab-halo" position="0 -0.02 0" rotation="-90 0 0" radius-inner="0.16" radius-outer="0.20" segments-theta="16"
+          color="#38bdf8" material="shader: flat; opacity: 0.42; side: double"></a-ring>`;
+
+      if (type === 'dinamo') {
+        el.innerHTML = hitbox + `<a-cylinder rotation="0 0 90" radius="0.016" height="0.34" segments-radial="10" color="#e2e8f0" material="metalness:0.9;roughness:0.18;emissive:#38bdf8;emissiveIntensity:0.12"></a-cylinder>
+          <a-cylinder position="-0.14 0 0" rotation="0 0 90" radius="0.022" height="0.14" segments-radial="10" color="#111827"></a-cylinder>
+          <a-cylinder position="-0.05 0 0" rotation="0 0 90" radius="0.020" height="0.04" segments-radial="10" color="#eab308" material="emissive:#eab308;emissiveIntensity:0.2"></a-cylinder>
+          <a-cylinder position="0.17 0 0" radius="0.032" height="0.028" segments-radial="10" color="#cbd5e1" material="metalness:0.88"></a-cylinder>`;
+      } else if (type === 'polimetro') {
+        el.innerHTML = hitbox + `<a-box width="0.16" height="0.05" depth="0.26" color="#facc15" material="roughness:0.45;emissive:#ca8a04;emissiveIntensity:0.18"></a-box>
+          <a-box position="0 0.008 0" width="0.14" height="0.042" depth="0.23" color="#1e293b"></a-box>
+          <a-plane id="polimetro-lcd" position="0 0.033 -0.05" rotation="-82 0 0" width="0.125" height="0.075" material="shader:flat"></a-plane>
+          <a-cylinder position="0 0.033 0.03" radius="0.028" height="0.016" segments-radial="10" color="#334155"></a-cylinder>
+          <a-cylinder position="-0.035 0.02 -0.16" rotation="90 0 0" radius="0.005" height="0.09" segments-radial="6" color="#dc2626"></a-cylinder>
+          <a-cylinder position="0.035 0.02 -0.16" rotation="90 0 0" radius="0.005" height="0.09" segments-radial="6" color="#0f172a"></a-cylinder>`;
+      } else if (type === 'impacto') {
+        el.innerHTML = hitbox + `<a-box position="0 0.04 0" width="0.075" height="0.08" depth="0.18" color="#ef4444" material="metalness:0.3;emissive:#dc2626;emissiveIntensity:0.16"></a-box>
+          <a-cylinder position="0 0.04 -0.11" rotation="90 0 0" radius="0.032" height="0.06" segments-radial="10" color="#cbd5e1" material="metalness:0.85"></a-cylinder>
+          <a-box position="0 -0.04 0.03" rotation="-12 0 0" width="0.048" height="0.12" depth="0.055" color="#111827"></a-box>
+          <a-box position="0 -0.105 0.04" width="0.072" height="0.036" depth="0.09" color="#ef4444"></a-box>`;
+      } else if (type === 'aire') {
+        el.innerHTML = hitbox + `<a-box position="0 0.03 0.02" width="0.042" height="0.055" depth="0.14" color="#0ea5e9" material="emissive:#0284c7;emissiveIntensity:0.18"></a-box>
+          <a-box position="0 -0.04 0.04" rotation="-15 0 0" width="0.038" height="0.11" depth="0.046" color="#0369a1"></a-box>
+          <a-cylinder position="0 0.035 -0.11" rotation="90 0 0" radius="0.007" height="0.15" segments-radial="8" color="#cbd5e1" material="metalness:0.9"></a-cylinder>
+          <a-cylinder position="0 -0.105 0.05" radius="0.014" height="0.03" segments-radial="8" color="#eab308"></a-cylinder>`;
+      } else {
+        el.innerHTML = hitbox + `<a-cylinder position="-0.03 0 0" rotation="0 0 90" radius="0.017" height="0.30" segments-radial="8" color="#d97706" material="emissive:#92400e;emissiveIntensity:0.15"></a-cylinder>
+          <a-cylinder position="-0.12 0 0" rotation="0 0 90" radius="0.020" height="0.13" segments-radial="8" color="#111827"></a-cylinder>
+          <a-box position="0.12 0 0" width="0.044" height="0.040" depth="0.125" color="#94a3b8" material="metalness:0.85"></a-box>`;
+      }
+      return el;
+    }
+
+    function createBatteryEntity(id, label, voltage, isGood, pos) {
+      const el = document.createElement('a-entity');
+      el.id = id; el.setAttribute('class', 'grabbable'); el.setAttribute('position', pos);
+      el.setAttribute('physics-item', `halfHeight: 0.10; label: Batería ${label}; itemType: battery`);
+      el.dataset.voltage = voltage.toFixed(2); el.dataset.good = isGood ? '1' : '0'; el.dataset.batLabel = label;
+      el.innerHTML = `<a-box width="0.30" height="0.26" depth="0.26" material="opacity: 0; transparent: true; depthWrite: false"></a-box>
+        <a-ring class="grab-halo" position="0 -0.08 0" rotation="-90 0 0" radius-inner="0.14" radius-outer="0.17" segments-theta="14" color="#38bdf8" material="shader:flat;opacity:0.42"></a-ring>
+        <a-box width="0.24" height="0.18" depth="0.17" color="#1e293b"></a-box>
+        <a-box position="0 0.092 0" width="0.25" height="0.024" depth="0.18" color="#0f172a"></a-box>
+        <a-cylinder position="-0.075 0.115 -0.045" radius="0.014" height="0.028" segments-radial="8" color="#dc2626"></a-cylinder>
+        <a-cylinder position="0.075 0.115 -0.045" radius="0.014" height="0.028" segments-radial="8" color="#94a3b8" material="metalness:0.8"></a-cylinder>
+        <a-plane position="-0.122 0.01 0" rotation="0 -90 0" width="0.13" height="0.09" color="#facc15"></a-plane>
+        <a-text value="${label}" position="-0.124 0.01 0" rotation="0 -90 0" align="center" width="1.15" color="#020617"></a-text>
+        <a-plane position="0 0.01 0.087" width="0.13" height="0.09" color="#facc15"></a-plane>
+        <a-text value="${label}" position="0 0.01 0.089" align="center" width="1.15" color="#020617"></a-text>`;
+      return el;
+    }
+
+    function createKeyEntity(id, label, keyType, pos, color = '#facc15') {
+      const el = document.createElement('a-entity');
+      el.id = id; el.setAttribute('class', 'grabbable'); el.setAttribute('position', pos);
+      el.setAttribute('physics-item', `halfHeight: 0.03; label: ${label}; itemType: ${keyType}`);
+      el.innerHTML = `<a-box width="0.28" height="0.24" depth="0.28" material="opacity: 0; transparent: true; depthWrite: false"></a-box>
+        <a-ring class="grab-halo" position="0 -0.01 0" rotation="-90 0 0" radius-inner="0.09" radius-outer="0.12" segments-theta="14" color="#38bdf8" material="shader:flat;opacity:0.55"></a-ring>
+        <a-torus position="-0.06 0 0" radius="0.032" radius-tubular="0.008" segments-tubular="10" segments-radial="6" color="${color}" material="metalness:0.85;emissive:${color};emissiveIntensity:0.45"></a-torus>
+        <a-cylinder position="0.02 0 0" rotation="0 0 90" radius="0.008" height="0.11" segments-radial="6" color="#e2e8f0" material="metalness:0.9"></a-cylinder>
+        <a-box position="0.055 -0.014 0" width="0.032" height="0.02" depth="0.008" color="#e2e8f0" material="metalness:0.9"></a-box>
+        <a-sphere position="-0.06 0 0" radius="0.055" segments-width="8" segments-height="6" color="${color}" material="shader:flat;opacity:0.25;transparent:true"
+          animation="property:scale;from:0.9 0.9 0.9;to:1.25 1.25 1.25;dir:alternate;loop:true;dur:700"></a-sphere>`;
+      return el;
+    }
+
+    // 8. GESTOR DE LAS 3 SALAS ENCADENADAS
+    AFRAME.registerComponent('game-manager', {
+      init() {
+        this.room = 1; this.room1Placed = 0; this.safeCode = ''; this.safeUnlocked = false;
+        this.polimetroEl = null; this.lastBatPing = ''; this.lastBatPingTime = 0;
+
+        buildStaticSceneDetails();
+        buildProceduralTextures();
+        MonitorDisplay.init();
+        PolimetroLCD.init(); PolimetroLCD.update('0.00 V', 'STANDBY', 'idle');
+        SafeLCD.init();
+        this.setupRoom3UI();
+        this.setupVictoryButtons();
+
+        const begin = () => {
+          this.el.sceneEl.object3D.updateMatrixWorld(true);
+          this.startRoom(1);
+        };
+        if (this.el.sceneEl.hasLoaded) begin();
+        else this.el.sceneEl.addEventListener('loaded', begin, { once: true });
+      },
+
+      showTransition(subtitle, cb) {
+        const ov = document.getElementById('loading-overlay'), sub = document.getElementById('loading-sub'), vrCard = document.getElementById('vr-loading-card');
+        sub.textContent = subtitle; ov.classList.add('active'); vrCard.setAttribute('visible', 'true');
+        setTimeout(() => { cb(); setTimeout(() => { ov.classList.remove('active'); vrCard.setAttribute('visible', 'false'); }, 260); }, 950);
+      },
+
+      clearWorldItems() {
+        HeldState.left = HeldState.right = HeldState.pc = null;
+        const c = document.getElementById('world-items');
+        while (c.firstChild) c.removeChild(c.firstChild);
+        SnapSystem.zones = [];
+        document.getElementById('duende-arm-r').setAttribute('rotation', '0 0 -18');
+      },
+
+      extendDuendeWithKey(id, label, type, color) {
+        const arm = document.getElementById('duende-arm-r');
+        arm.setAttribute('animation', 'property: rotation; to: -72 0 -10; dur: 550; easing: easeOutBack');
+        SoundFX.playUnlock();
+        setTimeout(() => {
+          this.el.sceneEl.object3D.updateMatrixWorld(true);
+          const hp = new THREE.Vector3();
+          document.getElementById('duende-hand-r').object3D.getWorldPosition(hp);
+          document.getElementById('world-items').appendChild(createKeyEntity(id, label, type, `${hp.x} ${hp.y + 0.04} ${hp.z + 0.05}`, color));
+          spawnSparks(hp, '#facc15');
+          setTimeout(refreshAllRaycasters, 100);
+        }, 480);
+      },
+
+      registerDoorSnap(expectedType, nextRoom, subtitle) {
+        this.el.sceneEl.object3D.updateMatrixWorld(true);
+        const ringEl = document.getElementById('door-snap-ring'), wp = new THREE.Vector3();
+        document.getElementById('door-lock').object3D.getWorldPosition(wp);
+        SnapSystem.register({
+          id: 'door-key-zone', acceptTypes: [expectedType], worldPos: wp, radius: 0.45, ringEl, active: true, filled: false,
+          onSnap: () => { SoundFX.playUnlock(); this.showTransition(subtitle, () => this.startRoom(nextRoom)); }
+        });
+      },
+
+      startRoom(num) {
+        this.room = num;
+        this.clearWorldItems();
+        this.el.sceneEl.object3D.updateMatrixWorld(true);
+        const worldItems = document.getElementById('world-items');
+        const doorLabel = document.getElementById('door-label');
+        const batBench = document.getElementById('battery-bench');
+
+        if (num === 1) {
+          this.room1Placed = 0;
+          BATTERY_BENCH_ACTIVE = false;
+          batBench.setAttribute('visible', 'false');
+          document.getElementById('room3-props').setAttribute('visible', 'false');
+          doorLabel.setAttribute('value', 'PUERTA SALA 2');
+          MonitorDisplay.update('SALA 1 · ORDEN DEL TALLER', 'Recoge las 5 herramientas iluminadas', 'y colocalas en el armario de la pared', '0 / 5', '#38bdf8');
+
+          [
+            createToolEntity('tool-dinamo', 'dinamo', 'Llave Dinamométrica', '-4.25 1.11 -2.20', '0 90 0'),
+            createToolEntity('tool-polimetro', 'polimetro', 'Polímetro Digital', '-2.95 0.91 -4.35', '0 15 0'),
+            createToolEntity('tool-impacto', 'impacto', 'Pistola de Impacto', '-0.30 0.58 1.80', '0 -25 0'),
+            createToolEntity('tool-aire', 'aire', 'Pistola de Aire', '-4.25 1.12 1.15', '0 85 0'),
+            createToolEntity('tool-martillo', 'martillo', 'Martillo Normal', '-1.75 0.90 -4.35', '0 -20 0')
+          ].forEach(t => { worldItems.appendChild(t); if (t.id === 'tool-polimetro') this.polimetroEl = t; });
+          setTimeout(() => { applyTexture('#polimetro-lcd', PolimetroLCD.tex); refreshAllRaycasters(); }, 100);
+          setTimeout(refreshAllRaycasters, 350);
+
+          [
+            { type: 'dinamo', ring: '#snap-ring-dinamo', euler: { x: 0, y: 0, z: Math.PI / 2 } },
+            { type: 'polimetro', ring: '#snap-ring-polimetro', euler: { x: -Math.PI / 2, y: 0, z: 0 } },
+            { type: 'impacto', ring: '#snap-ring-impacto', euler: { x: 0, y: Math.PI / 2, z: 0 } },
+            { type: 'aire', ring: '#snap-ring-aire', euler: { x: 0, y: Math.PI / 2, z: 0 } },
+            { type: 'martillo', ring: '#snap-ring-martillo', euler: { x: 0, y: 0, z: Math.PI / 2 } }
+          ].forEach(s => {
+            const ringEl = document.querySelector(s.ring), wp = new THREE.Vector3();
+            ringEl.object3D.getWorldPosition(wp);
+            SnapSystem.register({
+              id: `r1-${s.type}`, acceptTypes: [s.type], worldPos: wp, worldEuler: s.euler, radius: 0.45, ringEl, active: true, filled: false,
+              onSnap: () => {
+                this.room1Placed++;
+                if (this.room1Placed < 5) {
+                  MonitorDisplay.update('SALA 1 · ORDEN DEL TALLER', 'Coloca cada herramienta en su hueco', 'del armario iluminado', `${this.room1Placed} / 5`, '#38bdf8');
+                } else {
+                  MonitorDisplay.update('SALA 1 · ¡COMPLETADA!', 'Coge la llave del Duende Rockero', 'y abre la PUERTA SALA 2', '5 / 5', '#22c55e');
+                  this.extendDuendeWithKey('key-room-1', 'Llave Sala 2', 'key-room-1', '#facc15');
+                  this.registerDoorSnap('key-room-1', 2, 'SALA 2 · DIAGNOSIS DE BATERÍAS');
+                }
+              }
+            });
+          });
+        } else if (num === 2) {
+          BATTERY_BENCH_ACTIVE = true;
+          batBench.setAttribute('visible', 'true');
+          document.getElementById('room3-props').setAttribute('visible', 'false');
+          doorLabel.setAttribute('value', 'PUERTA SALA 3');
+          MonitorDisplay.update('SALA 2 · DIAGNOSIS DE BATERÍAS', 'Mide las 7 baterías con el polímetro', 'e instala la de 12.60 V en el coche', '0 / 1 OK', '#facc15');
+
+          this.polimetroEl = createToolEntity('tool-polimetro', 'polimetro', 'Polímetro Digital', '3.95 0.90 0.52', '0 -75 0');
+          worldItems.appendChild(this.polimetroEl);
+
+          const goodIdx = Math.floor(Math.random() * 7), badV = [8.40, 9.85, 10.20, 7.60, 11.10, 9.15, 10.65];
+          for (let i = 0; i < 7; i++) {
+            const good = i === goodIdx, v = good ? 12.60 : badV[i];
+            worldItems.appendChild(createBatteryEntity(`bat-${i}`, `B${i + 1}`, v, good, `${(i % 2 === 0) ? 4.02 : 4.30} 0.95 ${(0.86 + i * 0.29).toFixed(2)}`));
+          }
+          setTimeout(() => { applyTexture('#polimetro-lcd', PolimetroLCD.tex); refreshAllRaycasters(); }, 100);
+          setTimeout(refreshAllRaycasters, 350);
+
+          const batRing = document.getElementById('car-battery-snap-ring'), wp = new THREE.Vector3();
+          batRing.setAttribute('visible', 'true'); batRing.object3D.getWorldPosition(wp);
+          SnapSystem.register({
+            id: 'car-battery-zone', acceptTypes: ['battery'], worldPos: wp, worldEuler: { x: 0, y: THREE.MathUtils.degToRad(14), z: 0 },
+            radius: 0.46, ringEl: batRing, active: true, filled: false,
+            canAccept: el => {
+              if (el.dataset.good !== '1') {
+                MonitorDisplay.update('¡BATERÍA DEFECTUOSA!', 'Esa batería no da 12.60 V', 'Usa el polímetro en el banco', 'ERROR', '#ef4444');
+                return false;
+              }
+              return true;
+            },
+            onSnap: () => {
+              batRing.setAttribute('visible', 'false');
+              document.getElementById('car-headlight-l').setAttribute('material', 'emissive: #fef08a; emissiveIntensity: 1');
+              document.getElementById('car-headlight-r').setAttribute('material', 'emissive: #fef08a; emissiveIntensity: 1');
+              MonitorDisplay.update('SALA 2 · ¡BATERÍA 12.60V OK!', 'Coge la llave del Duende Rockero', 'y abre la PUERTA SALA 3', '1 / 1 OK', '#22c55e');
+              this.extendDuendeWithKey('key-room-2', 'Llave Sala 3', 'key-room-2', '#38bdf8');
+              this.registerDoorSnap('key-room-2', 3, 'SALA 3 · LOS REGALOS Y EL ESCAPE FINAL');
+            }
+          });
+        } else if (num === 3) {
+          BATTERY_BENCH_ACTIVE = false;
+          batBench.setAttribute('visible', 'false');
+          document.getElementById('room3-props').setAttribute('visible', 'true');
+          doorLabel.setAttribute('value', 'ESCAPE EN COCHE');
+          this.safeCode = ''; this.safeUnlocked = false; SafeLCD.update('', 'INTRODUCE CLAVE', '#38bdf8');
+          MonitorDisplay.update('SALA 3 · ESCAPE FINAL', 'Abre los regalos del árbol para ver la clave', 'Introdúcela en la caja fuerte y coge la llave', '0 / 5 LETRAS', '#facc15');
+
+          const carDoorRing = document.getElementById('car-door-snap-ring'), wp = new THREE.Vector3();
+          carDoorRing.setAttribute('visible', 'true'); carDoorRing.object3D.getWorldPosition(wp);
+          SnapSystem.register({
+            id: 'car-escape-zone', acceptTypes: ['car-escape-key'], worldPos: wp, radius: 0.48, ringEl: carDoorRing, active: true, filled: false,
+            onSnap: () => { carDoorRing.setAttribute('visible', 'false'); this.triggerVictory(); }
+          });
+          setTimeout(refreshAllRaycasters, 120);
+        }
+      },
+
+      setupRoom3UI() {
+        const orn = document.getElementById('tree-ornaments'), cols = ['#ef4444', '#facc15', '#38bdf8', '#f97316'];
+        for (let i = 0; i < 16; i++) {
+          const h = 0.72 + (i / 16) * 1.95, r = 0.85 * (1 - (h - 0.6) / 2.45), a = i * 2.1, c = cols[i % 4];
+          const b = document.createElement('a-sphere');
+          b.setAttribute('position', `${(Math.cos(a) * r).toFixed(2)} ${h.toFixed(2)} ${(Math.sin(a) * r).toFixed(2)}`);
+          b.setAttribute('radius', i % 2 === 0 ? '0.052' : '0.035');
+          b.setAttribute('segments-width', '8'); b.setAttribute('segments-height', '6');
+          b.setAttribute('color', c);
+          b.setAttribute('material', `emissive:${c};emissiveIntensity:${i % 2 === 0 ? 0.35 : 1};metalness:0.5`);
+          orn.appendChild(b);
+        }
+
+        const giftsRoot = document.getElementById('gifts-container'), letters = ['L', 'L', 'A', 'V', 'E'], bCols = ['#dc2626', '#16a34a', '#2563eb', '#d97706', '#9333ea'];
+        let opened = 0;
+        letters.forEach((ltr, idx) => {
+          const ang = (idx / 5) * Math.PI * 2 - 0.5;
+          const gift = document.createElement('a-entity');
+          gift.setAttribute('class', 'clickable');
+          gift.setAttribute('position', `${(1.65 + Math.cos(ang) * 1.32).toFixed(2)} 0.20 ${(0.45 + Math.sin(ang) * 1.32).toFixed(2)}`);
+          gift.setAttribute('rotation', `0 ${Math.round((-ang * 180) / Math.PI)} 0`);
+          gift.dataset.tip = `Abrir Regalo ${idx + 1}`; gift.dataset.opened = '0';
+          gift.innerHTML = `<a-box width="0.38" height="0.34" depth="0.38" color="${bCols[idx]}"></a-box>
+            <a-box width="0.40" height="0.35" depth="0.06" color="#facc15"></a-box>
+            <a-box width="0.06" height="0.35" depth="0.40" color="#facc15"></a-box>
+            <a-entity class="gift-lid" position="0 0.19 0">
+              <a-box width="0.41" height="0.06" depth="0.41" color="${bCols[idx]}"></a-box>
+              <a-torus position="0 0.05 0" radius="0.05" radius-tubular="0.015" segments-tubular="10" segments-radial="6" color="#facc15"></a-torus>
+            </a-entity>
+            <a-text class="gift-letter" value="${idx + 1}: ${ltr}" position="0 0.52 0" align="center" width="3.2" color="#fef08a" visible="false"
+              animation="property:position;from:0 0.42 0;to:0 0.62 0;dir:alternate;loop:true;dur:900"></a-text>`;
+          gift.addEventListener('click', () => {
+            if (this.room !== 3 || gift.dataset.opened === '1') return;
+            gift.dataset.opened = '1'; opened++; SoundFX.playGiftOpen();
+            gift.querySelector('.gift-lid').setAttribute('animation', 'property:position;to:0.25 0.34 -0.18;dur:400;easing:easeOutBack');
+            gift.querySelector('.gift-letter').setAttribute('visible', 'true');
+            gift.object3D.getWorldPosition(_v1); spawnSparks(_v1, '#facc15');
+            if (!this.safeUnlocked) MonitorDisplay.update('SALA 3 · REGALOS NAVIDEÑOS', 'Anota las letras (1 a 5) en la caja fuerte', 'para conseguir la llave del coche', `${opened} / 5 REGALOS`, '#facc15');
+          });
+          giftsRoot.appendChild(gift);
+        });
+
+        const keypad = document.getElementById('safe-keypad');
+        ['L', 'A', 'V', 'E', 'C', 'O', 'R', 'S', 'T', 'N', 'DEL', 'OK'].forEach((k, i) => {
+          const btn = document.createElement('a-entity');
+          btn.setAttribute('class', 'clickable');
+          btn.setAttribute('position', `${(-0.165 + (i % 4) * 0.11).toFixed(3)} ${(0.095 - Math.floor(i / 4) * 0.095).toFixed(3)} 0`);
+          btn.dataset.tip = `Tecla ${k}`;
+          const col = k === 'OK' ? '#16a34a' : (k === 'DEL' ? '#dc2626' : '#1e293b');
+          btn.innerHTML = `<a-box width="0.092" height="0.075" depth="0.025" color="${col}" material="metalness:0.35"></a-box>
+            <a-text value="${k}" position="0 0 0.016" align="center" width="1.15" color="#f8fafc"></a-text>`;
+          btn.addEventListener('click', () => this.onSafeKey(k));
+          keypad.appendChild(btn);
+        });
+      },
+
+      onSafeKey(k) {
+        if (this.room !== 3 || this.safeUnlocked) return;
+        SoundFX.playKeyClick();
+        if (k === 'DEL') { this.safeCode = this.safeCode.slice(0, -1); SafeLCD.update(this.safeCode, 'INTRODUCE CLAVE', '#38bdf8'); return; }
+        if (k === 'OK') { this.validateSafe(); return; }
+        if (this.safeCode.length < 5) {
+          this.safeCode += k; SafeLCD.update(this.safeCode, 'INTRODUCE CLAVE', '#38bdf8');
+          if (this.safeCode.length === 5) this.validateSafe();
+        }
+      },
+
+      validateSafe() {
+        if (this.safeCode === 'LLAVE') {
+          this.safeUnlocked = true; SafeLCD.update('LLAVE', '¡ABIERTA!', '#22c55e'); SoundFX.playUnlock();
+          document.getElementById('safe-door-pivot').setAttribute('animation', 'property:rotation;to:0 -115 0;dur:750;easing:easeOutQuad');
+          document.getElementById('world-items').appendChild(createKeyEntity('car-escape-key', 'Llave del Coche', 'car-escape-key', '0.45 0.96 -2.42', '#22c55e'));
+          _v1.set(0.45, 1.05, -2.35); spawnSparks(_v1, '#22c55e');
+          setTimeout(refreshAllRaycasters, 120);
+          MonitorDisplay.update('SALA 3 · ¡CAJA ABIERTA!', 'Coge la llave del interior de la caja', 'y úsala en la puerta del coche azul', 'ESCAPE LISTO', '#22c55e');
+        } else {
+          SoundFX.playError(); SafeLCD.update(this.safeCode, 'CLAVE INCORRECTA', '#ef4444');
+          setTimeout(() => { if (!this.safeUnlocked) { this.safeCode = ''; SafeLCD.update('', 'INTRODUCE CLAVE', '#38bdf8'); } }, 700);
+        }
+      },
+
+      triggerVictory() {
+        document.getElementById('victory-light').setAttribute('intensity', '1.4');
+        SoundFX.playVictory();
+        MonitorDisplay.update('¡ESCAPE COMPLETADO!', 'Enhorabuena, has superado el taller', 'EGIBIDE · FELIZ NAVIDAD', '3 / 3 SALAS', '#22c55e');
+
+        const info = window.EgibideVR ? window.EgibideVR.registrarVictoria() : { haySiguiente: false };
+        const panel = document.getElementById('victory-panel');
+        const pBtn = document.getElementById('btn-victory-primary'), pTxt = document.getElementById('btn-victory-primary-txt');
+
+        if (info && info.haySiguiente) {
+          pTxt.setAttribute('value', 'SIGUIENTE SALA'); pBtn.dataset.tip = 'SIGUIENTE SALA';
+          pBtn.onclick = () => window.EgibideVR && window.EgibideVR.irSiguiente();
+        } else {
+          pTxt.setAttribute('value', 'TALLER COMPLETADO · MENU'); pBtn.dataset.tip = 'TALLER COMPLETADO · MENU';
+          pBtn.onclick = () => window.EgibideVR && window.EgibideVR.volverMenu();
+        }
+
+        const cam = document.getElementById('player-camera'), cam3D = cam.getObject3D('camera') || cam.object3D;
+        cam.object3D.getWorldPosition(_v1); cam3D.getWorldDirection(_v2); _v2.y = 0; _v2.normalize();
+        panel.object3D.position.set(THREE.MathUtils.clamp(_v1.x + _v2.x * 1.75, -3.6, 3.6), 1.62, THREE.MathUtils.clamp(_v1.z + _v2.z * 1.75, -3.6, 3.6));
+        panel.object3D.lookAt(_v1.x, 1.62, _v1.z);
+        panel.setAttribute('visible', 'true');
+        setTimeout(refreshAllRaycasters, 120);
+      },
+
+      setupVictoryButtons() {
+        const pBtn = document.getElementById('btn-victory-primary'), mBtn = document.getElementById('btn-victory-menu');
+        mBtn.dataset.tip = 'VOLVER AL MENU';
+        pBtn.addEventListener('click', () => { SoundFX.playKeyClick(); if (pBtn.onclick) pBtn.onclick(); });
+        mBtn.addEventListener('click', () => { SoundFX.playKeyClick(); if (window.EgibideVR) window.EgibideVR.volverMenu(); });
+      },
+
+      tick(time) {
+        if (this.room !== 2 || !this.polimetroEl) return;
+        this.polimetroEl.object3D.getWorldPosition(_v1);
+        let nearest = null, minD = 0.45;
+        for (let i = 0; i < 7; i++) {
+          const b = document.getElementById(`bat-${i}`);
+          if (!b) continue;
+          b.object3D.getWorldPosition(_v2);
+          const d = _v1.distanceTo(_v2);
+          if (d < minD) { minD = d; nearest = b; }
+        }
+        if (nearest) {
+          const good = nearest.dataset.good === '1';
+          PolimetroLCD.update(`${nearest.dataset.voltage} V`, nearest.dataset.batLabel, good ? 'good' : 'bad');
+          if (this.lastBatPing !== nearest.id && time - this.lastBatPingTime > 420) {
+            this.lastBatPing = nearest.id; this.lastBatPingTime = time;
+            if (good) SoundFX.playBeepGood(); else SoundFX.playBeepBad();
+          }
+        } else {
+          this.lastBatPing = ''; PolimetroLCD.update('0.00 V', 'STANDBY', 'idle');
+        }
+      }
+    });
+  })();
+  </script>
+</body>
+</html>
