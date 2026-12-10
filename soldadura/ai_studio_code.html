@@ -1,1617 +1,1768 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>EGIBIDE · Taller de Soldadura - Escape Room Navidad</title>
-  <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>EGIBIDE · El cortocircuito del árbol de Navidad (WebXR)</title>
   <script src="https://dani-mar-mar.github.io/egibide-vr/egibide-core.js"></script>
+  <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
   <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
     html, body {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background: #0b0f17;
-      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: #0b1118; color: #f8fafc;
     }
-    #pc-hud {
-      position: fixed;
-      left: 14px;
-      bottom: 14px;
-      z-index: 20;
-      background: rgba(12, 18, 28, 0.82);
-      color: #e2e8f0;
-      border: 1px solid rgba(56, 189, 248, 0.45);
-      border-radius: 8px;
-      padding: 10px 14px;
-      font-size: 13px;
-      line-height: 1.45;
-      pointer-events: none;
-      max-width: 340px;
+
+    #hud {
+      position: fixed; top: 12px; left: 50%; transform: translateX(-50%);
+      z-index: 20; display: none; align-items: center; gap: 14px;
+      background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 999px;
+      padding: 8px 18px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+      pointer-events: auto;
     }
-    #pc-hud b { color: #38bdf8; }
-    #damage-flash {
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      background: radial-gradient(circle, rgba(255,60,0,0) 40%, rgba(255,40,0,0.65) 100%);
-      opacity: 0;
-      transition: opacity 0.12s ease-out;
-      z-index: 15;
+    .hud-pill {
+      display: flex; align-items: center; gap: 6px;
+      font-weight: 700; font-size: 15px; letter-spacing: 0.3px;
     }
+    #hud-timer { color: #fde047; font-variant-numeric: tabular-nums; min-width: 58px; }
+    #hud-timer.urgent { color: #f87171; animation: pulse 0.7s infinite alternate; }
+    #hud-progress { color: #4ade80; }
+    #hud-held {
+      font-size: 13px; color: #93c5fd; border-left: 1px solid rgba(255,255,255,0.2);
+      padding-left: 12px; display: none;
+    }
+    #btn-enter-vr {
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+      color: #fff; border: none; border-radius: 999px;
+      padding: 6px 13px; font-size: 13px; font-weight: 700; cursor: pointer;
+    }
+    #btn-enter-vr:hover { filter: brightness(1.12); }
+
+    @keyframes pulse { from { opacity: 1; } to { opacity: 0.45; } }
+
+    #pc-help {
+      position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
+      z-index: 15; display: none;
+      background: rgba(15, 23, 42, 0.78); border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 10px; padding: 7px 14px; font-size: 12.5px; color: #cbd5e1;
+      pointer-events: none; text-align: center;
+    }
+    #pc-help strong { color: #fde047; }
+
+    #toast {
+      position: fixed; top: 68px; left: 50%; transform: translateX(-50%);
+      z-index: 25; display: none;
+      background: rgba(15, 23, 42, 0.92); border: 1px solid #fbbf24;
+      color: #fef08a; border-radius: 10px; padding: 9px 18px;
+      font-size: 14px; font-weight: 600; box-shadow: 0 6px 20px rgba(0,0,0,0.5);
+      pointer-events: none; text-align: center;
+    }
+
+    #mobile-controls {
+      position: fixed; bottom: 16px; left: 16px; z-index: 20;
+      display: none; grid-template-columns: repeat(3, 52px); grid-template-rows: repeat(3, 52px);
+      gap: 6px; touch-action: none;
+    }
+    .m-btn {
+      background: rgba(15, 23, 42, 0.78); border: 1.5px solid rgba(255,255,255,0.28);
+      border-radius: 12px; color: #fff; font-size: 20px; font-weight: 700;
+      display: flex; align-items: center; justify-content: center;
+      backdrop-filter: blur(4px); touch-action: none;
+    }
+    .m-btn:active { background: rgba(59, 130, 246, 0.7); }
+    #mobile-hint {
+      position: fixed; bottom: 18px; right: 16px; z-index: 20; display: none;
+      background: rgba(15, 23, 42, 0.78); border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 10px; padding: 8px 12px; font-size: 12px; color: #e2e8f0;
+      max-width: 175px; text-align: right; pointer-events: none;
+    }
+
+    .overlay-screen {
+      position: fixed; inset: 0; z-index: 40;
+      background: radial-gradient(circle at top, rgba(30, 41, 59, 0.92), rgba(7, 11, 20, 0.96));
+      display: flex; align-items: center; justify-content: center; padding: 20px;
+    }
+    .card {
+      max-width: 560px; width: 100%;
+      background: linear-gradient(160deg, #162032, #0f172a);
+      border: 1px solid rgba(251, 191, 36, 0.35); border-radius: 20px;
+      padding: 28px 26px; text-align: center;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    }
+    .badge {
+      display: inline-block; background: rgba(220, 38, 38, 0.22);
+      border: 1px solid rgba(248, 113, 113, 0.45); color: #fca5a5;
+      border-radius: 999px; padding: 4px 12px; font-size: 12px; font-weight: 700;
+      letter-spacing: 0.8px; text-transform: uppercase; margin-bottom: 10px;
+    }
+    .card h1 {
+      margin: 4px 0 10px; font-size: 26px; line-height: 1.2;
+      background: linear-gradient(90deg, #fde047, #f97316, #ef4444);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .card p { margin: 0 0 14px; color: #cbd5e1; font-size: 15px; line-height: 1.5; }
+    .device-box {
+      background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 12px; padding: 12px 14px; margin: 14px 0 20px;
+      font-size: 13.5px; color: #e2e8f0; text-align: left; line-height: 1.5;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #16a34a, #15803d);
+      color: #fff; border: none; border-radius: 12px;
+      padding: 13px 28px; font-size: 17px; font-weight: 800;
+      cursor: pointer; box-shadow: 0 8px 24px rgba(22, 163, 74, 0.4);
+      transition: transform 0.15s ease, filter 0.15s ease;
+    }
+    .btn-primary:hover { transform: translateY(-1px); filter: brightness(1.1); }
+    .btn-secondary {
+      background: rgba(59, 130, 246, 0.22); color: #93c5fd;
+      border: 1px solid rgba(96, 165, 250, 0.45); border-radius: 12px;
+      padding: 11px 20px; font-size: 14px; font-weight: 700; cursor: pointer;
+    }
+    .btn-danger {
+      background: linear-gradient(135deg, #dc2626, #b91c1c);
+      color: #fff; border: none; border-radius: 12px;
+      padding: 13px 26px; font-size: 16px; font-weight: 800; cursor: pointer;
+    }
+    #defeat-screen { display: none; }
+    #victory-banner-html {
+      position: fixed; bottom: 64px; left: 50%; transform: translateX(-50%);
+      z-index: 25; display: none; text-align: center;
+      background: rgba(6, 78, 59, 0.92); border: 2px solid #34d399;
+      border-radius: 14px; padding: 12px 22px; box-shadow: 0 12px 35px rgba(0,0,0,0.55);
+    }
+    #victory-banner-html h2 { margin: 0 0 4px; font-size: 18px; color: #a7f3d0; }
+    #victory-banner-html p { margin: 0; font-size: 13.5px; color: #ecfdf5; }
   </style>
 </head>
 <body>
-  <div id="pc-hud">
-    <b>Modo Prueba PC:</b> WASD mover · Arrastrar ratón mirar · Clic izq. coger/soltar o pulsar botones.<br>
-    <b>VR Pico Neo 3:</b> Joystick izq. mover · Joystick der. giro 30° · Grip/Gatillo coger.
-  </div>
-  <div id="damage-flash"></div>
 
+  <!-- PANTALLA DE INICIO -->
+  <div id="start-screen" class="overlay-screen">
+    <div class="card">
+      <div class="badge">EGIBIDE · Escape Room FP Navidad</div>
+      <h1>El cortocircuito del árbol de Navidad</h1>
+      <p>
+        Es Nochebuena y un fallo eléctrico ha dejado completamente apagado el gran árbol del taller.
+        Tienes <strong>90 segundos</strong> para localizar los <strong>3 conectores de colores</strong>,
+        colocarlos en el panel según la tarjeta visual y pulsar <strong>ENCENDER</strong>.
+      </p>
+      <div id="device-instructions" class="device-box"></div>
+      <div style="display:flex; justify-content:center; flex-wrap:wrap; gap:10px;">
+        <button id="btn-start" class="btn-primary">Comenzar</button>
+        <button id="btn-start-vr" class="btn-secondary" style="display:none;">Entrar en VR</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PANTALLA DE DERROTA -->
+  <div id="defeat-screen" class="overlay-screen">
+    <div class="card" style="border-color: rgba(248, 113, 113, 0.5);">
+      <div class="badge">Tiempo agotado</div>
+      <h1>¡El cortocircuito persistió!</h1>
+      <p>
+        Se han agotado los 90 segundos y el árbol sigue apagado.
+        ¡Revisa la tarjeta de pistas del panel eléctrico y vuelve a intentarlo!
+      </p>
+      <button id="btn-retry" class="btn-danger">Volver a intentarlo</button>
+    </div>
+  </div>
+
+  <!-- HUD SUPERIOR -->
+  <div id="hud">
+    <div class="hud-pill">⏱ <span id="hud-timer">01:30</span></div>
+    <div class="hud-pill" id="hud-progress">⚡ 0/3</div>
+    <div id="hud-held">En mano: -</div>
+    <button id="btn-enter-vr" style="display:none;">Modo VR</button>
+  </div>
+
+  <div id="toast"></div>
+  <div id="pc-help">
+    <strong>WASD</strong> Moverse · <strong>Ratón</strong> Mirar · <strong>Clic izquierdo</strong> Coger / Soltar / Encajar / Pulsar botones
+  </div>
+
+  <!-- CONTROLES MÓVIL -->
+  <div id="mobile-controls">
+    <div></div>
+    <button class="m-btn" data-dir="forward">▲</button>
+    <div></div>
+    <button class="m-btn" data-dir="left">◀</button>
+    <button class="m-btn" data-dir="back">▼</button>
+    <button class="m-btn" data-dir="right">▶</button>
+  </div>
+  <div id="mobile-hint">Desliza para girar · Toca un conector o botón para interactuar</div>
+
+  <div id="victory-banner-html">
+    <h2>¡LO HAS CONSEGUIDO! ¡Has devuelto la luz a la Navidad!</h2>
+    <p>Usa los botones del panel 3D frente a ti para continuar.</p>
+  </div>
+
+  <!-- ESCENA A-FRAME 1.6.0 + WEBXR -->
   <a-scene
     id="scene"
+    webxr="optionalFeatures: local-floor, bounded-floor, hand-tracking"
     renderer="antialias: true; colorManagement: true"
-    background="color: #090d14"
-    workshop-setup
-    vr-locomotion
-    physics-grab-system
-    escape-game-manager>
+    vr-mode-ui="enabled: true"
+    background="color: #0e141b"
+    workshop-game
+  >
+    <!-- ILUMINACIÓN REALISTA DE TALLER -->
+    <a-entity id="ambient-light" light="type: ambient; color: #b8c7d9; intensity: 0.62"></a-entity>
+    <a-entity id="hemi-light" light="type: hemisphere; color: #dbeafe; groundColor: #334155; intensity: 0.45"></a-entity>
+    <a-entity id="main-dir-light" light="type: directional; color: #fff7ed; intensity: 0.72" position="1.5 3.0 1.2"></a-entity>
+    <a-entity id="warm-garland-light" light="type: point; color: #ffb347; intensity: 0.45; distance: 5.5" position="0 2.3 -2.2"></a-entity>
+    <a-entity id="victory-green-light" light="type: point; color: #22c55e; intensity: 0; distance: 9" position="0 2.6 0"></a-entity>
 
-    <!-- JUGADOR / RIG -->
-    <a-entity id="rig" position="0 0 1.8">
-      <a-camera id="camera" position="0 1.6 0" look-controls="pointerLockEnabled: false" wasd-controls="enabled: false">
-        <a-cursor
-          id="pcCursor"
-          raycaster="objects: .clickable, .grabbable; far: 4.5"
-          material="color: #38bdf8; shader: flat; opacity: 0.9"
-          geometry="primitive: ring; radiusInner: 0.008; radiusOuter: 0.015"
-          position="0 0 -1">
-        </a-cursor>
-        <!-- Punto de acople para PC -->
-        <a-entity id="pcGrabAnchor" position="0.24 -0.20 -0.74"></a-entity>
-        <!-- Flash rojo VR en caso de impacto -->
-        <a-sphere id="vrDamageHalo" radius="0.35" position="0 0 0" material="color: #ff2a00; shader: flat; side: back; transparent: true; opacity: 0; depthTest: false" visible="false"></a-sphere>
-      </a-camera>
+    <!-- RIG DE JUGADOR (PC, MÓVIL Y PICO NEO 3 PRO / QUEST) -->
+    <a-entity id="rig" position="0 0 1.75" vr-locomotion mobile-locomotion>
+      <a-entity
+        id="camera"
+        camera="near: 0.05"
+        position="0 1.6 0"
+        look-controls="pointerLockEnabled: false"
+        pc-grab-controller
+      >
+        <a-entity
+          id="pc-cursor"
+          cursor="fuse: false; rayOrigin: entity"
+          raycaster="objects: .clickable, .grabbable, .snap-zone; far: 4.5"
+          position="0 0 -0.8"
+          geometry="primitive: ring; radiusInner: 0.008; radiusOuter: 0.014"
+          material="color: #fde047; shader: flat; opacity: 0.9"
+        ></a-entity>
+      </a-entity>
 
-      <!-- Mandos Pico Neo 3 Pro -->
       <a-entity
-        id="leftHand"
-        hand-controls="hand: left; handModelStyle: lowPoly; color: #2563eb"
-        raycaster="objects: .clickable; far: 4; showLine: true; lineColor: #38bdf8; lineOpacity: 0.7">
-      </a-entity>
+        id="left-hand"
+        hand-controls="hand: left; handModelStyle: lowPoly; color: #cbd5e1"
+        raycaster="objects: .clickable; far: 1.8; showLine: true; lineColor: #60a5fa; lineOpacity: 0.65"
+        vr-hand-grab="hand: left"
+      ></a-entity>
+
       <a-entity
-        id="rightHand"
-        hand-controls="hand: right; handModelStyle: lowPoly; color: #2563eb"
-        raycaster="objects: .clickable; far: 4; showLine: true; lineColor: #38bdf8; lineOpacity: 0.7">
-      </a-entity>
+        id="right-hand"
+        hand-controls="hand: right; handModelStyle: lowPoly; color: #cbd5e1"
+        raycaster="objects: .clickable; far: 1.8; showLine: true; lineColor: #34d399; lineOpacity: 0.65"
+        vr-hand-grab="hand: right"
+      ></a-entity>
     </a-entity>
 
-    <!-- ILUMINACIÓN PRINCIPAL -->
-    <a-light id="ambientLight" type="ambient" color="#cbd5e1" intensity="0.55"></a-light>
-    <a-light id="hemiLight" type="hemisphere" color="#e2e8f0" ground-color="#334155" intensity="0.50"></a-light>
-    <a-light id="ceilingLight1" type="point" color="#f8fafc" intensity="1.25" distance="10" decay="1.4" position="0 2.9 -1.1"></a-light>
-    <a-light id="ceilingLight2" type="point" color="#f8fafc" intensity="1.15" distance="10" decay="1.4" position="0 2.9 1.3"></a-light>
-    <a-light id="treeWarmLight" type="point" color="#fbbf24" intensity="0.65" distance="4.5" decay="1.6" position="2.1 1.3 -2.0"></a-light>
-
-    <!-- ========================================================= -->
-    <!-- ESCENARIO TALLER INDUSTRIAL 6m x 6m x 3.2m                -->
-    <!-- ========================================================= -->
+    <!-- HABITACIÓN INDUSTRIAL CERRADA 6m x 6m x 3.2m -->
     <a-entity id="workshop-room">
-      <!-- Suelo de hormigón 6x6 -->
-      <a-plane id="mainFloor" position="0 0 0" rotation="-90 0 0" width="6" height="6" material="roughness: 0.88; metalness: 0.08"></a-plane>
-      <!-- Techo 6x6 -->
-      <a-plane id="mainCeiling" position="0 3.2 0" rotation="90 0 0" width="6" height="6" color="#1e293b" material="roughness: 0.9; metalness: 0.2"></a-plane>
+      <a-plane id="floor" position="0 0 0" rotation="-90 0 0" width="6" height="6" material="roughness: 0.88; metalness: 0.08"></a-plane>
+      <a-plane id="ceiling" position="0 3.2 0" rotation="90 0 0" width="6" height="6" color="#1e293b" material="roughness: 0.9; metalness: 0.2"></a-plane>
 
-      <!-- Paredes Sur, Este, Oeste -->
-      <a-plane class="wall-panel" position="0 1.6 3" rotation="0 180 0" width="6" height="3.2" material="roughness: 0.82; metalness: 0.15"></a-plane>
-      <a-plane class="wall-panel" position="3 1.6 0" rotation="0 -90 0" width="6" height="3.2" material="roughness: 0.82; metalness: 0.15"></a-plane>
-      <a-plane class="wall-panel" position="-3 1.6 0" rotation="0 90 0" width="6" height="3.2" material="roughness: 0.82; metalness: 0.15"></a-plane>
+      <a-plane id="wall-front" position="0 1.6 -3" rotation="0 0 0" width="6" height="3.2" material="roughness: 0.82; metalness: 0.15"></a-plane>
+      <a-plane id="wall-back" position="0 1.6 3" rotation="0 180 0" width="6" height="3.2" material="roughness: 0.82; metalness: 0.15"></a-plane>
+      <a-plane id="wall-left" position="-3 1.6 0" rotation="0 90 0" width="6" height="3.2" material="roughness: 0.82; metalness: 0.15"></a-plane>
+      <a-plane id="wall-right" position="3 1.6 0" rotation="0 -90 0" width="6" height="3.2" material="roughness: 0.82; metalness: 0.15"></a-plane>
 
-      <!-- Pared Norte con hueco central para puerta corredera (z = -3) -->
-      <a-plane class="wall-panel" position="-2.1 1.6 -3" width="1.8" height="3.2" material="roughness: 0.82; metalness: 0.15"></a-plane>
-      <a-plane class="wall-panel" position="2.1 1.6 -3" width="1.8" height="3.2" material="roughness: 0.82; metalness: 0.15"></a-plane>
-      <a-plane class="wall-panel" position="0 2.8 -3" width="2.4" height="0.8" material="roughness: 0.82; metalness: 0.15"></a-plane>
-
-      <!-- Marco de la compuerta de pruebas -->
-      <a-box position="-1.22 1.2 -2.96" width="0.08" height="2.4" depth="0.12" color="#f59e0b" material="metalness: 0.6; roughness: 0.4"></a-box>
-      <a-box position="1.22 1.2 -2.96" width="0.08" height="2.4" depth="0.12" color="#f59e0b" material="metalness: 0.6; roughness: 0.4"></a-box>
-      <a-box position="0 2.42 -2.96" width="2.52" height="0.08" depth="0.12" color="#f59e0b" material="metalness: 0.6; roughness: 0.4"></a-box>
-
-      <!-- Puerta metálica corredera (cerrada en pasos 1 y 2, se abre en paso 3) -->
-      <a-entity id="shutterDoor" position="0 1.2 -3.02">
-        <a-box id="shutterMesh" width="2.38" height="2.38" depth="0.08" material="metalness: 0.78; roughness: 0.35"></a-box>
-        <a-box position="0 0 0.05" width="2.2" height="0.12" depth="0.02" color="#f59e0b"></a-box>
-      </a-entity>
+      <a-box position="-2.93 1.6 -2.93" width="0.16" height="3.2" depth="0.16" color="#334155" material="metalness:0.7; roughness:0.35"></a-box>
+      <a-box position="2.93 1.6 -2.93" width="0.16" height="3.2" depth="0.16" color="#334155" material="metalness:0.7; roughness:0.35"></a-box>
+      <a-box position="-2.93 1.6 2.93" width="0.16" height="3.2" depth="0.16" color="#334155" material="metalness:0.7; roughness:0.35"></a-box>
+      <a-box position="2.93 1.6 2.93" width="0.16" height="3.2" depth="0.16" color="#334155" material="metalness:0.7; roughness:0.35"></a-box>
 
       <!-- Tubos fluorescentes emisivos en techo -->
-      <a-entity position="-1.4 3.12 -1.2">
-        <a-box width="1.5" height="0.06" depth="0.18" color="#334155" material="metalness: 0.7; roughness: 0.4"></a-box>
-        <a-cylinder class="fluoro-tube" position="0 -0.04 0.04" rotation="0 0 90" radius="0.022" height="1.4" material="color: #ffffff; emissive: #e0f2fe; emissiveIntensity: 1.5"></a-cylinder>
-        <a-cylinder class="fluoro-tube" position="0 -0.04 -0.04" rotation="0 0 90" radius="0.022" height="1.4" material="color: #ffffff; emissive: #e0f2fe; emissiveIntensity: 1.5"></a-cylinder>
+      <a-entity position="-1.3 3.12 -0.8">
+        <a-box width="0.18" height="0.06" depth="1.5" color="#475569" material="metalness:0.6; roughness:0.4"></a-box>
+        <a-cylinder rotation="90 0 0" radius="0.028" height="1.4" position="0 -0.04 0" color="#ffffff" material="emissive:#e0f2fe; emissiveIntensity:1.4"></a-cylinder>
       </a-entity>
-      <a-entity position="1.4 3.12 -1.2">
-        <a-box width="1.5" height="0.06" depth="0.18" color="#334155" material="metalness: 0.7; roughness: 0.4"></a-box>
-        <a-cylinder class="fluoro-tube" position="0 -0.04 0.04" rotation="0 0 90" radius="0.022" height="1.4" material="color: #ffffff; emissive: #e0f2fe; emissiveIntensity: 1.5"></a-cylinder>
-        <a-cylinder class="fluoro-tube" position="0 -0.04 -0.04" rotation="0 0 90" radius="0.022" height="1.4" material="color: #ffffff; emissive: #e0f2fe; emissiveIntensity: 1.5"></a-cylinder>
+      <a-entity position="1.3 3.12 -0.8">
+        <a-box width="0.18" height="0.06" depth="1.5" color="#475569" material="metalness:0.6; roughness:0.4"></a-box>
+        <a-cylinder rotation="90 0 0" radius="0.028" height="1.4" position="0 -0.04 0" color="#ffffff" material="emissive:#e0f2fe; emissiveIntensity:1.4"></a-cylinder>
       </a-entity>
-      <a-entity position="0 3.12 1.3">
-        <a-box width="1.8" height="0.06" depth="0.18" color="#334155" material="metalness: 0.7; roughness: 0.4"></a-box>
-        <a-cylinder class="fluoro-tube" position="0 -0.04 0.04" rotation="0 0 90" radius="0.022" height="1.7" material="color: #ffffff; emissive: #e0f2fe; emissiveIntensity: 1.5"></a-cylinder>
-        <a-cylinder class="fluoro-tube" position="0 -0.04 -0.04" rotation="0 0 90" radius="0.022" height="1.7" material="color: #ffffff; emissive: #e0f2fe; emissiveIntensity: 1.5"></a-cylinder>
-      </a-entity>
-
-      <!-- Cartel Corporativo Iluminado EGIBIDE (Pared Principal Norte) -->
-      <a-entity id="egibideSign" position="0 2.80 -2.93">
-        <a-box width="2.45" height="0.58" depth="0.06" color="#0f172a" material="metalness: 0.5; roughness: 0.35"></a-box>
-        <a-box position="0 0 0.032" width="2.38" height="0.52" depth="0.01" color="#1e293b" material="emissive: #0c4a6e; emissiveIntensity: 0.25"></a-box>
-        <a-box position="-0.82 0 0.038" width="0.58" height="0.42" depth="0.01" color="#ffffff" material="emissive: #ffffff; emissiveIntensity: 0.2"></a-box>
-        <a-image src="https://dani-mar-mar.github.io/egibide-vr/logo-egibide.png" crossorigin="anonymous" position="-0.82 0 0.046" width="0.54" height="0.38"></a-image>
-        <a-plane id="egibideBannerPlane" position="0.36 0 0.042" width="1.52" height="0.42" material="shader: flat"></a-plane>
-      </a-entity>
-
-      <!-- BANCO DE TRABAJO SÓLIDO (Altura ergonómica y = 0.85m) -->
-      <a-entity id="workbench" position="0 0 -0.35">
-        <a-box id="workbenchTop" position="0 0.82 0" width="2.40" height="0.06" depth="0.85" material="roughness: 0.55; metalness: 0.35"></a-box>
-        <a-box position="0 0.82 0.43" width="2.42" height="0.065" depth="0.02" color="#475569" material="metalness: 0.8; roughness: 0.3"></a-box>
-        <a-box position="-1.10 0.395 0.34" width="0.08" height="0.79" depth="0.08" color="#1e293b" material="metalness: 0.7; roughness: 0.4"></a-box>
-        <a-box position="1.10 0.395 0.34" width="0.08" height="0.79" depth="0.08" color="#1e293b" material="metalness: 0.7; roughness: 0.4"></a-box>
-        <a-box position="-1.10 0.395 -0.34" width="0.08" height="0.79" depth="0.08" color="#1e293b" material="metalness: 0.7; roughness: 0.4"></a-box>
-        <a-box position="1.10 0.395 -0.34" width="0.08" height="0.79" depth="0.08" color="#1e293b" material="metalness: 0.7; roughness: 0.4"></a-box>
-        <a-box position="0 0.22 -0.34" width="2.2" height="0.05" depth="0.05" color="#334155" material="metalness: 0.7; roughness: 0.4"></a-box>
-        <a-box position="-1.10 0.22 0" width="0.05" height="0.05" depth="0.68" color="#334155" material="metalness: 0.7; roughness: 0.4"></a-box>
-        <a-box position="1.10 0.22 0" width="0.05" height="0.05" depth="0.68" color="#334155" material="metalness: 0.7; roughness: 0.4"></a-box>
-        <a-entity position="-1.02 0.85 0.30">
-          <a-box position="0 0.04 0" width="0.16" height="0.08" depth="0.20" color="#1d4ed8" material="metalness: 0.6; roughness: 0.35"></a-box>
-          <a-box position="0 0.11 0.07" width="0.12" height="0.08" depth="0.04" color="#64748b" material="metalness: 0.85; roughness: 0.25"></a-box>
-          <a-cylinder position="0 0.06 0.14" rotation="90 0 0" radius="0.015" height="0.10" color="#cbd5e1" material="metalness: 0.9; roughness: 0.2"></a-cylinder>
-          <a-cylinder position="0 0.06 0.19" rotation="0 0 90" radius="0.008" height="0.18" color="#cbd5e1" material="metalness: 0.9; roughness: 0.2"></a-cylinder>
-        </a-entity>
-      </a-entity>
-
-      <!-- ESTANTERÍA METÁLICA (Pared Oeste) -->
-      <a-entity id="metalShelf" position="-2.55 0 -0.5">
-        <a-box position="-0.28 1.0 -0.86" width="0.05" height="2.0" depth="0.05" color="#334155" material="metalness: 0.8; roughness: 0.35"></a-box>
-        <a-box position="0.28 1.0 -0.86" width="0.05" height="2.0" depth="0.05" color="#334155" material="metalness: 0.8; roughness: 0.35"></a-box>
-        <a-box position="-0.28 1.0 0.86" width="0.05" height="2.0" depth="0.05" color="#334155" material="metalness: 0.8; roughness: 0.35"></a-box>
-        <a-box position="0.28 1.0 0.86" width="0.05" height="2.0" depth="0.05" color="#334155" material="metalness: 0.8; roughness: 0.35"></a-box>
-        <a-box class="brushed-metal" position="0 0.53 0" width="0.60" height="0.04" depth="1.76" material="metalness: 0.75; roughness: 0.35"></a-box>
-        <a-box class="brushed-metal" position="0 1.13 0" width="0.60" height="0.04" depth="1.76" material="metalness: 0.75; roughness: 0.35"></a-box>
-        <a-box class="brushed-metal" position="0 1.73 0" width="0.60" height="0.04" depth="1.76" material="metalness: 0.75; roughness: 0.35"></a-box>
-        <a-entity position="0 1.75 -0.45">
-          <a-cylinder radius="0.14" height="0.12" rotation="0 0 90" color="#b45309" material="metalness: 0.7; roughness: 0.35"></a-cylinder>
-          <a-cylinder radius="0.05" height="0.13" rotation="0 0 90" color="#1e293b" material="metalness: 0.5; roughness: 0.5"></a-cylinder>
-        </a-entity>
-        <a-entity position="0 1.75 0.40">
-          <a-box position="0 0.10 0" width="0.26" height="0.20" depth="0.34" color="#b91c1c" material="metalness: 0.6; roughness: 0.4"></a-box>
-          <a-box position="0 0.22 0" width="0.04" height="0.04" depth="0.16" color="#cbd5e1" material="metalness: 0.8; roughness: 0.3"></a-box>
-        </a-entity>
-        <a-entity position="0.04 0.67 0.35" rotation="0 65 0">
-          <a-cylinder radius="0.13" height="0.24" theta-length="180" theta-start="-90" color="#0f172a" material="metalness: 0.4; roughness: 0.4"></a-cylinder>
-          <a-box position="0 0.03 0.12" width="0.14" height="0.07" depth="0.02" color="#065f46" material="metalness: 0.9; roughness: 0.1"></a-box>
-        </a-entity>
-      </a-entity>
-
-      <!-- BOMBONA DE GAS ARGÓN Y EQUIPO TIG DECORATIVO -->
-      <a-entity position="-2.55 0 -2.25">
-        <a-cylinder position="0 0.60 0" radius="0.14" height="1.20" color="#15803d" material="metalness: 0.65; roughness: 0.35"></a-cylinder>
-        <a-sphere position="0 1.20 0" radius="0.14" color="#15803d" material="metalness: 0.65; roughness: 0.35"></a-sphere>
-        <a-cylinder position="0 1.36 0" radius="0.035" height="0.12" color="#eab308" material="metalness: 0.85; roughness: 0.25"></a-cylinder>
-        <a-cylinder position="0.08 1.38 0" rotation="90 0 0" radius="0.035" height="0.03" color="#e2e8f0" material="metalness: 0.7; roughness: 0.3"></a-cylinder>
-        <a-box position="0.32 0.28 0.1" width="0.34" height="0.56" depth="0.42" color="#dc2626" material="metalness: 0.6; roughness: 0.35"></a-box>
-        <a-box position="0.50 0.36 0.1" width="0.02" height="0.18" depth="0.28" color="#0f172a"></a-box>
-      </a-entity>
-
-      <!-- ÁRBOL DE NAVIDAD DE TALLER -->
-      <a-entity id="christmasTree" position="2.25 0 -2.15">
-        <a-cylinder position="0 0.05 0" radius="0.42" height="0.10" color="#475569" material="metalness: 0.8; roughness: 0.3"></a-cylinder>
-        <a-cylinder position="0 0.22 0" radius="0.09" height="0.32" color="#78350f" material="roughness: 0.7"></a-cylinder>
-        <a-cone position="0 0.62 0" radius-bottom="0.56" radius-top="0.15" height="0.65" color="#166534" material="metalness: 0.35; roughness: 0.55"></a-cone>
-        <a-cone position="0 1.05 0" radius-bottom="0.44" radius-top="0.10" height="0.58" color="#15803d" material="metalness: 0.35; roughness: 0.55"></a-cone>
-        <a-cone position="0 1.44 0" radius-bottom="0.30" radius-top="0.02" height="0.52" color="#16a34a" material="metalness: 0.35; roughness: 0.55"></a-cone>
-        <a-torus position="0 0.50 0" rotation="90 0 0" radius="0.43" radius-tubular="0.015" color="#fbbf24" material="metalness: 0.9; roughness: 0.2"></a-torus>
-        <a-torus position="0 0.94 0" rotation="90 0 0" radius="0.32" radius-tubular="0.015" color="#e2e8f0" material="metalness: 0.9; roughness: 0.2"></a-torus>
-        <a-sphere position="0.35 0.55 0.22" radius="0.045" color="#ef4444" material="emissive: #ef4444; emissiveIntensity: 1.2"></a-sphere>
-        <a-sphere position="-0.32 0.62 0.26" radius="0.045" color="#fbbf24" material="emissive: #fbbf24; emissiveIntensity: 1.4"></a-sphere>
-        <a-sphere position="0.22 0.98 -0.22" radius="0.04" color="#38bdf8" material="emissive: #38bdf8; emissiveIntensity: 1.3"></a-sphere>
-        <a-sphere position="-0.22 1.02 0.22" radius="0.04" color="#ef4444" material="emissive: #ef4444; emissiveIntensity: 1.2"></a-sphere>
-        <a-sphere position="0.12 1.36 0.14" radius="0.035" color="#fbbf24" material="emissive: #fbbf24; emissiveIntensity: 1.4"></a-sphere>
-        <a-octahedron position="0 1.78 0" radius="0.12" color="#fde047" material="emissive: #facc15; emissiveIntensity: 1.8"></a-octahedron>
-      </a-entity>
-
-      <!-- GUIRNALDAS DE LUCES LED CÁLIDAS EN PAREDES -->
-      <a-entity id="garlands">
-        <a-box position="2.94 2.45 0" width="0.02" height="0.02" depth="5.2" color="#14532d"></a-box>
-        <a-sphere position="2.92 2.42 -2.0" radius="0.035" material="color: #fef08a; emissive: #fbbf24; emissiveIntensity: 1.7"></a-sphere>
-        <a-sphere position="2.92 2.42 -1.2" radius="0.035" material="color: #fecaca; emissive: #ef4444; emissiveIntensity: 1.5"></a-sphere>
-        <a-sphere position="2.92 2.42 -0.4" radius="0.035" material="color: #fef08a; emissive: #fbbf24; emissiveIntensity: 1.7"></a-sphere>
-        <a-sphere position="2.92 2.42 0.4" radius="0.035" material="color: #bfdbfe; emissive: #38bdf8; emissiveIntensity: 1.5"></a-sphere>
-        <a-sphere position="2.92 2.42 1.2" radius="0.035" material="color: #fef08a; emissive: #fbbf24; emissiveIntensity: 1.7"></a-sphere>
-        <a-sphere position="2.92 2.42 2.0" radius="0.035" material="color: #fecaca; emissive: #ef4444; emissiveIntensity: 1.5"></a-sphere>
-
-        <a-box position="-2.94 2.45 0" width="0.02" height="0.02" depth="5.2" color="#14532d"></a-box>
-        <a-sphere position="-2.92 2.42 -2.0" radius="0.035" material="color: #fef08a; emissive: #fbbf24; emissiveIntensity: 1.7"></a-sphere>
-        <a-sphere position="-2.92 2.42 -1.0" radius="0.035" material="color: #fecaca; emissive: #ef4444; emissiveIntensity: 1.5"></a-sphere>
-        <a-sphere position="-2.92 2.42 0.0" radius="0.035" material="color: #fef08a; emissive: #fbbf24; emissiveIntensity: 1.7"></a-sphere>
-        <a-sphere position="-2.92 2.42 1.0" radius="0.035" material="color: #bfdbfe; emissive: #38bdf8; emissiveIntensity: 1.5"></a-sphere>
-        <a-sphere position="-2.92 2.42 2.0" radius="0.035" material="color: #fef08a; emissive: #fbbf24; emissiveIntensity: 1.7"></a-sphere>
-      </a-entity>
-
-      <!-- MONITOR INDUSTRIAL DE INSTRUCCIONES Y PROGRESO -->
-      <a-entity id="monitorStand" position="1.05 0.85 -0.55" rotation="0 -28 0">
-        <a-cylinder position="0 0.14 0" radius="0.025" height="0.28" color="#334155" material="metalness: 0.8; roughness: 0.3"></a-cylinder>
-        <a-box position="0 0.42 0" width="0.96" height="0.52" depth="0.05" color="#0f172a" material="metalness: 0.7; roughness: 0.3"></a-box>
-        <a-plane id="monitorScreen" position="0 0.42 0.028" width="0.88" height="0.44" material="shader: flat"></a-plane>
-      </a-entity>
-
-      <!-- BOTÓN DE EMERGENCIA PARED LATERAL ("REINICIAR OBJETOS") -->
-      <a-entity id="resetWallBox" position="2.94 1.35 0.65" rotation="0 -90 0">
-        <a-box width="0.44" height="0.34" depth="0.06" color="#eab308" material="metalness: 0.5; roughness: 0.4"></a-box>
-        <a-box position="0 0 0.032" width="0.38" height="0.28" depth="0.01" color="#1e293b"></a-box>
-        <a-plane id="resetBtnLabel" position="0 -0.09 0.04" width="0.36" height="0.09" material="shader: flat"></a-plane>
-        <a-cylinder id="btnReiniciar" class="clickable" position="0 0.05 0.05" rotation="90 0 0" radius="0.065" height="0.05" color="#dc2626" material="emissive: #ef4444; emissiveIntensity: 0.6; metalness: 0.3; roughness: 0.3"></a-cylinder>
+      <a-entity position="0 3.12 1.4">
+        <a-box width="1.5" height="0.06" depth="0.18" color="#475569" material="metalness:0.6; roughness:0.4"></a-box>
+        <a-cylinder rotation="0 0 90" radius="0.028" height="1.4" position="0 -0.04 0" color="#ffffff" material="emissive:#e0f2fe; emissiveIntensity:1.2"></a-cylinder>
       </a-entity>
     </a-entity>
 
-    <!-- ========================================================= -->
-    <!-- PASILLO OSCURO DESBLOQUEABLE (z = -3 hasta z = -9.2)     -->
-    <!-- ========================================================= -->
-    <a-entity id="dark-corridor">
-      <a-plane id="corridorFloor" position="0 0 -6.1" rotation="-90 0 0" width="2.8" height="6.2" material="roughness: 0.9; metalness: 0.1"></a-plane>
-      <a-plane position="0 3.2 -6.1" rotation="90 0 0" width="2.8" height="6.2" color="#090d16"></a-plane>
-      <a-plane class="wall-panel" position="-1.4 1.6 -6.1" rotation="0 90 0" width="6.2" height="3.2" material="roughness: 0.85; metalness: 0.15"></a-plane>
-      <a-plane class="wall-panel" position="1.4 1.6 -6.1" rotation="0 -90 0" width="6.2" height="3.2" material="roughness: 0.85; metalness: 0.15"></a-plane>
-      <a-plane class="wall-panel" position="0 1.6 -9.2" width="2.8" height="3.2" material="roughness: 0.85; metalness: 0.15"></a-plane>
+    <!-- CARTEL CORPORATIVO ILUMINADO EGIBIDE -->
+    <a-entity id="egibide-sign" position="0 2.42 -2.94">
+      <a-box width="2.75" height="0.62" depth="0.05" color="#0f172a" material="metalness:0.5; roughness:0.35"></a-box>
+      <a-box width="2.8" height="0.67" depth="0.02" position="0 0 -0.015" color="#eab308" material="emissive:#ca8a04; emissiveIntensity:0.35"></a-box>
+      <a-box width="0.68" height="0.48" depth="0.02" position="-0.92 0 0.022" color="#ffffff"></a-box>
+      <a-image
+        src="https://dani-mar-mar.github.io/egibide-vr/logo-egibide.png"
+        crossorigin="anonymous"
+        position="-0.92 0 0.038"
+        width="0.62"
+        height="0.42"
+      ></a-image>
+      <a-text
+        value="EGIBIDE · TALLER DE NAVIDAD"
+        position="0.34 0.07 0.035"
+        align="center"
+        color="#f8fafc"
+        width="3.2"
+        font="roboto"
+      ></a-text>
+      <a-text
+        value="AREA DE ELECTROTECNIA Y AUTOMATISMOS"
+        position="0.34 -0.13 0.035"
+        align="center"
+        color="#fde047"
+        width="2.1"
+      ></a-text>
+    </a-entity>
 
-      <!-- Pedestal de Linterna junto a la compuerta -->
-      <a-entity position="0.85 0 -2.50">
-        <a-box position="0 0.45 0" width="0.42" height="0.90" depth="0.42" color="#1e293b" material="metalness: 0.7; roughness: 0.4"></a-box>
-        <a-ring id="flashlightBeacon" position="0 0.905 0" rotation="-90 0 0" radius-inner="0.14" radius-outer="0.19" material="color: #38bdf8; emissive: #38bdf8; emissiveIntensity: 1.5; shader: flat" visible="false"></a-ring>
-        <a-light id="flashlightStandLight" type="point" color="#38bdf8" intensity="0" distance="2.8" position="0 1.15 0"></a-light>
+    <!-- MONITOR INDUSTRIAL CON INSTRUCCIONES Y PROGRESO -->
+    <a-entity id="workshop-monitor" position="-2.05 1.82 -2.91" rotation="0 14 0">
+      <a-box width="1.36" height="0.76" depth="0.07" color="#1e293b" material="metalness:0.7; roughness:0.3"></a-box>
+      <a-plane id="monitor-screen" position="0 0 0.038" width="1.24" height="0.64" material="shader: flat"></a-plane>
+    </a-entity>
+
+    <!-- BOTÓN ROJO 3D DE EMERGENCIA "REINICIAR OBJETOS" -->
+    <a-entity id="emergency-reset-panel" position="-2.93 1.35 0.95" rotation="0 90 0">
+      <a-box width="0.48" height="0.56" depth="0.05" color="#eab308" material="metalness:0.4; roughness:0.4"></a-box>
+      <a-box width="0.42" height="0.50" depth="0.055" color="#1e293b"></a-box>
+      <a-text value="EMERGENCIA" position="0 0.17 0.032" align="center" color="#fde047" width="1.15"></a-text>
+      <a-text value="REINICIAR OBJETOS" position="0 -0.17 0.032" align="center" color="#f8fafc" width="1.05"></a-text>
+      <a-cylinder
+        id="btn-reset-objects"
+        class="clickable"
+        position="0 0 0.055"
+        rotation="90 0 0"
+        radius="0.085"
+        height="0.06"
+        color="#dc2626"
+        material="emissive:#991b1b; emissiveIntensity:0.55; metalness:0.2; roughness:0.35"
+      ></a-cylinder>
+      <a-torus position="0 0 0.032" radius="0.098" radius-tubular="0.012" color="#facc15"></a-torus>
+    </a-entity>
+
+    <!-- BANCO DE TRABAJO SÓLIDO A ALTURA ERGONÓMICA (0.85m) -->
+    <a-entity id="workbench" position="0 0 -2.35">
+      <a-box id="workbench-top" position="0 0.82 0" width="2.2" height="0.06" depth="0.86" material="roughness:0.55; metalness:0.15"></a-box>
+      <a-box position="-1.02 0.40 -0.36" width="0.08" height="0.80" depth="0.08" color="#334155" material="metalness:0.75; roughness:0.35"></a-box>
+      <a-box position="1.02 0.40 -0.36" width="0.08" height="0.80" depth="0.08" color="#334155" material="metalness:0.75; roughness:0.35"></a-box>
+      <a-box position="-1.02 0.40 0.36" width="0.08" height="0.80" depth="0.08" color="#334155" material="metalness:0.75; roughness:0.35"></a-box>
+      <a-box position="1.02 0.40 0.36" width="0.08" height="0.80" depth="0.08" color="#334155" material="metalness:0.75; roughness:0.35"></a-box>
+      <a-box position="0 0.20 0" width="2.04" height="0.03" depth="0.72" color="#475569" material="metalness:0.65; roughness:0.4"></a-box>
+
+      <!-- Destornillador -->
+      <a-entity position="-0.78 0.875 0.14" rotation="0 28 0">
+        <a-cylinder rotation="0 0 90" radius="0.016" height="0.11" color="#ef4444" material="roughness:0.4"></a-cylinder>
+        <a-cylinder rotation="0 0 90" position="0.11 0 0" radius="0.004" height="0.14" color="#cbd5e1" material="metalness:0.9; roughness:0.2"></a-cylinder>
+        <a-box position="0.18 0 0" width="0.015" height="0.003" depth="0.009" color="#94a3b8" material="metalness:0.9"></a-box>
+      </a-entity>
+      <!-- Llave inglesa -->
+      <a-entity position="-0.72 0.862 -0.08" rotation="0 -18 0">
+        <a-box width="0.20" height="0.012" depth="0.024" color="#94a3b8" material="metalness:0.85; roughness:0.25"></a-box>
+        <a-torus rotation="90 0 0" position="0.105 0 0" radius="0.025" radius-tubular="0.007" arc="260" color="#94a3b8" material="metalness:0.85"></a-torus>
+        <a-torus rotation="90 0 180" position="-0.105 0 0" radius="0.022" radius-tubular="0.006" arc="260" color="#94a3b8" material="metalness:0.85"></a-torus>
+      </a-entity>
+      <!-- Multímetro digital -->
+      <a-entity position="0.78 0.885 0.08" rotation="-12 -22 0">
+        <a-box width="0.13" height="0.045" depth="0.21" color="#f59e0b" material="roughness:0.5"></a-box>
+        <a-box position="0 0.024 -0.045" width="0.095" height="0.004" depth="0.06" color="#99b898"></a-box>
+        <a-cylinder position="0 0.025 0.025" radius="0.028" height="0.012" color="#1e293b"></a-cylinder>
+        <a-box position="0 0.033 0.025" width="0.008" height="0.008" depth="0.045" color="#e2e8f0"></a-box>
+      </a-entity>
+      <!-- Bobinas de cable de distintos colores -->
+      <a-entity position="0.72 0.88 -0.22">
+        <a-torus rotation="90 0 0" radius="0.07" radius-tubular="0.016" color="#ef4444" material="roughness:0.45"></a-torus>
+        <a-torus rotation="90 0 0" position="0 0.025 0" radius="0.068" radius-tubular="0.014" color="#3b82f6" material="roughness:0.45"></a-torus>
+        <a-torus rotation="90 0 0" position="0 0.048 0" radius="0.065" radius-tubular="0.013" color="#facc15" material="roughness:0.45"></a-torus>
+      </a-entity>
+      <a-cylinder position="0.95 0.03 -2.15" rotation="0 0 90" radius="0.022" height="1.5" color="#1e293b" material="roughness:0.7"></a-cylinder>
+    </a-entity>
+
+    <!-- PANEL ELÉCTRICO PRINCIPAL SOBRE EL BANCO DE TRABAJO -->
+    <a-entity id="electrical-panel" position="0 1.24 -2.54">
+      <a-box id="panel-chassis" width="1.18" height="0.76" depth="0.18" color="#334155" material="metalness:0.72; roughness:0.35"></a-box>
+      <a-box width="1.22" height="0.04" depth="0.20" position="0 0.39 0" color="#eab308" material="roughness:0.4"></a-box>
+      <a-text value="PANEL ILUMINACION ARBOL" position="0 0.32 0.095" align="center" color="#f8fafc" width="1.85"></a-text>
+
+      <!-- TARJETA CON PISTAS VISUALES -->
+      <a-plane id="clue-card" position="-0.31 -0.02 0.095" width="0.46" height="0.52" material="shader: flat"></a-plane>
+
+      <!-- Hueco 1: ESTRELLA (Requiere AMARILLO) -->
+      <a-entity id="socket-slot-1" class="snap-zone" data-expected="amarillo" position="0.08 0.14 0.10">
+        <a-box width="0.18" height="0.15" depth="0.03" color="#1e293b" material="metalness:0.6; roughness:0.4"></a-box>
+        <a-cylinder id="ring-slot-1" rotation="90 0 0" position="0 0 0.015" radius="0.052" height="0.025" color="#475569" material="emissive:#000000; emissiveIntensity:0.5"></a-cylinder>
+        <a-cylinder rotation="90 0 0" position="0 0 0.02" radius="0.035" height="0.026" color="#090d16"></a-cylinder>
+        <a-sphere id="led-slot-1" position="0.065 0.05 0.02" radius="0.012" color="#ef4444" material="emissive:#dc2626; emissiveIntensity:0.8"></a-sphere>
+        <a-text value="★ 1" position="-0.055 0.05 0.022" align="center" color="#f8fafc" width="1.15"></a-text>
       </a-entity>
 
-      <!-- Cañón lanzador de bolas de acero al rojo vivo -->
-      <a-entity position="0 0.4 -8.9">
-        <a-box position="0 0 0" width="0.6" height="0.45" depth="0.4" color="#334155" material="metalness: 0.8; roughness: 0.3"></a-box>
-        <a-cylinder position="0 0.12 0.25" rotation="90 0 0" radius="0.16" height="0.35" color="#475569" material="metalness: 0.85; roughness: 0.25"></a-cylinder>
-        <a-ring position="0 0.12 0.43" radius-inner="0.10" radius-outer="0.16" material="color: #ff4500; emissive: #ff4500; emissiveIntensity: 1.5"></a-ring>
+      <!-- Hueco 2: RAYO (Requiere ROJO) -->
+      <a-entity id="socket-slot-2" class="snap-zone" data-expected="rojo" position="0.08 -0.04 0.10">
+        <a-box width="0.18" height="0.15" depth="0.03" color="#1e293b" material="metalness:0.6; roughness:0.4"></a-box>
+        <a-cylinder id="ring-slot-2" rotation="90 0 0" position="0 0 0.015" radius="0.052" height="0.025" color="#475569" material="emissive:#000000; emissiveIntensity:0.5"></a-cylinder>
+        <a-cylinder rotation="90 0 0" position="0 0 0.02" radius="0.035" height="0.026" color="#090d16"></a-cylinder>
+        <a-sphere id="led-slot-2" position="0.065 0.05 0.02" radius="0.012" color="#ef4444" material="emissive:#dc2626; emissiveIntensity:0.8"></a-sphere>
+        <a-text value="⚡ 2" position="-0.055 0.05 0.022" align="center" color="#f8fafc" width="1.15"></a-text>
       </a-entity>
 
-      <!-- Vitrina con el Electrodo Dorado al final del pasillo -->
-      <a-entity id="vitrinaEntity" position="0 0 -8.45">
-        <a-box position="0 0.475 0" width="0.82" height="0.95" depth="0.82" color="#0f172a" material="metalness: 0.75; roughness: 0.35"></a-box>
-        <a-box position="0 0.96 0" width="0.86" height="0.04" depth="0.86" color="#fbbf24" material="metalness: 0.9; roughness: 0.2"></a-box>
-        <a-light id="vitrinaLight" type="point" color="#fbbf24" intensity="1.3" distance="4.5" position="0 1.32 0"></a-light>
-        <a-cylinder position="0 1.00 0" radius="0.16" height="0.04" color="#1e293b" material="metalness: 0.8; roughness: 0.3"></a-cylinder>
-        <a-entity id="vitrinaGlassCover" position="0 1.28 0">
-          <a-box width="0.64" height="0.60" depth="0.64" material="color: #bae6fd; transparent: true; opacity: 0.28; roughness: 0.08; metalness: 0.2"></a-box>
-          <a-box position="0 0.30 0" width="0.66" height="0.04" depth="0.66" color="#334155" material="metalness: 0.85; roughness: 0.25"></a-box>
-        </a-entity>
-        <a-entity id="vitrinaOpenGroup" position="0 0.78 0.43">
-          <a-box id="btnOpenVitrina" class="clickable" width="0.44" height="0.16" depth="0.05" color="#eab308" material="emissive: #ca8a04; emissiveIntensity: 0.7; metalness: 0.5; roughness: 0.3"></a-box>
-          <a-plane id="vitrinaBtnPlane" position="0 0 0.028" width="0.40" height="0.13" material="shader: flat"></a-plane>
-        </a-entity>
+      <!-- Hueco 3: COPO (Requiere AZUL) -->
+      <a-entity id="socket-slot-3" class="snap-zone" data-expected="azul" position="0.08 -0.22 0.10">
+        <a-box width="0.18" height="0.15" depth="0.03" color="#1e293b" material="metalness:0.6; roughness:0.4"></a-box>
+        <a-cylinder id="ring-slot-3" rotation="90 0 0" position="0 0 0.015" radius="0.052" height="0.025" color="#475569" material="emissive:#000000; emissiveIntensity:0.5"></a-cylinder>
+        <a-cylinder rotation="90 0 0" position="0 0 0.02" radius="0.035" height="0.026" color="#090d16"></a-cylinder>
+        <a-sphere id="led-slot-3" position="0.065 0.05 0.02" radius="0.012" color="#ef4444" material="emissive:#dc2626; emissiveIntensity:0.8"></a-sphere>
+        <a-text value="❄ 3" position="-0.055 0.05 0.022" align="center" color="#f8fafc" width="1.15"></a-text>
       </a-entity>
 
-      <a-entity id="hotBallsPool"></a-entity>
-    </a-entity>
-
-    <!-- ========================================================= -->
-    <!-- PERSONAJES Y PUZLE                                        -->
-    <!-- ========================================================= -->
-
-    <!-- OLENTZERO SOLDADOR -->
-    <a-entity id="olentzero" position="1.75 0 -1.55" rotation="0 -35 0">
-      <a-cylinder position="-0.11 0.25 0" radius="0.085" height="0.50" color="#1e293b"></a-cylinder>
-      <a-cylinder position="0.11 0.25 0" radius="0.085" height="0.50" color="#1e293b"></a-cylinder>
-      <a-cylinder position="0 0.85 0" radius-bottom="0.28" radius-top="0.24" height="0.72" color="#7f1d1d" material="roughness: 0.8"></a-cylinder>
-      <a-box position="0 0.78 0.22" width="0.34" height="0.64" depth="0.05" color="#78350f" material="roughness: 0.75"></a-box>
-      <a-cylinder position="-0.30 0.90 0.05" rotation="0 0 22" radius="0.065" height="0.48" color="#7f1d1d"></a-cylinder>
-      <a-cylinder position="0.30 0.90 0.05" rotation="0 0 -22" radius="0.065" height="0.48" color="#7f1d1d"></a-cylinder>
-      <a-sphere position="0 1.38 0" radius="0.17" color="#fed7aa"></a-sphere>
-      <a-cone position="0 1.24 0.10" rotation="180 0 0" radius-bottom="0.16" radius-top="0.02" height="0.26" color="#f8fafc"></a-cone>
-      <a-sphere position="-0.06 1.41 0.15" radius="0.02" color="#0f172a"></a-sphere>
-      <a-sphere position="0.06 1.41 0.15" radius="0.02" color="#0f172a"></a-sphere>
-      <a-cylinder position="0 1.54 -0.01" rotation="-8 0 0" radius="0.22" height="0.06" color="#0f172a"></a-cylinder>
-      <a-cylinder position="0 1.58 -0.01" rotation="-8 0 0" radius="0.015" height="0.05" color="#0f172a"></a-cylinder>
-    </a-entity>
-
-    <!-- Pedestal & Snap Zone para devolver la Bolsa de Electrodos a Olentzero -->
-    <a-entity position="1.45 0 -1.25">
-      <a-box position="0 0.44 0" width="0.46" height="0.88" depth="0.46" color="#334155" material="metalness: 0.6; roughness: 0.4"></a-box>
-      <a-entity id="snapBag" position="0 0.94 0">
-        <a-box id="snapBagVisual" width="0.32" height="0.22" depth="0.26" material="color: #22c55e; emissive: #22c55e; emissiveIntensity: 0.4; transparent: true; opacity: 0.25; wireframe: true"></a-box>
-      </a-entity>
-    </a-entity>
-
-    <!-- EL GRINCH SOLDADOR -->
-    <a-entity id="grinch" position="-1.65 0 -2.0" rotation="0 30 0">
-      <a-cylinder position="-0.10 0.26 0" radius="0.07" height="0.52" color="#166534"></a-cylinder>
-      <a-cylinder position="0.10 0.26 0" radius="0.07" height="0.52" color="#166534"></a-cylinder>
-      <a-cylinder position="0 0.86 0" radius-bottom="0.22" radius-top="0.18" height="0.72" color="#15803d"></a-cylinder>
-      <a-torus position="0 1.20 0" rotation="90 0 0" radius="0.18" radius-tubular="0.045" color="#dc2626"></a-torus>
-      <a-sphere position="0 1.40 0" radius="0.16" color="#22c55e"></a-sphere>
-      <a-sphere position="-0.055 1.43 0.14" radius="0.024" color="#fef08a" material="emissive: #eab308; emissiveIntensity: 1.2"></a-sphere>
-      <a-sphere position="0.055 1.43 0.14" radius="0.024" color="#fef08a" material="emissive: #eab308; emissiveIntensity: 1.2"></a-sphere>
-      <a-cone position="0 1.62 -0.02" rotation="-12 0 0" radius-bottom="0.17" radius-top="0.02" height="0.32" color="#dc2626"></a-cone>
-      <a-sphere position="0 1.77 -0.06" radius="0.04" color="#ffffff"></a-sphere>
-      <a-cylinder position="-0.22 0.94 0.16" rotation="-55 0 15" radius="0.05" height="0.45" color="#22c55e"></a-cylinder>
-      <a-cylinder position="0.22 0.94 0.16" rotation="-55 0 -15" radius="0.05" height="0.45" color="#22c55e"></a-cylinder>
-      <a-ring id="grinchTargetRing" position="0 0.95 0.25" radius-inner="0.18" radius-outer="0.24" material="color: #38bdf8; emissive: #38bdf8; emissiveIntensity: 1.3; side: double"></a-ring>
-    </a-entity>
-
-    <!-- PANEL DE PALABRA "ESCORIA" EN EL BANCO DE TRABAJO -->
-    <a-entity id="escoriaBoard" position="0 1.15 -0.68" rotation="-14 0 0">
-      <a-box width="1.66" height="0.42" depth="0.05" color="#0f172a" material="metalness: 0.7; roughness: 0.35"></a-box>
-      <a-box position="0 0 0.028" width="1.60" height="0.36" depth="0.01" color="#1e293b"></a-box>
-      <a-box class="fixed-letter" data-letter="E" position="-0.66 0 0.045" width="0.18" height="0.22" depth="0.03" material="metalness: 0.6; roughness: 0.35"></a-box>
-      <a-box class="fixed-letter" data-letter="O" position="0.00 0 0.045" width="0.18" height="0.22" depth="0.03" material="metalness: 0.6; roughness: 0.35"></a-box>
-      <a-box class="fixed-letter" data-letter="A" position="0.66 0 0.045" width="0.18" height="0.22" depth="0.03" material="metalness: 0.6; roughness: 0.35"></a-box>
-      <a-entity id="snapS" class="letter-snap" data-expected="S" position="-0.44 0 0.05">
-        <a-box class="snap-visual" width="0.18" height="0.22" depth="0.03" material="color: #475569; emissive: #38bdf8; emissiveIntensity: 0.1; transparent: true; opacity: 0.45"></a-box>
-      </a-entity>
-      <a-entity id="snapC" class="letter-snap" data-expected="C" position="-0.22 0 0.05">
-        <a-box class="snap-visual" width="0.18" height="0.22" depth="0.03" material="color: #475569; emissive: #38bdf8; emissiveIntensity: 0.1; transparent: true; opacity: 0.45"></a-box>
-      </a-entity>
-      <a-entity id="snapR" class="letter-snap" data-expected="R" position="0.22 0 0.05">
-        <a-box class="snap-visual" width="0.18" height="0.22" depth="0.03" material="color: #475569; emissive: #38bdf8; emissiveIntensity: 0.1; transparent: true; opacity: 0.45"></a-box>
-      </a-entity>
-      <a-entity id="snapI" class="letter-snap" data-expected="I" position="0.44 0 0.05">
-        <a-box class="snap-visual" width="0.18" height="0.22" depth="0.03" material="color: #475569; emissive: #38bdf8; emissiveIntensity: 0.1; transparent: true; opacity: 0.45"></a-box>
-      </a-entity>
-    </a-entity>
-
-    <!-- ========================================================= -->
-    <!-- OBJETOS MANIPULABLES (.grabbable) CON FÍSICAS PROPIAS     -->
-    <!-- ========================================================= -->
-
-    <!-- 1. TUNGSTENO AFILADO -->
-    <a-entity id="objTungsteno" class="grabbable" data-half-height="0.045" position="-0.45 0.90 -0.18" rotation="0 25 0">
-      <a-cylinder position="0 0 0.08" rotation="90 0 0" radius="0.022" height="0.18" color="#1d4ed8" material="roughness: 0.5; metalness: 0.2"></a-cylinder>
-      <a-cylinder position="0 0 -0.04" rotation="90 0 0" radius="0.018" height="0.07" color="#ec4899" material="roughness: 0.3; metalness: 0.1"></a-cylinder>
-      <a-cylinder position="0 0 -0.09" rotation="90 0 0" radius="0.010" height="0.04" color="#d97706" material="metalness: 0.9; roughness: 0.2"></a-cylinder>
-      <a-cone position="0 0 -0.16" rotation="-90 0 0" radius-bottom="0.009" radius-top="0.001" height="0.11" color="#e2e8f0" material="emissive: #38bdf8; emissiveIntensity: 0.7; metalness: 0.95; roughness: 0.1"></a-cone>
-    </a-entity>
-
-    <!-- 2. BOLSA DE ELECTRODOS -->
-    <a-entity id="objBolsa" class="grabbable" data-half-height="0.11" position="-1.52 0.94 -1.68">
-      <a-box position="0 0 0" width="0.22" height="0.22" depth="0.14" color="#b91c1c" material="roughness: 0.8; metalness: 0.1"></a-box>
-      <a-box position="0 0.02 0.075" width="0.18" height="0.14" depth="0.02" color="#78350f" material="roughness: 0.75"></a-box>
-      <a-cylinder position="-0.04 0.14 0" rotation="0 0 8" radius="0.007" height="0.14" color="#cbd5e1" material="metalness: 0.8; roughness: 0.3"></a-cylinder>
-      <a-cylinder position="0.00 0.15 0.01" rotation="0 0 -4" radius="0.007" height="0.16" color="#94a3b8" material="metalness: 0.8; roughness: 0.3"></a-cylinder>
-      <a-cylinder position="0.04 0.14 -0.01" rotation="0 0 -10" radius="0.007" height="0.14" color="#cbd5e1" material="metalness: 0.8; roughness: 0.3"></a-cylinder>
-      <a-box position="0 0.04 0.088" width="0.05" height="0.04" depth="0.01" color="#fbbf24" material="metalness: 0.9; roughness: 0.2"></a-box>
-    </a-entity>
-
-    <!-- 3. PLACAS DE LETRAS METÁLICAS (S, C, R, I) -->
-    <a-entity id="letterS" class="grabbable letter-tile" data-letter="S" data-half-height="0.03" position="-0.85 0.88 -0.18">
-      <a-box class="tile-mesh" data-letter="S" width="0.17" height="0.05" depth="0.21" material="metalness: 0.7; roughness: 0.3"></a-box>
-    </a-entity>
-    <a-entity id="letterC" class="grabbable letter-tile" data-letter="C" data-half-height="0.03" position="0.35 0.88 -0.15">
-      <a-box class="tile-mesh" data-letter="C" width="0.17" height="0.05" depth="0.21" material="metalness: 0.7; roughness: 0.3"></a-box>
-    </a-entity>
-    <a-entity id="letterR" class="grabbable letter-tile" data-letter="R" data-half-height="0.03" position="-2.48 1.18 -0.25">
-      <a-box class="tile-mesh" data-letter="R" width="0.17" height="0.05" depth="0.21" material="metalness: 0.7; roughness: 0.3"></a-box>
-    </a-entity>
-    <a-entity id="letterI" class="grabbable letter-tile" data-letter="I" data-half-height="0.03" position="-2.48 1.18 0.20">
-      <a-box class="tile-mesh" data-letter="I" width="0.17" height="0.05" depth="0.21" material="metalness: 0.7; roughness: 0.3"></a-box>
-    </a-entity>
-
-    <!-- 4. LINTERNA INDUSTRIAL DE TALLER -->
-    <a-entity id="objLinterna" class="grabbable" data-half-height="0.05" position="0.85 0.95 -2.50">
-      <a-cylinder position="0 0 0.05" rotation="90 0 0" radius="0.028" height="0.18" color="#eab308" material="roughness: 0.4; metalness: 0.2"></a-cylinder>
-      <a-cylinder position="0 0 -0.07" rotation="90 0 0" radius="0.045" height="0.07" color="#1e293b" material="metalness: 0.8; roughness: 0.3"></a-cylinder>
-      <a-circle position="0 0 -0.106" rotation="0 180 0" radius="0.038" material="color: #fef08a; emissive: #fef08a; emissiveIntensity: 0.2; shader: flat"></a-circle>
-      <a-entity id="flashlightBeam" visible="false">
-        <a-light id="flashlightSpot" type="spot" color="#fffbeb" intensity="3.4" distance="14" angle="36" penumbra="0.55" decay="1.1" position="0 0 -0.12" target="#flashlightTarget"></a-light>
-        <a-entity id="flashlightTarget" position="0 0 -3"></a-entity>
-        <a-cone position="0 0 -1.6" rotation="90 0 0" radius-bottom="0.95" radius-top="0.04" height="3.0" material="color: #fef9c3; transparent: true; opacity: 0.09; shader: flat; side: double; depthWrite: false"></a-cone>
+      <!-- BOTÓN DE ENCENDIDO PARA COMPROBAR EL RETO -->
+      <a-entity position="0.38 -0.02 0.10">
+        <a-box width="0.24" height="0.32" depth="0.03" color="#1e293b" material="metalness:0.6"></a-box>
+        <a-text value="COMPROBAR" position="0 0.11 0.02" align="center" color="#cbd5e1" width="1.05"></a-text>
+        <a-cylinder
+          id="btn-power-check"
+          class="clickable"
+          position="0 -0.01 0.03"
+          rotation="90 0 0"
+          radius="0.062"
+          height="0.045"
+          color="#16a34a"
+          material="emissive:#15803d; emissiveIntensity:0.7; roughness:0.3"
+        ></a-cylinder>
+        <a-text value="ENCENDER" position="0 -0.115 0.02" align="center" color="#86efac" width="1.15"></a-text>
       </a-entity>
     </a-entity>
 
-    <!-- 5. ELECTRODO DORADO -->
-    <a-entity id="objElectrodoDorado" class="grabbable" data-half-height="0.04" position="0 1.07 -8.45" rotation="0 30 12">
-      <a-cylinder position="0 0 0" rotation="0 0 90" radius="0.014" height="0.34" color="#fbbf24" material="emissive: #d97706; emissiveIntensity: 0.65; metalness: 0.95; roughness: 0.1"></a-cylinder>
-      <a-cylinder position="-0.03 0 0" rotation="0 0 90" radius="0.022" height="0.22" color="#fde047" material="emissive: #facc15; emissiveIntensity: 0.85; metalness: 0.85; roughness: 0.15"></a-cylinder>
-      <a-sphere position="-0.17 0 0" radius="0.024" color="#ffffff" material="emissive: #fde047; emissiveIntensity: 1.5"></a-sphere>
+    <!-- ESTANTERÍA METÁLICA IZQUIERDA -->
+    <a-entity id="metal-shelf" position="-2.55 0 -0.6">
+      <a-box position="-0.32 0.9 -0.66" width="0.05" height="1.8" depth="0.05" color="#475569" material="metalness:0.75; roughness:0.35"></a-box>
+      <a-box position="0.32 0.9 -0.66" width="0.05" height="1.8" depth="0.05" color="#475569" material="metalness:0.75; roughness:0.35"></a-box>
+      <a-box position="-0.32 0.9 0.66" width="0.05" height="1.8" depth="0.05" color="#475569" material="metalness:0.75; roughness:0.35"></a-box>
+      <a-box position="0.32 0.9 0.66" width="0.05" height="1.8" depth="0.05" color="#475569" material="metalness:0.75; roughness:0.35"></a-box>
+      <a-box position="0 0.235 0" width="0.7" height="0.03" depth="1.38" color="#64748b" material="metalness:0.7; roughness:0.4"></a-box>
+      <a-box position="0 0.935 0" width="0.7" height="0.03" depth="1.38" color="#64748b" material="metalness:0.7; roughness:0.4"></a-box>
+      <a-box position="0 1.635 0" width="0.7" height="0.03" depth="1.38" color="#64748b" material="metalness:0.7; roughness:0.4"></a-box>
+      <a-entity position="0 1.07 -0.35">
+        <a-box width="0.34" height="0.20" depth="0.46" color="#dc2626" material="metalness:0.4; roughness:0.45"></a-box>
+        <a-box position="0 0.115 0" width="0.04" height="0.03" depth="0.16" color="#1e293b"></a-box>
+      </a-entity>
+      <a-entity position="0.05 1.79 0.2">
+        <a-cone radius-bottom="0.11" height="0.26" color="#15803d"></a-cone>
+        <a-octahedron position="0 0.15 0" radius="0.035" color="#facc15" material="emissive:#ca8a04; emissiveIntensity:0.5"></a-octahedron>
+      </a-entity>
     </a-entity>
 
-    <!-- CONTENEDOR DE CHISPAS -->
-    <a-entity id="sparksContainer"></a-entity>
+    <!-- CARRO DERECHO Y TABLERO DE HERRAMIENTAS -->
+    <a-entity id="right-station" position="2.45 0 0.85">
+      <a-box position="0 0.70 0" width="0.76" height="0.04" depth="0.78" color="#334155" material="metalness:0.65; roughness:0.4"></a-box>
+      <a-box position="-0.34 0.35 -0.34" width="0.05" height="0.70" depth="0.05" color="#475569" material="metalness:0.7"></a-box>
+      <a-box position="0.34 0.35 -0.34" width="0.05" height="0.70" depth="0.05" color="#475569" material="metalness:0.7"></a-box>
+      <a-box position="-0.34 0.35 0.34" width="0.05" height="0.70" depth="0.05" color="#475569" material="metalness:0.7"></a-box>
+      <a-box position="0.34 0.35 0.34" width="0.05" height="0.70" depth="0.05" color="#475569" material="metalness:0.7"></a-box>
+    </a-entity>
+
+    <a-entity position="2.94 1.65 0.85" rotation="0 -90 0">
+      <a-box width="1.15" height="0.78" depth="0.03" color="#1e293b" material="metalness:0.5; roughness:0.5"></a-box>
+      <a-entity position="-0.30 0.05 0.03">
+        <a-cylinder radius="0.016" height="0.30" color="#b45309"></a-cylinder>
+        <a-box position="0 0.14 0" width="0.14" height="0.04" depth="0.04" color="#94a3b8" material="metalness:0.85"></a-box>
+      </a-entity>
+      <a-entity position="0.20 0.02 0.03" rotation="0 0 -15">
+        <a-box width="0.06" height="0.34" depth="0.008" color="#cbd5e1" material="metalness:0.85"></a-box>
+        <a-box position="0 0.19 0" width="0.11" height="0.07" depth="0.02" color="#ea580c"></a-box>
+      </a-entity>
+    </a-entity>
+
+    <!-- GRAN ÁRBOL DE NAVIDAD DEL TALLER (INICIALMENTE APAGADO) -->
+    <a-entity id="christmas-tree" position="1.85 0 -1.75">
+      <a-cylinder position="0 0.08 0" radius="0.45" height="0.16" color="#334155" material="metalness:0.75; roughness:0.35"></a-cylinder>
+      <a-cylinder position="0 0.32 0" radius="0.13" height="0.45" color="#5c3a21" material="roughness:0.9"></a-cylinder>
+      <a-cone position="0 0.82 0" radius-bottom="0.82" radius-top="0.15" height="0.90" color="#14532d" material="roughness:0.85"></a-cone>
+      <a-cone position="0 1.32 0" radius-bottom="0.65" radius-top="0.12" height="0.80" color="#166534" material="roughness:0.85"></a-cone>
+      <a-cone position="0 1.78 0" radius-bottom="0.48" radius-top="0.08" height="0.72" color="#15803d" material="roughness:0.85"></a-cone>
+      <a-cone position="0 2.18 0" radius-bottom="0.30" radius-top="0.02" height="0.56" color="#16a34a" material="roughness:0.85"></a-cone>
+      <a-octahedron id="tree-star" position="0 2.54 0" radius="0.13" color="#78716c" material="metalness:0.7; roughness:0.3; emissive:#000000; emissiveIntensity:0"></a-octahedron>
+      <a-entity id="tree-bulbs"></a-entity>
+      <a-entity id="tree-glow-light" light="type: point; color: #fde047; intensity: 0; distance: 5" position="0 1.55 0.35"></a-entity>
+    </a-entity>
+
+    <!-- CAJA REGALO CON EL CONECTOR AMARILLO ENCIMA -->
+    <a-entity id="gift-crate-yellow" position="1.15 0 -0.55">
+      <a-box position="0 0.21 0" width="0.58" height="0.42" depth="0.58" color="#b91c1c" material="roughness:0.65"></a-box>
+      <a-box position="0 0.21 0" width="0.60" height="0.43" depth="0.09" color="#facc15" material="roughness:0.35"></a-box>
+      <a-box position="0 0.21 0" width="0.09" height="0.43" depth="0.60" color="#facc15" material="roughness:0.35"></a-box>
+    </a-entity>
+
+    <!-- REGALOS DECORATIVOS -->
+    <a-entity position="2.35 0 -0.85" rotation="0 -25 0">
+      <a-box position="0 0.16 0" width="0.36" height="0.32" depth="0.36" color="#1d4ed8"></a-box>
+      <a-box position="0 0.16 0" width="0.38" height="0.33" depth="0.06" color="#f8fafc"></a-box>
+      <a-box position="0 0.16 0" width="0.06" height="0.33" depth="0.38" color="#f8fafc"></a-box>
+    </a-entity>
+    <a-entity position="1.05 0 -1.55" rotation="0 18 0">
+      <a-box position="0 0.13 0" width="0.28" height="0.26" depth="0.28" color="#15803d"></a-box>
+      <a-box position="0 0.13 0" width="0.30" height="0.27" depth="0.05" color="#ef4444"></a-box>
+    </a-entity>
+    <a-entity position="-2.35 0 2.15" rotation="0 30 0">
+      <a-box position="0 0.18 0" width="0.40" height="0.36" depth="0.40" color="#9333ea"></a-box>
+      <a-box position="0 0.18 0" width="0.42" height="0.37" depth="0.06" color="#fde047"></a-box>
+    </a-entity>
+
+    <a-entity id="christmas-garland"></a-entity>
+
+    <!-- ÁRBOL NAVIDEÑO DE PIEZAS DE TALLER -->
+    <a-entity position="-2.35 0 2.35">
+      <a-cylinder position="0 0.04 0" radius="0.24" height="0.08" color="#475569" material="metalness:0.8"></a-cylinder>
+      <a-cone position="0 0.36 0" radius-bottom="0.22" height="0.56" color="#16a34a" material="metalness:0.3; roughness:0.5"></a-cone>
+      <a-torus rotation="90 0 0" position="0 0.22 0" radius="0.18" radius-tubular="0.015" color="#eab308" material="metalness:0.8"></a-torus>
+      <a-torus rotation="90 0 0" position="0 0.40 0" radius="0.12" radius-tubular="0.015" color="#ef4444" material="metalness:0.8"></a-torus>
+      <a-sphere position="0 0.67 0" radius="0.045" color="#fde047" material="emissive:#f59e0b; emissiveIntensity:0.8"></a-sphere>
+    </a-entity>
+
+    <!-- TRES CONECTORES FÍSICOS AGARRABLES -->
+    <a-entity
+      id="connector-rojo"
+      class="grabbable"
+      data-color="rojo"
+      position="-2.42 1.03 -0.25"
+      rotation="0 25 0"
+      phys-item="radius: 0.075"
+    >
+      <a-box width="0.10" height="0.075" depth="0.14" color="#dc2626" material="roughness:0.35; metalness:0.2"></a-box>
+      <a-cylinder rotation="90 0 0" position="0 0 -0.095" radius="0.022" height="0.06" color="#cbd5e1" material="metalness:0.9; roughness:0.2"></a-cylinder>
+      <a-cylinder rotation="90 0 0" position="-0.022 0 -0.105" radius="0.008" height="0.04" color="#facc15" material="metalness:0.9"></a-cylinder>
+      <a-cylinder rotation="90 0 0" position="0.022 0 -0.105" radius="0.008" height="0.04" color="#facc15" material="metalness:0.9"></a-cylinder>
+      <a-cylinder rotation="90 0 0" position="0 0 0.11" radius="0.016" height="0.10" color="#1e293b"></a-cylinder>
+      <a-box position="0 0.04 0" width="0.07" height="0.01" depth="0.09" color="#fca5a5"></a-box>
+      <a-text value="ROJO" position="0 0.052 0" rotation="-90 0 0" align="center" color="#ffffff" width="0.55"></a-text>
+    </a-entity>
+
+    <a-entity
+      id="connector-azul"
+      class="grabbable"
+      data-color="azul"
+      position="2.42 0.78 0.85"
+      rotation="0 -40 0"
+      phys-item="radius: 0.075"
+    >
+      <a-box width="0.10" height="0.075" depth="0.14" color="#2563eb" material="roughness:0.35; metalness:0.2"></a-box>
+      <a-cylinder rotation="90 0 0" position="0 0 -0.095" radius="0.022" height="0.06" color="#cbd5e1" material="metalness:0.9; roughness:0.2"></a-cylinder>
+      <a-cylinder rotation="90 0 0" position="-0.022 0 -0.105" radius="0.008" height="0.04" color="#facc15" material="metalness:0.9"></a-cylinder>
+      <a-cylinder rotation="90 0 0" position="0.022 0 -0.105" radius="0.008" height="0.04" color="#facc15" material="metalness:0.9"></a-cylinder>
+      <a-cylinder rotation="90 0 0" position="0 0 0.11" radius="0.016" height="0.10" color="#1e293b"></a-cylinder>
+      <a-box position="0 0.04 0" width="0.07" height="0.01" depth="0.09" color="#93c5fd"></a-box>
+      <a-text value="AZUL" position="0 0.052 0" rotation="-90 0 0" align="center" color="#ffffff" width="0.55"></a-text>
+    </a-entity>
+
+    <a-entity
+      id="connector-amarillo"
+      class="grabbable"
+      data-color="amarillo"
+      position="1.15 0.48 -0.55"
+      rotation="0 15 0"
+      phys-item="radius: 0.075"
+    >
+      <a-box width="0.10" height="0.075" depth="0.14" color="#eab308" material="roughness:0.35; metalness:0.2"></a-box>
+      <a-cylinder rotation="90 0 0" position="0 0 -0.095" radius="0.022" height="0.06" color="#cbd5e1" material="metalness:0.9; roughness:0.2"></a-cylinder>
+      <a-cylinder rotation="90 0 0" position="-0.022 0 -0.105" radius="0.008" height="0.04" color="#facc15" material="metalness:0.9"></a-cylinder>
+      <a-cylinder rotation="90 0 0" position="0.022 0 -0.105" radius="0.008" height="0.04" color="#facc15" material="metalness:0.9"></a-cylinder>
+      <a-cylinder rotation="90 0 0" position="0 0 0.11" radius="0.016" height="0.10" color="#1e293b"></a-cylinder>
+      <a-box position="0 0.04 0" width="0.07" height="0.01" depth="0.09" color="#fef08a"></a-box>
+      <a-text value="AMARILLO" position="0 0.052 0" rotation="-90 0 0" align="center" color="#1e293b" width="0.45"></a-text>
+    </a-entity>
 
     <!-- PANEL 3D DE VICTORIA -->
-    <a-entity id="victoryPanel" visible="false" position="0 -10 0">
-      <a-box width="1.60" height="0.95" depth="0.06" color="#0f172a" material="metalness: 0.6; roughness: 0.35"></a-box>
-      <a-box position="0 0 0.032" width="1.52" height="0.87" depth="0.01" color="#1e293b"></a-box>
-      <a-plane id="victoryTitlePlane" position="0 0.24 0.04" width="1.40" height="0.28" material="shader: flat"></a-plane>
-      <a-box id="btnVictoryPrimary" class="clickable" position="0 -0.06 0.055" width="1.20" height="0.20" depth="0.05" color="#16a34a" material="emissive: #15803d; emissiveIntensity: 0.4; metalness: 0.3; roughness: 0.4">
-        <a-plane id="btnVictoryPrimaryLabel" position="0 0 0.028" width="1.14" height="0.17" material="shader: flat"></a-plane>
-      </a-box>
-      <a-box id="btnVictoryMenu" class="clickable" position="0 -0.30 0.055" width="0.82" height="0.14" depth="0.045" color="#2563eb" material="emissive: #1d4ed8; emissiveIntensity: 0.35; metalness: 0.3; roughness: 0.4">
-        <a-plane id="btnVictoryMenuLabel" position="0 0 0.025" width="0.76" height="0.11" material="shader: flat"></a-plane>
-      </a-box>
+    <a-entity id="victory-panel-3d" visible="false" position="0 -10 0">
+      <a-box width="1.62" height="0.96" depth="0.04" color="#064e3b" material="metalness:0.35; roughness:0.4"></a-box>
+      <a-box width="1.66" height="1.00" depth="0.02" position="0 0 -0.015" color="#34d399" material="emissive:#10b981; emissiveIntensity:0.55"></a-box>
+      <a-text value="¡SALA TERMINADA!" position="0 0.34 0.03" align="center" color="#fde047" width="2.7"></a-text>
+      <a-text
+        value="¡LO HAS CONSEGUIDO!\n¡Has devuelto la luz a la Navidad!"
+        position="0 0.13 0.03"
+        align="center"
+        color="#ecfdf5"
+        width="1.95"
+      ></a-text>
+      <a-entity id="btn-victory-main" class="clickable" position="0 -0.13 0.04">
+        <a-box width="1.18" height="0.17" depth="0.04" color="#16a34a" material="emissive:#15803d; emissiveIntensity:0.45"></a-box>
+        <a-text id="btn-victory-main-text" value="SIGUIENTE SALA" position="0 0 0.025" align="center" color="#ffffff" width="1.85"></a-text>
+      </a-entity>
+      <a-entity id="btn-victory-menu" class="clickable" position="0 -0.34 0.04">
+        <a-box width="0.74" height="0.12" depth="0.04" color="#2563eb" material="emissive:#1d4ed8; emissiveIntensity:0.4"></a-box>
+        <a-text value="VOLVER AL MENU" position="0 0 0.025" align="center" color="#ffffff" width="1.45"></a-text>
+      </a-entity>
     </a-entity>
 
+    <!-- PANEL 3D DE DERROTA EN VR -->
+    <a-entity id="defeat-panel-3d" visible="false" position="0 -10 0">
+      <a-box width="1.48" height="0.82" depth="0.04" color="#450a0a"></a-box>
+      <a-box width="1.52" height="0.86" depth="0.02" position="0 0 -0.015" color="#ef4444" material="emissive:#dc2626; emissiveIntensity:0.5"></a-box>
+      <a-text value="¡TIEMPO AGOTADO!" position="0 0.25 0.03" align="center" color="#fca5a5" width="2.4"></a-text>
+      <a-text value="El árbol sigue sin luz.\nInténtalo de nuevo." position="0 0.05 0.03" align="center" color="#f8fafc" width="1.85"></a-text>
+      <a-entity id="btn-defeat-retry-3d" class="clickable" position="0 -0.22 0.04">
+        <a-box width="0.96" height="0.16" depth="0.04" color="#dc2626" material="emissive:#b91c1c; emissiveIntensity:0.45"></a-box>
+        <a-text value="VOLVER A INTENTARLO" position="0 0 0.025" align="center" color="#ffffff" width="1.65"></a-text>
+      </a-entity>
+    </a-entity>
   </a-scene>
 
   <script>
-  (function () {
-    'use strict';
+    (function () {
+      'use strict';
 
-    const SoundFX = {
-      ctx: null,
-      ensureCtx() {
-        if (!this.ctx) {
-          const AC = window.AudioContext || window.webkitAudioContext;
-          if (AC) this.ctx = new AC();
-        }
-        if (this.ctx && this.ctx.state === 'suspended') {
-          this.ctx.resume().catch(() => {});
-        }
-        return this.ctx;
-      },
-      playTone(freqStart, freqEnd, duration, type = 'sine', gainVal = 0.22, delay = 0) {
-        const ctx = this.ensureCtx();
-        if (!ctx) return;
-        const now = ctx.currentTime + delay;
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = type;
-        osc.frequency.setValueAtTime(freqStart, now);
-        osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), now + duration);
-        gain.gain.setValueAtTime(gainVal, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(now);
-        osc.stop(now + duration + 0.02);
-      },
-      playNoise(duration, filterFreq, gainVal = 0.2) {
-        const ctx = this.ensureCtx();
-        if (!ctx) return;
-        const bufferSize = Math.floor(ctx.sampleRate * duration);
-        const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-        const data = buffer.getChannelData(0);
-        for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
-        const src = ctx.createBufferSource();
-        src.buffer = buffer;
-        const filter = ctx.createBiquadFilter();
-        filter.type = 'bandpass';
-        filter.frequency.value = filterFreq;
-        const gain = ctx.createGain();
-        gain.gain.setValueAtTime(gainVal, ctx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
-        src.connect(filter);
-        filter.connect(gain);
-        gain.connect(ctx.destination);
-        src.start();
-      },
-      snap() {
-        this.playTone(580, 960, 0.14, 'triangle', 0.24, 0);
-        this.playTone(880, 1320, 0.18, 'sine', 0.18, 0.06);
-        this.playNoise(0.08, 2800, 0.12);
-      },
-      sparkHit() {
-        this.playNoise(0.22, 3200, 0.28);
-        this.playTone(420, 110, 0.24, 'sawtooth', 0.22, 0);
-      },
-      powerDown() {
-        this.playTone(340, 48, 0.85, 'sawtooth', 0.25, 0);
-        this.playTone(220, 42, 0.90, 'triangle', 0.22, 0.05);
-      },
-      sizzle() {
-        this.playNoise(0.30, 4200, 0.28);
-        this.playTone(180, 75, 0.20, 'square', 0.15, 0);
-      },
-      click() {
-        this.playTone(680, 520, 0.07, 'sine', 0.16, 0);
-      },
-      victory() {
-        const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
-        notes.forEach((f, idx) => {
-          this.playTone(f, f * 1.01, 0.36, 'triangle', 0.22, idx * 0.10);
-        });
-      }
-    };
-
-    function createConcreteTexture() {
-      const c = document.createElement('canvas');
-      c.width = 512; c.height = 512;
-      const ctx = c.getContext('2d');
-      ctx.fillStyle = '#3b424d';
-      ctx.fillRect(0, 0, 512, 512);
-      for (let i = 0; i < 6000; i++) {
-        const v = 45 + Math.floor(Math.random() * 35);
-        ctx.fillStyle = `rgb(${v},${v + 3},${v + 8})`;
-        ctx.fillRect(Math.random() * 512, Math.random() * 512, 2 + Math.random() * 3, 2 + Math.random() * 3);
-      }
-      ctx.strokeStyle = 'rgba(20, 24, 30, 0.45)';
-      ctx.lineWidth = 3;
-      for (let g = 128; g < 512; g += 128) {
-        ctx.beginPath(); ctx.moveTo(g, 0); ctx.lineTo(g, 512); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(0, g); ctx.lineTo(512, g); ctx.stroke();
-      }
-      ctx.strokeStyle = '#eab308';
-      ctx.lineWidth = 10;
-      ctx.strokeRect(22, 22, 468, 468);
-      ctx.setLineDash([20, 14]);
-      ctx.lineWidth = 6;
-      ctx.strokeRect(110, 120, 292, 230);
-      ctx.setLineDash([]);
-      const tex = new THREE.CanvasTexture(c);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      return tex;
-    }
-
-    function createWallTexture() {
-      const c = document.createElement('canvas');
-      c.width = 512; c.height = 512;
-      const ctx = c.getContext('2d');
-      ctx.fillStyle = '#475569';
-      ctx.fillRect(0, 0, 512, 330);
-      for (let i = 0; i < 2000; i++) {
-        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.04)';
-        ctx.fillRect(Math.random() * 512, Math.random() * 330, 4, 4);
-      }
-      ctx.fillStyle = '#d97706';
-      ctx.fillRect(0, 326, 512, 12);
-      ctx.fillStyle = '#1e293b';
-      ctx.fillRect(0, 338, 512, 174);
-      ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = 3;
-      for (let x = 64; x < 512; x += 64) {
-        ctx.beginPath(); ctx.moveTo(x, 338); ctx.lineTo(x, 512); ctx.stroke();
-      }
-      const tex = new THREE.CanvasTexture(c);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      return tex;
-    }
-
-    function createWorkbenchTexture() {
-      const c = document.createElement('canvas');
-      c.width = 512; c.height = 256;
-      const ctx = c.getContext('2d');
-      ctx.fillStyle = '#6b4423';
-      ctx.fillRect(0, 0, 512, 256);
-      for (let y = 0; y < 256; y += 3) {
-        const shade = Math.floor(Math.sin(y * 0.25) * 10 + Math.random() * 8);
-        ctx.fillStyle = `rgb(${105 + shade}, ${68 + Math.floor(shade * 0.6)}, ${35 + Math.floor(shade * 0.4)})`;
-        ctx.fillRect(0, y, 512, 2);
-      }
-      for (let i = 0; i < 25; i++) {
-        ctx.fillStyle = 'rgba(15, 15, 15, 0.28)';
-        ctx.beginPath();
-        ctx.arc(Math.random() * 512, Math.random() * 256, 3 + Math.random() * 12, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.strokeStyle = 'rgba(200,200,200,0.12)';
-      ctx.lineWidth = 1;
-      for (let i = 0; i < 40; i++) {
-        const x = Math.random() * 512, y = Math.random() * 256;
-        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 25 + Math.random() * 40, y + (Math.random() - 0.5) * 6); ctx.stroke();
-      }
-      const tex = new THREE.CanvasTexture(c);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      return tex;
-    }
-
-    function createBrushedMetalTexture(baseHex = '#64748b') {
-      const c = document.createElement('canvas');
-      c.width = 256; c.height = 256;
-      const ctx = c.getContext('2d');
-      ctx.fillStyle = baseHex;
-      ctx.fillRect(0, 0, 256, 256);
-      for (let y = 0; y < 256; y++) {
-        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.08)';
-        ctx.fillRect(0, y, 256, 1);
-      }
-      const tex = new THREE.CanvasTexture(c);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      return tex;
-    }
-
-    function createLetterTexture(letter, isFixed) {
-      const c = document.createElement('canvas');
-      c.width = 256; c.height = 256;
-      const ctx = c.getContext('2d');
-      ctx.fillStyle = isFixed ? '#1e3a5f' : '#334155';
-      ctx.fillRect(0, 0, 256, 256);
-      ctx.strokeStyle = isFixed ? '#38bdf8' : '#fbbf24';
-      ctx.lineWidth = 12;
-      ctx.strokeRect(10, 10, 236, 236);
-      ctx.fillStyle = '#94a3b8';
-      [[28, 28], [228, 28], [28, 228], [228, 228]].forEach(([rx, ry]) => {
-        ctx.beginPath(); ctx.arc(rx, ry, 7, 0, Math.PI * 2); ctx.fill();
-      });
-      ctx.fillStyle = isFixed ? '#e0f2fe' : '#fef08a';
-      ctx.font = 'bold 148px Arial, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(letter, 128, 134);
-      const tex = new THREE.CanvasTexture(c);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      return tex;
-    }
-
-    function createTextBannerTexture(text, bg, fg, subtext = '', fontSize = 52) {
-      const c = document.createElement('canvas');
-      c.width = 1024; c.height = 256;
-      const ctx = c.getContext('2d');
-      ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, 1024, 256);
-      ctx.fillStyle = fg;
-      ctx.font = `bold ${fontSize}px Arial, sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      if (subtext) {
-        ctx.fillText(text, 512, 96);
-        ctx.fillStyle = '#fde047';
-        ctx.font = 'bold 34px Arial, sans-serif';
-        ctx.fillText(subtext, 512, 174);
-      } else {
-        ctx.fillText(text, 512, 128);
-      }
-      const tex = new THREE.CanvasTexture(c);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      return tex;
-    }
-
-    function applyTex(el, tex) {
-      const applyToMesh = () => {
-        const mesh = el.getObject3D('mesh');
-        if (mesh) {
-          mesh.material.map = tex;
-          mesh.material.needsUpdate = true;
+      const SoundFX = {
+        ctx: null,
+        init() {
+          if (!this.ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) this.ctx = new AC();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+        },
+        tone(freq, dur, type = 'sine', vol = 0.14, delay = 0) {
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime + delay;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(vol, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + dur + 0.02);
+        },
+        grab() { this.tone(320, 0.07, 'triangle', 0.11); },
+        bounce(speed) {
+          const v = Math.min(0.14, Math.max(0.02, speed * 0.025));
+          this.tone(130, 0.08, 'sine', v);
+        },
+        snap() {
+          this.tone(520, 0.09, 'triangle', 0.16, 0);
+          this.tone(780, 0.16, 'sine', 0.15, 0.06);
+        },
+        sparkError() {
+          this.tone(160, 0.18, 'sawtooth', 0.14, 0);
+          this.tone(110, 0.25, 'sawtooth', 0.14, 0.12);
+        },
+        tickUrgent() { this.tone(880, 0.05, 'square', 0.05); },
+        victory() {
+          const notes = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5];
+          const times = [0, 0.11, 0.22, 0.34, 0.50, 0.64];
+          notes.forEach((n, i) => this.tone(n, 0.26, 'triangle', 0.18, times[i]));
+        },
+        defeat() {
+          this.tone(330, 0.25, 'sawtooth', 0.12, 0);
+          this.tone(247, 0.30, 'sawtooth', 0.12, 0.22);
+          this.tone(185, 0.50, 'sawtooth', 0.14, 0.48);
         }
       };
-      if (el.getObject3D('mesh')) applyToMesh();
-      else el.addEventListener('object3dset', applyToMesh, { once: true });
-    }
 
-    AFRAME.registerComponent('workshop-setup', {
-      init() {
-        const concrete = createConcreteTexture();
-        const wall = createWallTexture();
-        const wood = createWorkbenchTexture();
-        const metal = createBrushedMetalTexture('#64748b');
-        const shutterTex = createBrushedMetalTexture('#334155');
-
-        applyTex(document.getElementById('mainFloor'), concrete);
-        applyTex(document.getElementById('corridorFloor'), concrete);
-        applyTex(document.getElementById('workbenchTop'), wood);
-        applyTex(document.getElementById('shutterMesh'), shutterTex);
-
-        document.querySelectorAll('.wall-panel').forEach((w) => applyTex(w, wall));
-        document.querySelectorAll('.brushed-metal').forEach((m) => applyTex(m, metal));
-
-        applyTex(
-          document.getElementById('egibideBannerPlane'),
-          createTextBannerTexture('EGIBIDE · TALLER DE NAVIDAD', '#0c4a6e', '#ffffff', 'SOLDADURA Y CALDERERÍA', 56)
-        );
-        applyTex(
-          document.getElementById('resetBtnLabel'),
-          createTextBannerTexture('REINICIAR OBJETOS', '#0f172a', '#fca5a5', '', 68)
-        );
-        applyTex(
-          document.getElementById('vitrinaBtnPlane'),
-          createTextBannerTexture('ABRIR VITRINA', '#713f12', '#fef9c3', '', 88)
-        );
-        applyTex(
-          document.getElementById('victoryTitlePlane'),
-          createTextBannerTexture('¡SALA TERMINADA!', '#0f172a', '#4ade80', 'ELECTRODO DORADO RECUPERADO', 84)
-        );
-        applyTex(
-          document.getElementById('btnVictoryMenuLabel'),
-          createTextBannerTexture('VOLVER AL MENU', '#1d4ed8', '#ffffff', '', 74)
-        );
-
-        document.querySelectorAll('.fixed-letter').forEach((el) => {
-          applyTex(el, createLetterTexture(el.dataset.letter, true));
-        });
-        document.querySelectorAll('.tile-mesh').forEach((el) => {
-          applyTex(el, createLetterTexture(el.dataset.letter, false));
-        });
+      function makeTexture(w, h, drawFn, repeatX = 1, repeatY = 1) {
+        const canvas = document.createElement('canvas');
+        canvas.width = w; canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        drawFn(ctx, w, h);
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(repeatX, repeatY);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        return { tex, canvas, ctx };
       }
-    });
 
-    AFRAME.registerComponent('vr-locomotion', {
-      init() {
-        this.rig = document.getElementById('rig');
-        this.cam = document.getElementById('camera');
-        this.leftHand = document.getElementById('leftHand');
-        this.rightHand = document.getElementById('rightHand');
-
-        this.joyLeft = { x: 0, y: 0 };
-        this.joyRightX = 0;
-        this.snapCooldown = false;
-        this.keys = {};
-        this.corridorUnlocked = false;
-
-        this.camQuat = new THREE.Quaternion();
-        this.forwardVec = new THREE.Vector3();
-        this.rightVec = new THREE.Vector3();
-        this.upVec = new THREE.Vector3(0, 1, 0);
-
-        window.addEventListener('keydown', (e) => { this.keys[e.code] = true; });
-        window.addEventListener('keyup', (e) => { this.keys[e.code] = false; });
-
-        const bindJoy = (handEl, cb) => {
-          let receivedThumb = false;
-          handEl.addEventListener('thumbstickmoved', (e) => {
-            receivedThumb = true;
-            cb(e.detail.x || 0, e.detail.y || 0);
-          });
-          handEl.addEventListener('axismove', (e) => {
-            if (receivedThumb) return;
-            const ax = e.detail.axis || [];
-            const x = Math.abs(ax[2]) > 0.05 || Math.abs(ax[3]) > 0.05 ? (ax[2] || 0) : (ax[0] || 0);
-            const y = Math.abs(ax[2]) > 0.05 || Math.abs(ax[3]) > 0.05 ? (ax[3] || 0) : (ax[1] || 0);
-            cb(x, y);
-          });
-        };
-
-        bindJoy(this.leftHand, (x, y) => {
-          this.joyLeft.x = x;
-          this.joyLeft.y = y;
-        });
-
-        bindJoy(this.rightHand, (x) => {
-          this.joyRightX = x;
-        });
-
-        const pcCursor = document.getElementById('pcCursor');
-        const pcHud = document.getElementById('pc-hud');
-        this.el.addEventListener('enter-vr', () => {
-          if (pcCursor) pcCursor.setAttribute('visible', false);
-          if (pcHud) pcHud.style.display = 'none';
-        });
-        this.el.addEventListener('exit-vr', () => {
-          if (pcCursor) pcCursor.setAttribute('visible', true);
-          if (pcHud) pcHud.style.display = 'block';
-        });
-      },
-
-      tick(time, delta) {
-        const dt = Math.min(delta / 1000, 0.05);
-        if (dt <= 0) return;
-
-        if (Math.abs(this.joyRightX) > 0.65 && !this.snapCooldown) {
-          const dir = this.joyRightX > 0 ? -1 : 1;
-          this.rig.object3D.rotation.y += dir * (Math.PI / 6);
-          this.snapCooldown = true;
-        } else if (Math.abs(this.joyRightX) < 0.30) {
-          this.snapCooldown = false;
-        }
-
-        let moveX = Math.abs(this.joyLeft.x) > 0.14 ? this.joyLeft.x : 0;
-        let moveZ = Math.abs(this.joyLeft.y) > 0.14 ? this.joyLeft.y : 0;
-
-        if (this.keys['KeyW'] || this.keys['ArrowUp']) moveZ -= 1;
-        if (this.keys['KeyS'] || this.keys['ArrowDown']) moveZ += 1;
-        if (this.keys['KeyA'] || this.keys['ArrowLeft']) moveX -= 1;
-        if (this.keys['KeyD'] || this.keys['ArrowRight']) moveX += 1;
-
-        if (moveX === 0 && moveZ === 0) return;
-
-        this.cam.object3D.getWorldQuaternion(this.camQuat);
-        this.forwardVec.set(0, 0, -1).applyQuaternion(this.camQuat);
-        this.forwardVec.y = 0;
-        if (this.forwardVec.lengthSq() < 0.0001) this.forwardVec.set(0, 0, -1);
-        this.forwardVec.normalize();
-        this.rightVec.crossVectors(this.forwardVec, this.upVec).normalize();
-
-        const speed = 2.4;
-        const dx = (this.rightVec.x * moveX - this.forwardVec.x * moveZ) * speed * dt;
-        const dz = (this.rightVec.z * moveX - this.forwardVec.z * moveZ) * speed * dt;
-
-        const pos = this.rig.object3D.position;
-        let nx = pos.x + dx;
-        let nz = pos.z + dz;
-
-        if (nx > -1.42 && nx < 1.42 && nz > -0.95 && nz < 0.25) {
-          const prevInX = pos.x > -1.42 && pos.x < 1.42;
-          const prevInZ = pos.z > -0.95 && pos.z < 0.25;
-          if (prevInX && !prevInZ) nz = pos.z;
-          else if (!prevInX && prevInZ) nx = pos.x;
-          else { nx = pos.x; nz = pos.z; }
-        }
-
-        if (nx > -0.65 && nx < 0.65 && nz < -7.85 && nz > -9.1) {
-          nz = -7.85;
-        }
-
-        if (this.corridorUnlocked && nz < -2.65 && Math.abs(nx) < 1.18) {
-          nx = Math.max(-1.05, Math.min(1.05, nx));
-          nz = Math.max(-8.75, Math.min(2.65, nz));
-        } else {
-          nx = Math.max(-2.65, Math.min(2.65, nx));
-          nz = Math.max(-2.65, Math.min(2.65, nz));
-        }
-
-        pos.x = nx;
-        pos.z = nz;
-      }
-    });
-
-    AFRAME.registerComponent('physics-grab-system', {
-      init() {
-        this.sceneEl = this.el;
-        this.leftHand = document.getElementById('leftHand');
-        this.rightHand = document.getElementById('rightHand');
-        this.pcGrabAnchor = document.getElementById('pcGrabAnchor');
-        this.pcCursor = document.getElementById('pcCursor');
-
-        this.grabbables = Array.from(document.querySelectorAll('.grabbable'));
-        this.physData = new Map();
-
-        this.grabbables.forEach((el) => {
-          this.physData.set(el, {
-            vel: new THREE.Vector3(),
-            angVel: new THREE.Vector3(),
-            heldBy: null,
-            locked: false,
-            halfH: parseFloat(el.dataset.halfHeight || '0.06'),
-            sleeping: true
-          });
-        });
-
-        this.surfaces = [
-          { minX: -1.22, maxX: 1.22, minZ: -0.79, maxZ: 0.09, topY: 0.85 },
-          { minX: -2.86, maxX: -2.24, minZ: -1.40, maxZ: 0.40, topY: 1.75 },
-          { minX: -2.86, maxX: -2.24, minZ: -1.40, maxZ: 0.40, topY: 1.15 },
-          { minX: -2.86, maxX: -2.24, minZ: -1.40, maxZ: 0.40, topY: 0.55 },
-          { minX: 1.20, maxX: 1.70, minZ: -1.50, maxZ: -1.00, topY: 0.88 },
-          { minX: 0.62, maxX: 1.08, minZ: -2.72, maxZ: -2.28, topY: 0.90 },
-          { minX: -0.42, maxX: 0.42, minZ: -8.86, maxZ: -8.04, topY: 0.98 }
-        ];
-
-        this.handState = {
-          left: { el: this.leftHand, held: null, history: [], btn: null },
-          right: { el: this.rightHand, held: null, history: [], btn: null }
-        };
-        this.pcHeld = null;
-
-        this.tmpPosA = new THREE.Vector3();
-        this.tmpPosB = new THREE.Vector3();
-        this.corridorUnlocked = false;
-        this.snapZones = [];
-
-        ['left', 'right'].forEach((side) => {
-          const hs = this.handState[side];
-          const el = hs.el;
-          el.addEventListener('gripdown', () => this.onHandGrabStart(side, 'grip'));
-          el.addEventListener('gripup', () => this.onHandGrabEnd(side, 'grip'));
-          el.addEventListener('triggerdown', () => {
-            const rc = el.components.raycaster;
-            if (rc && rc.intersectedEls && rc.intersectedEls.length > 0) {
-              const target = rc.intersectedEls[0];
-              if (target.classList.contains('clickable')) {
-                SoundFX.click();
-                target.emit('click');
-                return;
-              }
-            }
-            this.onHandGrabStart(side, 'trigger');
-          });
-          el.addEventListener('triggerup', () => this.onHandGrabEnd(side, 'trigger'));
-        });
-
-        let downX = 0, downY = 0;
-        window.addEventListener('mousedown', (e) => {
-          if (e.button !== 0 || this.sceneEl.is('vr-mode')) return;
-          SoundFX.ensureCtx();
-          downX = e.clientX;
-          downY = e.clientY;
-        });
-        window.addEventListener('mouseup', (e) => {
-          if (e.button !== 0 || this.sceneEl.is('vr-mode')) return;
-          const dist = Math.hypot(e.clientX - downX, e.clientY - downY);
-          if (dist > 7) return;
-          this.onPcLeftClick();
-        });
-      },
-
-      registerSnapZone(zone) {
-        this.snapZones.push(zone);
-      },
-
-      onPcLeftClick() {
-        const rc = this.pcCursor && this.pcCursor.components.raycaster;
-        const hitEl = rc && rc.intersectedEls && rc.intersectedEls.length > 0 ? rc.intersectedEls[0] : null;
-
-        if (hitEl && hitEl.classList.contains('clickable')) {
-          SoundFX.click();
-          hitEl.emit('click');
-          return;
-        }
-
-        if (this.pcHeld && this.pcHeld.id === 'objTungsteno') {
-          this.sceneEl.emit('check-grinch-pc-click');
-        }
-
-        if (this.pcHeld) {
-          const obj = this.pcHeld;
-          this.releaseObject(obj, new THREE.Vector3(0, 0.3, -1.2).applyQuaternion(document.getElementById('camera').object3D.getWorldQuaternion(new THREE.Quaternion())));
-          this.pcHeld = null;
-          return;
-        }
-
-        if (hitEl) {
-          const grabEl = hitEl.closest('.grabbable');
-          if (grabEl) {
-            const pd = this.physData.get(grabEl);
-            if (pd && !pd.locked) {
-              this.grabObject(grabEl, this.pcGrabAnchor, 'pc');
-              this.pcHeld = grabEl;
-            }
+      function buildProceduralTextures() {
+        const floor = makeTexture(512, 512, (c, w, h) => {
+          c.fillStyle = '#333b44';
+          c.fillRect(0, 0, w, h);
+          for (let i = 0; i < 4200; i++) {
+            const v = 42 + Math.floor(Math.random() * 28);
+            c.fillStyle = `rgb(${v},${v + 4},${v + 8})`;
+            c.fillRect(Math.random() * w, Math.random() * h, 2.5, 2.5);
           }
+          c.strokeStyle = 'rgba(15,23,42,0.45)';
+          c.lineWidth = 3;
+          for (let g = 0; g <= 512; g += 128) {
+            c.beginPath(); c.moveTo(g, 0); c.lineTo(g, h); c.stroke();
+            c.beginPath(); c.moveTo(0, g); c.lineTo(w, g); c.stroke();
+          }
+          c.strokeStyle = '#eab308';
+          c.lineWidth = 10;
+          c.strokeRect(22, 22, w - 44, h - 44);
+          c.setLineDash([18, 12]);
+          c.lineWidth = 6;
+          c.strokeRect(110, 44, 292, 110);
+          c.setLineDash([]);
+        });
+
+        const wall = makeTexture(512, 512, (c, w, h) => {
+          c.fillStyle = '#475569';
+          c.fillRect(0, 0, w, h * 0.68);
+          c.fillStyle = '#1e293b';
+          c.fillRect(0, h * 0.68, w, h * 0.32);
+          c.fillStyle = '#eab308';
+          c.fillRect(0, h * 0.67, w, 10);
+          c.fillStyle = '#0f172a';
+          for (let x = -20; x < w + 20; x += 36) {
+            c.beginPath();
+            c.moveTo(x, h * 0.67); c.lineTo(x + 18, h * 0.67);
+            c.lineTo(x + 8, h * 0.67 + 10); c.lineTo(x - 10, h * 0.67 + 10);
+            c.closePath(); c.fill();
+          }
+          for (let i = 0; i < 1600; i++) {
+            c.fillStyle = 'rgba(255,255,255,0.03)';
+            c.fillRect(Math.random() * w, Math.random() * h, 3, 2);
+          }
+        });
+
+        const wood = makeTexture(512, 256, (c, w, h) => {
+          c.fillStyle = '#9a6b42';
+          c.fillRect(0, 0, w, h);
+          for (let y = 0; y < h; y += 8) {
+            c.fillStyle = y % 16 === 0 ? 'rgba(120,72,30,0.22)' : 'rgba(210,160,110,0.12)';
+            c.fillRect(0, y, w, 6);
+          }
+          c.strokeStyle = '#334155';
+          c.lineWidth = 14;
+          c.strokeRect(0, 0, w, h);
+        });
+
+        const clue = makeTexture(512, 560, (c, w, h) => {
+          c.fillStyle = '#f8fafc';
+          c.fillRect(0, 0, w, h);
+          c.strokeStyle = '#0f172a';
+          c.lineWidth = 10;
+          c.strokeRect(8, 8, w - 16, h - 16);
+
+          c.fillStyle = '#0f172a';
+          c.fillRect(14, 14, w - 28, 74);
+          c.fillStyle = '#fde047';
+          c.font = 'bold 28px sans-serif';
+          c.textAlign = 'center';
+          c.fillText('ESQUEMA DE CONEXION', w / 2, 60);
+
+          const rows = [
+            { y: 165, sym: '★ 1', color: '#eab308', text: 'AMARILLO', textCol: '#1e293b' },
+            { y: 315, sym: '⚡ 2', color: '#dc2626', text: 'ROJO', textCol: '#ffffff' },
+            { y: 465, sym: '❄ 3', color: '#2563eb', text: 'AZUL', textCol: '#ffffff' }
+          ];
+          rows.forEach((r) => {
+            c.fillStyle = '#1e293b';
+            c.beginPath(); c.roundRect(36, r.y - 44, 118, 88, 14); c.fill();
+            c.fillStyle = '#f8fafc';
+            c.font = 'bold 42px sans-serif';
+            c.fillText(r.sym, 95, r.y + 15);
+
+            c.strokeStyle = r.color;
+            c.lineWidth = 14;
+            c.beginPath();
+            c.moveTo(162, r.y);
+            c.bezierCurveTo(210, r.y - 28, 250, r.y + 28, 298, r.y);
+            c.stroke();
+
+            c.fillStyle = r.color;
+            c.beginPath(); c.roundRect(306, r.y - 42, 170, 84, 14); c.fill();
+            c.strokeStyle = '#0f172a'; c.lineWidth = 4; c.stroke();
+            c.fillStyle = r.textCol;
+            c.font = 'bold 27px sans-serif';
+            c.fillText(r.text, 391, r.y + 10);
+          });
+        });
+
+        const applyTex = (sel, tex) => {
+          const el = document.querySelector(sel);
+          if (!el) return;
+          const mesh = el.getObject3D('mesh');
+          if (mesh && mesh.material) {
+            mesh.material.map = tex;
+            mesh.material.needsUpdate = true;
+          }
+        };
+        applyTex('#floor', floor.tex);
+        ['#wall-front', '#wall-back', '#wall-left', '#wall-right'].forEach(s => applyTex(s, wall.tex));
+        applyTex('#workbench-top', wood.tex);
+        applyTex('#clue-card', clue.tex);
+
+        const mon = makeTexture(640, 320, () => {});
+        const monEl = document.querySelector('#monitor-screen');
+        if (monEl && monEl.getObject3D('mesh')) {
+          monEl.getObject3D('mesh').material.map = mon.tex;
+          monEl.getObject3D('mesh').material.needsUpdate = true;
         }
-      },
+        return mon;
+      }
 
-      onHandGrabStart(side, btn) {
-        SoundFX.ensureCtx();
-        const hs = this.handState[side];
-        if (hs.held) return;
+      const GameState = {
+        started: false,
+        ended: false,
+        timeLeft: 90,
+        lastWholeSec: 90,
+        isMobile: /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
+                  ('ontouchstart' in window && navigator.maxTouchPoints > 0 && window.innerWidth < 1024),
+        isVR: false,
+        heldByPC: null,
+        heldByVR: { left: null, right: null },
+        slots: {
+          'socket-slot-1': { expected: 'amarillo', item: null, ringId: 'ring-slot-1', ledId: 'led-slot-1' },
+          'socket-slot-2': { expected: 'rojo',     item: null, ringId: 'ring-slot-2', ledId: 'led-slot-2' },
+          'socket-slot-3': { expected: 'azul',     item: null, ringId: 'ring-slot-3', ledId: 'led-slot-3' }
+        },
+        initialPos: {},
+        monitorCanvasObj: null,
+        snowSystem: null,
+        treeBulbs: [],
+        sparks: []
+      };
 
-        hs.el.object3D.getWorldPosition(this.tmpPosA);
-        let best = null;
-        let bestDist = 0.36;
+      const COLLISION_SURFACES = [
+        { minX: -1.10, maxX: 1.10, minZ: -2.78, maxZ: -1.92, topY: 0.85 },
+        { minX: -2.90, maxX: -2.20, minZ: -1.29, maxZ: 0.09, topY: 1.65 },
+        { minX: -2.90, maxX: -2.20, minZ: -1.29, maxZ: 0.09, topY: 0.95 },
+        { minX: -2.90, maxX: -2.20, minZ: -1.29, maxZ: 0.09, topY: 0.25 },
+        { minX: 2.07, maxX: 2.83, minZ: 0.46, maxZ: 1.24, topY: 0.72 },
+        { minX: 0.86, maxX: 1.44, minZ: -0.84, maxZ: -0.26, topY: 0.42 }
+      ];
 
-        for (const el of this.grabbables) {
-          const pd = this.physData.get(el);
-          if (!pd || pd.locked) continue;
-          el.object3D.getWorldPosition(this.tmpPosB);
-          const d = this.tmpPosA.distanceTo(this.tmpPosB);
+      function formatTime(sec) {
+        const s = Math.max(0, Math.ceil(sec));
+        const m = Math.floor(s / 60);
+        const rem = s % 60;
+        return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+      }
+
+      function showToast(msg, ms = 2400) {
+        const t = document.getElementById('toast');
+        t.textContent = msg;
+        t.style.display = 'block';
+        clearTimeout(t._timer);
+        t._timer = setTimeout(() => { t.style.display = 'none'; }, ms);
+      }
+
+      function clearSlotHighlights() {
+        Object.values(GameState.slots).forEach(slot => {
+          const ring = document.getElementById(slot.ringId);
+          if (ring) ring.setAttribute('material', 'emissive:#000000; emissiveIntensity:0.2');
+        });
+      }
+
+      function countPlaced() {
+        return Object.values(GameState.slots).filter(s => s.item !== null).length;
+      }
+
+      function updateMonitorAndHUD() {
+        const placed = countPlaced();
+        const timeStr = formatTime(GameState.timeLeft);
+
+        const timerEl = document.getElementById('hud-timer');
+        timerEl.textContent = timeStr;
+        timerEl.classList.toggle('urgent', GameState.timeLeft <= 15 && GameState.started && !GameState.ended);
+        document.getElementById('hud-progress').textContent = `⚡ ${placed}/3`;
+
+        if (!GameState.monitorCanvasObj) return;
+        const { ctx, canvas, tex } = GameState.monitorCanvasObj;
+        const w = canvas.width, h = canvas.height;
+        ctx.fillStyle = '#07131e';
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = GameState.ended ? '#22c55e' : '#38bdf8';
+        ctx.lineWidth = 8;
+        ctx.strokeRect(8, 8, w - 16, h - 16);
+
+        ctx.fillStyle = '#fde047';
+        ctx.font = 'bold 26px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('TALLER EGIBIDE · DIAGNOSTICO ARBOL', w / 2, 54);
+
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = '21px sans-serif';
+        ctx.fillText('1. Encuentra los 3 conectores y encájalos según el esquema.', w / 2, 112);
+        ctx.fillText('2. Pulsa el botón verde ENCENDER del panel antes de 00:00.', w / 2, 146);
+
+        ctx.fillStyle = '#0f273c';
+        ctx.fillRect(36, 185, w - 72, 92);
+        ctx.fillStyle = '#4ade80';
+        ctx.font = 'bold 40px sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText(`Progreso: ${placed}/3`, 62, 245);
+
+        ctx.fillStyle = GameState.timeLeft <= 15 ? '#f87171' : '#fde047';
+        ctx.textAlign = 'right';
+        ctx.fillText(`Tiempo: ${timeStr}`, w - 62, 245);
+
+        tex.needsUpdate = true;
+      }
+
+      function spawnSparks(worldPos, colorHex = 0xfacc15) {
+        const sceneObj = document.querySelector('#scene').object3D;
+        for (let i = 0; i < 16; i++) {
+          const geo = new THREE.SphereGeometry(0.012, 5, 5);
+          const mat = new THREE.MeshBasicMaterial({ color: colorHex });
+          const mesh = new THREE.Mesh(geo, mat);
+          mesh.position.copy(worldPos);
+          sceneObj.add(mesh);
+          GameState.sparks.push({
+            mesh,
+            vel: new THREE.Vector3(
+              (Math.random() - 0.5) * 2.4,
+              Math.random() * 1.8 + 0.4,
+              (Math.random() - 0.5) * 2.4
+            ),
+            life: 0.45
+          });
+        }
+      }
+
+      function createSnowParticles() {
+        const count = 160;
+        const geo = new THREE.BufferGeometry();
+        const pos = new Float32Array(count * 3);
+        for (let i = 0; i < count; i++) {
+          pos[i * 3] = (Math.random() - 0.5) * 5.6;
+          pos[i * 3 + 1] = Math.random() * 3.0 + 0.1;
+          pos[i * 3 + 2] = (Math.random() - 0.5) * 5.6;
+        }
+        geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        const mat = new THREE.PointsMaterial({
+          color: 0xffffff,
+          size: 0.045,
+          transparent: true,
+          opacity: 0.88
+        });
+        const points = new THREE.Points(geo, mat);
+        document.querySelector('#scene').object3D.add(points);
+        GameState.snowSystem = points;
+      }
+
+      function buildTreeBulbsAndGarland() {
+        const bulbsParent = document.querySelector('#tree-bulbs');
+        const layers = [
+          { y: 0.65, r: 0.72, n: 8 },
+          { y: 1.05, r: 0.56, n: 6 },
+          { y: 1.48, r: 0.42, n: 5 },
+          { y: 1.92, r: 0.28, n: 4 }
+        ];
+        const palette = ['#ef4444', '#22c55e', '#eab308', '#38bdf8', '#ec4899'];
+        let idx = 0;
+        layers.forEach(l => {
+          for (let i = 0; i < l.n; i++) {
+            const ang = (i / l.n) * Math.PI * 2 + l.y;
+            const b = document.createElement('a-sphere');
+            b.setAttribute('radius', '0.036');
+            b.setAttribute('position', `${(Math.cos(ang) * l.r).toFixed(3)} ${l.y} ${(Math.sin(ang) * l.r).toFixed(3)}`);
+            b.setAttribute('color', '#1f2937');
+            b.setAttribute('material', 'emissive: #000000; emissiveIntensity: 0; roughness: 0.25');
+            b.dataset.litColor = palette[idx % palette.length];
+            bulbsParent.appendChild(b);
+            GameState.treeBulbs.push(b);
+            idx++;
+          }
+        });
+
+        const garland = document.querySelector('#christmas-garland');
+        for (let i = -2.6; i <= 2.6; i += 0.32) {
+          const sag = Math.sin(((i + 2.6) / 5.2) * Math.PI * 4) * 0.11;
+          const led = document.createElement('a-sphere');
+          led.setAttribute('radius', '0.022');
+          led.setAttribute('position', `${i.toFixed(2)} ${(2.92 - Math.abs(sag)).toFixed(2)} -2.93`);
+          led.setAttribute('color', '#fef08a');
+          led.setAttribute('material', 'emissive: #f59e0b; emissiveIntensity: 1.2');
+          garland.appendChild(led);
+        }
+      }
+
+      function unsnapItem(el) {
+        Object.values(GameState.slots).forEach(s => {
+          if (s.item === el) {
+            s.item = null;
+            document.getElementById(s.ledId).setAttribute('color', '#ef4444');
+            document.getElementById(s.ledId).setAttribute('material', 'emissive:#dc2626; emissiveIntensity:0.8');
+          }
+        });
+        el.dataset.snappedSlot = '';
+      }
+
+      function resetConnectorToStart(el) {
+        unsnapItem(el);
+        const init = GameState.initialPos[el.id];
+        if (!init) return;
+        const sceneObj = document.querySelector('#scene').object3D;
+        sceneObj.attach(el.object3D);
+        el.object3D.position.copy(init.pos);
+        el.object3D.rotation.copy(init.rot);
+        if (el.components['phys-item']) {
+          el.components['phys-item'].vel.set(0, 0, 0);
+          el.components['phys-item'].sleeping = true;
+        }
+      }
+
+      function trySnapToNearestZone(el) {
+        const itemPos = new THREE.Vector3();
+        el.object3D.getWorldPosition(itemPos);
+        let bestId = null;
+        let bestDist = 0.28;
+
+        Object.keys(GameState.slots).forEach(slotId => {
+          const slot = GameState.slots[slotId];
+          if (slot.item && slot.item !== el) return;
+          const slotEl = document.getElementById(slotId);
+          const slotPos = new THREE.Vector3();
+          slotEl.object3D.getWorldPosition(slotPos);
+          const d = itemPos.distanceTo(slotPos);
           if (d < bestDist) {
             bestDist = d;
-            best = el;
+            bestId = slotId;
           }
-        }
-
-        if (best) {
-          this.grabObject(best, hs.el, side);
-          hs.held = best;
-          hs.btn = btn;
-        }
-      },
-
-      onHandGrabEnd(side, btn) {
-        const hs = this.handState[side];
-        if (!hs.held || hs.btn !== btn) return;
-
-        const throwVel = new THREE.Vector3();
-        if (hs.history.length >= 2) {
-          const first = hs.history[0];
-          const last = hs.history[hs.history.length - 1];
-          const dt = (last.t - first.t) / 1000;
-          if (dt > 0.005) {
-            throwVel.subVectors(last.p, first.p).divideScalar(dt).clampLength(0, 9.5);
-          }
-        }
-        this.releaseObject(hs.held, throwVel);
-        hs.held = null;
-        hs.btn = null;
-      },
-
-      grabObject(el, anchorEl, holderKey) {
-        const pd = this.physData.get(el);
-        if (!pd) return;
-
-        if (pd.heldBy === 'left') this.handState.left.held = null;
-        if (pd.heldBy === 'right') this.handState.right.held = null;
-        if (pd.heldBy === 'pc') this.pcHeld = null;
-
-        pd.heldBy = holderKey;
-        pd.sleeping = false;
-        pd.vel.set(0, 0, 0);
-        pd.angVel.set(0, 0, 0);
-
-        anchorEl.object3D.attach(el.object3D);
-
-        if (holderKey === 'pc') {
-          el.object3D.position.set(0, 0, 0);
-          if (el.id === 'objLinterna' || el.id === 'objTungsteno') {
-            el.object3D.rotation.set(0, 0, 0);
-          } else if (el.classList.contains('letter-tile')) {
-            el.object3D.rotation.set(Math.PI / 2, 0, 0);
-          }
-        }
-
-        el.emit('grabbed', { by: holderKey });
-      },
-
-      releaseObject(el, initialVel) {
-        const pd = this.physData.get(el);
-        if (!pd) return;
-        pd.heldBy = null;
-        this.sceneEl.object3D.attach(el.object3D);
-        if (initialVel) pd.vel.copy(initialVel);
-        pd.sleeping = false;
-        el.emit('released');
-        this.trySnap(el);
-      },
-
-      lockObjectAt(el, targetParentObj3D, localPos, localEuler) {
-        const pd = this.physData.get(el);
-        if (!pd) return;
-        if (pd.heldBy === 'left') this.handState.left.held = null;
-        if (pd.heldBy === 'right') this.handState.right.held = null;
-        if (pd.heldBy === 'pc') this.pcHeld = null;
-
-        pd.heldBy = null;
-        pd.locked = true;
-        pd.sleeping = true;
-        pd.vel.set(0, 0, 0);
-
-        targetParentObj3D.attach(el.object3D);
-        el.object3D.position.copy(localPos);
-        el.object3D.rotation.set(localEuler.x, localEuler.y, localEuler.z);
-      },
-
-      trySnap(el) {
-        el.object3D.getWorldPosition(this.tmpPosA);
-        for (const sz of this.snapZones) {
-          if (!sz.active || sz.done) continue;
-          if (!sz.accepts(el)) continue;
-          sz.zoneEl.object3D.getWorldPosition(this.tmpPosB);
-          if (this.tmpPosA.distanceTo(this.tmpPosB) < sz.radius) {
-            sz.onSnap(el);
-            return true;
-          }
-        }
-        return false;
-      },
-
-      tick(time, delta) {
-        const dt = Math.min(delta / 1000, 0.04);
-        if (dt <= 0) return;
-
-        ['left', 'right'].forEach((side) => {
-          const hs = this.handState[side];
-          const p = new THREE.Vector3();
-          hs.el.object3D.getWorldPosition(p);
-          hs.history.push({ p, t: time });
-          if (hs.history.length > 5) hs.history.shift();
         });
 
-        for (const sz of this.snapZones) {
-          if (!sz.active || sz.done) {
-            sz.setHighlight(false);
-            continue;
-          }
-          sz.zoneEl.object3D.getWorldPosition(this.tmpPosB);
-          let near = false;
-          for (const el of this.grabbables) {
-            const pd = this.physData.get(el);
-            if (!pd || pd.locked || !sz.accepts(el)) continue;
-            el.object3D.getWorldPosition(this.tmpPosA);
-            const d = this.tmpPosA.distanceTo(this.tmpPosB);
-            if (d < sz.radius * 1.65) {
-              near = true;
-              if (pd.heldBy && d < sz.radius * 0.85) {
-                sz.onSnap(el);
-                near = false;
-              }
-              break;
-            }
-          }
-          sz.setHighlight(near);
+        if (!bestId) return false;
+
+        const slotEl = document.getElementById(bestId);
+        const sceneObj = document.querySelector('#scene').object3D;
+        sceneObj.attach(el.object3D);
+
+        const targetPos = new THREE.Vector3();
+        const targetQuat = new THREE.Quaternion();
+        slotEl.object3D.getWorldPosition(targetPos);
+        slotEl.object3D.getWorldQuaternion(targetQuat);
+
+        el.object3D.position.copy(targetPos);
+        el.object3D.position.z += 0.085;
+        el.object3D.quaternion.copy(targetQuat);
+        if (el.components['phys-item']) {
+          el.components['phys-item'].vel.set(0, 0, 0);
+          el.components['phys-item'].sleeping = true;
         }
+        GameState.slots[bestId].item = el;
+        el.dataset.snappedSlot = bestId;
 
-        for (const el of this.grabbables) {
-          const pd = this.physData.get(el);
-          if (!pd || pd.heldBy || pd.locked || pd.sleeping) continue;
+        const led = document.getElementById(GameState.slots[bestId].ledId);
+        led.setAttribute('color', '#fde047');
+        led.setAttribute('material', 'emissive:#eab308; emissiveIntensity:0.9');
 
-          const pos = el.object3D.position;
-          const prevY = pos.y;
-
-          pd.vel.y += -9.8 * dt;
-          pos.x += pd.vel.x * dt;
-          pos.y += pd.vel.y * dt;
-          pos.z += pd.vel.z * dt;
-
-          for (let i = 0; i < this.surfaces.length; i++) {
-            const s = this.surfaces[i];
-            if (pos.x >= s.minX && pos.x <= s.maxX && pos.z >= s.minZ && pos.z <= s.maxZ) {
-              const targetY = s.topY + pd.halfH;
-              if (prevY >= targetY - 0.08 && pos.y < targetY) {
-                pos.y = targetY;
-                pd.vel.y = Math.abs(pd.vel.y) > 0.55 ? -pd.vel.y * 0.30 : 0;
-                pd.vel.x *= 0.72;
-                pd.vel.z *= 0.72;
-              }
-            }
-          }
-
-          if (pos.y < pd.halfH) {
-            pos.y = pd.halfH;
-            pd.vel.y = Math.abs(pd.vel.y) > 0.55 ? -pd.vel.y * 0.36 : 0;
-            pd.vel.x *= 0.76;
-            pd.vel.z *= 0.76;
-          }
-
-          if (pos.y > 3.1 - pd.halfH) {
-            pos.y = 3.1 - pd.halfH;
-            pd.vel.y = -Math.abs(pd.vel.y) * 0.4;
-          }
-
-          const minZ = (this.corridorUnlocked && Math.abs(pos.x) < 1.25) ? -8.95 : -2.88;
-          const maxX = (pos.z < -2.95) ? 1.28 : 2.88;
-          if (pos.x > maxX) { pos.x = maxX; pd.vel.x = -Math.abs(pd.vel.x) * 0.45; }
-          if (pos.x < -maxX) { pos.x = -maxX; pd.vel.x = Math.abs(pd.vel.x) * 0.45; }
-          if (pos.z > 2.88) { pos.z = 2.88; pd.vel.z = -Math.abs(pd.vel.z) * 0.45; }
-          if (pos.z < minZ) { pos.z = minZ; pd.vel.z = Math.abs(pd.vel.z) * 0.45; }
-
-          if (pd.vel.lengthSq() < 0.002 && (pos.y <= pd.halfH + 0.01 || Math.abs(pd.vel.y) < 0.01)) {
-            pd.vel.set(0, 0, 0);
-            pd.sleeping = true;
-          }
-
-          this.trySnap(el);
-        }
-      }
-    });
-
-    AFRAME.registerComponent('escape-game-manager', {
-      init() {
-        this.sceneEl = this.el;
-        this.grabSys = this.sceneEl.components['physics-grab-system'];
-        this.locomotion = this.sceneEl.components['vr-locomotion'];
-
-        this.step = 0;
-        this.grinchDefeated = false;
-        this.lettersPlaced = 0;
-        this.vitrinaOpen = false;
-        this.shutterOpenProgress = 0;
-        this.openingShutter = false;
-        this.sparks = [];
-        this.hotBalls = [];
-        this.nextBallTime = 0;
-
-        this.grinchEl = document.getElementById('grinch');
-        this.bolsaEl = document.getElementById('objBolsa');
-        this.tungstenoEl = document.getElementById('objTungsteno');
-        this.linternaEl = document.getElementById('objLinterna');
-        this.electrodoEl = document.getElementById('objElectrodoDorado');
-        this.shutterDoor = document.getElementById('shutterDoor');
-        this.monitorScreen = document.getElementById('monitorScreen');
-        this.sparksContainer = document.getElementById('sparksContainer');
-
-        this.monCanvas = document.createElement('canvas');
-        this.monCanvas.width = 1024;
-        this.monCanvas.height = 512;
-        this.monCtx = this.monCanvas.getContext('2d');
-        this.monTex = new THREE.CanvasTexture(this.monCanvas);
-        this.monTex.colorSpace = THREE.SRGBColorSpace;
-        applyTex(this.monitorScreen, this.monTex);
-        this.updateMonitor();
-
-        this.grabSys.physData.get(this.bolsaEl).locked = true;
-        this.grabSys.physData.get(this.electrodoEl).locked = true;
-
-        const snapBagEl = document.getElementById('snapBag');
-        const snapBagVisual = document.getElementById('snapBagVisual');
-        this.bagSnapZone = {
-          zoneEl: snapBagEl,
-          active: false,
-          done: false,
-          radius: 0.45,
-          accepts: (el) => el.id === 'objBolsa',
-          setHighlight: (on) => {
-            snapBagVisual.setAttribute('material', 'opacity', on ? 0.72 : (this.grinchDefeated && !this.bagSnapZone.done ? 0.30 : 0.08));
-            snapBagVisual.setAttribute('material', 'emissiveIntensity', on ? 1.5 : 0.4);
-          },
-          onSnap: (el) => {
-            this.bagSnapZone.done = true;
-            this.bagSnapZone.active = false;
-            snapBagVisual.setAttribute('visible', false);
-            this.grabSys.lockObjectAt(el, snapBagEl.object3D, new THREE.Vector3(0, 0.04, 0), new THREE.Euler(0, 0, 0));
-            this.spawnSparks(snapBagEl.object3D.getWorldPosition(new THREE.Vector3()), '#22c55e', 16);
-            SoundFX.snap();
-            this.advanceToStep1_Escoria();
-          }
-        };
-        this.grabSys.registerSnapZone(this.bagSnapZone);
-
-        this.escoriaSnaps = [];
-        document.querySelectorAll('.letter-snap').forEach((snapEl) => {
-          const expected = snapEl.dataset.expected;
-          const visual = snapEl.querySelector('.snap-visual');
-          const sz = {
-            zoneEl: snapEl,
-            active: false,
-            done: false,
-            radius: 0.36,
-            accepts: (el) => el.dataset.letter === expected,
-            setHighlight: (on) => {
-              visual.setAttribute('material', 'emissive', on ? '#fbbf24' : '#38bdf8');
-              visual.setAttribute('material', 'emissiveIntensity', on ? 1.4 : 0.2);
-              visual.setAttribute('material', 'opacity', on ? 0.85 : 0.40);
-            },
-            onSnap: (el) => {
-              sz.done = true;
-              sz.active = false;
-              visual.setAttribute('visible', false);
-              this.grabSys.lockObjectAt(
-                el,
-                snapEl.object3D,
-                new THREE.Vector3(0, 0, 0.01),
-                new THREE.Euler(Math.PI / 2, 0, 0)
-              );
-              this.spawnSparks(snapEl.object3D.getWorldPosition(new THREE.Vector3()), '#fbbf24', 14);
-              SoundFX.snap();
-              this.lettersPlaced++;
-              if (this.lettersPlaced >= 4) {
-                this.advanceToStep2_DarkCorridor();
-              }
-            }
-          };
-          this.escoriaSnaps.push(sz);
-          this.grabSys.registerSnapZone(sz);
-        });
-
-        document.getElementById('btnReiniciar').addEventListener('click', () => {
-          location.reload();
-        });
-
-        this.sceneEl.addEventListener('check-grinch-pc-click', () => {
-          if (!this.grinchDefeated) this.tryHitGrinch(1.65);
-        });
-
-        const beam = document.getElementById('flashlightBeam');
-        this.linternaEl.addEventListener('grabbed', () => {
-          beam.setAttribute('visible', true);
-          document.getElementById('flashlightBeacon').setAttribute('visible', false);
-          document.getElementById('flashlightStandLight').setAttribute('intensity', 0);
-        });
-
-        document.getElementById('btnOpenVitrina').addEventListener('click', () => {
-          this.openVitrina();
-        });
-
-        this.electrodoEl.addEventListener('grabbed', () => {
-          if (this.step < 3) this.triggerVictory();
-        });
-
-        this.initHotBallsPool();
-      },
-
-      updateMonitor() {
-        const ctx = this.monCtx;
-        ctx.fillStyle = '#07111e';
-        ctx.fillRect(0, 0, 1024, 512);
-        ctx.strokeStyle = '#0284c7';
-        ctx.lineWidth = 10;
-        ctx.strokeRect(14, 14, 996, 484);
-
-        ctx.fillStyle = '#0c4a6e';
-        ctx.fillRect(24, 24, 976, 110);
-        ctx.fillStyle = '#e0f2fe';
-        ctx.font = 'bold 42px Arial, sans-serif';
-        ctx.textAlign = 'left';
-        ctx.fillText('EGIBIDE · TALLER SOLDADURA', 50, 92);
-
-        const progNum = Math.min(3, this.step);
-        ctx.fillStyle = progNum === 3 ? '#4ade80' : '#fbbf24';
-        ctx.textAlign = 'right';
-        ctx.fillText(`Progreso: ${progNum}/3`, 970, 92);
-
-        let line1 = '';
-        let line2 = '';
-        if (this.step === 0 && !this.grinchDefeated) {
-          line1 = '1. Coge el TUNGSTENO afilado del banco';
-          line2 = 'y golpea al Grinch para soltar la bolsa.';
-        } else if (this.step === 0 && this.grinchDefeated) {
-          line1 = '1. Coge la BOLSA de electrodos del suelo';
-          line2 = 'y entrégala en el pedestal de Olentzero.';
-        } else if (this.step === 1) {
-          line1 = '2. Falta el Electrodo Dorado. Completa';
-          line2 = 'ESCORIA colocando las letras S, C, R, I.';
-        } else if (this.step === 2) {
-          line1 = '3. ¡Apagón! Coge la LINTERNA, esquiva las';
-          line2 = 'bolas y abre la VITRINA del fondo.';
-        } else {
-          line1 = '¡ELECTRODO DORADO RECUPERADO!';
-          line2 = 'Misión navideña completada en EGIBIDE.';
-        }
-
-        ctx.textAlign = 'center';
-        ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 44px Arial, sans-serif';
-        ctx.fillText(line1, 512, 265);
-        ctx.fillStyle = '#bae6fd';
-        ctx.fillText(line2, 512, 345);
-
-        this.monTex.needsUpdate = true;
-      },
-
-      spawnSparks(worldPos, colorHex = '#fbbf24', count = 14) {
-        for (let i = 0; i < count; i++) {
-          const sp = document.createElement('a-box');
-          sp.setAttribute('width', 0.025);
-          sp.setAttribute('height', 0.025);
-          sp.setAttribute('depth', 0.025);
-          sp.setAttribute('material', `color: ${colorHex}; emissive: ${colorHex}; emissiveIntensity: 2; shader: flat`);
-          this.sparksContainer.appendChild(sp);
-          sp.object3D.position.copy(worldPos);
-          this.sparks.push({
-            el: sp,
-            vel: new THREE.Vector3((Math.random() - 0.5) * 4.2, 1.5 + Math.random() * 3.0, (Math.random() - 0.5) * 4.2),
-            life: 0.55
-          });
-        }
-      },
-
-      tryHitGrinch(maxDist = 0.85) {
-        if (this.grinchDefeated) return;
-        const pTung = new THREE.Vector3();
-        const pGrinch = new THREE.Vector3(-1.65, 1.0, -2.0);
-        this.tungstenoEl.object3D.getWorldPosition(pTung);
-        if (pTung.distanceTo(pGrinch) < maxDist) {
-          this.defeatGrinch();
-        }
-      },
-
-      defeatGrinch() {
-        this.grinchDefeated = true;
-        SoundFX.sparkHit();
-        this.spawnSparks(new THREE.Vector3(-1.65, 1.05, -1.85), '#38bdf8', 22);
-
-        this.grinchEl.setAttribute('animation__spin', 'property: rotation; to: -75 360 25; dur: 650; easing: easeOutQuad');
-        this.grinchEl.setAttribute('animation__shrink', 'property: scale; to: 0.01 0.01 0.01; dur: 650; easing: easeInBack');
-        setTimeout(() => { this.grinchEl.setAttribute('visible', false); }, 680);
-
-        const pd = this.grabSys.physData.get(this.bolsaEl);
-        pd.locked = false;
-        pd.sleeping = false;
-        pd.vel.set(0.7, 2.2, 0.8);
-
-        this.bagSnapZone.active = true;
-        this.updateMonitor();
-      },
-
-      advanceToStep1_Escoria() {
-        this.step = 1;
-        this.escoriaSnaps.forEach((sz) => { sz.active = true; });
-        this.updateMonitor();
-      },
-
-      advanceToStep2_DarkCorridor() {
-        this.step = 2;
-        SoundFX.powerDown();
-
-        document.getElementById('ambientLight').setAttribute('intensity', 0.07);
-        document.getElementById('hemiLight').setAttribute('intensity', 0.06);
-        document.getElementById('ceilingLight1').setAttribute('intensity', 0);
-        document.getElementById('ceilingLight2').setAttribute('intensity', 0);
-        document.getElementById('treeWarmLight').setAttribute('intensity', 0.15);
-        document.querySelectorAll('.fluoro-tube').forEach((t) => {
-          t.setAttribute('material', 'emissiveIntensity', 0.02);
-          t.setAttribute('material', 'color', '#334155');
-        });
-
-        document.getElementById('flashlightBeacon').setAttribute('visible', true);
-        document.getElementById('flashlightStandLight').setAttribute('intensity', 1.2);
-
-        this.openingShutter = true;
-        this.locomotion.corridorUnlocked = true;
-        this.grabSys.corridorUnlocked = true;
-        this.nextBallTime = performance.now() + 1200;
-
-        this.updateMonitor();
-      },
-
-      initHotBallsPool() {
-        const poolContainer = document.getElementById('hotBallsPool');
-        for (let i = 0; i < 4; i++) {
-          const b = document.createElement('a-entity');
-          b.setAttribute('visible', false);
-          const sphere = document.createElement('a-sphere');
-          sphere.setAttribute('radius', 0.14);
-          sphere.setAttribute('material', 'color: #ff4500; emissive: #ff2a00; emissiveIntensity: 2.2; metalness: 0.4; roughness: 0.3');
-          const halo = document.createElement('a-sphere');
-          halo.setAttribute('radius', 0.21);
-          halo.setAttribute('material', 'color: #fb923c; emissive: #f97316; emissiveIntensity: 1.0; transparent: true; opacity: 0.28; shader: flat');
-          b.appendChild(sphere);
-          b.appendChild(halo);
-          poolContainer.appendChild(b);
-
-          this.hotBalls.push({
-            el: b,
-            active: false,
-            vel: new THREE.Vector3(),
-            hitCooldown: 0
-          });
-        }
-      },
-
-      launchHotBall() {
-        const slot = this.hotBalls.find((b) => !b.active);
-        if (!slot) return;
-        slot.active = true;
-        slot.hitCooldown = 0;
-        const laneX = (Math.random() - 0.5) * 1.65;
-        slot.el.object3D.position.set(laneX, 0.72 + Math.random() * 0.45, -8.4);
-        slot.vel.set((Math.random() - 0.5) * 0.35, 1.4 + Math.random() * 1.2, 3.6 + Math.random() * 1.1);
-        slot.el.setAttribute('visible', true);
-        SoundFX.playTone(160, 90, 0.12, 'sawtooth', 0.10);
-      },
-
-      openVitrina() {
-        if (this.vitrinaOpen || this.step < 2) return;
-        this.vitrinaOpen = true;
         SoundFX.snap();
-        const cover = document.getElementById('vitrinaGlassCover');
-        cover.setAttribute('animation', 'property: position; to: 0 2.05 0; dur: 550; easing: easeOutQuad');
-        document.getElementById('vitrinaOpenGroup').setAttribute('visible', false);
-        this.grabSys.physData.get(this.electrodoEl).locked = false;
-      },
+        spawnSparks(targetPos, 0x38bdf8);
+        clearSlotHighlights();
+        updateMonitorAndHUD();
+        return true;
+      }
 
-      triggerHitFeedback() {
-        SoundFX.sizzle();
-        const flash = document.getElementById('damage-flash');
-        flash.style.opacity = '1';
-        setTimeout(() => { flash.style.opacity = '0'; }, 180);
+      function checkElectricalPanel() {
+        if (!GameState.started || GameState.ended) return;
 
-        const vrHalo = document.getElementById('vrDamageHalo');
-        vrHalo.setAttribute('visible', true);
-        vrHalo.setAttribute('material', 'opacity', 0.45);
-        setTimeout(() => { vrHalo.setAttribute('visible', false); }, 180);
+        const panelBtn = document.getElementById('btn-power-check');
+        panelBtn.setAttribute('position', '0 -0.01 0.016');
+        setTimeout(() => panelBtn.setAttribute('position', '0 -0.01 0.03'), 180);
 
-        const rigPos = document.getElementById('rig').object3D.position;
-        rigPos.z = Math.min(-2.9, rigPos.z + 0.65);
-      },
+        let allPlaced = true;
+        let allCorrect = true;
+        const wrongItems = [];
 
-      triggerVictory() {
-        this.step = 3;
-        this.updateMonitor();
+        Object.keys(GameState.slots).forEach(slotId => {
+          const slot = GameState.slots[slotId];
+          if (!slot.item) {
+            allPlaced = false;
+            allCorrect = false;
+          } else if (slot.item.dataset.color !== slot.expected) {
+            allCorrect = false;
+            wrongItems.push(slot.item);
+          }
+        });
+
+        if (!allPlaced) {
+          SoundFX.sparkError();
+          const btnPos = new THREE.Vector3();
+          panelBtn.object3D.getWorldPosition(btnPos);
+          spawnSparks(btnPos, 0xef4444);
+          showToast('Faltan conectores por encajar en el panel.');
+          return;
+        }
+
+        if (!allCorrect) {
+          SoundFX.sparkError();
+          wrongItems.forEach(item => {
+            const p = new THREE.Vector3();
+            item.object3D.getWorldPosition(p);
+            spawnSparks(p, 0xef4444);
+            resetConnectorToStart(item);
+          });
+          updateMonitorAndHUD();
+          showToast('¡Cortocircuito! El conector erróneo ha vuelto a su posición inicial.');
+          return;
+        }
+
+        triggerVictory();
+      }
+
+      function positionPanelInFrontOfPlayer(panelEl) {
+        const cam = document.querySelector('#camera').object3D;
+        const camPos = new THREE.Vector3();
+        cam.getWorldPosition(camPos);
+        const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.getWorldQuaternion(new THREE.Quaternion()));
+        forward.y = 0;
+        if (forward.lengthSq() < 0.001) forward.set(0, 0, -1);
+        forward.normalize();
+
+        const targetPos = camPos.clone().add(forward.multiplyScalar(1.45));
+        targetPos.x = Math.max(-2.1, Math.min(2.1, targetPos.x));
+        targetPos.z = Math.max(-2.1, Math.min(2.1, targetPos.z));
+        targetPos.y = 1.48;
+
+        panelEl.object3D.position.copy(targetPos);
+        panelEl.object3D.lookAt(camPos.x, targetPos.y, camPos.z);
+        panelEl.setAttribute('visible', true);
+      }
+
+      function triggerVictory() {
+        GameState.ended = true;
         SoundFX.victory();
 
-        this.hotBalls.forEach((b) => {
-          b.active = false;
-          b.el.setAttribute('visible', false);
+        Object.values(GameState.slots).forEach(s => {
+          const led = document.getElementById(s.ledId);
+          led.setAttribute('color', '#22c55e');
+          led.setAttribute('material', 'emissive:#22c55e; emissiveIntensity:1.2');
         });
 
-        document.getElementById('ambientLight').setAttribute('color', '#22c55e');
-        document.getElementById('ambientLight').setAttribute('intensity', 0.75);
-        document.getElementById('hemiLight').setAttribute('color', '#86efac');
-        document.getElementById('hemiLight').setAttribute('intensity', 0.65);
-        document.getElementById('ceilingLight1').setAttribute('color', '#4ade80');
-        document.getElementById('ceilingLight1').setAttribute('intensity', 1.6);
-        document.getElementById('ceilingLight2').setAttribute('color', '#4ade80');
-        document.getElementById('ceilingLight2').setAttribute('intensity', 1.6);
-        document.getElementById('vitrinaLight').setAttribute('color', '#4ade80');
-        document.getElementById('vitrinaLight').setAttribute('intensity', 2.0);
-        document.querySelectorAll('.fluoro-tube').forEach((t) => {
-          t.setAttribute('material', 'color', '#bbf7d0');
-          t.setAttribute('material', 'emissive', '#22c55e');
-          t.setAttribute('material', 'emissiveIntensity', 1.8);
+        document.querySelector('#victory-green-light').setAttribute('light', 'intensity', 0.9);
+        document.querySelector('#tree-glow-light').setAttribute('light', 'intensity', 1.4);
+        document.querySelector('#tree-star').setAttribute('color', '#fde047');
+        document.querySelector('#tree-star').setAttribute('material', 'emissive:#facc15; emissiveIntensity:1.5');
+        GameState.treeBulbs.forEach(b => {
+          const col = b.dataset.litColor;
+          b.setAttribute('color', col);
+          b.setAttribute('material', `emissive: ${col}; emissiveIntensity: 1.5`);
         });
+        createSnowParticles();
+        updateMonitorAndHUD();
 
         const info = window.EgibideVR ? window.EgibideVR.registrarVictoria() : { haySiguiente: false };
 
-        const btnPrimary = document.getElementById('btnVictoryPrimary');
-        const lblPrimary = document.getElementById('btnVictoryPrimaryLabel');
-        const btnMenu = document.getElementById('btnVictoryMenu');
+        const mainBtn = document.querySelector('#btn-victory-main');
+        const mainText = document.querySelector('#btn-victory-main-text');
+        const menuBtn = document.querySelector('#btn-victory-menu');
 
         if (info && info.haySiguiente) {
-          applyTex(lblPrimary, createTextBannerTexture('SIGUIENTE SALA', '#15803d', '#ffffff', '', 78));
-          btnPrimary.addEventListener('click', () => {
-            if (window.EgibideVR) window.EgibideVR.irSiguiente();
-          });
+          mainText.setAttribute('value', 'SIGUIENTE SALA');
+          mainBtn.onclick = () => window.EgibideVR && window.EgibideVR.irSiguiente();
         } else {
-          applyTex(lblPrimary, createTextBannerTexture('TALLER COMPLETADO · MENU', '#15803d', '#ffffff', '', 58));
-          btnPrimary.addEventListener('click', () => {
-            if (window.EgibideVR) window.EgibideVR.volverMenu();
-          });
+          mainText.setAttribute('value', 'TALLER COMPLETADO · MENU');
+          mainBtn.onclick = () => {
+            if (window.EgibideVR && window.EgibideVR.volverMenu) window.EgibideVR.volverMenu();
+            else location.reload();
+          };
         }
+        menuBtn.onclick = () => {
+          if (window.EgibideVR && window.EgibideVR.volverMenu) window.EgibideVR.volverMenu();
+          else location.reload();
+        };
 
-        btnMenu.addEventListener('click', () => {
-          if (window.EgibideVR) window.EgibideVR.volverMenu();
-        });
+        positionPanelInFrontOfPlayer(document.querySelector('#victory-panel-3d'));
 
-        const panel = document.getElementById('victoryPanel');
-        const camObj = document.getElementById('camera').object3D;
-        const camPos = new THREE.Vector3();
-        const camQuat = new THREE.Quaternion();
-        const camDir = new THREE.Vector3();
-        camObj.getWorldPosition(camPos);
-        camObj.getWorldQuaternion(camQuat);
-        camDir.set(0, 0, -1).applyQuaternion(camQuat);
-        camDir.y = 0;
-        if (camDir.lengthSq() < 0.001) camDir.set(0, 0, -1);
-        camDir.normalize();
-
-        const targetX = Math.max(-0.50, Math.min(0.50, camPos.x + camDir.x * 1.55));
-        const targetZ = Math.max(-8.10, Math.min(2.20, camPos.z + camDir.z * 1.55));
-        panel.object3D.position.set(targetX, 1.68, targetZ);
-        panel.object3D.lookAt(camPos.x, 1.68, camPos.z);
-        panel.setAttribute('visible', true);
-      },
-
-      tick(time, delta) {
-        const dt = Math.min(delta / 1000, 0.05);
-        if (dt <= 0) return;
-
-        if (this.step === 0 && !this.grinchDefeated) {
-          const pd = this.grabSys.physData.get(this.tungstenoEl);
-          if (pd && (pd.heldBy || pd.vel.lengthSq() > 0.2)) {
-            this.tryHitGrinch(0.88);
-          }
+        if (!GameState.isVR) {
+          document.getElementById('victory-banner-html').style.display = 'block';
         }
+        showToast('¡LO HAS CONSEGUIDO! ¡Has devuelto la luz a la Navidad!', 4500);
+      }
 
-        for (let i = this.sparks.length - 1; i >= 0; i--) {
-          const s = this.sparks[i];
-          s.life -= dt;
-          if (s.life <= 0) {
-            if (s.el.parentNode) s.el.parentNode.removeChild(s.el);
-            this.sparks.splice(i, 1);
-            continue;
-          }
-          s.vel.y += -9.8 * dt;
-          s.el.object3D.position.addScaledVector(s.vel, dt);
-          const sc = Math.max(0.05, s.life / 0.55);
-          s.el.object3D.scale.set(sc, sc, sc);
-        }
+      function triggerDefeat() {
+        GameState.ended = true;
+        SoundFX.defeat();
+        updateMonitorAndHUD();
 
-        if (this.openingShutter && this.shutterOpenProgress < 1) {
-          this.shutterOpenProgress = Math.min(1, this.shutterOpenProgress + dt * 0.75);
-          this.shutterDoor.object3D.position.y = 1.2 + this.shutterOpenProgress * 2.55;
-        }
-
-        if (this.step === 2) {
-          if (time > this.nextBallTime) {
-            this.launchHotBall();
-            this.nextBallTime = time + 1450;
-          }
-
-          const rigPos = document.getElementById('rig').object3D.position;
-          for (const b of this.hotBalls) {
-            if (!b.active) continue;
-            const p = b.el.object3D.position;
-            b.vel.y += -9.8 * dt;
-            p.addScaledVector(b.vel, dt);
-
-            if (p.y < 0.14) {
-              p.y = 0.14;
-              b.vel.y = Math.abs(b.vel.y) * 0.72 + 1.2;
-            }
-            if (Math.abs(p.x) > 1.2) {
-              p.x = Math.sign(p.x) * 1.2;
-              b.vel.x = -b.vel.x;
-            }
-
-            if (b.hitCooldown <= 0 && Math.hypot(p.x - rigPos.x, p.z - rigPos.z) < 0.44 && p.y < 1.65) {
-              b.hitCooldown = 1.0;
-              b.active = false;
-              b.el.setAttribute('visible', false);
-              this.triggerHitFeedback();
-              continue;
-            }
-            if (b.hitCooldown > 0) b.hitCooldown -= dt;
-
-            if (p.z > -2.3) {
-              b.active = false;
-              b.el.setAttribute('visible', false);
-            }
-          }
-
-          if (!this.vitrinaOpen) {
-            const btnPos = new THREE.Vector3();
-            document.getElementById('btnOpenVitrina').object3D.getWorldPosition(btnPos);
-            const handL = new THREE.Vector3();
-            const handR = new THREE.Vector3();
-            document.getElementById('leftHand').object3D.getWorldPosition(handL);
-            document.getElementById('rightHand').object3D.getWorldPosition(handR);
-            if (handL.distanceTo(btnPos) < 0.25 || handR.distanceTo(btnPos) < 0.25) {
-              this.openVitrina();
-            }
-          }
+        if (GameState.isVR) {
+          positionPanelInFrontOfPlayer(document.querySelector('#defeat-panel-3d'));
+        } else {
+          if (document.pointerLockElement) document.exitPointerLock();
+          document.getElementById('defeat-screen').style.display = 'flex';
         }
       }
-    });
-  })();
+
+      function restartChallenge() {
+        GameState.timeLeft = 90;
+        GameState.lastWholeSec = 90;
+        GameState.ended = false;
+        GameState.started = true;
+        GameState.heldByPC = null;
+        document.getElementById('hud-held').style.display = 'none';
+        document.getElementById('defeat-screen').style.display = 'none';
+        document.querySelector('#defeat-panel-3d').setAttribute('visible', false);
+        document.querySelector('#victory-panel-3d').setAttribute('visible', false);
+        document.getElementById('victory-banner-html').style.display = 'none';
+
+        clearSlotHighlights();
+        document.querySelectorAll('.grabbable').forEach(el => resetConnectorToStart(el));
+        updateMonitorAndHUD();
+      }
+
+      AFRAME.registerComponent('phys-item', {
+        schema: { radius: { default: 0.075 } },
+        init() {
+          this.vel = new THREE.Vector3(0, 0, 0);
+          this.sleeping = true;
+          this.isHeld = false;
+        },
+        tick(time, dtMs) {
+          if (this.isHeld || this.sleeping || this.el.dataset.snappedSlot) return;
+          const dt = Math.min(dtMs / 1000, 0.05);
+          const pos = this.el.object3D.position;
+          const r = this.data.radius * 0.55;
+
+          const prevY = pos.y;
+          this.vel.y += -9.8 * dt;
+          pos.addScaledVector(this.vel, dt);
+
+          if (pos.x < -2.85) { pos.x = -2.85; this.vel.x *= -0.45; }
+          if (pos.x >  2.85) { pos.x =  2.85; this.vel.x *= -0.45; }
+          if (pos.z < -2.85) { pos.z = -2.85; this.vel.z *= -0.45; }
+          if (pos.z >  2.85) { pos.z =  2.85; this.vel.z *= -0.45; }
+
+          let landed = false;
+          for (let i = 0; i < COLLISION_SURFACES.length; i++) {
+            const s = COLLISION_SURFACES[i];
+            if (pos.x >= s.minX && pos.x <= s.maxX && pos.z >= s.minZ && pos.z <= s.maxZ) {
+              const targetY = s.topY + r;
+              if (prevY >= targetY - 0.06 && pos.y <= targetY && this.vel.y <= 0) {
+                pos.y = targetY;
+                if (Math.abs(this.vel.y) > 0.45) {
+                  SoundFX.bounce(Math.abs(this.vel.y));
+                  this.vel.y *= -0.32;
+                  this.vel.x *= 0.68;
+                  this.vel.z *= 0.68;
+                } else {
+                  this.vel.set(0, 0, 0);
+                  this.sleeping = true;
+                }
+                landed = true;
+                break;
+              }
+            }
+          }
+
+          if (!landed && pos.y <= r) {
+            pos.y = r;
+            if (Math.abs(this.vel.y) > 0.45) {
+              SoundFX.bounce(Math.abs(this.vel.y));
+              this.vel.y *= -0.34;
+              this.vel.x *= 0.68;
+              this.vel.z *= 0.68;
+            } else {
+              this.vel.set(0, 0, 0);
+              this.sleeping = true;
+            }
+          }
+
+          if (!this.sleeping && pos.z < -2.2 && pos.y > 0.9 && pos.y < 1.6) {
+            trySnapToNearestZone(this.el);
+          }
+        }
+      });
+
+      AFRAME.registerComponent('vr-hand-grab', {
+        schema: { hand: { default: 'right' } },
+        init() {
+          this.held = null;
+          this.prevPos = new THREE.Vector3();
+          this.handVel = new THREE.Vector3();
+          this.el.object3D.getWorldPosition(this.prevPos);
+
+          const onGrabStart = (evt) => {
+            if (evt.type === 'triggerdown') {
+              const rc = this.el.components.raycaster;
+              if (rc && rc.intersectedEls && rc.intersectedEls.length > 0) {
+                const target = rc.intersectedEls[0];
+                if (target.classList.contains('clickable')) {
+                  target.emit('click');
+                  if (typeof target.onclick === 'function') target.onclick();
+                  return;
+                }
+              }
+            }
+            if (this.held) return;
+
+            const handPos = new THREE.Vector3();
+            this.el.object3D.getWorldPosition(handPos);
+            let best = null;
+            let bestDist = 0.24;
+
+            document.querySelectorAll('.grabbable').forEach(item => {
+              const p = new THREE.Vector3();
+              item.object3D.getWorldPosition(p);
+              const d = handPos.distanceTo(p);
+              if (d < bestDist) {
+                bestDist = d;
+                best = item;
+              }
+            });
+
+            if (best) {
+              unsnapItem(best);
+              if (best.components['phys-item']) {
+                best.components['phys-item'].isHeld = true;
+                best.components['phys-item'].sleeping = false;
+              }
+              this.el.object3D.attach(best.object3D);
+              this.held = best;
+              GameState.heldByVR[this.data.hand] = best;
+              SoundFX.grab();
+            }
+          };
+
+          const onGrabEnd = () => {
+            if (!this.held) return;
+            const item = this.held;
+            this.held = null;
+            GameState.heldByVR[this.data.hand] = null;
+            clearSlotHighlights();
+
+            const sceneObj = document.querySelector('#scene').object3D;
+            sceneObj.attach(item.object3D);
+
+            if (item.components['phys-item']) {
+              item.components['phys-item'].isHeld = false;
+              item.components['phys-item'].vel.copy(this.handVel).clampLength(0, 6);
+              item.components['phys-item'].sleeping = false;
+            }
+            trySnapToNearestZone(item);
+          };
+
+          this.el.addEventListener('gripdown', onGrabStart);
+          this.el.addEventListener('triggerdown', onGrabStart);
+          this.el.addEventListener('gripup', onGrabEnd);
+          this.el.addEventListener('triggerup', onGrabEnd);
+        },
+        tick(time, dtMs) {
+          const dt = Math.max(dtMs / 1000, 0.008);
+          const curPos = new THREE.Vector3();
+          this.el.object3D.getWorldPosition(curPos);
+          const instVel = curPos.clone().sub(this.prevPos).divideScalar(dt);
+          this.handVel.lerp(instVel, 0.4);
+          this.prevPos.copy(curPos);
+
+          if (this.held) {
+            const p = new THREE.Vector3();
+            this.held.object3D.getWorldPosition(p);
+            Object.keys(GameState.slots).forEach(slotId => {
+              const slot = GameState.slots[slotId];
+              const ring = document.getElementById(slot.ringId);
+              const sPos = new THREE.Vector3();
+              document.getElementById(slotId).object3D.getWorldPosition(sPos);
+              const near = !slot.item && p.distanceTo(sPos) < 0.28;
+              ring.setAttribute('material', `emissive:${near ? '#38bdf8' : '#000000'}; emissiveIntensity:${near ? 1.1 : 0.2}`);
+            });
+          }
+        }
+      });
+
+      AFRAME.registerComponent('vr-locomotion', {
+        init() {
+          this.leftAxis = { x: 0, y: 0 };
+          this.rightAxis = { x: 0, y: 0 };
+          this.keys = {};
+          this.snapCooldown = 0;
+
+          const lh = document.querySelector('#left-hand');
+          const rh = document.querySelector('#right-hand');
+          lh.addEventListener('thumbstickmoved', e => { this.leftAxis.x = e.detail.x; this.leftAxis.y = e.detail.y; });
+          rh.addEventListener('thumbstickmoved', e => { this.rightAxis.x = e.detail.x; this.rightAxis.y = e.detail.y; });
+
+          window.addEventListener('keydown', e => { this.keys[e.code] = true; });
+          window.addEventListener('keyup', e => { this.keys[e.code] = false; });
+        },
+        readGamepadFallback(handId, targetAxis) {
+          const el = document.querySelector(handId);
+          const tc = el && el.components['tracked-controls'];
+          const gp = tc && tc.controller && tc.controller.gamepad;
+          if (gp && gp.axes && gp.axes.length >= 4) {
+            targetAxis.x = gp.axes[2];
+            targetAxis.y = gp.axes[3];
+          } else if (gp && gp.axes && gp.axes.length >= 2) {
+            targetAxis.x = gp.axes[0];
+            targetAxis.y = gp.axes[1];
+          }
+        },
+        tick(time, dtMs) {
+          if (!GameState.started) return;
+          const dt = Math.min(dtMs / 1000, 0.05);
+
+          if (GameState.isVR) {
+            this.readGamepadFallback('#left-hand', this.leftAxis);
+            this.readGamepadFallback('#right-hand', this.rightAxis);
+          }
+
+          this.snapCooldown = Math.max(0, this.snapCooldown - dt);
+          if (Math.abs(this.rightAxis.x) > 0.65 && this.snapCooldown <= 0) {
+            const dir = this.rightAxis.x > 0 ? -1 : 1;
+            this.el.object3D.rotation.y += THREE.MathUtils.degToRad(30 * dir);
+            this.snapCooldown = 0.28;
+          }
+
+          let moveX = Math.abs(this.leftAxis.x) > 0.14 ? this.leftAxis.x : 0;
+          let moveZ = Math.abs(this.leftAxis.y) > 0.14 ? this.leftAxis.y : 0;
+
+          if (this.keys['KeyW'] || this.keys['ArrowUp']) moveZ -= 1;
+          if (this.keys['KeyS'] || this.keys['ArrowDown']) moveZ += 1;
+          if (this.keys['KeyA'] || this.keys['ArrowLeft']) moveX -= 1;
+          if (this.keys['KeyD'] || this.keys['ArrowRight']) moveX += 1;
+
+          const mob = this.el.components['mobile-locomotion'];
+          if (mob) {
+            moveX += mob.vec.x;
+            moveZ += mob.vec.y;
+          }
+
+          if (Math.abs(moveX) < 0.05 && Math.abs(moveZ) < 0.05) return;
+
+          const cam = document.querySelector('#camera').object3D;
+          const camQuat = new THREE.Quaternion();
+          cam.getWorldQuaternion(camQuat);
+          const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(camQuat);
+          forward.y = 0; forward.normalize();
+          const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camQuat);
+          right.y = 0; right.normalize();
+
+          const delta = new THREE.Vector3()
+            .addScaledVector(forward, -moveZ)
+            .addScaledVector(right, moveX)
+            .normalize()
+            .multiplyScalar(2.35 * dt);
+
+          const p = this.el.object3D.position;
+          const nx = Math.max(-2.6, Math.min(2.6, p.x + delta.x));
+          const nz = Math.max(-2.6, Math.min(2.6, p.z + delta.z));
+
+          if (!(nx > -1.2 && nx < 1.2 && nz < -1.78)) {
+            p.x = nx;
+            p.z = nz;
+          } else {
+            if (p.z >= -1.78) p.x = nx;
+          }
+        }
+      });
+
+      AFRAME.registerComponent('mobile-locomotion', {
+        init() {
+          this.vec = { x: 0, y: 0 };
+          const map = {
+            forward: { x: 0, y: -1 },
+            back:    { x: 0, y: 1 },
+            left:    { x: -1, y: 0 },
+            right:   { x: 1, y: 0 }
+          };
+          document.querySelectorAll('.m-btn').forEach(btn => {
+            const d = map[btn.dataset.dir];
+            const start = (e) => { e.preventDefault(); this.vec.x = d.x; this.vec.y = d.y; };
+            const end = (e) => { e.preventDefault(); this.vec.x = 0; this.vec.y = 0; };
+            btn.addEventListener('touchstart', start, { passive: false });
+            btn.addEventListener('touchend', end, { passive: false });
+            btn.addEventListener('touchcancel', end, { passive: false });
+          });
+        }
+      });
+
+      AFRAME.registerComponent('pc-grab-controller', {
+        init() {
+          this.raycaster = new THREE.Raycaster();
+          this.lastTouch = null;
+
+          const sceneEl = document.querySelector('#scene');
+          const updateHeldUI = (el) => {
+            const pill = document.getElementById('hud-held');
+            if (el) {
+              pill.textContent = `En mano: ${el.dataset.color.toUpperCase()}`;
+              pill.style.display = 'block';
+            } else {
+              pill.style.display = 'none';
+            }
+          };
+
+          const handleInteract = (clientX, clientY, fromScreenTap = false) => {
+            if (!GameState.started) return;
+            SoundFX.init();
+
+            const cam = this.el.getObject3D('camera');
+            const ndc = new THREE.Vector2(0, 0);
+            if (fromScreenTap && clientX !== undefined) {
+              ndc.x = (clientX / window.innerWidth) * 2 - 1;
+              ndc.y = -(clientY / window.innerHeight) * 2 + 1;
+            }
+            this.raycaster.setFromCamera(ndc, cam);
+            this.raycaster.far = 4.2;
+
+            const targets = [];
+            document.querySelectorAll('.clickable, .grabbable, .snap-zone').forEach(el => {
+              if (el.object3D) targets.push(el.object3D);
+            });
+            const hits = this.raycaster.intersectObjects(targets, true);
+
+            const findEntity = (obj, cls) => {
+              let cur = obj;
+              while (cur) {
+                if (cur.el && cur.el.classList && cur.el.classList.contains(cls)) return cur.el;
+                cur = cur.parent;
+              }
+              return null;
+            };
+
+            for (const h of hits) {
+              const btn = findEntity(h.object, 'clickable');
+              if (btn) {
+                btn.emit('click');
+                if (typeof btn.onclick === 'function') btn.onclick();
+                return;
+              }
+            }
+
+            if (GameState.heldByPC) {
+              const held = GameState.heldByPC;
+              let snapped = false;
+
+              for (const h of hits) {
+                const zone = findEntity(h.object, 'snap-zone');
+                if (zone && GameState.slots[zone.id] && !GameState.slots[zone.id].item) {
+                  const zPos = new THREE.Vector3();
+                  zone.object3D.getWorldPosition(zPos);
+                  document.querySelector('#scene').object3D.attach(held.object3D);
+                  held.object3D.position.copy(zPos);
+                  snapped = trySnapToNearestZone(held);
+                  break;
+                }
+              }
+
+              if (!snapped) {
+                document.querySelector('#scene').object3D.attach(held.object3D);
+                snapped = trySnapToNearestZone(held);
+              }
+
+              if (!snapped && held.components['phys-item']) {
+                const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.getWorldQuaternion(new THREE.Quaternion()));
+                held.components['phys-item'].isHeld = false;
+                held.components['phys-item'].vel.copy(forward.multiplyScalar(2.4));
+                held.components['phys-item'].sleeping = false;
+              } else if (held.components['phys-item']) {
+                held.components['phys-item'].isHeld = false;
+              }
+
+              clearSlotHighlights();
+              GameState.heldByPC = null;
+              updateHeldUI(null);
+              return;
+            }
+
+            for (const h of hits) {
+              const item = findEntity(h.object, 'grabbable');
+              if (item) {
+                unsnapItem(item);
+                if (item.components['phys-item']) {
+                  item.components['phys-item'].isHeld = true;
+                  item.components['phys-item'].sleeping = false;
+                }
+                this.el.object3D.attach(item.object3D);
+                item.object3D.position.set(0.22, -0.16, -0.58);
+                item.object3D.rotation.set(0.15, 0.2, 0);
+                GameState.heldByPC = item;
+                updateHeldUI(item);
+                SoundFX.grab();
+                updateMonitorAndHUD();
+                return;
+              }
+            }
+          };
+
+          sceneEl.addEventListener('loaded', () => {
+            const canvas = sceneEl.canvas;
+            if (!canvas) return;
+
+            let downPos = null;
+            canvas.addEventListener('mousedown', (e) => {
+              if (e.button === 0) downPos = { x: e.clientX, y: e.clientY };
+            });
+            canvas.addEventListener('mouseup', (e) => {
+              if (e.button !== 0 || GameState.isVR) return;
+              const locked = !!document.pointerLockElement;
+              const moved = downPos ? Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) : 0;
+              if (locked || moved < 8) {
+                handleInteract(e.clientX, e.clientY, !locked);
+              }
+              downPos = null;
+            });
+
+            canvas.addEventListener('touchstart', (e) => {
+              if (e.touches.length === 1) {
+                this.lastTouch = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+              }
+            }, { passive: true });
+            canvas.addEventListener('touchend', (e) => {
+              if (!this.lastTouch || GameState.isVR) return;
+              const t = e.changedTouches[0];
+              const moved = Math.hypot(t.clientX - this.lastTouch.x, t.clientY - this.lastTouch.y);
+              if (moved < 14) {
+                handleInteract(t.clientX, t.clientY, true);
+              }
+              this.lastTouch = null;
+            }, { passive: true });
+          });
+        },
+        tick() {
+          if (!GameState.heldByPC || GameState.isVR) return;
+          const p = new THREE.Vector3();
+          GameState.heldByPC.object3D.getWorldPosition(p);
+          Object.keys(GameState.slots).forEach(slotId => {
+            const slot = GameState.slots[slotId];
+            const ring = document.getElementById(slot.ringId);
+            const sPos = new THREE.Vector3();
+            document.getElementById(slotId).object3D.getWorldPosition(sPos);
+            const near = !slot.item && p.distanceTo(sPos) < 0.34;
+            ring.setAttribute('material', `emissive:${near ? '#38bdf8' : '#000000'}; emissiveIntensity:${near ? 1.1 : 0.2}`);
+          });
+        }
+      });
+
+      AFRAME.registerComponent('workshop-game', {
+        init() {
+          const scene = this.el;
+          scene.addEventListener('loaded', () => {
+            GameState.monitorCanvasObj = buildProceduralTextures();
+            buildTreeBulbsAndGarland();
+
+            document.querySelectorAll('.grabbable').forEach(el => {
+              GameState.initialPos[el.id] = {
+                pos: el.object3D.position.clone(),
+                rot: el.object3D.rotation.clone()
+              };
+            });
+
+            document.querySelector('#btn-power-check').onclick = checkElectricalPanel;
+            document.querySelector('#btn-reset-objects').onclick = () => location.reload();
+            document.querySelector('#btn-defeat-retry-3d').onclick = restartChallenge;
+
+            updateMonitorAndHUD();
+          });
+
+          scene.addEventListener('enter-vr', () => {
+            GameState.isVR = true;
+            document.querySelector('#pc-cursor').setAttribute('visible', false);
+            document.getElementById('hud').style.display = 'none';
+            document.getElementById('pc-help').style.display = 'none';
+            document.getElementById('mobile-controls').style.display = 'none';
+            document.getElementById('mobile-hint').style.display = 'none';
+            if (!GameState.started) {
+              document.getElementById('start-screen').style.display = 'none';
+              GameState.started = true;
+              SoundFX.init();
+            }
+          });
+
+          scene.addEventListener('exit-vr', () => {
+            GameState.isVR = false;
+            document.querySelector('#pc-cursor').setAttribute('visible', !GameState.isMobile);
+            if (GameState.started) {
+              document.getElementById('hud').style.display = 'flex';
+              if (GameState.isMobile) {
+                document.getElementById('mobile-controls').style.display = 'grid';
+                document.getElementById('mobile-hint').style.display = 'block';
+              } else {
+                document.getElementById('pc-help').style.display = 'block';
+              }
+            }
+          });
+        },
+        tick(time, dtMs) {
+          const dt = Math.min(dtMs / 1000, 0.08);
+
+          if (GameState.started && !GameState.ended) {
+            GameState.timeLeft = Math.max(0, GameState.timeLeft - dt);
+            const whole = Math.ceil(GameState.timeLeft);
+            if (whole !== GameState.lastWholeSec) {
+              GameState.lastWholeSec = whole;
+              if (whole <= 10 && whole > 0) SoundFX.tickUrgent();
+              updateMonitorAndHUD();
+            }
+            if (GameState.timeLeft <= 0) {
+              triggerDefeat();
+            }
+          }
+
+          if (GameState.sparks.length > 0) {
+            const sceneObj = this.el.object3D;
+            for (let i = GameState.sparks.length - 1; i >= 0; i--) {
+              const s = GameState.sparks[i];
+              s.life -= dt;
+              s.vel.y -= 6.5 * dt;
+              s.mesh.position.addScaledVector(s.vel, dt);
+              s.mesh.scale.setScalar(Math.max(0.01, s.life * 2.2));
+              if (s.life <= 0) {
+                sceneObj.remove(s.mesh);
+                s.mesh.geometry.dispose();
+                s.mesh.material.dispose();
+                GameState.sparks.splice(i, 1);
+              }
+            }
+          }
+
+          if (GameState.ended && GameState.snowSystem) {
+            const attr = GameState.snowSystem.geometry.attributes.position;
+            const arr = attr.array;
+            for (let i = 0; i < arr.length; i += 3) {
+              arr[i + 1] -= 0.55 * dt;
+              arr[i] += Math.sin(time * 0.001 + i) * 0.12 * dt;
+              if (arr[i + 1] < 0.05) arr[i + 1] = 3.05;
+            }
+            attr.needsUpdate = true;
+
+            GameState.treeBulbs.forEach((b, idx) => {
+              const pulse = 0.9 + 0.7 * Math.sin(time * 0.006 + idx * 0.8);
+              b.setAttribute('material', `emissive: ${b.dataset.litColor}; emissiveIntensity: ${pulse.toFixed(2)}`);
+            });
+          }
+        }
+      });
+
+      (function setupDeviceUI() {
+        const inst = document.getElementById('device-instructions');
+        if (GameState.isMobile) {
+          inst.innerHTML =
+            '<strong>Modo Móvil detectado:</strong><br>' +
+            '• Usa los botones táctiles inferiores para caminar.<br>' +
+            '• Desliza el dedo para girar la cámara.<br>' +
+            '• Toca los conectores, huecos y botones directamente en pantalla.';
+          document.querySelector('#pc-cursor').setAttribute('visible', false);
+        } else {
+          inst.innerHTML =
+            '<strong>Modo Ordenador / WebXR detectado:</strong><br>' +
+            '• <strong>PC:</strong> Muévete con <strong>WASD</strong>, mira con el ratón y haz <strong>clic izquierdo</strong> para coger, encajar o pulsar.<br>' +
+            '• <strong>Gafas VR (Pico Neo 3 Pro / Quest):</strong> Joystick izq. para moverte, der. para giro 30°, Gatillo o Grip para coger.';
+        }
+
+        if (navigator.xr && navigator.xr.isSessionSupported) {
+          navigator.xr.isSessionSupported('immersive-vr').then(supported => {
+            if (supported) {
+              document.getElementById('btn-start-vr').style.display = 'inline-block';
+              document.getElementById('btn-enter-vr').style.display = 'inline-block';
+            }
+          }).catch(() => {});
+        }
+
+        const beginGame = (enterVR = false) => {
+          SoundFX.init();
+          GameState.started = true;
+          document.getElementById('start-screen').style.display = 'none';
+          document.getElementById('hud').style.display = 'flex';
+          if (GameState.isMobile) {
+            document.getElementById('mobile-controls').style.display = 'grid';
+            document.getElementById('mobile-hint').style.display = 'block';
+          } else {
+            document.getElementById('pc-help').style.display = 'block';
+            const camEl = document.querySelector('#camera');
+            camEl.setAttribute('look-controls', 'pointerLockEnabled: true');
+          }
+          updateMonitorAndHUD();
+          if (enterVR) {
+            const sc = document.querySelector('#scene');
+            if (sc && sc.enterVR) sc.enterVR();
+          }
+        };
+
+        document.getElementById('btn-start').addEventListener('click', () => beginGame(false));
+        document.getElementById('btn-start-vr').addEventListener('click', () => beginGame(true));
+        document.getElementById('btn-enter-vr').addEventListener('click', () => {
+          const sc = document.querySelector('#scene');
+          if (sc && sc.enterVR) sc.enterVR();
+        });
+        document.getElementById('btn-retry').addEventListener('click', restartChallenge);
+      })();
+    })();
   </script>
 </body>
 </html>
