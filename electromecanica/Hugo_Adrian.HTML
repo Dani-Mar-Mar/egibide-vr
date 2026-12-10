@@ -1,1300 +1,1881 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>EGIBIDE VR · Taller de Automoción · Escape Room Navidad</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EGIBIDE · Taller de Navidad VR Escape Room</title>
+  <meta name="description" content="Escape Room inmersivo en WebXR / A-Frame 1.6.0 ambientado en un taller de Formación Profesional de EGIBIDE en Navidad para Pico Neo 3 Pro y PC." />
+  <meta property="og:title" content="EGIBIDE · Taller de Navidad VR Escape Room" />
+  <meta property="og:description" content="Escape Room inmersivo en WebXR / A-Frame 1.6.0 ambientado en un taller de Formación Profesional de EGIBIDE en Navidad." />
+  <meta property="og:type" content="website" />
   <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
   <script src="https://dani-mar-mar.github.io/egibide-vr/egibide-core.js"></script>
   <style>
-    body { margin: 0; overflow: hidden; background: #0f172a; font-family: system-ui, -apple-system, sans-serif; }
-    #pc-hud {
-      position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
-      background: rgba(15, 23, 42, 0.82); color: #e2e8f0; padding: 8px 16px;
-      border-radius: 10px; font-size: 13px; border: 1px solid rgba(56, 189, 248, 0.45);
-      pointer-events: none; z-index: 10; text-align: center; backdrop-filter: blur(4px);
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0f172a;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      user-select: none;
     }
-    #pc-hud b { color: #38bdf8; }
-    #slip-toast {
-      position: fixed; top: 18px; left: 50%; transform: translateX(-50%);
-      background: rgba(220, 38, 38, 0.92); color: #fff; padding: 10px 20px;
-      border-radius: 8px; font-weight: 700; font-size: 15px; letter-spacing: 0.5px;
-      display: none; pointer-events: none; z-index: 20; box-shadow: 0 4px 18px rgba(0,0,0,0.4);
+    #pc-hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 14px 18px;
+    }
+    .hud-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+    .hud-card {
+      background: rgba(15, 23, 42, 0.82);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 10px;
+      padding: 9px 14px;
+      color: #f8fafc;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+    }
+    .hud-title {
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #fbbf24;
+      font-weight: 700;
+      margin-bottom: 3px;
+    }
+    .hud-stats {
+      font-size: 15px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      display: flex;
+      gap: 14px;
+    }
+    .hud-toast {
+      position: fixed;
+      top: 72px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.92);
+      border: 2px solid #f59e0b;
+      color: #fef3c7;
+      padding: 8px 18px;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 700;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+      pointer-events: none;
+      z-index: 12;
+      text-align: center;
+      white-space: nowrap;
+    }
+    .hud-toast.visible {
+      opacity: 1;
+    }
+    .hud-toast.danger {
+      background: rgba(127, 29, 29, 0.94);
+      border-color: #ef4444;
+      color: #fee2e2;
+    }
+    .hud-toast.success {
+      background: rgba(20, 83, 45, 0.94);
+      border-color: #22c55e;
+      color: #dcfce7;
+    }
+    .hud-controls {
+      align-self: flex-start;
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      border-radius: 8px;
+      padding: 7px 12px;
+      color: #cbd5e1;
+      font-size: 12.5px;
+      line-height: 1.4;
+    }
+    .hud-controls strong {
+      color: #f8fafc;
+    }
+    .hud-action-btn {
+      pointer-events: auto;
+      background: rgba(220, 38, 38, 0.92);
+      color: #fff;
+      border: 1px solid rgba(254, 202, 202, 0.5);
+      border-radius: 8px;
+      padding: 8px 13px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      letter-spacing: 0.04em;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    }
+    .hud-action-btn:hover {
+      background: #ef4444;
+    }
+    body.in-vr #pc-hud,
+    body.in-vr #hud-toast {
+      display: none !important;
     }
   </style>
 </head>
-<body>
+<body data-state="playing" data-progress="0" data-waste="0">
   <div id="pc-hud">
-    <b>PC:</b> WASD mover · Ratón mirar · Clic izquierdo coger/soltar o pulsar botones · Esquiva las manchas de aceite
+    <div class="hud-top">
+      <div class="hud-card" id="hud-status-card">
+        <div class="hud-title">EGIBIDE · Taller de Automoción · Navidad</div>
+        <div class="hud-stats">
+          <span id="hud-tools">Herramientas: 0/3</span>
+          <span id="hud-waste">Residuos: 0/3</span>
+        </div>
+      </div>
+      <button type="button" class="hud-action-btn" id="hud-reset-btn" title="Reiniciar objetos de la sala">
+        REINICIAR OBJETOS
+      </button>
+    </div>
+    <div class="hud-controls" id="hud-controls-hint">
+      <strong>PC:</strong> WASD mover · Arrastrar ratón mirar · <strong>Clic Izq.</strong> (o <strong>E</strong>) coger / soltar / pulsar · <strong>Q/R</strong> girar pieza · <strong>VR:</strong> Joysticks + Grip/Gatillo
+    </div>
   </div>
-  <div id="slip-toast">¡RESBALÓN! Esquiva las manchas de aceite del suelo</div>
+  <div id="hud-toast" class="hud-toast"></div>
 
   <a-scene
     id="scene"
-    renderer="antialias: true; colorManagement: true; physicallyCorrectLights: true; highRefreshRate: true"
+    renderer="antialias: true; colorManagement: true; exposure: 1.05"
     background="color: #111827"
-    webxr="referenceSpaceType: local-floor"
-    workshop-manager>
+    vr-mode-ui="enabled: true"
+    loading-screen="dotsColor: #fbbf24; backgroundColor: #0f172a"
+    workshop-manager
+  >
+    <a-assets id="assets"></a-assets>
 
-    <a-assets timeout="8000">
-      <img id="egibide-logo" src="https://dani-mar-mar.github.io/egibide-vr/logo-egibide.png" crossorigin="anonymous">
-    </a-assets>
+    <!-- ILUMINACIÓN REALISTA DE TALLER + NAVIDAD -->
+    <a-entity id="ambient-light" light="type: hemisphere; color: #dbeafe; groundColor: #475569; intensity: 0.85"></a-entity>
+    <a-entity id="key-light" light="type: directional; color: #fff7ed; intensity: 0.95" position="1.5 3.0 1.8"></a-entity>
+    <a-entity id="tree-light" light="type: point; color: #f59e0b; intensity: 0.75; distance: 4.5; decay: 1.6" position="2.1 1.3 -2.1"></a-entity>
+    <a-entity id="bench-light" light="type: point; color: #fde68a; intensity: 0.65; distance: 4.2; decay: 1.6" position="-1.2 1.8 -1.8"></a-entity>
+    <a-entity id="victory-light" light="type: point; color: #22c55e; intensity: 0; distance: 9; decay: 1" position="0 2.5 0"></a-entity>
 
-    <!-- ILUMINACIÓN INDUSTRIAL Y NAVIDEÑA -->
-    <a-entity id="ambient-light" light="type: ambient; color: #cbd5e1; intensity: 0.7"></a-entity>
-    <a-entity id="hemi-light" light="type: hemisphere; color: #e2e8f0; groundColor: #334155; intensity: 0.65"></a-entity>
-    <a-entity id="main-dir-light" light="type: directional; color: #fff7ed; intensity: 0.9" position="1.5 3.0 1.2"></a-entity>
-    <a-entity id="bench-light" light="type: point; color: #fef3c7; intensity: 1.4; distance: 6; decay: 1.8" position="0 2.5 -1.8"></a-entity>
-    <a-entity id="xmas-light" light="type: point; color: #fbbf24; intensity: 1.1; distance: 5; decay: 2" position="2.1 1.7 -2.1"></a-entity>
-    <a-entity id="success-light" light="type: point; color: #22c55e; intensity: 0; distance: 10; decay: 1.5" position="0 2.6 0"></a-entity>
-
-    <!-- RIG DE JUGADOR (PICO NEO 3 PRO + PC) -->
-    <a-entity id="rig" position="0 0 2.0" vr-locomotion="speed: 2.1; snapAngle: 30; roomLimit: 2.62">
-      <a-entity id="camera" camera position="0 1.6 0" look-controls="pointerLockEnabled: false" pc-interactor>
-        <!-- Retícula PC -->
-        <a-entity id="pc-cursor"
-          cursor="fuse: false; rayOrigin: entity"
-          raycaster="objects: .clickable, .grabbable; far: 3.2"
-          position="0 0 -0.8"
+    <!-- RIG DEL JUGADOR (PICO NEO 3 PRO + PC) -->
+    <a-entity id="rig" position="0 0 1.85" rotation="0 0 0" player-locomotion>
+      <a-entity
+        id="camera"
+        camera
+        position="0 1.6 0"
+        look-controls="pointerLockEnabled: false; touchEnabled: true"
+      >
+        <a-cursor
+          id="pc-cursor"
+          fuse="false"
+          raycaster="objects: .clickable, .grabbable; far: 3.8"
           geometry="primitive: ring; radiusInner: 0.008; radiusOuter: 0.014"
-          material="color: #38bdf8; shader: flat; opacity: 0.9">
-        </a-entity>
-        <!-- Ancla para sostener objetos en PC -->
-        <a-entity id="pc-hold-anchor" position="0 -0.16 -0.62"></a-entity>
-        <!-- Aviso VR de resbalón en HUD ligero -->
-        <a-entity id="vr-slip-banner" position="0 0.24 -1.1" visible="false">
-          <a-plane width="0.72" height="0.13" material="color: #dc2626; shader: flat; opacity: 0.92"></a-plane>
-          <a-text value="¡CUIDADO! MANCHA DE ACEITE" align="center" color="#ffffff" width="1.15" position="0 0 0.01"></a-text>
-        </a-entity>
+          material="color: #fbbf24; shader: flat; opacity: 0.9"
+          position="0 0 -1"
+        ></a-cursor>
+        <!-- Punto de agarre cómodo en modo PC -->
+        <a-entity id="pc-hold-anchor" position="0.24 -0.18 -0.62"></a-entity>
       </a-entity>
 
       <!-- Mano Izquierda Pico Neo 3 Pro -->
-      <a-entity id="left-hand"
-        hand-controls="hand: left; handModelStyle: lowPoly; color: #38bdf8"
-        vr-hand-grabber="hand: left"
-        raycaster="objects: .clickable; far: 2.4; showLine: true; lineColor: #38bdf8; lineOpacity: 0.65">
-      </a-entity>
+      <a-entity
+        id="leftHand"
+        hand-controls="hand: left; handModelStyle: lowPoly; color: #60a5fa"
+        raycaster="objects: .clickable; far: 3.5; showLine: true"
+        line="color: #38bdf8; opacity: 0.6"
+        vr-hand="hand: left"
+      ></a-entity>
 
       <!-- Mano Derecha Pico Neo 3 Pro -->
-      <a-entity id="right-hand"
-        hand-controls="hand: right; handModelStyle: lowPoly; color: #38bdf8"
-        vr-hand-grabber="hand: right"
-        raycaster="objects: .clickable; far: 2.4; showLine: true; lineColor: #38bdf8; lineOpacity: 0.65">
-      </a-entity>
+      <a-entity
+        id="rightHand"
+        hand-controls="hand: right; handModelStyle: lowPoly; color: #60a5fa"
+        raycaster="objects: .clickable; far: 3.5; showLine: true"
+        line="color: #38bdf8; opacity: 0.6"
+        vr-hand="hand: right"
+      ></a-entity>
     </a-entity>
 
-    <!-- ================= HABITACIÓN INDUSTRIAL (6m x 6m x 3.2m) ================= -->
-    <a-entity id="room-structure">
-      <!-- Suelo de hormigón con marcas amarillas -->
-      <a-plane id="floor" position="0 0 0" rotation="-90 0 0" width="6" height="6"
-        procedural-material="type: concrete; repeat: 2 2; roughness: 0.85; metalness: 0.08"></a-plane>
+    <!-- ESTRUCTURA DEL TALLER CERRADO (6m x 6m x 3.2m) -->
+    <a-entity id="workshop-room">
+      <!-- Suelo de hormigón -->
+      <a-plane id="floor" position="0 0 0" rotation="-90 0 0" width="6" height="6" material="roughness: 0.88; metalness: 0.05"></a-plane>
+      <!-- Marcas amarillas de seguridad en el suelo (offset +0.004 para evitar z-fighting) -->
+      <a-plane position="0 0.004 -2.65" rotation="-90 0 0" width="5.5" height="0.09" material="color: #eab308; roughness: 0.65"></a-plane>
+      <a-plane position="0 0.004 2.65" rotation="-90 0 0" width="5.5" height="0.09" material="color: #eab308; roughness: 0.65"></a-plane>
+      <a-plane position="-2.72 0.004 0" rotation="-90 0 0" width="0.09" height="5.3" material="color: #eab308; roughness: 0.65"></a-plane>
+      <a-plane position="2.72 0.004 0" rotation="-90 0 0" width="0.09" height="5.3" material="color: #eab308; roughness: 0.65"></a-plane>
+      <!-- Zona delimitada del carro de herramientas -->
+      <a-plane position="-0.55 0.005 -0.65" rotation="-90 0 0" width="1.15" height="0.85" material="color: #1e293b; roughness: 0.85"></a-plane>
+      <a-plane position="-0.55 0.007 -1.07" rotation="-90 0 0" width="1.20" height="0.05" material="color: #f59e0b; roughness: 0.6"></a-plane>
+      <a-plane position="-0.55 0.007 -0.23" rotation="-90 0 0" width="1.20" height="0.05" material="color: #f59e0b; roughness: 0.6"></a-plane>
 
       <!-- Techo industrial -->
-      <a-plane position="0 3.2 0" rotation="90 0 0" width="6" height="6"
-        material="color: #1e293b; roughness: 0.9; metalness: 0.1"></a-plane>
+      <a-plane position="0 3.2 0" rotation="90 0 0" width="6" height="6" material="color: #1e293b; roughness: 0.9; metalness: 0.2"></a-plane>
+      <!-- Vigas de techo -->
+      <a-box position="0 3.12 -1.8" width="6" height="0.14" depth="0.18" material="color: #334155; metalness: 0.55; roughness: 0.45"></a-box>
+      <a-box position="0 3.12 0" width="6" height="0.14" depth="0.18" material="color: #334155; metalness: 0.55; roughness: 0.45"></a-box>
+      <a-box position="0 3.12 1.8" width="6" height="0.14" depth="0.18" material="color: #334155; metalness: 0.55; roughness: 0.45"></a-box>
 
-      <!-- Paredes con zócalo industrial -->
-      <a-plane position="0 1.6 -3" rotation="0 0 0" width="6" height="3.2"
-        procedural-material="type: wall; repeat: 2 1; roughness: 0.82; metalness: 0.05"></a-plane>
-      <a-plane position="0 1.6 3" rotation="0 180 0" width="6" height="3.2"
-        procedural-material="type: wall; repeat: 2 1; roughness: 0.82; metalness: 0.05"></a-plane>
-      <a-plane position="-3 1.6 0" rotation="0 90 0" width="6" height="3.2"
-        procedural-material="type: wall; repeat: 2 1; roughness: 0.82; metalness: 0.05"></a-plane>
-      <a-plane position="3 1.6 0" rotation="0 -90 0" width="6" height="3.2"
-        procedural-material="type: wall; repeat: 2 1; roughness: 0.82; metalness: 0.05"></a-plane>
-
-      <!-- Vigas metálicas en el techo -->
-      <a-box position="0 3.12 -1.5" width="6" height="0.16" depth="0.18" material="color: #334155; metalness: 0.6; roughness: 0.45"></a-box>
-      <a-box position="0 3.12 0" width="6" height="0.16" depth="0.18" material="color: #334155; metalness: 0.6; roughness: 0.45"></a-box>
-      <a-box position="0 3.12 1.5" width="6" height="0.16" depth="0.18" material="color: #334155; metalness: 0.6; roughness: 0.45"></a-box>
-
-      <!-- Tubos fluorescentes emisivos en techo -->
-      <a-entity position="-1.2 3.08 -1.2">
-        <a-box width="1.4" height="0.06" depth="0.22" material="color: #475569; metalness: 0.5; roughness: 0.4"></a-box>
-        <a-cylinder position="0 -0.04 0.05" rotation="0 0 90" radius="0.022" height="1.32" material="color: #ffffff; emissive: #e0f2fe; emissiveIntensity: 1.6; shader: standard"></a-cylinder>
-        <a-cylinder position="0 -0.04 -0.05" rotation="0 0 90" radius="0.022" height="1.32" material="color: #ffffff; emissive: #e0f2fe; emissiveIntensity: 1.6; shader: standard"></a-cylinder>
+      <!-- Tubos fluorescentes emisivos en el techo -->
+      <a-entity position="-1.3 3.09 -0.9">
+        <a-box width="1.35" height="0.06" depth="0.22" material="color: #475569; metalness: 0.6; roughness: 0.4"></a-box>
+        <a-cylinder class="ceiling-tube" position="0 -0.04 0.04" rotation="0 0 90" radius="0.022" height="1.24" material="color: #ffffff; emissive: #e0f2fe; emissiveIntensity: 1.5"></a-cylinder>
+        <a-cylinder class="ceiling-tube" position="0 -0.04 -0.04" rotation="0 0 90" radius="0.022" height="1.24" material="color: #ffffff; emissive: #e0f2fe; emissiveIntensity: 1.5"></a-cylinder>
       </a-entity>
-      <a-entity position="1.2 3.08 -1.2">
-        <a-box width="1.4" height="0.06" depth="0.22" material="color: #475569; metalness: 0.5; roughness: 0.4"></a-box>
-        <a-cylinder position="0 -0.04 0.05" rotation="0 0 90" radius="0.022" height="1.32" material="color: #ffffff; emissive: #e0f2fe; emissiveIntensity: 1.6"></a-cylinder>
-        <a-cylinder position="0 -0.04 -0.05" rotation="0 0 90" radius="0.022" height="1.32" material="color: #ffffff; emissive: #e0f2fe; emissiveIntensity: 1.6"></a-cylinder>
+      <a-entity position="1.3 3.09 -0.9">
+        <a-box width="1.35" height="0.06" depth="0.22" material="color: #475569; metalness: 0.6; roughness: 0.4"></a-box>
+        <a-cylinder class="ceiling-tube" position="0 -0.04 0.04" rotation="0 0 90" radius="0.022" height="1.24" material="color: #ffffff; emissive: #e0f2fe; emissiveIntensity: 1.5"></a-cylinder>
+        <a-cylinder class="ceiling-tube" position="0 -0.04 -0.04" rotation="0 0 90" radius="0.022" height="1.24" material="color: #ffffff; emissive: #e0f2fe; emissiveIntensity: 1.5"></a-cylinder>
       </a-entity>
-      <a-entity position="0 3.08 1.2">
-        <a-box width="1.6" height="0.06" depth="0.22" material="color: #475569; metalness: 0.5; roughness: 0.4"></a-box>
-        <a-cylinder position="0 -0.04 0.05" rotation="0 0 90" radius="0.022" height="1.5" material="color: #ffffff; emissive: #e0f2fe; emissiveIntensity: 1.5"></a-cylinder>
-        <a-cylinder position="0 -0.04 -0.05" rotation="0 0 90" radius="0.022" height="1.5" material="color: #ffffff; emissive: #e0f2fe; emissiveIntensity: 1.5"></a-cylinder>
+      <a-entity position="-1.3 3.09 0.9">
+        <a-box width="1.35" height="0.06" depth="0.22" material="color: #475569; metalness: 0.6; roughness: 0.4"></a-box>
+        <a-cylinder class="ceiling-tube" position="0 -0.04 0.04" rotation="0 0 90" radius="0.022" height="1.24" material="color: #ffffff; emissive: #e0f2fe; emissiveIntensity: 1.5"></a-cylinder>
+        <a-cylinder class="ceiling-tube" position="0 -0.04 -0.04" rotation="0 0 90" radius="0.022" height="1.24" material="color: #ffffff; emissive: #e0f2fe; emissiveIntensity: 1.5"></a-cylinder>
+      </a-entity>
+      <a-entity position="1.3 3.09 0.9">
+        <a-box width="1.35" height="0.06" depth="0.22" material="color: #475569; metalness: 0.6; roughness: 0.4"></a-box>
+        <a-cylinder class="ceiling-tube" position="0 -0.04 0.04" rotation="0 0 90" radius="0.022" height="1.24" material="color: #ffffff; emissive: #e0f2fe; emissiveIntensity: 1.5"></a-cylinder>
+        <a-cylinder class="ceiling-tube" position="0 -0.04 -0.04" rotation="0 0 90" radius="0.022" height="1.24" material="color: #ffffff; emissive: #e0f2fe; emissiveIntensity: 1.5"></a-cylinder>
       </a-entity>
 
-      <!-- Puerta metálica cerrada de salida del taller (pared trasera z=2.98) -->
-      <a-entity position="0 1.15 2.96" rotation="0 180 0">
-        <a-box width="1.3" height="2.3" depth="0.06" material="color: #334155; metalness: 0.55; roughness: 0.45"></a-box>
-        <a-box width="1.12" height="2.15" depth="0.07" position="0 0 0.01" material="color: #475569; metalness: 0.5; roughness: 0.4"></a-box>
-        <a-box width="0.25" height="0.05" depth="0.09" position="0.4 0 0.04" material="color: #cbd5e1; metalness: 0.8; roughness: 0.25"></a-box>
-        <a-box position="0 1.25 0.04" width="0.6" height="0.16" depth="0.04" material="color: #16a34a; emissive: #15803d; emissiveIntensity: 0.6"></a-box>
-        <a-text value="SALIDA TALLER" align="center" color="#ffffff" width="1.4" position="0 1.25 0.07"></a-text>
+      <!-- PAREDES CON ZÓCALO INDUSTRIAL (6m x 3.2m) -->
+      <!-- Pared Norte (principal, z = -3) -->
+      <a-box position="0 2.15 -3.02" width="6.04" height="2.1" depth="0.08" material="color: #cbd5e1; roughness: 0.85"></a-box>
+      <a-box position="0 0.55 -3.0" width="6.04" height="1.1" depth="0.1" material="color: #1e293b; roughness: 0.65; metalness: 0.15"></a-box>
+      <a-box position="0 1.12 -2.99" width="6.04" height="0.06" depth="0.11" material="color: #eab308; roughness: 0.5"></a-box>
+
+      <!-- Pared Sur (espalda, z = +3) con puerta industrial de salida -->
+      <a-box position="0 2.15 3.02" width="6.04" height="2.1" depth="0.08" material="color: #cbd5e1; roughness: 0.85"></a-box>
+      <a-box position="0 0.55 3.0" width="6.04" height="1.1" depth="0.1" material="color: #1e293b; roughness: 0.65; metalness: 0.15"></a-box>
+      <a-box position="0 1.12 2.99" width="6.04" height="0.06" depth="0.11" material="color: #eab308; roughness: 0.5"></a-box>
+      <!-- Puerta de salida del taller en pared Sur -->
+      <a-entity id="exit-door" position="0 0 2.94" rotation="0 180 0">
+        <a-box position="0 1.12 0" width="1.36" height="2.24" depth="0.08" material="color: #334155; metalness: 0.55; roughness: 0.45"></a-box>
+        <a-box position="0 1.1 0.03" width="1.18" height="2.12" depth="0.05" material="color: #475569; metalness: 0.4; roughness: 0.5"></a-box>
+        <a-box position="0 1.55 0.06" width="0.72" height="0.48" depth="0.02" material="color: #1e293b; metalness: 0.2; roughness: 0.15"></a-box>
+        <a-box position="-0.45 1.02 0.08" width="0.18" height="0.04" depth="0.05" material="color: #e2e8f0; metalness: 0.85; roughness: 0.25"></a-box>
+        <a-box id="exit-sign-box" position="0 2.38 0.05" width="0.56" height="0.16" depth="0.06" material="color: #dc2626; emissive: #991b1b; emissiveIntensity: 0.8"></a-box>
+        <a-plane id="exit-sign-plane" position="0 2.38 0.083" width="0.52" height="0.13" material="shader: flat"></a-plane>
       </a-entity>
+
+      <!-- Pared Oeste (x = -3) -->
+      <a-box position="-3.02 2.15 0" width="0.08" height="2.1" depth="6.04" material="color: #cbd5e1; roughness: 0.85"></a-box>
+      <a-box position="-3.0 0.55 0" width="0.1" height="1.1" depth="6.04" material="color: #1e293b; roughness: 0.65; metalness: 0.15"></a-box>
+      <a-box position="-2.99 1.12 0" width="0.11" height="0.06" depth="6.04" material="color: #eab308; roughness: 0.5"></a-box>
+
+      <!-- Pared Este (x = +3) -->
+      <a-box position="3.02 2.15 0" width="0.08" height="2.1" depth="6.04" material="color: #cbd5e1; roughness: 0.85"></a-box>
+      <a-box position="3.0 0.55 0" width="0.1" height="1.1" depth="6.04" material="color: #1e293b; roughness: 0.65; metalness: 0.15"></a-box>
+      <a-box position="2.99 1.12 0" width="0.11" height="0.06" depth="6.04" material="color: #eab308; roughness: 0.5"></a-box>
+
+      <!-- Pilares metálicos en las 4 esquinas -->
+      <a-box position="-2.92 1.6 -2.92" width="0.18" height="3.2" depth="0.18" material="color: #334155; metalness: 0.6; roughness: 0.4"></a-box>
+      <a-box position="2.92 1.6 -2.92" width="0.18" height="3.2" depth="0.18" material="color: #334155; metalness: 0.6; roughness: 0.4"></a-box>
+      <a-box position="-2.92 1.6 2.92" width="0.18" height="3.2" depth="0.18" material="color: #334155; metalness: 0.6; roughness: 0.4"></a-box>
+      <a-box position="2.92 1.6 2.92" width="0.18" height="3.2" depth="0.18" material="color: #334155; metalness: 0.6; roughness: 0.4"></a-box>
     </a-entity>
 
-    <!-- ================= CARTEL CORPORATIVO ILUMINADO EGIBIDE ================= -->
-    <a-entity id="egibide-sign" position="0 2.48 -2.95">
-      <!-- Marco luminoso -->
-      <a-box width="2.9" height="0.72" depth="0.07" material="color: #0f172a; metalness: 0.6; roughness: 0.35"></a-box>
-      <a-box width="2.94" height="0.76" depth="0.04" position="0 0 -0.02" material="color: #38bdf8; emissive: #0284c7; emissiveIntensity: 0.85"></a-box>
-      <!-- Fondo blanco suave para que el logo PNG destaque siempre -->
-      <a-plane width="0.88" height="0.52" position="-0.88 0 0.042" material="color: #f8fafc; shader: flat"></a-plane>
-      <a-image src="https://dani-mar-mar.github.io/egibide-vr/logo-egibide.png" crossorigin="anonymous"
-        position="-0.88 0 0.048" width="0.80" height="0.44"></a-image>
-      <!-- Rótulo limpio -->
-      <a-text value="EGIBIDE · TALLER DE NAVIDAD" align="left" color="#f8fafc" width="2.8" position="-0.32 0.1 0.05" font="roboto"></a-text>
-      <a-text value="AUTOMOCION · ELECTROMECANICA" align="left" color="#38bdf8" width="2.0" position="-0.32 -0.14 0.05" font="roboto"></a-text>
+    <!-- CARTEL CORPORATIVO ILUMINADO EGIBIDE (PARED PRINCIPAL) -->
+    <a-entity id="egibide-sign" position="0 2.52 -2.93">
+      <!-- Caja luminosa de soporte -->
+      <a-box position="0 0 -0.02" width="3.35" height="0.72" depth="0.06" material="color: #0f172a; metalness: 0.4; roughness: 0.4"></a-box>
+      <a-box position="0 0 0" width="3.25" height="0.64" depth="0.04" material="color: #f8fafc; emissive: #e2e8f0; emissiveIntensity: 0.35; roughness: 0.3"></a-box>
+      <!-- Marco LED superior e inferior cálido navideño -->
+      <a-box position="0 0.34 0.02" width="3.32" height="0.03" depth="0.04" material="color: #f59e0b; emissive: #fbbf24; emissiveIntensity: 1.2"></a-box>
+      <a-box position="0 -0.34 0.02" width="3.32" height="0.03" depth="0.04" material="color: #dc2626; emissive: #ef4444; emissiveIntensity: 1.0"></a-box>
+      <!-- Placa de respaldo limpia para el logo PNG -->
+      <a-plane position="-0.98 0 0.025" width="0.95" height="0.50" material="color: #ffffff; roughness: 0.35"></a-plane>
+      <!-- Logo oficial requerido -->
+      <a-image
+        id="egibide-logo-img"
+        src="https://dani-mar-mar.github.io/egibide-vr/logo-egibide.png"
+        crossorigin="anonymous"
+        position="-0.98 0 0.032"
+        width="0.92"
+        height="0.48"
+      ></a-image>
+      <!-- Rótulo limpio EGIBIDE · TALLER DE NAVIDAD -->
+      <a-plane id="egibide-banner-canvas" position="0.54 0 0.028" width="2.02" height="0.52" material="shader: flat"></a-plane>
     </a-entity>
 
-    <!-- ================= MONITOR INDUSTRIAL DE INSTRUCCIONES ================= -->
-    <a-entity id="workshop-monitor" position="-1.55 1.72 -2.93">
-      <a-box width="1.42" height="0.76" depth="0.08" material="color: #1e293b; metalness: 0.65; roughness: 0.35"></a-box>
-      <a-plane width="1.30" height="0.64" position="0 0 0.045" procedural-material="type: screen; roughness: 0.25; metalness: 0.1"></a-plane>
-      <a-text id="monitor-title" value="CONTROL DE TALLER · SALIDA" align="center" color="#38bdf8" width="1.8" position="0 0.22 0.055"></a-text>
-      <a-text id="monitor-instructions"
-        value="Devuelve las 3 herramientas perdidas al carro rojo.\nRecicla los residuos para abrir la caja y esquiva el aceite."
-        align="center" color="#e2e8f0" width="1.15" position="0 0.02 0.055" wrap-count="46"></a-text>
-      <a-text id="monitor-progress" value="Progreso: 0/3" align="center" color="#facc15" width="2.2" position="0 -0.21 0.055"></a-text>
-    </a-entity>
-
-    <!-- ================= BOTÓN DE EMERGENCIA "REINICIAR OBJETOS" ================= -->
-    <a-entity id="emergency-reset-panel" position="-2.94 1.35 0.5" rotation="0 90 0">
-      <a-box width="0.46" height="0.54" depth="0.06" material="color: #facc15; roughness: 0.5; metalness: 0.2"></a-box>
-      <a-box width="0.40" height="0.48" depth="0.07" position="0 0 0.005" material="color: #1e293b; roughness: 0.6"></a-box>
-      <a-cylinder id="btn-reset-objects" class="clickable"
-        position="0 0.04 0.06" rotation="90 0 0" radius="0.10" height="0.07"
-        material="color: #dc2626; emissive: #7f1d1d; emissiveIntensity: 0.45; roughness: 0.3; metalness: 0.2">
-      </a-cylinder>
-      <a-text value="REINICIAR OBJETOS" align="center" color="#f8fafc" width="1.05" position="0 -0.15 0.05"></a-text>
-    </a-entity>
-
-    <!-- ================= BANCO DE TRABAJO (ALTURA ERGONÓMICA 0.85m) ================= -->
-    <a-entity id="workbench" position="0 0 -2.28">
-      <!-- Tablero principal: top en y = 0.85 -->
-      <a-box position="0 0.82 0" width="2.1" height="0.06" depth="0.82"
-        procedural-material="type: workbench; repeat: 2 1; roughness: 0.65; metalness: 0.15"></a-box>
+    <!-- BANCO DE TRABAJO SÓLIDO A ALTURA ERGONÓMICA (0.85m) -->
+    <a-entity id="workbench" position="-1.35 0 -2.18">
+      <!-- Sombra de contacto -->
+      <a-circle position="0 0.008 0" rotation="-90 0 0" radius="1.05" material="color: #020617; opacity: 0.35; transparent: true; depthWrite: false"></a-circle>
       <!-- Patas metálicas -->
-      <a-box position="-0.96 0.40 -0.34" width="0.08" height="0.80" depth="0.08" procedural-material="type: brushedMetal; roughness: 0.4; metalness: 0.75"></a-box>
-      <a-box position="0.96 0.40 -0.34" width="0.08" height="0.80" depth="0.08" procedural-material="type: brushedMetal; roughness: 0.4; metalness: 0.75"></a-box>
-      <a-box position="-0.96 0.40 0.34" width="0.08" height="0.80" depth="0.08" procedural-material="type: brushedMetal; roughness: 0.4; metalness: 0.75"></a-box>
-      <a-box position="0.96 0.40 0.34" width="0.08" height="0.80" depth="0.08" procedural-material="type: brushedMetal; roughness: 0.4; metalness: 0.75"></a-box>
-      <!-- Balda inferior -->
-      <a-box position="0 0.22 0" width="1.96" height="0.03" depth="0.70" material="color: #334155; metalness: 0.6; roughness: 0.45"></a-box>
+      <a-box position="-0.85 0.40 -0.32" width="0.07" height="0.80" depth="0.07" material="color: #334155; metalness: 0.65; roughness: 0.35"></a-box>
+      <a-box position="0.85 0.40 -0.32" width="0.07" height="0.80" depth="0.07" material="color: #334155; metalness: 0.65; roughness: 0.35"></a-box>
+      <a-box position="-0.85 0.40 0.32" width="0.07" height="0.80" depth="0.07" material="color: #334155; metalness: 0.65; roughness: 0.35"></a-box>
+      <a-box position="0.85 0.40 0.32" width="0.07" height="0.80" depth="0.07" material="color: #334155; metalness: 0.65; roughness: 0.35"></a-box>
+      <!-- Traviesas y estante inferior -->
+      <a-box position="0 0.22 0" width="1.72" height="0.03" depth="0.64" material="color: #475569; metalness: 0.6; roughness: 0.4"></a-box>
+      <!-- Encimera sólida madera/acero a y = 0.85m -->
+      <a-box id="workbench-top" position="0 0.825 0" width="1.86" height="0.05" depth="0.76" material="roughness: 0.55; metalness: 0.15"></a-box>
+      <a-box position="0 0.825 0.382" width="1.86" height="0.052" depth="0.015" material="color: #64748b; metalness: 0.75; roughness: 0.3"></a-box>
+      <!-- Tornillo de banco (múltiples primitivas) -->
+      <a-entity position="-0.68 0.85 0.22">
+        <a-box position="0 0.04 0" width="0.16" height="0.08" depth="0.14" material="color: #1d4ed8; metalness: 0.55; roughness: 0.4"></a-box>
+        <a-box position="0 0.095 -0.04" width="0.13" height="0.07" depth="0.05" material="color: #1e40af; metalness: 0.6; roughness: 0.35"></a-box>
+        <a-box position="0 0.095 0.05" width="0.13" height="0.07" depth="0.04" material="color: #2563eb; metalness: 0.6; roughness: 0.35"></a-box>
+        <a-cylinder position="0 0.05 0.11" rotation="90 0 0" radius="0.014" height="0.12" material="color: #cbd5e1; metalness: 0.85; roughness: 0.2"></a-cylinder>
+        <a-cylinder position="0 0.05 0.16" rotation="0 0 90" radius="0.008" height="0.16" material="color: #e2e8f0; metalness: 0.9; roughness: 0.2"></a-cylinder>
+      </a-entity>
+      <!-- Disco de freno decorativo sobre el banco -->
+      <a-entity position="0.15 0.862 -0.05">
+        <a-cylinder radius="0.14" height="0.022" material="color: #94a3b8; metalness: 0.8; roughness: 0.28"></a-cylinder>
+        <a-cylinder position="0 0.016 0" radius="0.065" height="0.025" material="color: #475569; metalness: 0.7; roughness: 0.35"></a-cylinder>
+        <a-cylinder position="0 0.02 0" radius="0.032" height="0.03" material="color: #0f172a"></a-cylinder>
+      </a-entity>
+      <!-- Panel perforado trasero (Pegboard) con herramientas decorativas -->
+      <a-box position="0 1.32 -0.35" width="1.78" height="0.86" depth="0.03" material="color: #334155; metalness: 0.45; roughness: 0.55"></a-box>
+      <!-- Alicates decorativos colgados -->
+      <a-entity position="-0.45 1.38 -0.32">
+        <a-cylinder position="-0.02 -0.06 0" rotation="0 0 -10" radius="0.01" height="0.14" material="color: #dc2626; roughness: 0.5"></a-cylinder>
+        <a-cylinder position="0.02 -0.06 0" rotation="0 0 10" radius="0.01" height="0.14" material="color: #dc2626; roughness: 0.5"></a-cylinder>
+        <a-box position="0 0.02 0" width="0.035" height="0.06" depth="0.015" material="color: #cbd5e1; metalness: 0.85; roughness: 0.25"></a-box>
+      </a-entity>
+      <!-- Escuadra metálica decorativa -->
+      <a-entity position="0.42 1.36 -0.32">
+        <a-box position="0 0 0" width="0.03" height="0.22" depth="0.01" material="color: #cbd5e1; metalness: 0.85; roughness: 0.2"></a-box>
+        <a-box position="0.07 0.095 0" width="0.14" height="0.03" depth="0.012" material="color: #1e293b; metalness: 0.6; roughness: 0.35"></a-box>
+      </a-entity>
+      <!-- Guirnalda de luces LED cálidas sobre el banco -->
+      <a-entity id="workbench-garland" position="0 1.78 -0.30"></a-entity>
+    </a-entity>
 
-      <!-- Tornillo de banco decorativo (multicomponente) -->
-      <a-entity position="-0.78 0.85 0.22">
-        <a-box position="0 0.03 0" width="0.18" height="0.06" depth="0.20" material="color: #1d4ed8; metalness: 0.6; roughness: 0.35"></a-box>
-        <a-box position="0 0.09 -0.05" width="0.15" height="0.09" depth="0.05" material="color: #1e40af; metalness: 0.6; roughness: 0.35"></a-box>
-        <a-box position="0 0.09 0.05" width="0.15" height="0.09" depth="0.05" material="color: #1e40af; metalness: 0.6; roughness: 0.35"></a-box>
-        <a-cylinder position="0 0.06 0.13" rotation="90 0 0" radius="0.014" height="0.12" material="color: #cbd5e1; metalness: 0.9; roughness: 0.2"></a-cylinder>
-        <a-cylinder position="0 0.06 0.19" rotation="0 0 90" radius="0.008" height="0.18" material="color: #cbd5e1; metalness: 0.9; roughness: 0.2"></a-cylinder>
+    <!-- MONITOR / PIZARRA INDUSTRIAL CON INSTRUCCIONES Y CONTADOR -->
+    <a-entity id="workshop-monitor" position="1.05 1.55 -2.42" rotation="0 -14 0">
+      <!-- Poste metálico de soporte hasta el suelo -->
+      <a-cylinder position="0 -0.78 -0.05" radius="0.04" height="1.55" material="color: #334155; metalness: 0.65; roughness: 0.35"></a-cylinder>
+      <a-cylinder position="0 -1.53 -0.05" radius="0.22" height="0.04" material="color: #1e293b; metalness: 0.6; roughness: 0.4"></a-cylinder>
+      <!-- Carcasa industrial del monitor -->
+      <a-box position="0 0 0" width="1.44" height="0.82" depth="0.07" material="color: #1e293b; metalness: 0.5; roughness: 0.45"></a-box>
+      <a-box position="0 0 0.03" width="1.38" height="0.76" depth="0.02" material="color: #0f172a; roughness: 0.3"></a-box>
+      <!-- Pantalla de diagnóstico procedural -->
+      <a-plane id="monitor-screen" position="0 0 0.043" width="1.32" height="0.70" material="shader: flat"></a-plane>
+      <!-- LED de estado superior -->
+      <a-sphere id="monitor-led" position="0.62 0.36 0.04" radius="0.02" material="color: #f59e0b; emissive: #f59e0b; emissiveIntensity: 1.4"></a-sphere>
+    </a-entity>
+
+    <!-- ÁRBOL DE NAVIDAD DE TALLER (HECHO CON PIEZAS, CONOS Y LUCES) -->
+    <a-entity id="christmas-tree" position="2.22 0 -2.22">
+      <a-circle position="0 0.008 0" rotation="-90 0 0" radius="0.58" material="color: #020617; opacity: 0.4; transparent: true; depthWrite: false"></a-circle>
+      <!-- Base de neumático de coche -->
+      <a-torus position="0 0.11 0" rotation="90 0 0" radius="0.28" radius-tubular="0.11" material="color: #111827; roughness: 0.85"></a-torus>
+      <a-cylinder position="0 0.12 0" radius="0.16" height="0.22" material="color: #94a3b8; metalness: 0.75; roughness: 0.3"></a-cylinder>
+      <!-- Tronco tubo de escape / acero -->
+      <a-cylinder position="0 0.95 0" radius="0.045" height="1.65" material="color: #475569; metalness: 0.7; roughness: 0.35"></a-cylinder>
+      <!-- Niveles cónicos verdes metálicos de taller -->
+      <a-cone position="0 0.56 0" radius-bottom="0.48" radius-top="0.18" height="0.52" material="color: #15803d; metalness: 0.25; roughness: 0.55"></a-cone>
+      <a-cone position="0 0.94 0" radius-bottom="0.39" radius-top="0.13" height="0.48" material="color: #16a34a; metalness: 0.25; roughness: 0.5"></a-cone>
+      <a-cone position="0 1.28 0" radius-bottom="0.30" radius-top="0.08" height="0.42" material="color: #22c55e; metalness: 0.25; roughness: 0.48"></a-cone>
+      <a-cone position="0 1.56 0" radius-bottom="0.19" radius-top="0.01" height="0.34" material="color: #16a34a; metalness: 0.25; roughness: 0.48"></a-cone>
+      <!-- Engranaje / estrella dorada luminosa arriba -->
+      <a-entity position="0 1.80 0" animation="property: rotation; to: 0 360 0; loop: true; dur: 9000; easing: linear">
+        <a-octahedron radius="0.09" material="color: #fbbf24; emissive: #f59e0b; emissiveIntensity: 1.4; metalness: 0.7; roughness: 0.2"></a-octahedron>
+        <a-torus radius="0.11" radius-tubular="0.014" material="color: #fde047; emissive: #eab308; emissiveIntensity: 1.0"></a-torus>
+      </a-entity>
+      <!-- Adornos y guirnalda de LEDs del árbol generados por script -->
+      <a-entity id="tree-lights-container"></a-entity>
+    </a-entity>
+
+    <!-- ESTANTERÍA METÁLICA INDUSTRIAL (PARED DERECHA) -->
+    <a-entity id="metal-shelf" position="2.46 0 -0.15">
+      <a-circle position="0 0.008 0" rotation="-90 0 0" radius="0.88" material="color: #020617; opacity: 0.3; transparent: true; depthWrite: false"></a-circle>
+      <!-- 4 postes verticales -->
+      <a-box position="-0.26 1.0 -0.76" width="0.04" height="2.0" depth="0.04" material="color: #475569; metalness: 0.75; roughness: 0.35"></a-box>
+      <a-box position="0.26 1.0 -0.76" width="0.04" height="2.0" depth="0.04" material="color: #475569; metalness: 0.75; roughness: 0.35"></a-box>
+      <a-box position="-0.26 1.0 0.76" width="0.04" height="2.0" depth="0.04" material="color: #475569; metalness: 0.75; roughness: 0.35"></a-box>
+      <a-box position="0.26 1.0 0.76" width="0.04" height="2.0" depth="0.04" material="color: #475569; metalness: 0.75; roughness: 0.35"></a-box>
+      <!-- 4 baldas metálicas (y = 0.25, 0.85, 1.40, 1.95) -->
+      <a-box class="shelf-tier" position="0 0.23 0" width="0.56" height="0.04" depth="1.56" material="color: #64748b; metalness: 0.7; roughness: 0.35"></a-box>
+      <a-box class="shelf-tier" position="0 0.83 0" width="0.56" height="0.04" depth="1.56" material="color: #64748b; metalness: 0.7; roughness: 0.35"></a-box>
+      <a-box class="shelf-tier" position="0 1.38 0" width="0.56" height="0.04" depth="1.56" material="color: #64748b; metalness: 0.7; roughness: 0.35"></a-box>
+      <a-box class="shelf-tier" position="0 1.93 0" width="0.56" height="0.04" depth="1.56" material="color: #64748b; metalness: 0.7; roughness: 0.35"></a-box>
+      <!-- Cajas y botes decorativos de taller -->
+      <a-box position="0 0.36 -0.42" width="0.34" height="0.22" depth="0.36" material="color: #1d4ed8; roughness: 0.6"></a-box>
+      <a-box position="0 0.36 0.32" width="0.34" height="0.22" depth="0.42" material="color: #b45309; roughness: 0.75"></a-box>
+      <a-entity position="-0.06 0.94 -0.45">
+        <a-cylinder radius="0.045" height="0.18" material="color: #dc2626; metalness: 0.4; roughness: 0.35"></a-cylinder>
+        <a-cylinder position="0 0.105 0" radius="0.022" height="0.03" material="color: #f8fafc; roughness: 0.4"></a-cylinder>
+      </a-entity>
+      <a-entity position="0.05 1.49 0.35">
+        <a-box width="0.24" height="0.18" depth="0.28" material="color: #0f766e; roughness: 0.55"></a-box>
+      </a-entity>
+    </a-entity>
+
+    <!-- NEUMÁTICOS DECORATIVOS + CAJA BAJA PARA RESIDUO -->
+    <a-entity position="1.65 0 -1.15">
+      <a-box position="0 0.20 0" width="0.48" height="0.40" depth="0.48" material="color: #92400e; roughness: 0.85"></a-box>
+      <a-box position="0 0.405 0" width="0.50" height="0.03" depth="0.50" material="color: #b45309; roughness: 0.78"></a-box>
+    </a-entity>
+    <a-entity position="1.32 0 1.15">
+      <a-torus position="0 0.11 0" rotation="90 0 0" radius="0.25" radius-tubular="0.10" material="color: #111827; roughness: 0.88"></a-torus>
+      <a-torus position="0.02 0.31 -0.02" rotation="90 0 0" radius="0.25" radius-tubular="0.10" material="color: #1f2937; roughness: 0.88"></a-torus>
+    </a-entity>
+
+    <!-- CARRO DE HERRAMIENTAS PRINCIPAL (CON 3 ZONAS DE ENCAJE) -->
+    <a-entity id="tool-cart" position="-0.55 0 -0.65">
+      <a-circle position="0 0.008 0" rotation="-90 0 0" radius="0.58" material="color: #020617; opacity: 0.4; transparent: true; depthWrite: false"></a-circle>
+      <!-- 4 Ruedas giratorias -->
+      <a-cylinder position="-0.34 0.055 -0.20" rotation="0 0 90" radius="0.055" height="0.04" material="color: #111827; roughness: 0.8"></a-cylinder>
+      <a-cylinder position="0.34 0.055 -0.20" rotation="0 0 90" radius="0.055" height="0.04" material="color: #111827; roughness: 0.8"></a-cylinder>
+      <a-cylinder position="-0.34 0.055 0.20" rotation="0 0 90" radius="0.055" height="0.04" material="color: #111827; roughness: 0.8"></a-cylinder>
+      <a-cylinder position="0.34 0.055 0.20" rotation="0 0 90" radius="0.055" height="0.04" material="color: #111827; roughness: 0.8"></a-cylinder>
+      <!-- Cuerpo metálico rojo del carro -->
+      <a-box position="0 0.50 0" width="0.82" height="0.78" depth="0.52" material="color: #b91c1c; metalness: 0.45; roughness: 0.38"></a-box>
+      <!-- 4 Cajones con tiradores cromados (cara +Z mirando al jugador) -->
+      <a-box position="0 0.74 0.265" width="0.72" height="0.11" depth="0.02" material="color: #dc2626; metalness: 0.4; roughness: 0.35"></a-box>
+      <a-box position="0 0.77 0.28" width="0.52" height="0.018" depth="0.02" material="color: #e2e8f0; metalness: 0.85; roughness: 0.2"></a-box>
+      <a-box position="0 0.59 0.265" width="0.72" height="0.13" depth="0.02" material="color: #dc2626; metalness: 0.4; roughness: 0.35"></a-box>
+      <a-box position="0 0.62 0.28" width="0.52" height="0.018" depth="0.02" material="color: #e2e8f0; metalness: 0.85; roughness: 0.2"></a-box>
+      <a-box position="0 0.42 0.265" width="0.72" height="0.15" depth="0.02" material="color: #dc2626; metalness: 0.4; roughness: 0.35"></a-box>
+      <a-box position="0 0.45 0.28" width="0.52" height="0.018" depth="0.02" material="color: #e2e8f0; metalness: 0.85; roughness: 0.2"></a-box>
+      <a-box position="0 0.23 0.265" width="0.72" height="0.17" depth="0.02" material="color: #dc2626; metalness: 0.4; roughness: 0.35"></a-box>
+      <a-box position="0 0.26 0.28" width="0.52" height="0.018" depth="0.02" material="color: #e2e8f0; metalness: 0.85; roughness: 0.2"></a-box>
+      <!-- Asa lateral -->
+      <a-cylinder position="0.46 0.82 0" rotation="90 0 0" radius="0.016" height="0.42" material="color: #cbd5e1; metalness: 0.85; roughness: 0.2"></a-cylinder>
+      <!-- Bandeja superior de goma antideslizante (y = 0.90m) -->
+      <a-box position="0 0.90 0" width="0.80" height="0.02" depth="0.50" material="color: #1e293b; roughness: 0.85"></a-box>
+      <a-plane id="cart-label-plane" position="0 0.955 -0.22" width="0.72" height="0.08" material="shader: flat"></a-plane>
+
+      <!-- 3 SNAP ZONES PARA LAS HERRAMIENTAS PERDIDAS -->
+      <a-entity
+        id="snap-wrench"
+        class="snap-zone"
+        snap-zone="acceptId: tool-wrench; label: LLAVE; targetRot: 0 20 0"
+        position="-0.25 0.92 0.03"
+      >
+        <a-ring rotation="-90 0 0" radius-inner="0.085" radius-outer="0.115" material="color: #38bdf8; emissive: #0284c7; emissiveIntensity: 0.7; shader: flat"></a-ring>
+        <a-plane id="snap-label-wrench" position="0 0.004 0.16" rotation="-90 0 0" width="0.21" height="0.06" material="shader: flat"></a-plane>
       </a-entity>
 
-      <!-- CAJA DE SEGURIDAD BLOQUEADA (se abre al reciclar los 2 residuos) -->
-      <a-entity id="locked-toolbox" position="0.45 0.85 0">
-        <!-- Base de la caja -->
-        <a-box position="0 0.08 0" width="0.52" height="0.16" depth="0.30" material="color: #334155; metalness: 0.65; roughness: 0.35"></a-box>
-        <!-- Interior oscuro -->
-        <a-box position="0 0.155 0" width="0.46" height="0.02" depth="0.24" material="color: #0f172a; roughness: 0.9"></a-box>
-        <!-- LED de estado -->
-        <a-sphere id="box-lock-led" position="0 0.11 0.155" radius="0.022" material="color: #ef4444; emissive: #ef4444; emissiveIntensity: 1.5"></a-sphere>
-        <a-text id="box-lock-label" value="BLOQUEADA: RECICLA 2 RESIDUOS" align="center" color="#fca5a5" width="0.95" position="0 0.04 0.158"></a-text>
-        <!-- Tapa transparente articulada -->
-        <a-entity id="locked-toolbox-lid" position="0 0.16 -0.15">
-          <a-box position="0 0.015 0.15" width="0.52" height="0.03" depth="0.30"
-            material="color: #94a3b8; opacity: 0.42; transparent: true; roughness: 0.15; metalness: 0.3"></a-box>
-          <a-box position="0 0.03 0.28" width="0.16" height="0.02" depth="0.02" material="color: #facc15; metalness: 0.5; roughness: 0.4"></a-box>
+      <a-entity
+        id="snap-screwdriver"
+        class="snap-zone"
+        snap-zone="acceptId: tool-screwdriver; label: DESTORNILLADOR; targetRot: 0 -15 0"
+        position="0 0.92 0.03"
+      >
+        <a-ring rotation="-90 0 0" radius-inner="0.085" radius-outer="0.115" material="color: #38bdf8; emissive: #0284c7; emissiveIntensity: 0.7; shader: flat"></a-ring>
+        <a-plane id="snap-label-screwdriver" position="0 0.004 0.16" rotation="-90 0 0" width="0.24" height="0.06" material="shader: flat"></a-plane>
+      </a-entity>
+
+      <a-entity
+        id="snap-multimeter"
+        class="snap-zone"
+        snap-zone="acceptId: tool-multimeter; label: MULTIMETRO; targetRot: -25 0 0"
+        position="0.25 0.92 0.03"
+      >
+        <a-ring rotation="-90 0 0" radius-inner="0.085" radius-outer="0.115" material="color: #38bdf8; emissive: #0284c7; emissiveIntensity: 0.7; shader: flat"></a-ring>
+        <a-plane id="snap-label-multimeter" position="0 0.004 0.16" rotation="-90 0 0" width="0.22" height="0.06" material="shader: flat"></a-plane>
+      </a-entity>
+    </a-entity>
+
+    <!-- ZONA DE RECICLAJE (3 CONTENEDORES CON SNAP ZONES, PARED IZQUIERDA) -->
+    <a-entity id="recycling-station" position="-2.48 0 -0.25" rotation="0 90 0">
+      <a-plane id="recycling-header-plane" position="0 1.28 -0.44" width="1.62" height="0.18" material="shader: flat"></a-plane>
+
+      <!-- Contenedor 1: Peligrosos (Rojo) -->
+      <a-entity position="-0.72 0 0">
+        <a-box position="0 0.34 0" width="0.44" height="0.68" depth="0.44" material="color: #b91c1c; roughness: 0.55"></a-box>
+        <a-box position="0 0.69 0" width="0.47" height="0.05" depth="0.47" material="color: #7f1d1d; roughness: 0.5"></a-box>
+        <a-box position="0 0.68 0" width="0.34" height="0.06" depth="0.34" material="color: #09090b"></a-box>
+        <a-plane id="bin-label-danger" position="0 0.40 0.225" width="0.38" height="0.20" material="shader: flat"></a-plane>
+        <a-entity id="snap-bin-danger" class="snap-zone" snap-zone="acceptId: waste-rag; isBin: true; binType: danger" position="0 0.74 0">
+          <a-ring rotation="-90 0 0" radius-inner="0.12" radius-outer="0.16" material="color: #f87171; emissive: #ef4444; emissiveIntensity: 0.65; shader: flat"></a-ring>
+        </a-entity>
+      </a-entity>
+
+      <!-- Contenedor 2: Envases / Plásticos (Amarillo) -->
+      <a-entity position="0 0 0">
+        <a-box position="0 0.34 0" width="0.44" height="0.68" depth="0.44" material="color: #ca8a04; roughness: 0.55"></a-box>
+        <a-box position="0 0.69 0" width="0.47" height="0.05" depth="0.47" material="color: #a16207; roughness: 0.5"></a-box>
+        <a-box position="0 0.68 0" width="0.34" height="0.06" depth="0.34" material="color: #09090b"></a-box>
+        <a-plane id="bin-label-plastic" position="0 0.40 0.225" width="0.38" height="0.20" material="shader: flat"></a-plane>
+        <a-entity id="snap-bin-plastic" class="snap-zone" snap-zone="acceptId: waste-bottle; isBin: true; binType: plastic" position="0 0.74 0">
+          <a-ring rotation="-90 0 0" radius-inner="0.12" radius-outer="0.16" material="color: #fde047; emissive: #eab308; emissiveIntensity: 0.65; shader: flat"></a-ring>
+        </a-entity>
+      </a-entity>
+
+      <!-- Contenedor 3: Metales / Spray (Azul) -->
+      <a-entity position="0.72 0 0">
+        <a-box position="0 0.34 0" width="0.44" height="0.68" depth="0.44" material="color: #1d4ed8; roughness: 0.55"></a-box>
+        <a-box position="0 0.69 0" width="0.47" height="0.05" depth="0.47" material="color: #1e3a8a; roughness: 0.5"></a-box>
+        <a-box position="0 0.68 0" width="0.34" height="0.06" depth="0.34" material="color: #09090b"></a-box>
+        <a-plane id="bin-label-metal" position="0 0.40 0.225" width="0.38" height="0.20" material="shader: flat"></a-plane>
+        <a-entity id="snap-bin-metal" class="snap-zone" snap-zone="acceptId: waste-can; isBin: true; binType: metal" position="0 0.74 0">
+          <a-ring rotation="-90 0 0" radius-inner="0.12" radius-outer="0.16" material="color: #60a5fa; emissive: #3b82f6; emissiveIntensity: 0.65; shader: flat"></a-ring>
         </a-entity>
       </a-entity>
     </a-entity>
 
-    <!-- ================= CARRO ROJO DE HERRAMIENTAS (OBJETIVO PRINCIPAL) ================= -->
-    <a-entity id="tool-cart" position="-1.45 0 0.15" rotation="0 42 0">
-      <!-- Ruedas industriales -->
-      <a-cylinder position="-0.34 0.06 -0.20" rotation="0 0 90" radius="0.06" height="0.04" material="color: #111827; roughness: 0.85"></a-cylinder>
-      <a-cylinder position="0.34 0.06 -0.20" rotation="0 0 90" radius="0.06" height="0.04" material="color: #111827; roughness: 0.85"></a-cylinder>
-      <a-cylinder position="-0.34 0.06 0.20" rotation="0 0 90" radius="0.06" height="0.04" material="color: #111827; roughness: 0.85"></a-cylinder>
-      <a-cylinder position="0.34 0.06 0.20" rotation="0 0 90" radius="0.06" height="0.04" material="color: #111827; roughness: 0.85"></a-cylinder>
-      <!-- Cuerpo metálico rojo -->
-      <a-box position="0 0.48 0" width="0.86" height="0.76" depth="0.52" material="color: #b91c1c; metalness: 0.55; roughness: 0.35"></a-box>
-      <!-- Cajones con tiradores cromados -->
-      <a-box position="0 0.68 0.265" width="0.76" height="0.14" depth="0.02" material="color: #991b1b; metalness: 0.5; roughness: 0.35"></a-box>
-      <a-box position="0 0.72 0.28" width="0.56" height="0.02" depth="0.02" material="color: #e2e8f0; metalness: 0.85; roughness: 0.2"></a-box>
-      <a-box position="0 0.50 0.265" width="0.76" height="0.16" depth="0.02" material="color: #991b1b; metalness: 0.5; roughness: 0.35"></a-box>
-      <a-box position="0 0.54 0.28" width="0.56" height="0.02" depth="0.02" material="color: #e2e8f0; metalness: 0.85; roughness: 0.2"></a-box>
-      <a-box position="0 0.28 0.265" width="0.76" height="0.22" depth="0.02" material="color: #991b1b; metalness: 0.5; roughness: 0.35"></a-box>
-      <a-box position="0 0.35 0.28" width="0.56" height="0.02" depth="0.02" material="color: #e2e8f0; metalness: 0.85; roughness: 0.2"></a-box>
-      <!-- Asa lateral de empuje -->
-      <a-cylinder position="0.48 0.84 0" rotation="90 0 0" radius="0.016" height="0.42" material="color: #cbd5e1; metalness: 0.85; roughness: 0.2"></a-cylinder>
-      <!-- Bandeja superior negra espuma organizadora (y = 0.87) -->
-      <a-box position="0 0.87 0" width="0.88" height="0.03" depth="0.54" material="color: #1e293b; roughness: 0.8"></a-box>
-      <!-- Etiqueta del carro -->
-      <a-text value="CARRO DE HERRAMIENTAS" align="center" color="#fef08a" width="1.25" position="0 0.92 -0.26" rotation="0 0 0"></a-text>
-
-      <!-- 3 ZONAS DE ENCAJE (SNAP ZONES) PARA LAS HERRAMIENTAS PERDIDAS -->
-      <a-entity id="snap-wrench" class="snap-zone"
-        position="-0.26 0.91 0"
-        snap-zone="accept: tool-wrench; label: LLAVE; targetRot: 0 90 0; kind: tool">
-        <a-box width="0.20" height="0.02" depth="0.38" material="color: #38bdf8; opacity: 0.32; transparent: true; emissive: #0284c7; emissiveIntensity: 0.45"></a-box>
-        <a-text value="LLAVE" align="center" color="#e0f2fe" width="0.7" position="0 0.02 0.16" rotation="-90 0 0"></a-text>
+    <!-- TAQUILLA DE SEGURIDAD BLOQUEADA (SE ABRE AL RECICLAR LOS 3 RESIDUOS) -->
+    <a-entity id="safety-locker" position="-2.48 0 1.45" rotation="0 90 0">
+      <a-box position="0 0.85 -0.24" width="0.62" height="1.7" depth="0.04" material="color: #334155; metalness: 0.6; roughness: 0.4"></a-box>
+      <a-box position="-0.29 0.85 0" width="0.04" height="1.7" depth="0.52" material="color: #475569; metalness: 0.6; roughness: 0.4"></a-box>
+      <a-box position="0.29 0.85 0" width="0.04" height="1.7" depth="0.52" material="color: #475569; metalness: 0.6; roughness: 0.4"></a-box>
+      <a-box position="0 1.68 0" width="0.62" height="0.04" depth="0.52" material="color: #334155; metalness: 0.6; roughness: 0.4"></a-box>
+      <a-box position="0 0.02 0" width="0.62" height="0.04" depth="0.52" material="color: #334155; metalness: 0.6; roughness: 0.4"></a-box>
+      <!-- Balda interior donde descansa el Multímetro -->
+      <a-box position="0 1.02 0" width="0.56" height="0.03" depth="0.46" material="color: #64748b; metalness: 0.6; roughness: 0.35"></a-box>
+      <!-- Puerta con bisagra izquierda -->
+      <a-entity id="locker-door-pivot" position="-0.28 0.85 0.25">
+        <a-box position="0.28 0 0" width="0.56" height="1.62" depth="0.025" material="color: #93c5fd; opacity: 0.34; transparent: true; roughness: 0.15; metalness: 0.2"></a-box>
+        <!-- Marco metálico de la puerta -->
+        <a-box position="0.28 0.78 0" width="0.56" height="0.06" depth="0.03" material="color: #1e293b; metalness: 0.6; roughness: 0.4"></a-box>
+        <a-box position="0.28 -0.78 0" width="0.56" height="0.06" depth="0.03" material="color: #1e293b; metalness: 0.6; roughness: 0.4"></a-box>
+        <a-box position="0.53 0 0.02" width="0.03" height="0.16" depth="0.03" material="color: #cbd5e1; metalness: 0.85; roughness: 0.2"></a-box>
       </a-entity>
-
-      <a-entity id="snap-screwdriver" class="snap-zone"
-        position="0 0.91 0"
-        snap-zone="accept: tool-screwdriver; label: DESTORNILLADOR; targetRot: 0 90 0; kind: tool">
-        <a-box width="0.20" height="0.02" depth="0.38" material="color: #f59e0b; opacity: 0.32; transparent: true; emissive: #d97706; emissiveIntensity: 0.45"></a-box>
-        <a-text value="DESTORN." align="center" color="#fef3c7" width="0.7" position="0 0.02 0.16" rotation="-90 0 0"></a-text>
-      </a-entity>
-
-      <a-entity id="snap-hammer" class="snap-zone"
-        position="0.26 0.91 0"
-        snap-zone="accept: tool-hammer; label: MARTILLO; targetRot: 0 0 0; kind: tool">
-        <a-box width="0.20" height="0.02" depth="0.38" material="color: #a855f7; opacity: 0.32; transparent: true; emissive: #7e22ce; emissiveIntensity: 0.45"></a-box>
-        <a-text value="MARTILLO" align="center" color="#f3e8ff" width="0.7" position="0 0.02 0.16" rotation="-90 0 0"></a-text>
-      </a-entity>
+      <!-- Indicador y cartel de estado de la taquilla -->
+      <a-sphere id="locker-led" position="0 1.75 0.24" radius="0.035" material="color: #ef4444; emissive: #dc2626; emissiveIntensity: 1.5"></a-sphere>
+      <a-plane id="locker-status-plane" position="0 1.90 0.24" width="0.92" height="0.18" material="shader: flat"></a-plane>
     </a-entity>
 
-    <!-- ================= ESTANTERÍA METÁLICA DERECHA ================= -->
-    <a-entity id="metal-shelf" position="2.55 0 0.3" rotation="0 -90 0">
-      <!-- Postes -->
-      <a-box position="-0.72 1.0 -0.22" width="0.04" height="2.0" depth="0.04" procedural-material="type: brushedMetal; roughness: 0.4; metalness: 0.75"></a-box>
-      <a-box position="0.72 1.0 -0.22" width="0.04" height="2.0" depth="0.04" procedural-material="type: brushedMetal; roughness: 0.4; metalness: 0.75"></a-box>
-      <a-box position="-0.72 1.0 0.22" width="0.04" height="2.0" depth="0.04" procedural-material="type: brushedMetal; roughness: 0.4; metalness: 0.75"></a-box>
-      <a-box position="0.72 1.0 0.22" width="0.04" height="2.0" depth="0.04" procedural-material="type: brushedMetal; roughness: 0.4; metalness: 0.75"></a-box>
-      <!-- Baldas (y = 0.35, 0.95, 1.55, 1.98) -->
-      <a-box position="0 0.35 0" width="1.48" height="0.03" depth="0.48" material="color: #475569; metalness: 0.6; roughness: 0.45"></a-box>
-      <a-box position="0 0.95 0" width="1.48" height="0.03" depth="0.48" material="color: #475569; metalness: 0.6; roughness: 0.45"></a-box>
-      <a-box position="0 1.55 0" width="1.48" height="0.03" depth="0.48" material="color: #475569; metalness: 0.6; roughness: 0.45"></a-box>
-      <a-box position="0 1.98 0" width="1.48" height="0.03" depth="0.48" material="color: #475569; metalness: 0.6; roughness: 0.45"></a-box>
-      <!-- Decoración industrial: garrafas de aceite y cajas de piezas -->
-      <a-entity position="-0.45 1.57 0">
-        <a-box position="0 0.13 0" width="0.18" height="0.26" depth="0.11" material="color: #eab308; roughness: 0.4"></a-box>
-        <a-cylinder position="0.04 0.28 0" radius="0.025" height="0.05" material="color: #dc2626; roughness: 0.4"></a-cylinder>
+    <!-- MANCHAS DE ACEITE EN EL SUELO (HAY QUE ESQUIVARLAS PARA NO RESBALAR) -->
+    <a-entity id="oil-slicks">
+      <a-entity class="oil-slick" oil-hazard="radius: 0.42" position="0.55 0.012 0.45">
+        <a-circle rotation="-90 0 0" radius="0.42" material="roughness: 0.1; metalness: 0.85; transparent: true; opacity: 0.92"></a-circle>
+        <a-ring rotation="-90 0 0" radius-inner="0.43" radius-outer="0.46" material="color: #eab308; opacity: 0.55; transparent: true; shader: flat"></a-ring>
+        <!-- Cono de precaución al lado -->
+        <a-entity position="0.48 0 -0.18">
+          <a-box position="0 0.015 0" width="0.18" height="0.03" depth="0.18" material="color: #ea580c; roughness: 0.5"></a-box>
+          <a-cone position="0 0.15 0" radius-bottom="0.075" radius-top="0.02" height="0.26" material="color: #f97316; roughness: 0.45"></a-cone>
+          <a-cylinder position="0 0.16 0" radius="0.056" height="0.06" material="color: #f8fafc; emissive: #e2e8f0; emissiveIntensity: 0.2"></a-cylinder>
+        </a-entity>
       </a-entity>
-      <a-entity position="-0.18 1.57 0">
-        <a-box position="0 0.13 0" width="0.18" height="0.26" depth="0.11" material="color: #2563eb; roughness: 0.4"></a-box>
-        <a-cylinder position="0.04 0.28 0" radius="0.025" height="0.05" material="color: #f8fafc; roughness: 0.4"></a-cylinder>
-      </a-entity>
-      <a-box position="0.38 1.66 0" width="0.38" height="0.18" depth="0.30" material="color: #78350f; roughness: 0.85"></a-box>
-      <a-box position="-0.38 0.47 0" width="0.44" height="0.22" depth="0.34" material="color: #1e40af; roughness: 0.5; metalness: 0.2"></a-box>
-    </a-entity>
 
-    <!-- ================= MINIJUEGO DE RECICLAJE: CONTENEDORES DE RESIDUOS ================= -->
-    <!-- Contenedor ROJO: Residuos Peligrosos / Filtros de aceite -->
-    <a-entity id="bin-hazard" position="-2.35 0 -1.55" rotation="0 45 0">
-      <a-cylinder position="0 0.34 0" radius="0.22" height="0.68" material="color: #b91c1c; roughness: 0.45; metalness: 0.3"></a-cylinder>
-      <a-torus position="0 0.68 0" rotation="90 0 0" radius="0.22" radius-tubular="0.02" material="color: #111827; roughness: 0.6"></a-torus>
-      <a-plane position="0 0.38 0.225" width="0.32" height="0.22" material="color: #fef2f2; shader: flat"></a-plane>
-      <a-text value="PELIGROSOS\nACEITE" align="center" color="#991b1b" width="0.72" position="0 0.38 0.23"></a-text>
-      <!-- Snap zone contenedor rojo -->
-      <a-entity id="snap-waste-oil" class="snap-zone" position="0 0.72 0"
-        snap-zone="accept: waste-oil-filter; label: ACEITE; targetRot: 0 0 0; kind: waste">
-        <a-cylinder radius="0.20" height="0.06" material="color: #ef4444; opacity: 0.35; transparent: true; emissive: #dc2626; emissiveIntensity: 0.55"></a-cylinder>
+      <a-entity class="oil-slick" oil-hazard="radius: 0.40" position="-1.15 0.012 0.55">
+        <a-circle rotation="-90 0 0" radius="0.40" material="roughness: 0.1; metalness: 0.85; transparent: true; opacity: 0.92"></a-circle>
+        <a-ring rotation="-90 0 0" radius-inner="0.41" radius-outer="0.44" material="color: #eab308; opacity: 0.55; transparent: true; shader: flat"></a-ring>
+      </a-entity>
+
+      <a-entity class="oil-slick" oil-hazard="radius: 0.38" position="0.25 0.012 -1.45">
+        <a-circle rotation="-90 0 0" radius="0.38" material="roughness: 0.1; metalness: 0.85; transparent: true; opacity: 0.92"></a-circle>
+        <a-ring rotation="-90 0 0" radius-inner="0.39" radius-outer="0.42" material="color: #eab308; opacity: 0.55; transparent: true; shader: flat"></a-ring>
       </a-entity>
     </a-entity>
 
-    <!-- Contenedor AZUL: Chatarra / Metal -->
-    <a-entity id="bin-metal" position="-1.75 0 -2.15" rotation="0 30 0">
-      <a-cylinder position="0 0.34 0" radius="0.22" height="0.68" material="color: #1d4ed8; roughness: 0.45; metalness: 0.3"></a-cylinder>
-      <a-torus position="0 0.68 0" rotation="90 0 0" radius="0.22" radius-tubular="0.02" material="color: #111827; roughness: 0.6"></a-torus>
-      <a-plane position="0 0.38 0.225" width="0.32" height="0.22" material="color: #eff6ff; shader: flat"></a-plane>
-      <a-text value="CHATARRA\nMETAL" align="center" color="#1e3a8a" width="0.72" position="0 0.38 0.23"></a-text>
-      <!-- Snap zone contenedor azul -->
-      <a-entity id="snap-waste-metal" class="snap-zone" position="0 0.72 0"
-        snap-zone="accept: waste-metal-scrap; label: METAL; targetRot: 0 0 0; kind: waste">
-        <a-cylinder radius="0.20" height="0.06" material="color: #3b82f6; opacity: 0.35; transparent: true; emissive: #2563eb; emissiveIntensity: 0.55"></a-cylinder>
-      </a-entity>
+    <!-- BOTÓN ROJO DE EMERGENCIA EN PARED LATERAL ("REINICIAR OBJETOS") -->
+    <a-entity id="emergency-reset" position="2.94 1.35 1.35" rotation="0 -90 0">
+      <a-box position="0 0 0" width="0.48" height="0.38" depth="0.05" material="color: #eab308; roughness: 0.45; metalness: 0.2"></a-box>
+      <a-box position="0 0 0.025" width="0.42" height="0.32" depth="0.02" material="color: #1e293b; roughness: 0.5"></a-box>
+      <a-cylinder
+        id="reset-button-3d"
+        class="clickable"
+        position="0 -0.04 0.055"
+        rotation="90 0 0"
+        radius="0.075"
+        height="0.05"
+        material="color: #ef4444; emissive: #991b1b; emissiveIntensity: 0.6; roughness: 0.3"
+        reset-button
+      ></a-cylinder>
+      <a-plane id="reset-label-plane" position="0 0.095 0.04" width="0.38" height="0.08" material="shader: flat"></a-plane>
     </a-entity>
 
-    <!-- ================= MANCHAS DE ACEITE EN EL SUELO (ESQUIVAR PARA NO RESBALAR) ================= -->
-    <a-entity id="oil-spill-1" position="1.15 0.006 0.55" oil-hazard="radius: 0.56">
-      <a-circle rotation="-90 0 0" radius="0.52" material="color: #090d16; roughness: 0.08; metalness: 0.75; opacity: 0.94; transparent: true"></a-circle>
-      <a-circle position="0.28 0.001 0.16" rotation="-90 0 0" radius="0.26" material="color: #090d16; roughness: 0.08; metalness: 0.75"></a-circle>
-      <a-circle position="-0.25 0.001 -0.18" rotation="-90 0 0" radius="0.22" material="color: #090d16; roughness: 0.08; metalness: 0.75"></a-circle>
-      <!-- Cono de advertencia junto a la mancha -->
-      <a-entity position="-0.58 0 0.28">
-        <a-box position="0 0.02 0" width="0.22" height="0.04" depth="0.22" material="color: #f97316; roughness: 0.5"></a-box>
-        <a-cone position="0 0.18 0" radius-bottom="0.085" radius-top="0.018" height="0.30" material="color: #f97316; roughness: 0.45"></a-cone>
-        <a-cone position="0 0.19 0" radius-bottom="0.064" radius-top="0.048" height="0.07" material="color: #f8fafc; emissive: #f8fafc; emissiveIntensity: 0.25"></a-cone>
-      </a-entity>
+    <!-- ========================================================= -->
+    <!-- OBJETOS AGARRABLES (HERRAMIENTAS PERDIDAS + RESIDUOS)      -->
+    <!-- ========================================================= -->
+
+    <!-- HERRAMIENTA 1: LLAVE INGLESA CROMADA (en la estantería derecha, balda y=0.85) -->
+    <a-entity
+      id="tool-wrench"
+      class="grabbable"
+      position="2.33 0.89 0.14"
+      rotation="0 85 0"
+      phys-item="id: tool-wrench; category: tool; halfHeight: 0.035; radius: 0.16"
+    >
+      <!-- Mango plano metálico -->
+      <a-box position="0 0 0" width="0.30" height="0.022" depth="0.042" material="color: #e2e8f0; metalness: 0.88; roughness: 0.2"></a-box>
+      <!-- Empuñadura azul aislada -->
+      <a-box position="-0.07 0 0" width="0.14" height="0.028" depth="0.05" material="color: #0284c7; roughness: 0.5"></a-box>
+      <!-- Cabeza de mordaza + tornillo sinfín -->
+      <a-cylinder position="0.16 0 0" radius="0.05" height="0.025" material="color: #f1f5f9; metalness: 0.9; roughness: 0.18"></a-cylinder>
+      <a-box position="0.19 0 0.024" width="0.055" height="0.028" depth="0.024" material="color: #cbd5e1; metalness: 0.85; roughness: 0.22"></a-box>
+      <a-box position="0.19 0 -0.024" width="0.055" height="0.028" depth="0.024" material="color: #cbd5e1; metalness: 0.85; roughness: 0.22"></a-box>
+      <a-cylinder position="0.14 0 0.028" rotation="0 0 90" radius="0.014" height="0.032" material="color: #334155; metalness: 0.8; roughness: 0.3"></a-cylinder>
     </a-entity>
 
-    <a-entity id="oil-spill-2" position="0.55 0.006 -0.85" oil-hazard="radius: 0.52">
-      <a-circle rotation="-90 0 0" radius="0.48" material="color: #090d16; roughness: 0.08; metalness: 0.75; opacity: 0.94; transparent: true"></a-circle>
-      <a-circle position="-0.22 0.001 0.20" rotation="-90 0 0" radius="0.23" material="color: #090d16; roughness: 0.08; metalness: 0.75"></a-circle>
-      <a-entity position="0.52 0 -0.22">
-        <a-box position="0 0.02 0" width="0.22" height="0.04" depth="0.22" material="color: #f97316; roughness: 0.5"></a-box>
-        <a-cone position="0 0.18 0" radius-bottom="0.085" radius-top="0.018" height="0.30" material="color: #f97316; roughness: 0.45"></a-cone>
-        <a-cone position="0 0.19 0" radius-bottom="0.064" radius-top="0.048" height="0.07" material="color: #f8fafc; emissive: #f8fafc; emissiveIntensity: 0.25"></a-cone>
-      </a-entity>
-    </a-entity>
-
-    <!-- ================= DECORACIÓN NAVIDEÑA DE TALLER ================= -->
-    <!-- Árbol de Navidad hecho con neumáticos, conos metálicos y piezas de taller -->
-    <a-entity id="workshop-xmas-tree" position="2.18 0 -2.18">
-      <!-- Base: neumático industrial -->
-      <a-torus position="0 0.14 0" rotation="90 0 0" radius="0.34" radius-tubular="0.13" material="color: #111827; roughness: 0.88"></a-torus>
-      <a-cylinder position="0 0.14 0" radius="0.22" height="0.18" material="color: #94a3b8; metalness: 0.8; roughness: 0.3"></a-cylinder>
-      <!-- Niveles de cono verde metalizado -->
-      <a-cone position="0 0.65 0" radius-bottom="0.62" radius-top="0.16" height="0.72" material="color: #15803d; metalness: 0.25; roughness: 0.55"></a-cone>
-      <a-cone position="0 1.18 0" radius-bottom="0.48" radius-top="0.10" height="0.64" material="color: #16a34a; metalness: 0.25; roughness: 0.55"></a-cone>
-      <a-cone position="0 1.64 0" radius-bottom="0.32" radius-top="0.02" height="0.52" material="color: #22c55e; metalness: 0.25; roughness: 0.55"></a-cone>
-      <!-- Estrella dorada superior (tuerca/engranaje luminoso) -->
-      <a-octahedron position="0 1.98 0" radius="0.11" material="color: #facc15; emissive: #eab308; emissiveIntensity: 1.2; metalness: 0.8; roughness: 0.2"
-        animation="property: rotation; to: 0 360 0; loop: true; dur: 6000; easing: linear"></a-octahedron>
-      <!-- Bolas / bujías navideñas emisivas -->
-      <a-sphere position="0.36 0.62 0.22" radius="0.045" material="color: #ef4444; emissive: #dc2626; emissiveIntensity: 0.9"></a-sphere>
-      <a-sphere position="-0.32 0.72 0.26" radius="0.045" material="color: #facc15; emissive: #eab308; emissiveIntensity: 0.9"></a-sphere>
-      <a-sphere position="0.18 1.12 0.28" radius="0.042" material="color: #38bdf8; emissive: #0284c7; emissiveIntensity: 0.9"></a-sphere>
-      <a-sphere position="-0.22 1.24 0.16" radius="0.042" material="color: #ef4444; emissive: #dc2626; emissiveIntensity: 0.9"></a-sphere>
-      <a-sphere position="0.08 1.56 0.16" radius="0.038" material="color: #facc15; emissive: #eab308; emissiveIntensity: 0.9"></a-sphere>
-    </a-entity>
-
-    <!-- Guirnalda de luces LED cálidas (generada dinámicamente por JS en las paredes) -->
-    <a-entity id="christmas-garland" xmas-garland></a-entity>
-
-    <!-- ================= OBJETOS MANIPULABLES ("GRABBABLE") CON FÍSICAS ================= -->
-
-    <!-- RESIDUO 1: Filtro de aceite usado (sobre el banco de trabajo) -> va al Contenedor Rojo -->
-    <a-entity id="waste-oil-filter" class="grabbable"
-      position="-0.25 0.94 -2.18"
-      grabbable-physics="halfHeight: 0.09; itemType: waste">
-      <!-- Hitbox invisible generoso -->
-      <a-box width="0.16" height="0.18" depth="0.16" material="visible: false"></a-box>
-      <!-- Cuerpo del filtro -->
-      <a-cylinder radius="0.055" height="0.14" material="color: #1f2937; metalness: 0.6; roughness: 0.4"></a-cylinder>
-      <a-cylinder position="0 0.072 0" radius="0.052" height="0.012" material="color: #9ca3af; metalness: 0.85; roughness: 0.25"></a-cylinder>
-      <a-torus position="0 0.076 0" rotation="90 0 0" radius="0.042" radius-tubular="0.008" material="color: #090d16; roughness: 0.2"></a-torus>
-      <!-- Banda amarilla de peligro aceite -->
-      <a-cylinder position="0 0 0" radius="0.056" height="0.035" material="color: #dc2626; roughness: 0.5"></a-cylinder>
-      <a-text value="FILTRO ACEITE" align="center" color="#fef08a" width="0.55" position="0 0.13 0" look-at="#camera"></a-text>
-    </a-entity>
-
-    <!-- RESIDUO 2: Pieza de chatarra / disco metálico roto (en la estantería inferior) -> va al Contenedor Azul -->
-    <a-entity id="waste-metal-scrap" class="grabbable"
-      position="2.48 0.44 0.65"
-      grabbable-physics="halfHeight: 0.07; itemType: waste">
-      <a-box width="0.22" height="0.14" depth="0.22" material="visible: false"></a-box>
-      <a-cylinder radius="0.085" height="0.03" material="color: #64748b; metalness: 0.85; roughness: 0.55"></a-cylinder>
-      <a-cylinder position="0 0.025 0" radius="0.04" height="0.04" material="color: #94a3b8; metalness: 0.8; roughness: 0.45"></a-cylinder>
-      <a-box position="0.04 0.02 0.02" rotation="15 30 20" width="0.12" height="0.025" depth="0.04" material="color: #7c2d12; metalness: 0.5; roughness: 0.75"></a-box>
-      <a-text value="CHATARRA METAL" align="center" color="#93c5fd" width="0.58" position="0 0.13 0"></a-text>
-    </a-entity>
-
-    <!-- HERRAMIENTA 1: Llave Fija / Inglesa (en la estantería metálica derecha, tras esquivar el aceite) -->
-    <a-entity id="tool-wrench" class="grabbable"
-      position="2.46 1.02 0.10"
-      rotation="0 20 0"
-      grabbable-physics="halfHeight: 0.04; itemType: tool">
-      <a-box width="0.34" height="0.10" depth="0.12" material="visible: false"></a-box>
-      <!-- Mango cromado -->
-      <a-box width="0.24" height="0.016" depth="0.032" material="color: #cbd5e1; metalness: 0.9; roughness: 0.2"></a-box>
-      <!-- Cabeza abierta izquierda -->
-      <a-box position="-0.13 0 0.022" width="0.06" height="0.02" depth="0.022" material="color: #e2e8f0; metalness: 0.9; roughness: 0.2"></a-box>
-      <a-box position="-0.13 0 -0.022" width="0.06" height="0.02" depth="0.022" material="color: #e2e8f0; metalness: 0.9; roughness: 0.2"></a-box>
-      <!-- Cabeza anilla derecha -->
-      <a-torus position="0.13 0 0" rotation="90 0 0" radius="0.028" radius-tubular="0.009" material="color: #e2e8f0; metalness: 0.9; roughness: 0.2"></a-torus>
-      <!-- Marca azul identificativa -->
-      <a-box position="0 0 0" width="0.06" height="0.019" depth="0.034" material="color: #0284c7; roughness: 0.4"></a-box>
-    </a-entity>
-
-    <!-- HERRAMIENTA 2: Destornillador Industrial (inicialmente dentro de la caja bloqueada en el banco) -->
-    <a-entity id="tool-screwdriver" class="grabbable"
-      position="0.45 0.97 -2.28"
-      rotation="0 0 0"
-      grabbable-physics="halfHeight: 0.04; itemType: tool; locked: true">
-      <a-box width="0.32" height="0.10" depth="0.10" material="visible: false"></a-box>
-      <!-- Mango ergonómico amarillo/negro -->
-      <a-cylinder position="-0.08 0 0" rotation="0 0 90" radius="0.022" height="0.11" material="color: #f59e0b; roughness: 0.45"></a-cylinder>
-      <a-cylinder position="-0.06 0 0" rotation="0 0 90" radius="0.0235" height="0.03" material="color: #111827; roughness: 0.7"></a-cylinder>
+    <!-- HERRAMIENTA 2: DESTORNILLADOR AISLADO (sobre el banco de trabajo, y=0.85) -->
+    <a-entity
+      id="tool-screwdriver"
+      class="grabbable"
+      position="-1.52 0.89 -2.02"
+      rotation="0 -25 0"
+      phys-item="id: tool-screwdriver; category: tool; halfHeight: 0.03; radius: 0.13"
+    >
+      <!-- Mango ergonómico rojo/amarillo -->
+      <a-cylinder position="-0.08 0 0" rotation="0 0 90" radius="0.022" height="0.12" material="color: #dc2626; roughness: 0.45"></a-cylinder>
+      <a-cylinder position="-0.03 0 0" rotation="0 0 90" radius="0.026" height="0.025" material="color: #facc15; roughness: 0.45"></a-cylinder>
       <!-- Vástago de acero -->
-      <a-cylinder position="0.06 0 0" rotation="0 0 90" radius="0.006" height="0.17" material="color: #e2e8f0; metalness: 0.92; roughness: 0.18"></a-cylinder>
-      <!-- Punta imantada -->
-      <a-box position="0.15 0 0" width="0.022" height="0.004" depth="0.014" material="color: #334155; metalness: 0.85; roughness: 0.3"></a-box>
+      <a-cylinder position="0.06 0 0" rotation="0 0 90" radius="0.006" height="0.16" material="color: #e2e8f0; metalness: 0.9; roughness: 0.18"></a-cylinder>
+      <!-- Punta plana -->
+      <a-box position="0.145 0 0" width="0.022" height="0.004" depth="0.015" material="color: #475569; metalness: 0.85; roughness: 0.25"></a-box>
     </a-entity>
 
-    <!-- HERRAMIENTA 3: Martillo de Bola (junto al árbol de Navidad de taller) -->
-    <a-entity id="tool-hammer" class="grabbable"
-      position="1.65 0.05 -1.85"
-      rotation="0 -35 0"
-      grabbable-physics="halfHeight: 0.05; itemType: tool">
-      <a-box width="0.22" height="0.12" depth="0.34" material="visible: false"></a-box>
-      <!-- Mango de madera/fibra -->
-      <a-cylinder position="0 0 0.04" rotation="90 0 0" radius="0.017" height="0.28" material="color: #b45309; roughness: 0.75"></a-cylinder>
-      <!-- Empuñadura goma negra -->
-      <a-cylinder position="0 0 0.13" rotation="90 0 0" radius="0.019" height="0.10" material="color: #1f2937; roughness: 0.85"></a-cylinder>
-      <!-- Cabeza metálica -->
-      <a-box position="0 0 -0.10" width="0.11" height="0.04" depth="0.04" material="color: #475569; metalness: 0.88; roughness: 0.28"></a-box>
-      <a-sphere position="0.062 0 -0.10" radius="0.022" material="color: #94a3b8; metalness: 0.9; roughness: 0.22"></a-sphere>
-      <a-cylinder position="-0.06 0 -0.10" rotation="0 0 90" radius="0.021" height="0.02" material="color: #cbd5e1; metalness: 0.9; roughness: 0.2"></a-cylinder>
+    <!-- HERRAMIENTA 3: MULTÍMETRO DIGITAL (dentro de la taquilla bloqueada) -->
+    <a-entity
+      id="tool-multimeter"
+      class="grabbable"
+      position="-2.46 1.07 1.45"
+      rotation="-15 90 0"
+      phys-item="id: tool-multimeter; category: tool; halfHeight: 0.04; radius: 0.13; locked: true"
+    >
+      <!-- Carcasa amarilla protectora -->
+      <a-box position="0 0 0" width="0.13" height="0.045" depth="0.19" material="color: #eab308; roughness: 0.5"></a-box>
+      <a-box position="0 0.005 0" width="0.11" height="0.046" depth="0.17" material="color: #1e293b; roughness: 0.4"></a-box>
+      <!-- Pantalla LCD -->
+      <a-plane position="0 0.03 -0.042" rotation="-90 0 0" width="0.08" height="0.045" material="color: #86efac; emissive: #22c55e; emissiveIntensity: 0.4; roughness: 0.25"></a-plane>
+      <!-- Selector rotatorio -->
+      <a-cylinder position="0 0.03 0.02" radius="0.026" height="0.016" material="color: #475569; roughness: 0.45"></a-cylinder>
+      <a-box position="0 0.04 0.02" width="0.008" height="0.008" depth="0.044" material="color: #f8fafc"></a-box>
+      <!-- Bornes rojo/negro -->
+      <a-cylinder position="-0.028 0.03 0.068" radius="0.008" height="0.012" material="color: #ef4444"></a-cylinder>
+      <a-cylinder position="0.028 0.03 0.068" radius="0.008" height="0.012" material="color: #09090b"></a-cylinder>
     </a-entity>
 
-    <!-- ================= PANEL 3D DE VICTORIA (OCULTO HASTA COMPLETAR) ================= -->
-    <a-entity id="victory-panel" position="0 1.65 0.5" visible="false">
-      <a-box width="1.55" height="0.92" depth="0.06" material="color: #0f172a; metalness: 0.4; roughness: 0.4"></a-box>
-      <a-box width="1.60" height="0.97" depth="0.03" position="0 0 -0.02" material="color: #22c55e; emissive: #16a34a; emissiveIntensity: 0.9"></a-box>
-      <a-text value="¡SALA TERMINADA!" align="center" color="#4ade80" width="2.8" position="0 0.29 0.045"></a-text>
-      <a-text value="Carro completo y taller limpio. ¡Feliz Navidad en EGIBIDE!" align="center" color="#e2e8f0" width="1.35" position="0 0.13 0.045"></a-text>
-
-      <!-- Botón principal verde -->
-      <a-entity id="btn-victory-primary" class="clickable" position="0 -0.08 0.05">
-        <a-box width="1.15" height="0.18" depth="0.05" material="color: #16a34a; emissive: #15803d; emissiveIntensity: 0.45; roughness: 0.3"></a-box>
-        <a-text id="btn-victory-primary-text" value="TALLER COMPLETADO · MENU" align="center" color="#ffffff" width="1.75" position="0 0 0.03"></a-text>
-      </a-entity>
-
-      <!-- Botón secundario azul más pequeño -->
-      <a-entity id="btn-victory-menu" class="clickable" position="0 -0.30 0.05">
-        <a-box width="0.72" height="0.13" depth="0.05" material="color: #2563eb; emissive: #1d4ed8; emissiveIntensity: 0.35; roughness: 0.3"></a-box>
-        <a-text value="VOLVER AL MENU" align="center" color="#ffffff" width="1.35" position="0 0 0.03"></a-text>
-      </a-entity>
+    <!-- RESIDUO 1: TRAPO MANCHADO DE GRASA -> CONTENEDOR PELIGROSOS (ROJO) -->
+    <a-entity
+      id="waste-rag"
+      class="grabbable"
+      position="-0.85 0.89 -1.96"
+      rotation="0 20 0"
+      phys-item="id: waste-rag; category: waste; halfHeight: 0.035; radius: 0.12"
+    >
+      <a-box position="0 0 0" width="0.16" height="0.035" depth="0.13" material="color: #991b1b; roughness: 0.92"></a-box>
+      <a-box position="0.02 0.022 0.01" rotation="0 25 8" width="0.12" height="0.025" depth="0.09" material="color: #451a03; roughness: 0.95"></a-box>
+      <a-sphere position="-0.03 0.02 -0.02" radius="0.028" material="color: #1c1917; roughness: 0.85"></a-sphere>
     </a-entity>
 
+    <!-- RESIDUO 2: ENVASE PLÁSTICO DE ACEITE -> CONTENEDOR ENVASES (AMARILLO) -->
+    <a-entity
+      id="waste-bottle"
+      class="grabbable"
+      position="1.65 0.50 -1.15"
+      rotation="0 -18 0"
+      phys-item="id: waste-bottle; category: waste; halfHeight: 0.095; radius: 0.11"
+    >
+      <a-box position="0 0 0" width="0.11" height="0.16" depth="0.07" material="color: #facc15; roughness: 0.35"></a-box>
+      <a-cylinder position="0.02 0.105 0" radius="0.018" height="0.05" material="color: #facc15; roughness: 0.35"></a-cylinder>
+      <a-cylinder position="0.02 0.132 0" radius="0.021" height="0.018" material="color: #dc2626; roughness: 0.4"></a-cylinder>
+      <a-box position="0 0 0.037" width="0.075" height="0.08" depth="0.004" material="color: #0f172a"></a-box>
+    </a-entity>
+
+    <!-- RESIDUO 3: LATA DE SPRAY METÁLICA -> CONTENEDOR METALES (AZUL) -->
+    <a-entity
+      id="waste-can"
+      class="grabbable"
+      position="0.96 0.11 0.88"
+      rotation="0 0 0"
+      phys-item="id: waste-can; category: waste; halfHeight: 0.105; radius: 0.09"
+    >
+      <a-cylinder position="0 0 0" radius="0.042" height="0.19" material="color: #3b82f6; metalness: 0.65; roughness: 0.3"></a-cylinder>
+      <a-cylinder position="0 0.105 0" radius="0.036" height="0.02" material="color: #cbd5e1; metalness: 0.85; roughness: 0.2"></a-cylinder>
+      <a-cylinder position="0 0.125 0" radius="0.012" height="0.022" material="color: #f8fafc; roughness: 0.4"></a-cylinder>
+    </a-entity>
+
+    <!-- CONTENEDOR DE EFECTOS DE CHISPAS AL ENCAJAR -->
+    <a-entity id="fx-container"></a-entity>
+
+    <!-- PANEL 3D DE VICTORIA (OCULTO HASTA COMPLETAR LOS 3 OBJETIVOS) -->
+    <a-entity id="victory-panel" position="0 1.45 0" visible="false">
+      <a-box position="0 0 -0.04" width="1.65" height="0.98" depth="0.05" material="color: #0f172a; metalness: 0.4; roughness: 0.4"></a-box>
+      <a-box position="0 0 -0.01" width="1.57" height="0.90" depth="0.02" material="color: #14532d; emissive: #166534; emissiveIntensity: 0.35; roughness: 0.4"></a-box>
+      <a-plane id="victory-header-plane" position="0 0.21 0.012" width="1.44" height="0.34" material="shader: flat"></a-plane>
+
+      <!-- Botón 1 principal verde -->
+      <a-box
+        id="victory-btn-primary"
+        position="0 -0.13 0.03"
+        width="1.18"
+        height="0.17"
+        depth="0.04"
+        material="color: #16a34a; emissive: #15803d; emissiveIntensity: 0.45; roughness: 0.3"
+      >
+        <a-plane id="victory-btn-primary-plane" position="0 0 0.022" width="1.12" height="0.14" material="shader: flat"></a-plane>
+      </a-box>
+
+      <!-- Botón 2 secundario azul más pequeño -->
+      <a-box
+        id="victory-btn-menu"
+        position="0 -0.33 0.03"
+        width="0.82"
+        height="0.13"
+        depth="0.04"
+        material="color: #2563eb; emissive: #1d4ed8; emissiveIntensity: 0.4; roughness: 0.3"
+      >
+        <a-plane id="victory-btn-menu-plane" position="0 0 0.022" width="0.76" height="0.10" material="shader: flat"></a-plane>
+      </a-box>
+    </a-entity>
   </a-scene>
 
   <script>
     (function () {
       'use strict';
 
-      /* ================= AUDIO SINTÉTICO (WEB AUDIO API) ================= */
+      /* =========================================================
+       * 1. MOTOR DE AUDIO SINTÉTICO (WEB AUDIO API)
+       * ========================================================= */
       const SoundFX = {
         ctx: null,
-        init() {
+        ensureCtx: function () {
           if (!this.ctx) {
             const AudioCtx = window.AudioContext || window.webkitAudioContext;
             if (AudioCtx) this.ctx = new AudioCtx();
           }
-          if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(function () {});
+          }
+          return this.ctx;
         },
-        beep(freq, dur, type = 'sine', vol = 0.14, delay = 0) {
-          this.init();
-          if (!this.ctx) return;
-          const now = this.ctx.currentTime + delay;
-          const osc = this.ctx.createOscillator();
-          const gain = this.ctx.createGain();
-          osc.type = type;
+        playTone: function (freq, type, duration, gainVal, slideTo) {
+          const ctx = this.ensureCtx();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = type || 'sine';
           osc.frequency.setValueAtTime(freq, now);
-          gain.gain.setValueAtTime(0.001, now);
-          gain.gain.exponentialRampToValueAtTime(vol, now + 0.015);
-          gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+          if (slideTo) {
+            osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+          }
+          gain.gain.setValueAtTime(gainVal || 0.16, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
           osc.connect(gain);
-          gain.connect(this.ctx.destination);
+          gain.connect(ctx.destination);
           osc.start(now);
-          osc.stop(now + dur + 0.02);
+          osc.stop(now + duration);
         },
-        grab() { this.beep(320, 0.07, 'triangle', 0.10); },
-        drop() { this.beep(150, 0.08, 'sine', 0.09); },
-        snap() {
-          this.beep(523.25, 0.11, 'triangle', 0.15, 0);
-          this.beep(783.99, 0.18, 'triangle', 0.16, 0.08);
+        grab: function () {
+          this.playTone(320, 'triangle', 0.08, 0.12, 480);
         },
-        unlock() {
-          this.beep(440, 0.10, 'square', 0.09, 0);
-          this.beep(659.25, 0.12, 'square', 0.09, 0.09);
-          this.beep(880, 0.22, 'triangle', 0.14, 0.18);
+        drop: function () {
+          this.playTone(170, 'sine', 0.09, 0.10, 95);
         },
-        slip() {
-          this.init();
-          if (!this.ctx) return;
-          const now = this.ctx.currentTime;
-          const osc = this.ctx.createOscillator();
-          const gain = this.ctx.createGain();
-          osc.type = 'sawtooth';
-          osc.frequency.setValueAtTime(380, now);
-          osc.frequency.exponentialRampToValueAtTime(110, now + 0.32);
-          gain.gain.setValueAtTime(0.12, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
-          osc.connect(gain);
-          gain.connect(this.ctx.destination);
-          osc.start(now);
-          osc.stop(now + 0.36);
+        snap: function () {
+          this.playTone(523.25, 'triangle', 0.12, 0.16, 659.25);
+          setTimeout(() => this.playTone(783.99, 'sine', 0.22, 0.18, 1046.5), 75);
         },
-        victory() {
-          const notes = [523.25, 659.25, 783.99, 1046.5];
-          notes.forEach((f, i) => this.beep(f, 0.24, 'triangle', 0.16, i * 0.12));
-          this.beep(1046.5, 0.55, 'sine', 0.18, 0.52);
+        unlock: function () {
+          const notes = [440, 554.37, 659.25, 880];
+          notes.forEach((f, idx) => {
+            setTimeout(() => this.playTone(f, 'triangle', 0.22, 0.16), idx * 80);
+          });
+        },
+        error: function () {
+          this.playTone(190, 'sawtooth', 0.16, 0.12, 120);
+        },
+        slip: function () {
+          this.playTone(620, 'sine', 0.28, 0.16, 180);
+          setTimeout(() => this.playTone(140, 'triangle', 0.16, 0.15, 70), 140);
+        },
+        victory: function () {
+          const fanfare = [523.25, 659.25, 783.99, 1046.5];
+          fanfare.forEach((f, idx) => {
+            setTimeout(() => this.playTone(f, 'triangle', 0.36, 0.18), idx * 120);
+          });
         }
       };
 
-      /* ================= SUPERFICIES DE COLISIÓN (AABB) PARA FÍSICAS ================= */
-      const SUPPORT_SURFACES = [
-        // Banco de trabajo: centro (0, 0, -2.28), ancho 2.1, fondo 0.82, top = 0.85
-        { minX: -1.06, maxX: 1.06, minZ: -2.70, maxZ: -1.86, topY: 0.85 },
-        // Carro de herramientas (aprox AABB): centro (-1.45, 0, 0.15)
-        { minX: -1.96, maxX: -0.94, minZ: -0.36, maxZ: 0.66, topY: 0.885 },
-        // Estantería derecha (baldas a 0.365, 0.965, 1.565): centro (2.55, 0, 0.3), rot -90 -> X: [2.30, 2.80], Z: [-0.45, 1.05]
-        { minX: 2.28, maxX: 2.82, minZ: -0.46, maxZ: 1.06, topY: 0.365 },
-        { minX: 2.28, maxX: 2.82, minZ: -0.46, maxZ: 1.06, topY: 0.965 },
-        { minX: 2.28, maxX: 2.82, minZ: -0.46, maxZ: 1.06, topY: 1.565 }
-      ];
-
-      /* ================= TEXTURAS PROCEDURALES (<canvas>) ================= */
-      const TextureFactory = {
-        cache: {},
-        get(type) {
-          if (this.cache[type]) return this.cache[type];
-          const canvas = document.createElement('canvas');
-          canvas.width = 512;
-          canvas.height = 512;
-          const ctx = canvas.getContext('2d');
-
-          if (type === 'concrete') {
-            ctx.fillStyle = '#4b5563';
-            ctx.fillRect(0, 0, 512, 512);
-            // Grano de hormigón
-            for (let i = 0; i < 6500; i++) {
-              const v = 58 + Math.floor(Math.random() * 44);
-              ctx.fillStyle = `rgb(${v},${v + 3},${v + 7})`;
-              ctx.fillRect(Math.random() * 512, Math.random() * 512, 2 + Math.random() * 3, 2 + Math.random() * 3);
-            }
-            // Juntas de dilatación
-            ctx.strokeStyle = 'rgba(15, 23, 42, 0.45)';
-            ctx.lineWidth = 3;
-            ctx.strokeRect(2, 2, 508, 508);
-            // Marcas amarillas de taller
-            ctx.fillStyle = '#eab308';
-            ctx.fillRect(0, 20, 512, 14);
-            ctx.fillStyle = '#111827';
-            for (let x = -30; x < 540; x += 48) {
-              ctx.beginPath();
-              ctx.moveTo(x, 20); ctx.lineTo(x + 22, 20);
-              ctx.lineTo(x + 10, 34); ctx.lineTo(x - 12, 34);
-              ctx.closePath(); ctx.fill();
-            }
-          } else if (type === 'wall') {
-            // Parte superior clara industrial
-            ctx.fillStyle = '#cbd5e1';
-            ctx.fillRect(0, 0, 512, 320);
-            for (let i = 0; i < 2000; i++) {
-              ctx.fillStyle = 'rgba(100,116,139,0.08)';
-              ctx.fillRect(Math.random() * 512, Math.random() * 320, 4, 4);
-            }
-            // Banda de separación amarilla
-            ctx.fillStyle = '#eab308';
-            ctx.fillRect(0, 320, 512, 16);
-            // Zócalo inferior gris oscuro
-            ctx.fillStyle = '#334155';
-            ctx.fillRect(0, 336, 512, 176);
-            ctx.strokeStyle = 'rgba(15,23,42,0.28)';
-            ctx.lineWidth = 2;
-            for (let x = 0; x < 512; x += 128) {
-              ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 512); ctx.stroke();
-            }
-          } else if (type === 'workbench') {
-            ctx.fillStyle = '#78350f';
-            ctx.fillRect(0, 0, 512, 512);
-            for (let y = 0; y < 512; y += 6) {
-              ctx.fillStyle = y % 12 === 0 ? 'rgba(146,64,14,0.45)' : 'rgba(69,26,3,0.35)';
-              ctx.fillRect(0, y, 512, 4);
-            }
-            // Borde de acero en el frente
-            ctx.fillStyle = '#64748b';
-            ctx.fillRect(0, 482, 512, 30);
-          } else if (type === 'brushedMetal') {
-            ctx.fillStyle = '#64748b';
-            ctx.fillRect(0, 0, 512, 512);
-            for (let y = 0; y < 512; y += 2) {
-              const c = 85 + Math.floor(Math.random() * 45);
-              ctx.fillStyle = `rgb(${c},${c + 6},${c + 12})`;
-              ctx.fillRect(0, y, 512, 1);
-            }
-          } else if (type === 'screen') {
-            ctx.fillStyle = '#071324';
-            ctx.fillRect(0, 0, 512, 512);
-            ctx.strokeStyle = 'rgba(56, 189, 248, 0.14)';
-            ctx.lineWidth = 1;
-            for (let i = 0; i < 512; i += 32) {
-              ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 512); ctx.stroke();
-              ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(512, i); ctx.stroke();
-            }
-            ctx.strokeStyle = '#0284c7';
-            ctx.lineWidth = 6;
-            ctx.strokeRect(8, 8, 496, 496);
-          }
-
-          const tex = new THREE.CanvasTexture(canvas);
-          tex.wrapS = THREE.RepeatWrapping;
-          tex.wrapT = THREE.RepeatWrapping;
-          tex.colorSpace = THREE.SRGBColorSpace;
-          this.cache[type] = tex;
-          return tex;
+      /* =========================================================
+       * 2. GENERADOR DE TEXTURAS PROCEDURALES (<canvas>)
+       * ========================================================= */
+      function createConcreteTexture() {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 512;
+        const g = c.getContext('2d');
+        g.fillStyle = '#475569';
+        g.fillRect(0, 0, 512, 512);
+        for (let i = 0; i < 4500; i++) {
+          const x = Math.random() * 512;
+          const y = Math.random() * 512;
+          const v = 55 + Math.floor(Math.random() * 45);
+          g.fillStyle = `rgb(${v},${v + 5},${v + 10})`;
+          g.fillRect(x, y, 2 + Math.random() * 3, 2 + Math.random() * 3);
         }
-      };
-
-      /* ================= COMPONENTE: MATERIAL PROCEDURAL PBR ================= */
-      AFRAME.registerComponent('procedural-material', {
-        schema: {
-          type: { default: 'concrete' },
-          repeat: { type: 'vec2', default: { x: 1, y: 1 } },
-          roughness: { default: 0.7 },
-          metalness: { default: 0.1 }
-        },
-        init() {
-          const apply = () => {
-            const mesh = this.el.getObject3D('mesh');
-            if (!mesh) return;
-            const tex = TextureFactory.get(this.data.type).clone();
-            tex.needsUpdate = true;
-            tex.repeat.set(this.data.repeat.x, this.data.repeat.y);
-            mesh.material = new THREE.MeshStandardMaterial({
-              map: tex,
-              roughness: this.data.roughness,
-              metalness: this.data.metalness
-            });
-          };
-          if (this.el.getObject3D('mesh')) apply();
-          else this.el.addEventListener('object3dset', apply, { once: true });
+        g.strokeStyle = 'rgba(15, 23, 42, 0.35)';
+        g.lineWidth = 3;
+        for (let pos = 0; pos <= 512; pos += 128) {
+          g.beginPath();
+          g.moveTo(pos, 0);
+          g.lineTo(pos, 512);
+          g.stroke();
+          g.beginPath();
+          g.moveTo(0, pos);
+          g.lineTo(512, pos);
+          g.stroke();
         }
-      });
-
-      /* ================= COMPONENTE: GUIRNALDA NAVIDEÑA LED ================= */
-      AFRAME.registerComponent('xmas-garland', {
-        init() {
-          const colors = ['#fbbf24', '#f97316', '#ef4444', '#22c55e', '#fde047'];
-          this.bulbs = [];
-          // Guirnalda a lo largo de la pared frontal (z = -2.92)
-          for (let i = 0; i <= 18; i++) {
-            const t = i / 18;
-            const x = -2.75 + t * 5.5;
-            const sag = Math.sin(t * Math.PI * 3) * 0.14;
-            const y = 2.92 - Math.abs(sag);
-            const bulb = document.createElement('a-sphere');
-            const c = colors[i % colors.length];
-            bulb.setAttribute('radius', '0.026');
-            bulb.setAttribute('position', `${x.toFixed(2)} ${y.toFixed(2)} -2.92`);
-            bulb.setAttribute('material', `color: ${c}; emissive: ${c}; emissiveIntensity: 1.2`);
-            this.el.appendChild(bulb);
-            this.bulbs.push({ el: bulb, phase: i * 0.6 });
-          }
-          // Guirnalda pared derecha (x = 2.92)
-          for (let i = 0; i <= 12; i++) {
-            const t = i / 12;
-            const z = -2.6 + t * 5.2;
-            const y = 2.90 - Math.abs(Math.sin(t * Math.PI * 2) * 0.14);
-            const bulb = document.createElement('a-sphere');
-            const c = colors[(i + 2) % colors.length];
-            bulb.setAttribute('radius', '0.026');
-            bulb.setAttribute('position', `2.92 ${y.toFixed(2)} ${z.toFixed(2)}`);
-            bulb.setAttribute('material', `color: ${c}; emissive: ${c}; emissiveIntensity: 1.2`);
-            this.el.appendChild(bulb);
-            this.bulbs.push({ el: bulb, phase: i * 0.8 });
-          }
-        },
-        tick(time) {
-          const s = time * 0.003;
-          for (let i = 0; i < this.bulbs.length; i++) {
-            const b = this.bulbs[i];
-            const intensity = 0.7 + 0.65 * Math.sin(s + b.phase);
-            const mesh = b.el.getObject3D('mesh');
-            if (mesh && mesh.material) mesh.material.emissiveIntensity = intensity;
-          }
-        }
-      });
-
-      /* ================= EFECTO DE CHISPAS AL ENCAJAR ================= */
-      function spawnSparks(worldPos, color = '#facc15') {
-        const scene = document.querySelector('a-scene');
-        const container = document.createElement('a-entity');
-        container.setAttribute('position', `${worldPos.x} ${worldPos.y + 0.04} ${worldPos.z}`);
-        for (let i = 0; i < 10; i++) {
-          const p = document.createElement('a-sphere');
-          p.setAttribute('radius', '0.014');
-          p.setAttribute('material', `color: ${color}; emissive: ${color}; emissiveIntensity: 1.8; shader: flat`);
-          const dx = (Math.random() - 0.5) * 0.45;
-          const dy = 0.12 + Math.random() * 0.35;
-          const dz = (Math.random() - 0.5) * 0.45;
-          p.setAttribute('animation__pos', `property: position; to: ${dx.toFixed(2)} ${dy.toFixed(2)} ${dz.toFixed(2)}; dur: 450; easing: easeOutQuad`);
-          p.setAttribute('animation__scale', 'property: scale; to: 0.01 0.01 0.01; dur: 460; easing: easeInQuad');
-          container.appendChild(p);
-        }
-        scene.appendChild(container);
-        setTimeout(() => { if (container.parentNode) container.parentNode.removeChild(container); }, 520);
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(3, 3);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        return tex;
       }
 
-      /* ================= COMPONENTE: FÍSICAS Y AGARRE PROPIO ================= */
-      AFRAME.registerComponent('grabbable-physics', {
-        schema: {
-          halfHeight: { default: 0.05 },
-          itemType: { default: 'tool' },
-          locked: { default: false }
-        },
-        init() {
-          this.isGrabbed = false;
-          this.isSnapped = false;
-          this.isSimulating = false;
-          this.velocity = new THREE.Vector3();
-          this.worldPos = new THREE.Vector3();
-        },
-        startGrab(holderObj3D) {
-          if (this.data.locked || this.isSnapped) return false;
-          this.isGrabbed = true;
-          this.isSimulating = false;
-          this.velocity.set(0, 0, 0);
-          holderObj3D.attach(this.el.object3D);
-          SoundFX.grab();
-          return true;
-        },
-        releaseGrab(throwVel) {
-          if (!this.isGrabbed) return;
-          this.isGrabbed = false;
-          const sceneObj = this.el.sceneEl.object3D;
-          sceneObj.attach(this.el.object3D);
+      function createWorkbenchTexture() {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 256;
+        const g = c.getContext('2d');
+        g.fillStyle = '#925e35';
+        g.fillRect(0, 0, 512, 256);
+        for (let y = 0; y < 256; y += 32) {
+          g.fillStyle = y % 64 === 0 ? 'rgba(120, 70, 30, 0.25)' : 'rgba(180, 120, 70, 0.18)';
+          g.fillRect(0, y, 512, 30);
+          g.fillStyle = 'rgba(40, 20, 5, 0.35)';
+          g.fillRect(0, y + 30, 512, 2);
+        }
+        for (let i = 0; i < 400; i++) {
+          g.fillStyle = 'rgba(60, 30, 10, 0.14)';
+          g.fillRect(Math.random() * 512, Math.random() * 256, 25 + Math.random() * 60, 1.5);
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        return tex;
+      }
 
-          // Comprobar si encaja en una snap-zone cercana
-          const snapped = this.trySnap();
-          if (snapped) return;
+      function createBrushedMetalTexture() {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 256;
+        const g = c.getContext('2d');
+        g.fillStyle = '#94a3b8';
+        g.fillRect(0, 0, 256, 256);
+        for (let y = 0; y < 256; y++) {
+          const shade = 130 + Math.floor(Math.random() * 40);
+          g.fillStyle = `rgb(${shade},${shade + 6},${shade + 14})`;
+          g.fillRect(0, y, 256, 1);
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.colorSpace = THREE.SRGBColorSpace;
+        return tex;
+      }
 
-          this.velocity.copy(throwVel || new THREE.Vector3());
-          // Limitar velocidad máxima para evitar túneles
-          if (this.velocity.length() > 6.5) this.velocity.setLength(6.5);
-          this.isSimulating = true;
-          SoundFX.drop();
+      function createOilTexture() {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 256;
+        const g = c.getContext('2d');
+        g.clearRect(0, 0, 256, 256);
+        const grad = g.createRadialGradient(128, 128, 12, 128, 128, 122);
+        grad.addColorStop(0, '#09090b');
+        grad.addColorStop(0.55, '#1e1b4b');
+        grad.addColorStop(0.8, '#0f172a');
+        grad.addColorStop(0.95, 'rgba(15, 23, 42, 0.65)');
+        grad.addColorStop(1, 'rgba(15, 23, 42, 0)');
+        g.fillStyle = grad;
+        g.beginPath();
+        g.arc(128, 128, 122, 0, Math.PI * 2);
+        g.fill();
+        // Reflejos iridiscentes del aceite
+        const shine = g.createLinearGradient(50, 50, 200, 200);
+        shine.addColorStop(0, 'rgba(56, 189, 248, 0.22)');
+        shine.addColorStop(0.5, 'rgba(168, 85, 247, 0.18)');
+        shine.addColorStop(1, 'rgba(234, 179, 8, 0.16)');
+        g.fillStyle = shine;
+        g.beginPath();
+        g.ellipse(110, 108, 62, 42, 0.4, 0, Math.PI * 2);
+        g.fill();
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        return tex;
+      }
+
+      function createEgibideBannerTexture() {
+        const c = document.createElement('canvas');
+        c.width = 1024;
+        c.height = 256;
+        const g = c.getContext('2d');
+        g.fillStyle = '#0f172a';
+        g.fillRect(0, 0, 1024, 256);
+        g.fillStyle = '#f59e0b';
+        g.fillRect(0, 0, 14, 256);
+        g.fillStyle = '#f8fafc';
+        g.font = 'bold 62px Segoe UI, Arial, sans-serif';
+        g.textBaseline = 'middle';
+        g.fillText('EGIBIDE · TALLER DE NAVIDAD', 44, 102);
+        g.fillStyle = '#93c5fd';
+        g.font = '600 32px Segoe UI, Arial, sans-serif';
+        g.fillText('Automocion y Electromecanica · Escape Room VR', 46, 176);
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        return tex;
+      }
+
+      function createPlaqueTexture(title, subtitle, bgColor, textColor, borderColor, w, h) {
+        const c = document.createElement('canvas');
+        c.width = w || 512;
+        c.height = h || 128;
+        const g = c.getContext('2d');
+        g.fillStyle = bgColor || '#0f172a';
+        g.fillRect(0, 0, c.width, c.height);
+        if (borderColor) {
+          g.strokeStyle = borderColor;
+          g.lineWidth = 8;
+          g.strokeRect(4, 4, c.width - 8, c.height - 8);
+        }
+        g.fillStyle = textColor || '#f8fafc';
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        if (subtitle) {
+          g.font = `bold ${Math.round(c.height * 0.30)}px Segoe UI, Arial, sans-serif`;
+          g.fillText(title, c.width / 2, c.height * 0.36);
+          g.font = `600 ${Math.round(c.height * 0.22)}px Segoe UI, Arial, sans-serif`;
+          g.fillText(subtitle, c.width / 2, c.height * 0.72);
+        } else {
+          g.font = `bold ${Math.round(c.height * 0.44)}px Segoe UI, Arial, sans-serif`;
+          g.fillText(title, c.width / 2, c.height / 2);
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        return tex;
+      }
+
+      function drawMonitorScreen(canvas, toolsCount, wasteCount, lockerUnlocked, slipWarning) {
+        const g = canvas.getContext('2d');
+        g.fillStyle = '#090d16';
+        g.fillRect(0, 0, canvas.width, canvas.height);
+
+        // Cabecera
+        g.fillStyle = '#1e293b';
+        g.fillRect(0, 0, canvas.width, 84);
+        g.fillStyle = '#fbbf24';
+        g.font = 'bold 38px Segoe UI, Arial, sans-serif';
+        g.fillText('PANEL DE TALLER · EGIBIDE NAVIDAD', 34, 54);
+
+        // Instrucciones breves (máximo 2 líneas)
+        g.fillStyle = '#e2e8f0';
+        g.font = '600 26px Segoe UI, Arial, sans-serif';
+        g.fillText('1. Clasifica los 3 residuos para abrir la taquilla del multimetro.', 34, 145);
+        g.fillText('2. Devuelve las 3 herramientas al carro y esquiva el aceite.', 34, 192);
+
+        // Contador principal Progreso: X/3
+        g.fillStyle = toolsCount >= 3 ? '#14532d' : '#1e293b';
+        g.fillRect(34, 236, 460, 130);
+        g.strokeStyle = toolsCount >= 3 ? '#4ade80' : '#38bdf8';
+        g.lineWidth = 4;
+        g.strokeRect(34, 236, 460, 130);
+        g.fillStyle = toolsCount >= 3 ? '#86efac' : '#f8fafc';
+        g.font = 'bold 64px Segoe UI, Arial, sans-serif';
+        g.fillText(`Progreso: ${toolsCount}/3`, 60, 318);
+
+        // Estado de residuos y taquilla
+        g.fillStyle = lockerUnlocked ? '#14532d' : '#1e293b';
+        g.fillRect(524, 236, 466, 130);
+        g.strokeStyle = lockerUnlocked ? '#4ade80' : '#eab308';
+        g.lineWidth = 4;
+        g.strokeRect(524, 236, 466, 130);
+        g.fillStyle = '#fde047';
+        g.font = 'bold 42px Segoe UI, Arial, sans-serif';
+        g.fillText(`Residuos: ${wasteCount}/3`, 550, 294);
+        g.fillStyle = lockerUnlocked ? '#86efac' : '#fca5a5';
+        g.font = '600 28px Segoe UI, Arial, sans-serif';
+        g.fillText(lockerUnlocked ? 'Taquilla: ABIERTA' : 'Taquilla: BLOQUEADA', 550, 342);
+
+        // Pie de alerta o estado
+        g.fillStyle = slipWarning ? '#7f1d1d' : '#0f172a';
+        g.fillRect(34, 396, 956, 78);
+        g.fillStyle = slipWarning ? '#fecaca' : '#94a3b8';
+        g.font = 'bold 24px Segoe UI, Arial, sans-serif';
+        const footerMsg = slipWarning
+          ? '¡ALERTA! Resbalon en mancha de aceite. Rodea las zonas amarillas.'
+          : (toolsCount >= 3 ? '¡TALLER LISTO! Puerta de salida desbloqueada.' : 'Pista: Llave en estanteria · Destornillador en banco · Multimetro en taquilla.');
+        g.fillText(footerMsg, 50, 444);
+      }
+
+      /* =========================================================
+       * 3. ESTADO GLOBAL DEL ESCAPE ROOM Y COLISIONES
+       * ========================================================= */
+      const ROOM_LIMIT = 2.66;
+      const SURFACE_BOXES = [
+        // Banco de trabajo: centro (-1.35, -2.18), 1.86 x 0.76, y=0.85
+        { minX: -2.28, maxX: -0.42, minZ: -2.56, maxZ: -1.80, topY: 0.85 },
+        // Carro de herramientas: centro (-0.55, -0.65), 0.82 x 0.52, y=0.91
+        { minX: -0.96, maxX: -0.14, minZ: -0.91, maxZ: -0.39, topY: 0.91 },
+        // Caja baja envase: centro (1.65, -1.15), 0.50 x 0.50, y=0.42
+        { minX: 1.40, maxX: 1.90, minZ: -1.40, maxZ: -0.90, topY: 0.42 },
+        // Estantería derecha: centro (2.46, -0.15), 0.56 x 1.56
+        { minX: 2.18, maxX: 2.74, minZ: -0.93, maxZ: 0.63, topY: 1.95 },
+        { minX: 2.18, maxX: 2.74, minZ: -0.93, maxZ: 0.63, topY: 1.40 },
+        { minX: 2.18, maxX: 2.74, minZ: -0.93, maxZ: 0.63, topY: 0.85 },
+        { minX: 2.18, maxX: 2.74, minZ: -0.93, maxZ: 0.63, topY: 0.25 },
+        // Balda interior taquilla: centro (-2.48, 1.45), 0.56 x 0.46, y=1.035
+        { minX: -2.76, maxX: -2.20, minZ: 1.18, maxZ: 1.72, topY: 1.035 }
+      ];
+
+      const GameState = {
+        toolsPlaced: 0,
+        wasteSorted: 0,
+        lockerUnlocked: false,
+        completed: false,
+        lastSlipTime: 0,
+        monitorCanvas: null,
+        monitorTexture: null,
+        toastTimer: null,
+
+        showToast: function (msg, kind) {
+          const el = document.getElementById('hud-toast');
+          if (!el) return;
+          el.textContent = msg;
+          el.className = 'hud-toast visible' + (kind ? ' ' + kind : '');
+          clearTimeout(this.toastTimer);
+          this.toastTimer = setTimeout(() => {
+            el.classList.remove('visible');
+          }, 2600);
         },
-        trySnap() {
-          this.el.object3D.getWorldPosition(this.worldPos);
-          const zones = document.querySelectorAll('.snap-zone');
-          for (const zEl of zones) {
-            const comp = zEl.components['snap-zone'];
-            if (comp && comp.canAccept(this.el, this.worldPos)) {
-              comp.snapObject(this.el);
-              return true;
+
+        updateDisplays: function (slipWarning) {
+          document.body.dataset.progress = String(this.toolsPlaced);
+          document.body.dataset.waste = String(this.wasteSorted);
+          const hudTools = document.getElementById('hud-tools');
+          const hudWaste = document.getElementById('hud-waste');
+          if (hudTools) hudTools.textContent = `Herramientas: ${this.toolsPlaced}/3`;
+          if (hudWaste) hudWaste.textContent = `Residuos: ${this.wasteSorted}/3`;
+
+          if (this.monitorCanvas && this.monitorTexture) {
+            drawMonitorScreen(
+              this.monitorCanvas,
+              this.toolsPlaced,
+              this.wasteSorted,
+              this.lockerUnlocked,
+              Boolean(slipWarning)
+            );
+            this.monitorTexture.needsUpdate = true;
+          }
+        },
+
+        spawnSparks: function (worldPos, colorHex) {
+          const container = document.getElementById('fx-container');
+          if (!container) return;
+          const color = colorHex || '#4ade80';
+          const flash = document.createElement('a-entity');
+          flash.setAttribute('light', `type: point; color: ${color}; intensity: 2.2; distance: 2.5`);
+          flash.setAttribute('position', `${worldPos.x} ${worldPos.y + 0.08} ${worldPos.z}`);
+          container.appendChild(flash);
+          setTimeout(() => {
+            if (flash.parentNode) flash.parentNode.removeChild(flash);
+          }, 320);
+
+          for (let i = 0; i < 10; i++) {
+            const p = document.createElement('a-sphere');
+            const dx = (Math.random() - 0.5) * 0.45;
+            const dy = 0.12 + Math.random() * 0.35;
+            const dz = (Math.random() - 0.5) * 0.45;
+            p.setAttribute('radius', '0.016');
+            p.setAttribute('material', `color: ${color}; emissive: ${color}; emissiveIntensity: 1.8; shader: flat`);
+            p.setAttribute('position', `${worldPos.x} ${worldPos.y} ${worldPos.z}`);
+            p.setAttribute('animation', `property: position; to: ${worldPos.x + dx} ${worldPos.y + dy} ${worldPos.z + dz}; dur: 420; easing: easeOutQuad`);
+            p.setAttribute('animation__scale', 'property: scale; to: 0.05 0.05 0.05; dur: 420; easing: easeInQuad');
+            container.appendChild(p);
+            setTimeout(() => {
+              if (p.parentNode) p.parentNode.removeChild(p);
+            }, 460);
+          }
+        },
+
+        unlockLocker: function () {
+          if (this.lockerUnlocked) return;
+          this.lockerUnlocked = true;
+          SoundFX.unlock();
+          this.showToast('¡Residuos reciclados! Taquilla del multímetro abierta.', 'success');
+
+          const pivot = document.getElementById('locker-door-pivot');
+          if (pivot) {
+            pivot.setAttribute('animation', 'property: rotation; to: 0 -105 0; dur: 850; easing: easeOutCubic');
+          }
+          const led = document.getElementById('locker-led');
+          if (led) {
+            led.setAttribute('material', 'color: #22c55e; emissive: #22c55e; emissiveIntensity: 1.8');
+          }
+          const statusPlane = document.getElementById('locker-status-plane');
+          if (statusPlane) {
+            const m = statusPlane.getObject3D('mesh');
+            if (m) m.material.map = createPlaqueTexture('TAQUILLA ABIERTA', 'Coge el Multimetro', '#14532d', '#86efac', '#22c55e', 512, 112);
+          }
+          const multi = document.getElementById('tool-multimeter');
+          if (multi && multi.components['phys-item']) {
+            multi.components['phys-item'].data.locked = false;
+            multi.setAttribute('phys-item', 'locked', false);
+          }
+          this.updateDisplays(false);
+        },
+
+        triggerVictory: function () {
+          if (this.completed) return;
+          this.completed = true;
+          document.body.dataset.state = 'victory';
+          SoundFX.victory();
+
+          // Iluminación verde de éxito
+          const vLight = document.getElementById('victory-light');
+          if (vLight) vLight.setAttribute('light', 'intensity: 1.5');
+          document.querySelectorAll('.ceiling-tube').forEach((tube) => {
+            tube.setAttribute('material', 'color: #dcfce7; emissive: #22c55e; emissiveIntensity: 1.6');
+          });
+          const monLed = document.getElementById('monitor-led');
+          if (monLed) monLed.setAttribute('material', 'color: #22c55e; emissive: #22c55e; emissiveIntensity: 1.8');
+          const exitBox = document.getElementById('exit-sign-box');
+          const exitPlane = document.getElementById('exit-sign-plane');
+          if (exitBox) exitBox.setAttribute('material', 'color: #16a34a; emissive: #22c55e; emissiveIntensity: 1.3');
+          if (exitPlane) {
+            const m = exitPlane.getObject3D('mesh');
+            if (m) m.material.map = createPlaqueTexture('SALIDA ABIERTA', null, '#15803d', '#ffffff', '#86efac', 512, 128);
+          }
+
+          this.updateDisplays(false);
+          this.showToast('¡SALA TERMINADA! Carro completo.', 'success');
+
+          // Conexión obligatoria con EgibideVR
+          const info = window.EgibideVR ? window.EgibideVR.registrarVictoria() : { haySiguiente: false };
+
+          const panel = document.getElementById('victory-panel');
+          const btn1 = document.getElementById('victory-btn-primary');
+          const btn1Plane = document.getElementById('victory-btn-primary-plane');
+          const btn2 = document.getElementById('victory-btn-menu');
+          const btn2Plane = document.getElementById('victory-btn-menu-plane');
+          const headerPlane = document.getElementById('victory-header-plane');
+
+          const primaryLabel = info.haySiguiente ? 'SIGUIENTE SALA' : 'TALLER COMPLETADO · MENU';
+          if (headerPlane) {
+            const m = headerPlane.getObject3D('mesh');
+            if (m) m.material.map = createPlaqueTexture('¡SALA TERMINADA!', 'Carro completo y residuos reciclados', '#14532d', '#4ade80', null, 1024, 240);
+          }
+          if (btn1Plane) {
+            const m = btn1Plane.getObject3D('mesh');
+            if (m) m.material.map = createPlaqueTexture(primaryLabel, null, '#16a34a', '#ffffff', '#86efac', 768, 112);
+          }
+          if (btn2Plane) {
+            const m = btn2Plane.getObject3D('mesh');
+            if (m) m.material.map = createPlaqueTexture('VOLVER AL MENU', null, '#2563eb', '#ffffff', '#93c5fd', 512, 96);
+          }
+          if (btn1) {
+            btn1.dataset.label = primaryLabel;
+            btn1.classList.add('clickable');
+            btn1.onclick = function () {
+              if (window.EgibideVR) {
+                if (info.haySiguiente) window.EgibideVR.irSiguiente();
+                else window.EgibideVR.volverMenu();
+              } else {
+                location.reload();
+              }
+            };
+          }
+          if (btn2) {
+            btn2.classList.add('clickable');
+            btn2.onclick = function () {
+              if (window.EgibideVR) {
+                window.EgibideVR.volverMenu();
+              } else {
+                location.reload();
+              }
+            };
+          }
+
+          // Colocar panel 3D delante del jugador mirando hacia la cámara
+          const cam = document.getElementById('camera');
+          if (panel && cam) {
+            const camPos = new THREE.Vector3();
+            const forward = new THREE.Vector3(0, 0, -1);
+            cam.object3D.getWorldPosition(camPos);
+            forward.applyQuaternion(cam.object3D.getWorldQuaternion(new THREE.Quaternion()));
+            forward.y = 0;
+            if (forward.lengthSq() < 0.001) forward.set(0, 0, -1);
+            forward.normalize();
+
+            const px = THREE.MathUtils.clamp(camPos.x + forward.x * 1.75, -2.0, 2.0);
+            const pz = THREE.MathUtils.clamp(camPos.z + forward.z * 1.75, -2.0, 2.0);
+            panel.object3D.position.set(px, 1.48, pz);
+            panel.object3D.lookAt(camPos.x, 1.48, camPos.z);
+            panel.setAttribute('visible', 'true');
+          }
+        }
+      };
+
+      /* =========================================================
+       * 4. COMPONENTES A-FRAME DEL ESCENARIO Y FÍSICAS
+       * ========================================================= */
+      AFRAME.registerComponent('workshop-manager', {
+        init: function () {
+          // Aplicar texturas procedurales a suelo, banco, metales y carteles
+          const floorEl = document.getElementById('floor');
+          if (floorEl) {
+            const mesh = floorEl.getObject3D('mesh');
+            if (mesh) mesh.material.map = createConcreteTexture();
+          }
+
+          const benchTop = document.getElementById('workbench-top');
+          if (benchTop) {
+            const m = benchTop.getObject3D('mesh');
+            if (m) m.material.map = createWorkbenchTexture();
+          }
+
+          const metalTex = createBrushedMetalTexture();
+          document.querySelectorAll('.shelf-tier').forEach((el) => {
+            const m = el.getObject3D('mesh');
+            if (m) m.material.map = metalTex;
+          });
+
+          const oilTex = createOilTexture();
+          document.querySelectorAll('.oil-slick a-circle').forEach((el) => {
+            const m = el.getObject3D('mesh');
+            if (m) m.material.map = oilTex;
+          });
+
+          const bannerEl = document.getElementById('egibide-banner-canvas');
+          if (bannerEl) {
+            const m = bannerEl.getObject3D('mesh');
+            if (m) m.material.map = createEgibideBannerTexture();
+          }
+
+          // Placas de texto nítidas con canvas para carro, contenedores, taquilla y botón rojo
+          const applyPlaque = (id, title, sub, bg, fg, border, w, h) => {
+            const el = document.getElementById(id);
+            if (!el) return;
+            const m = el.getObject3D('mesh');
+            if (m) m.material.map = createPlaqueTexture(title, sub, bg, fg, border, w, h);
+          };
+          applyPlaque('cart-label-plane', 'CARRO DE HERRAMIENTAS', null, '#0f172a', '#fde047', '#eab308', 640, 88);
+          applyPlaque('snap-label-wrench', 'LLAVE', null, '#0f172a', '#bae6fd', null, 256, 72);
+          applyPlaque('snap-label-screwdriver', 'DESTORNILLADOR', null, '#0f172a', '#bae6fd', null, 320, 72);
+          applyPlaque('snap-label-multimeter', 'MULTIMETRO', null, '#0f172a', '#bae6fd', null, 280, 72);
+          applyPlaque('recycling-header-plane', 'CLASIFICACION DE RESIDUOS', null, '#0f172a', '#fde047', '#eab308', 768, 96);
+          applyPlaque('bin-label-danger', 'PELIGROSOS', 'Trapos / Grasa', '#7f1d1d', '#ffffff', '#fca5a5', 384, 192);
+          applyPlaque('bin-label-plastic', 'ENVASES', 'Plasticos / Aceite', '#fef08a', '#0f172a', '#a16207', 384, 192);
+          applyPlaque('bin-label-metal', 'METALES', 'Sprays / Latas', '#1e3a8a', '#ffffff', '#93c5fd', 384, 192);
+          applyPlaque('locker-status-plane', 'BLOQUEADA', 'Recicla 3 residuos', '#450a0a', '#fecaca', '#ef4444', 512, 112);
+          applyPlaque('reset-label-plane', 'REINICIAR OBJETOS', null, '#991b1b', '#fef08a', '#f87171', 512, 108);
+          applyPlaque('exit-sign-plane', 'SALIDA BLOQUEADA', null, '#991b1b', '#ffffff', '#fca5a5', 512, 128);
+
+          // Pantalla del monitor industrial
+          const monCanvas = document.createElement('canvas');
+          monCanvas.width = 1024;
+          monCanvas.height = 512;
+          const monTex = new THREE.CanvasTexture(monCanvas);
+          monTex.colorSpace = THREE.SRGBColorSpace;
+          GameState.monitorCanvas = monCanvas;
+          GameState.monitorTexture = monTex;
+          const screenEl = document.getElementById('monitor-screen');
+          if (screenEl) {
+            const m = screenEl.getObject3D('mesh');
+            if (m) m.material.map = monTex;
+          }
+          GameState.updateDisplays(false);
+
+          // Guirnalda navideña sobre el banco de trabajo
+          const garland = document.getElementById('workbench-garland');
+          if (garland) {
+            const colors = ['#fbbf24', '#ef4444', '#22c55e', '#fde047'];
+            for (let i = 0; i < 13; i++) {
+              const x = -0.84 + i * 0.14;
+              const sag = Math.sin((i / 12) * Math.PI) * -0.09;
+              const bulb = document.createElement('a-sphere');
+              const col = colors[i % colors.length];
+              bulb.setAttribute('radius', '0.022');
+              bulb.setAttribute('position', `${x.toFixed(2)} ${sag.toFixed(3)} 0.04`);
+              bulb.setAttribute('material', `color: ${col}; emissive: ${col}; emissiveIntensity: 1.35; shader: flat`);
+              bulb.setAttribute('animation', `property: material.emissiveIntensity; from: 0.7; to: 1.6; dir: alternate; loop: true; dur: ${900 + (i % 4) * 260}`);
+              garland.appendChild(bulb);
             }
           }
-          return false;
+
+          // Luces y bolas navideñas del árbol de taller
+          const treeLights = document.getElementById('tree-lights-container');
+          if (treeLights) {
+            const ornaments = ['#ef4444', '#fbbf24', '#38bdf8', '#fde047'];
+            for (let i = 0; i < 16; i++) {
+              const t = i / 15;
+              const y = 0.42 + t * 1.15;
+              const r = (1 - t) * 0.42 + 0.08;
+              const angle = i * 2.15;
+              const bulb = document.createElement('a-sphere');
+              const col = ornaments[i % ornaments.length];
+              bulb.setAttribute('radius', '0.024');
+              bulb.setAttribute('position', `${(Math.cos(angle) * r).toFixed(3)} ${y.toFixed(3)} ${(Math.sin(angle) * r).toFixed(3)}`);
+              bulb.setAttribute('material', `color: ${col}; emissive: ${col}; emissiveIntensity: 1.4; shader: flat`);
+              bulb.setAttribute('animation', `property: material.emissiveIntensity; from: 0.65; to: 1.7; dir: alternate; loop: true; dur: ${800 + (i % 5) * 220}`);
+              treeLights.appendChild(bulb);
+            }
+          }
+
+          // Eventos VR enter/exit para ocultar HUD PC en gafas
+          this.el.addEventListener('enter-vr', () => document.body.classList.add('in-vr'));
+          this.el.addEventListener('exit-vr', () => document.body.classList.remove('in-vr'));
+
+          // Botón DOM de respaldo
+          const hudReset = document.getElementById('hud-reset-btn');
+          if (hudReset) hudReset.addEventListener('click', () => location.reload());
+
+          this.initPCControls();
         },
-        tick(time, dtMs) {
-          if (!this.isSimulating || this.isGrabbed || this.isSnapped) return;
-          const dt = Math.min(dtMs / 1000, 0.04);
-          const obj = this.el.object3D;
-          const prevY = obj.position.y;
 
-          // Gravedad
-          this.velocity.y -= 9.8 * dt;
-          obj.position.addScaledVector(this.velocity, dt);
+        initPCControls: function () {
+          const pcHoldAnchor = document.getElementById('pc-hold-anchor');
+          const cursorEl = document.getElementById('pc-cursor');
+          const sceneEl = this.el;
+          let heldItem = null;
+          let downX = 0;
+          let downY = 0;
 
-          // Límites de las paredes de la sala
-          const lim = 2.82;
-          if (obj.position.x < -lim) { obj.position.x = -lim; this.velocity.x *= -0.4; }
-          if (obj.position.x > lim)  { obj.position.x = lim;  this.velocity.x *= -0.4; }
-          if (obj.position.z < -lim) { obj.position.z = -lim; this.velocity.z *= -0.4; }
-          if (obj.position.z > lim)  { obj.position.z = lim;  this.velocity.z *= -0.4; }
+          function releasePCItem() {
+            if (!heldItem) return;
+            const item = heldItem;
+            heldItem = null;
+            const phys = item.components['phys-item'];
+            sceneEl.object3D.attach(item.object3D);
+            if (phys) {
+              phys.onReleased(new THREE.Vector3(0, 0.35, 0));
+              // En modo PC, dar un pequeño impulso hacia delante para facilitar lanzar/soltar
+              const cam = document.getElementById('camera');
+              if (cam && !phys.data.snapped) {
+                const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.object3D.getWorldQuaternion(new THREE.Quaternion()));
+                phys.velocity.addScaledVector(fwd, 1.35);
+              }
+            }
+            SoundFX.drop();
+          }
 
-          const hh = this.data.halfHeight;
-          let landed = false;
+          function tryInteractPC() {
+            // Si ya llevamos un objeto en la mano PC: comprobar si apuntamos a un snap-zone o soltarlo
+            if (heldItem) {
+              const phys = heldItem.components['phys-item'];
+              if (phys) {
+                const cam = document.getElementById('camera');
+                const camPos = new THREE.Vector3();
+                const camDir = new THREE.Vector3(0, 0, -1);
+                cam.object3D.getWorldPosition(camPos);
+                camDir.applyQuaternion(cam.object3D.getWorldQuaternion(new THREE.Quaternion()));
+                const ray = new THREE.Ray(camPos, camDir);
 
-          // Colisión con superficies soporte (banco, carro, estantería)
-          for (let i = 0; i < SUPPORT_SURFACES.length; i++) {
-            const s = SUPPORT_SURFACES[i];
-            if (obj.position.x >= s.minX && obj.position.x <= s.maxX &&
-                obj.position.z >= s.minZ && obj.position.z <= s.maxZ) {
-              const targetY = s.topY + hh;
-              if (prevY >= targetY - 0.08 && obj.position.y <= targetY && this.velocity.y <= 0) {
-                obj.position.y = targetY;
-                if (Math.abs(this.velocity.y) > 0.65) {
-                  this.velocity.y *= -0.32;
-                  this.velocity.x *= 0.68;
-                  this.velocity.z *= 0.68;
-                } else {
-                  this.velocity.set(0, 0, 0);
-                  landed = true;
+                // Permitir encaje directo si el jugador apunta cerca de la zona de encaje correspondiente
+                const zones = document.querySelectorAll('.snap-zone');
+                for (let i = 0; i < zones.length; i++) {
+                  const zComp = zones[i].components['snap-zone'];
+                  if (!zComp || zComp.occupied) continue;
+                  const zPos = new THREE.Vector3();
+                  zones[i].object3D.getWorldPosition(zPos);
+                  if (camPos.distanceTo(zPos) < 2.6 && ray.distanceSqToPoint(zPos) < 0.14) {
+                    if (zComp.accepts(phys.data.id)) {
+                      sceneEl.object3D.attach(heldItem.object3D);
+                      heldItem.object3D.position.copy(zPos);
+                      heldItem = null;
+                      phys.onReleased(new THREE.Vector3(0, 0, 0));
+                      return;
+                    }
+                  }
                 }
-                break;
+              }
+              releasePCItem();
+              return;
+            }
+
+            // Buscar intersección del raycaster del cursor central
+            const raycaster = cursorEl && cursorEl.components && cursorEl.components.raycaster;
+            if (!raycaster) return;
+            raycaster.checkIntersections();
+            const hits = raycaster.intersections || [];
+            for (let i = 0; i < hits.length; i++) {
+              const hitEl = hits[i].object && hits[i].object.el;
+              if (!hitEl) continue;
+              const target = hitEl.closest('.clickable, .grabbable');
+              if (!target) continue;
+              if (target.classList.contains('clickable')) {
+                target.click();
+                return;
+              }
+              if (target.classList.contains('grabbable')) {
+                const phys = target.components['phys-item'];
+                if (!phys || phys.data.snapped) continue;
+                if (phys.data.locked) {
+                  SoundFX.error();
+                  GameState.showToast('Taquilla bloqueada: recicla los 3 residuos primero.', 'danger');
+                  return;
+                }
+                heldItem = target;
+                phys.onGrabbed('pc');
+                pcHoldAnchor.object3D.attach(target.object3D);
+                target.object3D.position.set(0, 0, 0);
+                SoundFX.grab();
+                return;
               }
             }
           }
 
-          // Colisión contra el suelo (y = 0)
-          if (!landed && obj.position.y <= hh) {
-            obj.position.y = hh;
-            if (Math.abs(this.velocity.y) > 0.7) {
-              this.velocity.y *= -0.35;
-              this.velocity.x *= 0.65;
-              this.velocity.z *= 0.65;
-            } else {
-              this.velocity.set(0, 0, 0);
-              landed = true;
+          window.addEventListener('mousedown', (e) => {
+            if (e.button !== 0) return;
+            downX = e.clientX;
+            downY = e.clientY;
+          });
+
+          window.addEventListener('mouseup', (e) => {
+            if (e.button !== 0) return;
+            if (e.target && e.target.closest && e.target.closest('#pc-hud')) return;
+            const dist = Math.hypot(e.clientX - downX, e.clientY - downY);
+            if (dist < 7) {
+              tryInteractPC();
             }
-          }
+          });
 
-          // Comprobar si al caer cerca entra en snap-zone
-          if (this.trySnap()) {
-            this.isSimulating = false;
-            return;
-          }
-
-          if (landed) this.isSimulating = false;
+          window.addEventListener('keydown', (e) => {
+            const k = e.key.toLowerCase();
+            if (k === 'e') {
+              tryInteractPC();
+            } else if (k === 'q' && heldItem) {
+              heldItem.object3D.rotation.y += 0.35;
+            } else if (k === 'r' && heldItem) {
+              heldItem.object3D.rotation.x += 0.35;
+            }
+          });
         }
       });
 
-      /* ================= COMPONENTE: ZONA DE ENCAJE (SNAP ZONE) ================= */
-      AFRAME.registerComponent('snap-zone', {
-        schema: {
-          accept: { default: '' },
-          label: { default: '' },
-          targetRot: { type: 'vec3', default: { x: 0, y: 0, z: 0 } },
-          kind: { default: 'tool' }
-        },
-        init() {
-          this.filled = false;
-          this.zonePos = new THREE.Vector3();
-          this.objPos = new THREE.Vector3();
-          this.highlightMesh = null;
-          setTimeout(() => {
-            const child = this.el.querySelector('a-box, a-cylinder');
-            if (child) this.highlightMesh = child;
-          }, 100);
-        },
-        canAccept(objEl, objWorldPos) {
-          if (this.filled) return false;
-          if (objEl.id !== this.data.accept) return false;
-          this.el.object3D.getWorldPosition(this.zonePos);
-          return this.zonePos.distanceTo(objWorldPos) < 0.42;
-        },
-        snapObject(objEl) {
-          this.filled = true;
-          const phys = objEl.components['grabbable-physics'];
-          if (phys) {
-            phys.isSnapped = true;
-            phys.isSimulating = false;
-            phys.isGrabbed = false;
-          }
-          objEl.classList.remove('grabbable');
-
-          // Acoplar a la zona de encaje
-          this.el.object3D.attach(objEl.object3D);
-          objEl.object3D.position.set(0, this.data.kind === 'waste' ? -0.18 : 0.03, 0);
-          objEl.object3D.rotation.set(
-            THREE.MathUtils.degToRad(this.data.targetRot.x),
-            THREE.MathUtils.degToRad(this.data.targetRot.y),
-            THREE.MathUtils.degToRad(this.data.targetRot.z)
-          );
-
-          // Efecto visual verde + chispas + audio
-          if (this.highlightMesh) {
-            this.highlightMesh.setAttribute('material', 'color: #22c55e; opacity: 0.62; emissive: #16a34a; emissiveIntensity: 1.1');
-          }
-          this.el.object3D.getWorldPosition(this.zonePos);
-          spawnSparks(this.zonePos, '#4ade80');
-          SoundFX.snap();
-
-          // Si es residuo, ocultar tras caer en el contenedor
-          if (this.data.kind === 'waste') {
-            setTimeout(() => { objEl.setAttribute('visible', 'false'); }, 350);
-          }
-
-          this.el.sceneEl.emit('snap-completed', { kind: this.data.kind, id: this.data.accept });
-        },
-        tick(time) {
-          if (this.filled || !this.highlightMesh) return;
-          const target = document.getElementById(this.data.accept);
-          if (!target) return;
-          const phys = target.components['grabbable-physics'];
-          if (!phys || !phys.isGrabbed) {
-            this.highlightMesh.setAttribute('material', 'emissiveIntensity', 0.42);
-            return;
-          }
-          this.el.object3D.getWorldPosition(this.zonePos);
-          target.object3D.getWorldPosition(this.objPos);
-          const dist = this.zonePos.distanceTo(this.objPos);
-          if (dist < 0.65) {
-            const pulse = 1.2 + Math.sin(time * 0.015) * 0.5;
-            this.highlightMesh.setAttribute('material', 'emissiveIntensity', pulse);
-          } else {
-            this.highlightMesh.setAttribute('material', 'emissiveIntensity', 0.48);
-          }
-        }
-      });
-
-      /* ================= COMPONENTE: MANCHA DE ACEITE (RESBALÓN) ================= */
-      AFRAME.registerComponent('oil-hazard', {
-        schema: { radius: { default: 0.52 } },
-        init() {
-          this.cooldown = 0;
-          this.hazardPos = new THREE.Vector3();
-          this.playerPos = new THREE.Vector3();
-        },
-        tick(time, dtMs) {
-          if (this.cooldown > 0) { this.cooldown -= dtMs; return; }
-          const rig = document.getElementById('rig');
-          const cam = document.getElementById('camera');
-          if (!rig || !cam) return;
-
-          this.el.object3D.getWorldPosition(this.hazardPos);
-          cam.object3D.getWorldPosition(this.playerPos);
-
-          const dx = this.playerPos.x - this.hazardPos.x;
-          const dz = this.playerPos.z - this.hazardPos.z;
-          const dist = Math.hypot(dx, dz);
-
-          if (dist < this.data.radius) {
-            this.cooldown = 1600;
-            SoundFX.slip();
-
-            // Empujar al jugador suavemente fuera de la mancha
-            const angle = Math.atan2(dz, dx);
-            const push = 0.55;
-            const nx = THREE.MathUtils.clamp(rig.object3D.position.x + Math.cos(angle) * push, -2.6, 2.6);
-            const nz = THREE.MathUtils.clamp(rig.object3D.position.z + Math.sin(angle) * push, -2.6, 2.6);
-            rig.object3D.position.x = nx;
-            rig.object3D.position.z = nz;
-
-            // Mostrar aviso en PC y VR
-            const toast = document.getElementById('slip-toast');
-            if (toast) {
-              toast.style.display = 'block';
-              clearTimeout(window._slipTimer);
-              window._slipTimer = setTimeout(() => { toast.style.display = 'none'; }, 1400);
-            }
-            const vrBanner = document.getElementById('vr-slip-banner');
-            if (vrBanner) {
-              vrBanner.setAttribute('visible', 'true');
-              clearTimeout(window._vrSlipTimer);
-              window._vrSlipTimer = setTimeout(() => { vrBanner.setAttribute('visible', 'false'); }, 1400);
-            }
-          }
-        }
-      });
-
-      /* ================= COMPONENTE: LOCOMOCIÓN PICO NEO 3 PRO + WASD PC ================= */
-      AFRAME.registerComponent('vr-locomotion', {
-        schema: {
-          speed: { default: 2.1 },
-          snapAngle: { default: 30 },
-          roomLimit: { default: 2.62 }
-        },
-        init() {
+      /* =========================================================
+       * 5. LOCOMOCIÓN RIG + SNAP TURN (PICO) + WASD (PC) + ACEITE
+       * ========================================================= */
+      AFRAME.registerComponent('player-locomotion', {
+        init: function () {
           this.keys = {};
-          this.leftAxis = { x: 0, y: 0 };
+          this.moveAxis = { x: 0, y: 0 };
           this.snapReady = true;
-          this.forward = new THREE.Vector3();
-          this.right = new THREE.Vector3();
+          this.slipVelocity = new THREE.Vector3();
+          this.slipTimer = 0;
 
-          window.addEventListener('keydown', (e) => { this.keys[e.code] = true; });
-          window.addEventListener('keyup', (e) => { this.keys[e.code] = false; });
+          window.addEventListener('keydown', (e) => {
+            this.keys[e.code] = true;
+          });
+          window.addEventListener('keyup', (e) => {
+            this.keys[e.code] = false;
+          });
+          window.addEventListener('blur', () => {
+            this.keys = {};
+            this.moveAxis.x = 0;
+            this.moveAxis.y = 0;
+          });
 
-          const leftHand = document.getElementById('left-hand');
-          const rightHand = document.getElementById('right-hand');
+          const leftHand = document.getElementById('leftHand');
+          const rightHand = document.getElementById('rightHand');
 
           if (leftHand) {
             leftHand.addEventListener('thumbstickmoved', (e) => {
-              this.leftAxis.x = e.detail.x;
-              this.leftAxis.y = e.detail.y;
+              this.moveAxis.x = e.detail.x;
+              this.moveAxis.y = e.detail.y;
             });
           }
           if (rightHand) {
             rightHand.addEventListener('thumbstickmoved', (e) => {
               const x = e.detail.x;
               if (this.snapReady && Math.abs(x) > 0.65) {
-                const dir = x > 0 ? -1 : 1;
-                this.el.object3D.rotation.y += THREE.MathUtils.degToRad(this.data.snapAngle * dir);
                 this.snapReady = false;
-              } else if (Math.abs(x) < 0.25) {
+                const delta = x > 0 ? -30 : 30;
+                this.el.object3D.rotation.y += THREE.MathUtils.degToRad(delta);
+              } else if (!this.snapReady && Math.abs(x) < 0.28) {
                 this.snapReady = true;
               }
             });
           }
+
+          // Exponer referencia para detectar resbalones desde oil-hazard
+          window.__egibidePlayer = this;
         },
-        tick(time, dtMs) {
-          const dt = Math.min(dtMs / 1000, 0.05);
+
+        triggerSlip: function (oilPos) {
+          const now = performance.now();
+          if (now - GameState.lastSlipTime < 2200) return;
+          GameState.lastSlipTime = now;
+          SoundFX.slip();
+          GameState.showToast('¡Cuidado! Mancha de aceite en el suelo.', 'danger');
+          GameState.updateDisplays(true);
+          setTimeout(() => GameState.updateDisplays(false), 2200);
+
+          const rigPos = this.el.object3D.position;
+          const push = new THREE.Vector3(rigPos.x - oilPos.x, 0, rigPos.z - oilPos.z);
+          if (push.lengthSq() < 0.001) push.set(0.5, 0, 0.5);
+          push.normalize().multiplyScalar(2.4);
+          this.slipVelocity.copy(push);
+          this.slipTimer = 0.45;
+        },
+
+        tick: function (time, delta) {
+          const dt = Math.min(delta / 1000, 0.05);
           const cam = document.getElementById('camera');
           if (!cam) return;
 
-          let moveX = 0;
-          let moveZ = 0;
+          // Entrada combinada WASD + Joystick izquierdo
+          let inputX = this.moveAxis.x;
+          let inputZ = this.moveAxis.y;
+          if (this.keys['KeyW'] || this.keys['ArrowUp']) inputZ -= 1;
+          if (this.keys['KeyS'] || this.keys['ArrowDown']) inputZ += 1;
+          if (this.keys['KeyA'] || this.keys['ArrowLeft']) inputX -= 1;
+          if (this.keys['KeyD'] || this.keys['ArrowRight']) inputX += 1;
 
-          // Controles PC WASD
-          if (this.keys['KeyW'] || this.keys['ArrowUp']) moveZ -= 1;
-          if (this.keys['KeyS'] || this.keys['ArrowDown']) moveZ += 1;
-          if (this.keys['KeyA'] || this.keys['ArrowLeft']) moveX -= 1;
-          if (this.keys['KeyD'] || this.keys['ArrowRight']) moveX += 1;
+          const pos = this.el.object3D.position;
 
-          // Joystick izquierdo Pico
-          if (Math.abs(this.leftAxis.x) > 0.14) moveX += this.leftAxis.x;
-          if (Math.abs(this.leftAxis.y) > 0.14) moveZ += this.leftAxis.y;
+          if (Math.abs(inputX) > 0.12 || Math.abs(inputZ) > 0.12) {
+            const camQuat = new THREE.Quaternion();
+            cam.object3D.getWorldQuaternion(camQuat);
+            const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(camQuat);
+            forward.y = 0;
+            if (forward.lengthSq() > 0.0001) forward.normalize();
+            const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camQuat);
+            right.y = 0;
+            if (right.lengthSq() > 0.0001) right.normalize();
 
-          if (moveX === 0 && moveZ === 0) return;
+            const speed = 2.25;
+            const moveVec = new THREE.Vector3();
+            moveVec.addScaledVector(forward, -inputZ);
+            moveVec.addScaledVector(right, inputX);
+            if (moveVec.length() > 1) moveVec.normalize();
 
-          cam.object3D.getWorldDirection(this.forward);
-          this.forward.y = 0;
-          if (this.forward.lengthSq() > 0.0001) this.forward.normalize();
-          // En Three.js getWorldDirection apunta hacia -Z de la cámara; invertimos para avanzar
-          this.forward.negate();
-          this.right.crossVectors(this.forward, new THREE.Vector3(0, 1, 0)).normalize();
+            pos.x += moveVec.x * speed * dt;
+            pos.z += moveVec.z * speed * dt;
+          }
 
-          const dx = (this.right.x * moveX - this.forward.x * moveZ) * this.data.speed * dt;
-          const dz = (this.right.z * moveX - this.forward.z * moveZ) * this.data.speed * dt;
+          // Impulso por resbalón en aceite
+          if (this.slipTimer > 0) {
+            this.slipTimer -= dt;
+            pos.x += this.slipVelocity.x * dt;
+            pos.z += this.slipVelocity.z * dt;
+            this.slipVelocity.multiplyScalar(0.92);
+          }
 
-          const lim = this.data.roomLimit;
-          this.el.object3D.position.x = THREE.MathUtils.clamp(this.el.object3D.position.x + dx, -lim, lim);
-          this.el.object3D.position.z = THREE.MathUtils.clamp(this.el.object3D.position.z + dz, -lim, lim);
+          // Mantener jugador dentro de la sala cerrada (6m x 6m)
+          pos.x = THREE.MathUtils.clamp(pos.x, -ROOM_LIMIT, ROOM_LIMIT);
+          pos.z = THREE.MathUtils.clamp(pos.z, -ROOM_LIMIT, ROOM_LIMIT);
         }
       });
 
-      /* ================= COMPONENTE: AGARRE Y RAYCASTER EN MANDOS PICO ================= */
-      AFRAME.registerComponent('vr-hand-grabber', {
-        schema: { hand: { default: 'right' } },
-        init() {
-          this.heldEl = null;
-          this.handPos = new THREE.Vector3();
-          this.prevPos = new THREE.Vector3();
-          this.handVel = new THREE.Vector3();
-          this.objPos = new THREE.Vector3();
-
-          const onGrabAttempt = () => {
-            if (this.heldEl) return;
-            // Primero comprobar si el raycaster apunta a un botón clickable
-            const ray = this.el.components.raycaster;
-            if (ray && ray.intersectedEls && ray.intersectedEls.length > 0) {
-              const target = ray.intersectedEls[0];
-              if (target.classList.contains('clickable')) {
-                target.emit('vr-click');
-                return;
-              }
-            }
-            // Si no, buscar objeto grabbable cercano a la mano
-            this.el.object3D.getWorldPosition(this.handPos);
-            const items = document.querySelectorAll('.grabbable');
-            let closest = null;
-            let minDist = 0.30;
-            for (const item of items) {
-              const phys = item.components['grabbable-physics'];
-              if (!phys || phys.isGrabbed || phys.isSnapped || phys.data.locked) continue;
-              item.object3D.getWorldPosition(this.objPos);
-              const d = this.handPos.distanceTo(this.objPos);
-              if (d < minDist) {
-                minDist = d;
-                closest = item;
-              }
-            }
-            if (closest && closest.components['grabbable-physics'].startGrab(this.el.object3D)) {
-              this.heldEl = closest;
-            }
-          };
-
-          const onRelease = () => {
-            if (!this.heldEl) return;
-            const phys = this.heldEl.components['grabbable-physics'];
-            if (phys) phys.releaseGrab(this.handVel);
-            this.heldEl = null;
-          };
-
-          this.el.addEventListener('gripdown', onGrabAttempt);
-          this.el.addEventListener('triggerdown', onGrabAttempt);
-          this.el.addEventListener('gripup', onRelease);
-          this.el.addEventListener('triggerup', onRelease);
+      /* =========================================================
+       * 6. DETECCIÓN DE MANCHAS DE ACEITE
+       * ========================================================= */
+      AFRAME.registerComponent('oil-hazard', {
+        schema: {
+          radius: { type: 'number', default: 0.4 }
         },
-        tick(time, dtMs) {
-          const dt = Math.max(dtMs / 1000, 0.008);
-          this.el.object3D.getWorldPosition(this.handPos);
-          this.handVel.subVectors(this.handPos, this.prevPos).divideScalar(dt);
-          this.prevPos.copy(this.handPos);
+        init: function () {
+          this.oilPos = new THREE.Vector3();
+        },
+        tick: function () {
+          const player = window.__egibidePlayer;
+          if (!player) return;
+          this.el.object3D.getWorldPosition(this.oilPos);
+          const rigPos = player.el.object3D.position;
+          const dist = Math.hypot(rigPos.x - this.oilPos.x, rigPos.z - this.oilPos.z);
+          if (dist < this.data.radius) {
+            player.triggerSlip(this.oilPos);
+          }
         }
       });
 
-      /* ================= COMPONENTE: INTERACCIÓN EN PC (CLIC IZQUIERDO) ================= */
-      AFRAME.registerComponent('pc-interactor', {
-        init() {
+      /* =========================================================
+       * 7. MANOS PICO NEO 3 PRO (AGARRE, LANZAMIENTO Y RAYCAST)
+       * ========================================================= */
+      AFRAME.registerComponent('vr-hand', {
+        schema: {
+          hand: { type: 'string', default: 'right' }
+        },
+        init: function () {
           this.heldEl = null;
-          this.camDir = new THREE.Vector3();
+          this.prevPos = new THREE.Vector3();
+          this.currPos = new THREE.Vector3();
+          this.handVel = new THREE.Vector3();
+          this.el.object3D.getWorldPosition(this.prevPos);
 
-          // Ocultar retícula y HUD PC al entrar en VR
-          this.el.sceneEl.addEventListener('enter-vr', () => {
-            const c = document.getElementById('pc-cursor');
-            const hud = document.getElementById('pc-hud');
-            if (c) c.setAttribute('visible', 'false');
-            if (hud) hud.style.display = 'none';
-          });
-          this.el.sceneEl.addEventListener('exit-vr', () => {
-            const c = document.getElementById('pc-cursor');
-            const hud = document.getElementById('pc-hud');
-            if (c) c.setAttribute('visible', 'true');
-            if (hud) hud.style.display = 'block';
-          });
+          const onDown = (evt) => {
+            if (this.heldEl) return;
 
-          window.addEventListener('mousedown', (e) => {
-            if (e.button !== 0) return;
-            if (this.el.sceneEl.is('vr-mode')) return;
-            SoundFX.init();
+            // 1. Proximidad física para agarrar objetos grabbable
+            const handPos = new THREE.Vector3();
+            this.el.object3D.getWorldPosition(handPos);
+            let nearest = null;
+            let bestDist = 0.36;
+            const itemPos = new THREE.Vector3();
 
-            const cursorEl = document.getElementById('pc-cursor');
-            const ray = cursorEl && cursorEl.components.raycaster;
-            const hits = (ray && ray.intersectedEls) ? ray.intersectedEls : [];
+            document.querySelectorAll('.grabbable').forEach((item) => {
+              const phys = item.components['phys-item'];
+              if (!phys || phys.data.snapped || phys.grabbedBy) return;
+              item.object3D.getWorldPosition(itemPos);
+              const d = handPos.distanceTo(itemPos);
+              if (d < bestDist) {
+                bestDist = d;
+                nearest = item;
+              }
+            });
 
-            // 1. Si apunta a un botón clickable, pulsarlo
-            for (const h of hits) {
-              const btn = h.classList.contains('clickable') ? h : h.closest('.clickable');
-              if (btn) {
-                btn.emit('vr-click');
+            if (nearest) {
+              const phys = nearest.components['phys-item'];
+              if (phys.data.locked) {
+                SoundFX.error();
+                GameState.showToast('Taquilla bloqueada: recicla los 3 residuos.', 'danger');
                 return;
               }
-            }
-
-            // 2. Si lleva un objeto cogido, soltarlo hacia delante
-            if (this.heldEl) {
-              const phys = this.heldEl.components['grabbable-physics'];
-              this.el.object3D.getWorldDirection(this.camDir);
-              this.camDir.negate().multiplyScalar(1.1);
-              this.camDir.y += 0.35;
-              if (phys) phys.releaseGrab(this.camDir);
-              this.heldEl = null;
+              this.heldEl = nearest;
+              phys.onGrabbed(this.data.hand);
+              this.el.object3D.attach(nearest.object3D);
+              SoundFX.grab();
               return;
             }
 
-            // 3. Si apunta a un grabbable, cogerlo delante de la cámara
-            for (const h of hits) {
-              const grabbable = h.classList.contains('grabbable') ? h : h.closest('.grabbable');
-              if (grabbable) {
-                const phys = grabbable.components['grabbable-physics'];
-                const anchor = document.getElementById('pc-hold-anchor');
-                if (phys && anchor && phys.startGrab(anchor.object3D)) {
-                  grabbable.object3D.position.set(0, 0, 0);
-                  this.heldEl = grabbable;
-                  return;
-                }
+            // 2. Si es gatillo y apunta a botón clickable, pulsarlo
+            if (evt.type === 'triggerdown') {
+              const ray = this.el.components.raycaster;
+              if (ray && ray.intersectedEls && ray.intersectedEls.length > 0) {
+                const target = ray.intersectedEls[0].closest('.clickable');
+                if (target) target.click();
               }
             }
-          });
+          };
+
+          const onUp = () => {
+            if (!this.heldEl) return;
+            const item = this.heldEl;
+            this.heldEl = null;
+            const sceneEl = this.el.sceneEl;
+            sceneEl.object3D.attach(item.object3D);
+            const phys = item.components['phys-item'];
+            if (phys) {
+              const throwVel = this.handVel.clone().multiplyScalar(1.15);
+              if (throwVel.length() > 6) throwVel.setLength(6);
+              phys.onReleased(throwVel);
+            }
+            SoundFX.drop();
+          };
+
+          this.el.addEventListener('gripdown', onDown);
+          this.el.addEventListener('triggerdown', onDown);
+          this.el.addEventListener('gripup', onUp);
+          this.el.addEventListener('triggerup', onUp);
+        },
+
+        tick: function (time, delta) {
+          const dt = Math.max(delta / 1000, 0.005);
+          this.el.object3D.getWorldPosition(this.currPos);
+          const instVel = this.currPos.clone().sub(this.prevPos).divideScalar(dt);
+          this.handVel.lerp(instVel, 0.45);
+          this.prevPos.copy(this.currPos);
         }
       });
 
-      /* ================= GESTOR GENERAL DEL ESCAPE ROOM ================= */
-      AFRAME.registerComponent('workshop-manager', {
-        init() {
-          this.toolsPlaced = 0;
-          this.totalTools = 3;
-          this.wasteRecycled = 0;
-          this.totalWaste = 2;
-          this.completed = false;
-          this.victoryInfo = { haySiguiente: false };
+      /* =========================================================
+       * 8. FÍSICAS PROPIAS DE OBJETOS + GRAVEDAD Y COLISIÓN
+       * ========================================================= */
+      AFRAME.registerComponent('phys-item', {
+        schema: {
+          id: { type: 'string' },
+          category: { type: 'string', default: 'tool' },
+          halfHeight: { type: 'number', default: 0.04 },
+          radius: { type: 'number', default: 0.12 },
+          locked: { type: 'boolean', default: false },
+          snapped: { type: 'boolean', default: false }
+        },
+        init: function () {
+          this.grabbedBy = null;
+          this.resting = true;
+          this.velocity = new THREE.Vector3();
+          this.angVel = new THREE.Vector3();
+        },
+        onGrabbed: function (handName) {
+          this.grabbedBy = handName;
+          this.resting = false;
+          this.velocity.set(0, 0, 0);
+          this.angVel.set(0, 0, 0);
+        },
+        onReleased: function (vel) {
+          this.grabbedBy = null;
+          this.velocity.copy(vel);
+          this.resting = false;
+          // Comprobar primero si se soltó sobre una zona de encaje
+          if (this.checkSnapZones()) return;
+        },
+        checkSnapZones: function () {
+          const itemPos = new THREE.Vector3();
+          this.el.object3D.getWorldPosition(itemPos);
+          const zonePos = new THREE.Vector3();
+          const zones = document.querySelectorAll('.snap-zone');
 
-          // Botón de emergencia "REINICIAR OBJETOS"
-          const btnReset = document.getElementById('btn-reset-objects');
-          if (btnReset) {
-            btnReset.addEventListener('vr-click', () => {
-              SoundFX.beep(260, 0.15, 'square', 0.12);
-              setTimeout(() => location.reload(), 160);
-            });
-          }
+          for (let i = 0; i < zones.length; i++) {
+            const zEl = zones[i];
+            const zComp = zEl.components['snap-zone'];
+            if (!zComp || zComp.occupied) continue;
+            zEl.object3D.getWorldPosition(zonePos);
+            const dist = itemPos.distanceTo(zonePos);
 
-          // Escuchar encajes completados
-          this.el.addEventListener('snap-completed', (e) => {
-            const { kind } = e.detail;
-            if (kind === 'waste') {
-              this.wasteRecycled++;
-              this.checkUnlockToolbox();
-            } else if (kind === 'tool') {
-              this.toolsPlaced++;
-              this.updateMonitor();
-              if (this.toolsPlaced >= this.totalTools && !this.completed) {
-                this.triggerVictory();
+            if (dist < 0.38) {
+              if (zComp.accepts(this.data.id)) {
+                zComp.snapObject(this.el, this);
+                return true;
+              } else if (zComp.data.isBin && this.data.category === 'waste') {
+                // Contenedor equivocado: aviso y pequeño rebote hacia arriba
+                SoundFX.error();
+                GameState.showToast('Contenedor incorrecto. Revisa la etiqueta.', 'danger');
+                this.velocity.set((Math.random() - 0.5) * 0.8, 2.2, 0.9);
+                return false;
               }
             }
+          }
+          return false;
+        },
+        tick: function (time, delta) {
+          if (this.grabbedBy || this.data.snapped || this.resting) return;
+          const dt = Math.min(delta / 1000, 0.04);
+          const pos = this.el.object3D.position;
+          const prevY = pos.y;
+
+          // Gravedad realista -9.8 m/s²
+          this.velocity.y -= 9.8 * dt;
+          pos.addScaledVector(this.velocity, dt);
+
+          // Límites de las paredes del taller (6m x 6m)
+          const limit = 2.84 - this.data.radius;
+          if (pos.x < -limit) { pos.x = -limit; this.velocity.x *= -0.4; }
+          if (pos.x > limit) { pos.x = limit; this.velocity.x *= -0.4; }
+          if (pos.z < -limit) { pos.z = -limit; this.velocity.z *= -0.4; }
+          if (pos.z > limit) { pos.z = limit; this.velocity.z *= -0.4; }
+
+          // Comprobar colisión con superficies de banco, carro, caja y estanterías
+          const minCenterY = this.data.halfHeight;
+          let supportY = minCenterY;
+
+          for (let i = 0; i < SURFACE_BOXES.length; i++) {
+            const box = SURFACE_BOXES[i];
+            if (pos.x >= box.minX && pos.x <= box.maxX && pos.z >= box.minZ && pos.z <= box.maxZ) {
+              const surfaceTop = box.topY + minCenterY;
+              if (prevY >= surfaceTop - 0.06 && pos.y <= surfaceTop) {
+                if (surfaceTop > supportY) supportY = surfaceTop;
+              }
+            }
+          }
+
+          // Colisión con suelo (y = 0) o superficie de apoyo
+          if (pos.y <= supportY) {
+            pos.y = supportY;
+            if (Math.abs(this.velocity.y) > 0.75) {
+              this.velocity.y = -this.velocity.y * 0.32;
+              this.velocity.x *= 0.72;
+              this.velocity.z *= 0.72;
+            } else {
+              this.velocity.set(0, 0, 0);
+              this.resting = true;
+            }
+            // Comprobar si al caer terminó dentro de una zona de encaje
+            this.checkSnapZones();
+          }
+        }
+      });
+
+      /* =========================================================
+       * 9. ZONAS DE ENCAJE ("SNAP ZONES") CON DESTELLO MAGNÉTICO
+       * ========================================================= */
+      AFRAME.registerComponent('snap-zone', {
+        schema: {
+          acceptId: { type: 'string' },
+          isBin: { type: 'boolean', default: false },
+          binType: { type: 'string', default: '' },
+          targetRot: { type: 'vec3', default: { x: 0, y: 0, z: 0 } }
+        },
+        init: function () {
+          this.occupied = false;
+          this.ring = this.el.querySelector('a-ring');
+          this.zoneWorldPos = new THREE.Vector3();
+          this.itemWorldPos = new THREE.Vector3();
+        },
+        accepts: function (itemId) {
+          return !this.occupied && itemId === this.data.acceptId;
+        },
+        snapObject: function (itemEl, phys) {
+          this.occupied = true;
+          phys.data.snapped = true;
+          itemEl.setAttribute('phys-item', 'snapped', true);
+          phys.resting = true;
+          phys.velocity.set(0, 0, 0);
+
+          this.el.object3D.getWorldPosition(this.zoneWorldPos);
+          this.el.sceneEl.object3D.attach(itemEl.object3D);
+
+          if (this.data.isBin) {
+            // El residuo cae dentro del contenedor y desaparece suavemente
+            itemEl.object3D.position.copy(this.zoneWorldPos);
+            itemEl.setAttribute('animation__drop', `property: position; to: ${this.zoneWorldPos.x} ${this.zoneWorldPos.y - 0.25} ${this.zoneWorldPos.z}; dur: 260; easing: easeInQuad`);
+            itemEl.setAttribute('animation__shrink', 'property: scale; to: 0.05 0.05 0.05; dur: 280');
+            setTimeout(() => itemEl.setAttribute('visible', 'false'), 290);
+
+            if (this.ring) {
+              this.ring.setAttribute('material', 'color: #22c55e; emissive: #22c55e; emissiveIntensity: 1.5; shader: flat');
+            }
+            SoundFX.snap();
+            GameState.spawnSparks(this.zoneWorldPos, '#fbbf24');
+            GameState.wasteSorted += 1;
+            GameState.updateDisplays(false);
+
+            if (GameState.wasteSorted >= 3) {
+              GameState.unlockLocker();
+            } else {
+              GameState.showToast(`Residuo reciclado (${GameState.wasteSorted}/3).`, 'success');
+            }
+          } else {
+            // Herramienta encajada magnéticamente en el carro
+            itemEl.object3D.position.copy(this.zoneWorldPos);
+            itemEl.object3D.position.y += 0.02;
+            itemEl.object3D.rotation.set(
+              THREE.MathUtils.degToRad(this.data.targetRot.x),
+              THREE.MathUtils.degToRad(this.data.targetRot.y),
+              THREE.MathUtils.degToRad(this.data.targetRot.z)
+            );
+            if (this.ring) {
+              this.ring.setAttribute('material', 'color: #4ade80; emissive: #22c55e; emissiveIntensity: 1.6; shader: flat');
+            }
+            SoundFX.snap();
+            GameState.spawnSparks(this.zoneWorldPos, '#4ade80');
+            GameState.toolsPlaced += 1;
+            GameState.updateDisplays(false);
+
+            if (GameState.toolsPlaced >= 3) {
+              GameState.triggerVictory();
+            } else {
+              GameState.showToast(`¡Herramienta colocada en el carro! (${GameState.toolsPlaced}/3)`, 'success');
+            }
+          }
+        },
+        tick: function () {
+          if (this.occupied || !this.ring) return;
+          const targetEl = document.getElementById(this.data.acceptId);
+          if (!targetEl) return;
+          const phys = targetEl.components['phys-item'];
+          if (!phys) return;
+
+          this.el.object3D.getWorldPosition(this.zoneWorldPos);
+          targetEl.object3D.getWorldPosition(this.itemWorldPos);
+          const near = this.zoneWorldPos.distanceTo(this.itemWorldPos) < 0.72 && Boolean(phys.grabbedBy);
+
+          if (near) {
+            this.ring.setAttribute('material', 'color: #4ade80; emissive: #22c55e; emissiveIntensity: 1.8; shader: flat');
+            this.ring.setAttribute('scale', '1.22 1.22 1.22');
+          } else {
+            const baseColor = this.data.isBin ? '#fde047' : '#38bdf8';
+            this.ring.setAttribute('material', `color: ${baseColor}; emissive: ${baseColor}; emissiveIntensity: 0.65; shader: flat`);
+            this.ring.setAttribute('scale', '1 1 1');
+          }
+        }
+      });
+
+      /* =========================================================
+       * 10. BOTÓN DE EMERGENCIA 3D ("REINICIAR OBJETOS")
+       * ========================================================= */
+      AFRAME.registerComponent('reset-button', {
+        init: function () {
+          this.el.addEventListener('click', function () {
+            SoundFX.grab();
+            location.reload();
           });
-
-          // Botones del panel de victoria
-          const btnPrimary = document.getElementById('btn-victory-primary');
-          const btnMenu = document.getElementById('btn-victory-menu');
-
-          if (btnPrimary) {
-            btnPrimary.addEventListener('vr-click', () => {
-              SoundFX.snap();
-              if (!window.EgibideVR) return;
-              if (this.victoryInfo && this.victoryInfo.haySiguiente) {
-                window.EgibideVR.irSiguiente();
-              } else {
-                window.EgibideVR.volverMenu();
-              }
-            });
-          }
-          if (btnMenu) {
-            btnMenu.addEventListener('vr-click', () => {
-              SoundFX.beep(440, 0.12, 'triangle', 0.12);
-              if (window.EgibideVR) window.EgibideVR.volverMenu();
-            });
-          }
-        },
-        checkUnlockToolbox() {
-          const label = document.getElementById('box-lock-label');
-          if (this.wasteRecycled < this.totalWaste) {
-            if (label) label.setAttribute('value', `FALTA ${this.totalWaste - this.wasteRecycled} RESIDUO`);
-            return;
-          }
-          // Desbloquear la caja y liberar el destornillador
-          const lid = document.getElementById('locked-toolbox-lid');
-          const led = document.getElementById('box-lock-led');
-          const screwdriver = document.getElementById('tool-screwdriver');
-
-          if (lid) {
-            lid.setAttribute('animation', 'property: rotation; to: -105 0 0; dur: 700; easing: easeOutBack');
-          }
-          if (led) {
-            led.setAttribute('material', 'color: #22c55e; emissive: #22c55e; emissiveIntensity: 1.6');
-          }
-          if (label) {
-            label.setAttribute('value', 'CAJA DESBLOQUEADA');
-            label.setAttribute('color', '#86efac');
-          }
-          if (screwdriver) {
-            screwdriver.setAttribute('grabbable-physics', 'locked', false);
-            const p = new THREE.Vector3();
-            screwdriver.object3D.getWorldPosition(p);
-            spawnSparks(p, '#38bdf8');
-          }
-          SoundFX.unlock();
-          this.updateMonitor();
-        },
-        updateMonitor() {
-          const prog = document.getElementById('monitor-progress');
-          const instr = document.getElementById('monitor-instructions');
-          if (prog) prog.setAttribute('value', `Progreso: ${this.toolsPlaced}/${this.totalTools}`);
-          if (instr) {
-            if (this.toolsPlaced >= this.totalTools) {
-              instr.setAttribute('value', '¡Carro completo y taller ordenado!\nYa puedes salir a disfrutar de la Navidad.');
-              if (prog) prog.setAttribute('color', '#4ade80');
-            } else if (this.wasteRecycled >= this.totalWaste) {
-              instr.setAttribute('value', '¡Caja abierta! Coge el destornillador y\ncoloca las herramientas restantes en el carro.');
-            }
-          }
-        },
-        triggerVictory() {
-          this.completed = true;
-          SoundFX.victory();
-
-          // Iluminación verde de éxito
-          const sLight = document.getElementById('success-light');
-          if (sLight) sLight.setAttribute('light', 'intensity: 2.2');
-
-          // Conexión obligatoria con EgibideVR
-          const info = window.EgibideVR ? window.EgibideVR.registrarVictoria() : { haySiguiente: false };
-          this.victoryInfo = info;
-
-          // Configurar texto del botón principal verde
-          const primaryText = document.getElementById('btn-victory-primary-text');
-          if (primaryText) {
-            primaryText.setAttribute('value', info.haySiguiente ? 'SIGUIENTE SALA' : 'TALLER COMPLETADO · MENU');
-          }
-
-          // Desplegar panel 3D delante del jugador
-          const panel = document.getElementById('victory-panel');
-          const cam = document.getElementById('camera');
-          if (panel && cam) {
-            const camPos = new THREE.Vector3();
-            const camDir = new THREE.Vector3();
-            cam.object3D.getWorldPosition(camPos);
-            cam.object3D.getWorldDirection(camDir);
-            camDir.y = 0;
-            if (camDir.lengthSq() < 0.001) camDir.set(0, 0, -1);
-            camDir.normalize().negate();
-
-            const targetX = THREE.MathUtils.clamp(camPos.x + camDir.x * 1.45, -2.0, 2.0);
-            const targetZ = THREE.MathUtils.clamp(camPos.z + camDir.z * 1.45, -2.0, 2.0);
-            panel.object3D.position.set(targetX, 1.58, targetZ);
-            panel.object3D.lookAt(camPos.x, 1.58, camPos.z);
-            panel.setAttribute('visible', 'true');
-            spawnSparks(panel.object3D.position, '#4ade80');
-          }
         }
       });
     })();
