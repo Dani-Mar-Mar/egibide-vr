@@ -1,0 +1,1554 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>EGIBIDE · Taller de Navidad · Electromecánica</title>
+<script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
+<script src="https://dani-mar-mar.github.io/egibide-vr/egibide-core.js"></script>
+<style>
+* { box-sizing: border-box; user-select: none; }
+html, body {
+margin: 0;
+padding: 0;
+width: 100%;
+height: 100%;
+overflow: hidden;
+background: #0d1117;
+font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+}
+#hud {
+position: fixed;
+inset: 0;
+pointer-events: none;
+z-index: 20;
+display: flex;
+flex-direction: column;
+justify-content: space-between;
+padding: 14px 18px;
+}
+.hud-top {
+display: flex;
+justify-content: space-between;
+align-items: flex-start;
+gap: 12px;
+}
+.hud-card {
+background: rgba(12, 18, 28, 0.80);
+border: 1px solid rgba(56, 189, 248, 0.38);
+border-radius: 10px;
+padding: 10px 14px;
+color: #e2e8f0;
+backdrop-filter: blur(6px);
+box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+max-width: 420px;
+}
+.hud-title {
+font-size: 12px;
+font-weight: 700;
+letter-spacing: 0.08em;
+color: #38bdf8;
+text-transform: uppercase;
+margin-bottom: 4px;
+}
+.hud-text {
+font-size: 13px;
+line-height: 1.35;
+color: #f1f5f9;
+}
+#toast {
+align-self: center;
+background: rgba(15, 23, 42, 0.92);
+border: 1.5px solid #f59e0b;
+color: #fef3c7;
+padding: 10px 18px;
+border-radius: 999px;
+font-size: 14px;
+font-weight: 600;
+opacity: 0;
+transform: translateY(-8px);
+transition: opacity 0.22s ease, transform 0.22s ease;
+text-align: center;
+max-width: 82vw;
+box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+#toast.show {
+opacity: 1;
+transform: translateY(0);
+}
+.hud-bottom {
+display: flex;
+justify-content: center;
+align-items: flex-end;
+}
+.inv-bar {
+display: flex;
+gap: 8px;
+flex-wrap: wrap;
+justify-content: center;
+background: rgba(12, 18, 28, 0.84);
+border: 1px solid rgba(148, 163, 184, 0.35);
+border-radius: 12px;
+padding: 8px 12px;
+}
+.inv-slot {
+display: flex;
+align-items: center;
+gap: 6px;
+padding: 5px 10px;
+border-radius: 8px;
+background: rgba(30, 41, 59, 0.8);
+border: 1px solid rgba(100, 116, 139, 0.45);
+color: #94a3b8;
+font-size: 12px;
+font-weight: 600;
+transition: all 0.25s ease;
+}
+.inv-slot.active {
+background: rgba(16, 185, 129, 0.22);
+border-color: #34d399;
+color: #ecfdf5;
+}
+.inv-slot.gold.active {
+background: rgba(245, 158, 11, 0.26);
+border-color: #fbbf24;
+color: #fef3c7;
+box-shadow: 0 0 12px rgba(251, 191, 36, 0.35);
+}
+.dot {
+width: 9px;
+height: 9px;
+border-radius: 50%;
+background: #475569;
+}
+.inv-slot.active .dot { background: #34d399; }
+.inv-slot.gold.active .dot { background: #fbbf24; }
+</style>
+</head>
+<body>
+<div id="hud">
+<div class="hud-top">
+<div class="hud-card">
+<div class="hud-title">EGIBIDE · Electromecánica</div>
+<div class="hud-text" id="hudProgress">Progreso: 0/3 · Busca la clave para abrir la puerta acorazada.</div>
+</div>
+<div class="hud-card">
+<div class="hud-title">Controles PC</div>
+<div class="hud-text">WASD: Mover · Ratón: Mirar · Clic izq: Coger / Soltar / Pulsar</div>
+</div>
+</div>
+Code
+<div id="toast">Mensaje del taller</div>
+
+<div class="hud-bottom">
+  <div class="inv-bar">
+    <div class="inv-slot" id="slot-fuse"><span class="dot"></span>Fusible 30A</div>
+    <div class="inv-slot" id="slot-plaque"><span class="dot"></span>Placa #402</div>
+    <div class="inv-slot" id="slot-clue"><span class="dot"></span>Pista: ARRIAGA</div>
+    <div class="inv-slot gold" id="slot-key"><span class="dot"></span>Llave de Oro</div>
+  </div>
+</div>
+</div>
+<a-scene
+id="scene"
+renderer="antialias: true; colorManagement: true; physicallyCorrectLights: false"
+background="color: #141920"
+vr-mode-ui="enabled: true"
+webxr="optionalFeatures: local-floor, bounded-floor, hand-tracking">
+Code
+</a-scene>
+<script>
+(function () {
+'use strict';
+
+/* ==========================================================================
+1. SINTETIZADOR WEB AUDIO API (Sin archivos de audio externos)
+========================================================================== */
+let audioCtx = null;
+function getAudio() {
+if (!audioCtx) {
+const Ctx = window.AudioContext || window.webkitAudioContext;
+if (Ctx) audioCtx = new Ctx();
+}
+if (audioCtx && audioCtx.state === 'suspended') {
+audioCtx.resume().catch(() => {});
+}
+return audioCtx;
+}
+
+const SFX = {
+beep(freq = 720, dur = 0.07, type = 'sine', vol = 0.12) {
+const ctx = getAudio();
+if (!ctx) return;
+const o = ctx.createOscillator();
+const g = ctx.createGain();
+o.type = type;
+o.frequency.setValueAtTime(freq, ctx.currentTime);
+g.gain.setValueAtTime(vol, ctx.currentTime);
+g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+o.connect(g); g.connect(ctx.destination);
+o.start(); o.stop(ctx.currentTime + dur);
+},
+metallicClang() {
+const ctx = getAudio();
+if (!ctx) return;
+[190, 315, 510].forEach((f, i) => {
+const o = ctx.createOscillator();
+const g = ctx.createGain();
+o.type = i === 0 ? 'triangle' : 'square';
+o.frequency.setValueAtTime(f, ctx.currentTime);
+o.frequency.exponentialRampToValueAtTime(f * 0.72, ctx.currentTime + 0.32);
+g.gain.setValueAtTime(0.14 / (i + 1), ctx.currentTime);
+g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.34);
+o.connect(g); g.connect(ctx.destination);
+o.start(); o.stop(ctx.currentTime + 0.35);
+});
+},
+snapSpark() {
+const ctx = getAudio();
+if (!ctx) return;
+this.beep(520, 0.08, 'triangle', 0.16);
+setTimeout(() => this.beep(880, 0.14, 'sine', 0.16), 55);
+setTimeout(() => this.beep(1180, 0.16, 'sine', 0.12), 110);
+},
+unhook() {
+this.beep(320, 0.05, 'triangle', 0.14);
+setTimeout(() => this.beep(210, 0.07, 'sine', 0.12), 45);
+},
+pickup() {
+this.beep(600, 0.06, 'sine', 0.12);
+setTimeout(() => this.beep(900, 0.09, 'sine', 0.12), 55);
+},
+lockFail() {
+this.beep(180, 0.08, 'sawtooth', 0.09);
+setTimeout(() => this.beep(150, 0.10, 'sawtooth', 0.09), 90);
+},
+doorOpen() {
+const ctx = getAudio();
+if (!ctx) return;
+const o = ctx.createOscillator();
+const g = ctx.createGain();
+o.type = 'sawtooth';
+o.frequency.setValueAtTime(95, ctx.currentTime);
+o.frequency.linearRampToValueAtTime(140, ctx.currentTime + 0.8);
+g.gain.setValueAtTime(0.11, ctx.currentTime);
+g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.9);
+o.connect(g); g.connect(ctx.destination);
+o.start(); o.stop(ctx.currentTime + 0.92);
+setTimeout(() => this.beep(660, 0.12, 'sine', 0.14), 120);
+setTimeout(() => this.beep(990, 0.22, 'sine', 0.15), 240);
+},
+victory() {
+const notes = [523.25, 659.25, 783.99, 1046.50];
+notes.forEach((n, idx) => {
+setTimeout(() => this.beep(n, 0.34, 'triangle', 0.16), idx * 110);
+});
+}
+};
+
+/* ==========================================================================
+2. TEXTURAS PROCEDURALES REALISTAS (<canvas>)
+========================================================================== */
+const TexGen = {
+cache: {},
+createCanvas(w, h) {
+const c = document.createElement('canvas');
+c.width = w; c.height = h;
+return c;
+},
+getTexture(name) {
+if (this.cache[name]) return this.cache[name];
+let c;
+if (name === 'concrete') c = this.makeConcrete();
+else if (name === 'wall') c = this.makeIndustrialWall();
+else if (name === 'wood') c = this.makeWorkbenchWood();
+else if (name === 'brushed') c = this.makeBrushedMetal();
+else c = this.makeBrushedMetal();
+
+const tex = new THREE.CanvasTexture(c);
+tex.colorSpace = THREE.SRGBColorSpace;
+tex.needsUpdate = true;
+this.cache[name] = tex;
+return tex;
+},
+makeConcrete() {
+const c = this.createCanvas(512, 512);
+const ctx = c.getContext('2d');
+ctx.fillStyle = '#525861';
+ctx.fillRect(0, 0, 512, 512);
+for (let i = 0; i < 6500; i++) {
+const x = Math.random() * 512, y = Math.random() * 512;
+const v = 65 + Math.floor(Math.random() * 40);
+ctx.fillStyle = `rgb(${v},${v + 2},${v + 5})`;
+ctx.fillRect(x, y, 2, 2);
+}
+// Manchas leves de grasa de taller
+for (let i = 0; i < 8; i++) {
+const g = ctx.createRadialGradient(
+80 + Math.random() * 350, 80 + Math.random() * 350, 4,
+256, 256, 45
+);
+ctx.fillStyle = 'rgba(20, 24, 28, 0.14)';
+ctx.beginPath();
+ctx.arc(60 + Math.random() * 390, 60 + Math.random() * 390, 14 + Math.random() * 24, 0, Math.PI * 2);
+ctx.fill();
+}
+// Líneas amarillas de seguridad industrial
+ctx.strokeStyle = '#eab308';
+ctx.lineWidth = 10;
+ctx.strokeRect(24, 24, 464, 464);
+ctx.setLineDash([18, 12]);
+ctx.lineWidth = 4;
+ctx.strokeStyle = 'rgba(234, 179, 8, 0.75)';
+ctx.strokeRect(56, 56, 400, 400);
+return c;
+},
+makeIndustrialWall() {
+const c = this.createCanvas(512, 512);
+const ctx = c.getContext('2d');
+// Parte superior gris clara cálida
+ctx.fillStyle = '#cfd6df';
+ctx.fillRect(0, 0, 512, 340);
+// Zócalo industrial oscuro inferior
+ctx.fillStyle = '#334155';
+ctx.fillRect(0, 340, 512, 172);
+// Franja amarilla/negra separadora
+ctx.fillStyle = '#f59e0b';
+ctx.fillRect(0, 332, 512, 12);
+// Paneles verticales sutiles
+ctx.strokeStyle = 'rgba(15, 23, 42, 0.12)';
+ctx.lineWidth = 3;
+for (let x = 0; x <= 512; x += 128) {
+ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 512); ctx.stroke();
+}
+// Textura granulada
+for (let i = 0; i < 2500; i++) {
+ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.04)';
+ctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
+}
+return c;
+},
+makeWorkbenchWood() {
+const c = this.createCanvas(512, 512);
+const ctx = c.getContext('2d');
+ctx.fillStyle = '#8b5a2b';
+ctx.fillRect(0, 0, 512, 512);
+for (let y = 0; y < 512; y += 64) {
+ctx.fillStyle = y % 128 === 0 ? '#7c4d24' : '#966232';
+ctx.fillRect(0, y, 512, 62);
+ctx.fillStyle = '#4a2e14';
+ctx.fillRect(0, y + 62, 512, 2);
+}
+for (let i = 0; i < 500; i++) {
+ctx.fillStyle = 'rgba(40, 20, 5, 0.12)';
+ctx.fillRect(Math.random() * 512, Math.random() * 512, 40 + Math.random() * 90, 2);
+}
+return c;
+},
+makeBrushedMetal() {
+const c = this.createCanvas(256, 256);
+const ctx = c.getContext('2d');
+ctx.fillStyle = '#64748b';
+ctx.fillRect(0, 0, 256, 256);
+for (let i = 0; i < 650; i++) {
+const v = 90 + Math.floor(Math.random() * 55);
+ctx.fillStyle = `rgba(${v},${v + 5},${v + 12},0.35)`;
+ctx.fillRect(0, Math.random() * 256, 256, 1 + Math.random() * 2);
+}
+ctx.strokeStyle = 'rgba(15, 23, 42, 0.35)';
+ctx.lineWidth = 4;
+ctx.strokeRect(4, 4, 248, 248);
+return c;
+}
+};
+
+AFRAME.registerComponent('canvas-mat', {
+schema: {
+tex: { type: 'string', default: 'brushed' },
+metalness: { type: 'number', default: 0.4 },
+roughness: { type: 'number', default: 0.6 }
+},
+init() {
+const apply = () => {
+const mesh = this.el.getObject3D('mesh');
+if (!mesh) return;
+mesh.material = new THREE.MeshStandardMaterial({
+map: TexGen.getTexture(this.data.tex),
+metalness: this.data.metalness,
+roughness: this.data.roughness
+});
+};
+if (this.el.getObject3D('mesh')) apply();
+else this.el.addEventListener('object3dset', apply);
+}
+});
+
+/* ==========================================================================
+3. ESTADO GLOBAL DEL ESCAPE ROOM
+========================================================================== */
+const State = {
+progress: 0, // 0: abrir puerta, 1: coger llave oro, 2: abrir bombín, 3: victoria
+fuseSnapped: false,
+switchOn: false,
+quizSolved: false,
+quizQuestion: 0,
+plaqueFound: false,
+clueRevealed: false,
+keypadCode: '',
+doorOpen: false,
+hasGoldKey: false,
+testedLocks: new Set(),
+won: false,
+winnerLockId: 5 // Cuadro #5: Motor Trifásico EGIBIDE
+};
+
+const toastEl = document.getElementById('toast');
+let toastTimer = null;
+function showToast(msg, ms = 3200) {
+toastEl.textContent = msg;
+toastEl.classList.add('show');
+clearTimeout(toastTimer);
+toastTimer = setTimeout(() => toastEl.classList.remove('show'), ms);
+}
+
+/* ==========================================================================
+4. PANTALLAS DINÁMICAS (MONITOR, QUIZ, OSCILOSCOPIO, ELECTRO, TECLADO)
+========================================================================== */
+function bindDynamicCanvas(elId, width, height, drawFn) {
+const el = document.getElementById(elId);
+const canvas = document.createElement('canvas');
+canvas.width = width; canvas.height = height;
+const ctx = canvas.getContext('2d');
+const tex = new THREE.CanvasTexture(canvas);
+tex.colorSpace = THREE.SRGBColorSpace;
+
+const apply = () => {
+const mesh = el.getObject3D('mesh');
+if (!mesh) return;
+mesh.material = new THREE.MeshBasicMaterial({ map: tex });
+};
+if (el.getObject3D('mesh')) apply();
+else el.addEventListener('object3dset', apply);
+
+return () => {
+drawFn(ctx, width, height);
+tex.needsUpdate = true;
+};
+}
+
+let redrawMonitor, redrawQuiz, redrawElectro, redrawKeypad, redrawOsc;
+
+function setupDynamicScreens() {
+redrawMonitor = bindDynamicCanvas('monitorScreen', 640, 400, (ctx, w, h) => {
+ctx.fillStyle = '#07111e';
+ctx.fillRect(0, 0, w, h);
+ctx.strokeStyle = State.won ? '#22c55e' : '#38bdf8';
+ctx.lineWidth = 6;
+ctx.strokeRect(8, 8, w - 16, h - 16);
+
+ctx.fillStyle = State.won ? '#4ade80' : '#38bdf8';
+ctx.font = 'bold 28px Segoe UI, sans-serif';
+ctx.fillText(`TALLER ELECTROMECÁNICA · Progreso: ${State.progress}/3`, 26, 52);
+
+let line1 = '1) Halla la clave oculta y abre la puerta acorazada.';
+let line2 = 'Pistas: Test eléctrico, Terminal o Placa #402.';
+if (State.progress === 1) {
+line1 = '2) Puerta abierta: entra en la sala secreta.';
+line2 = 'Recoge la Llave de Oro sobre el pedestal.';
+} else if (State.progress === 2) {
+line1 = '3) Descuelga los 8 cuadros y prueba la Llave de Oro.';
+line2 = 'Encuentra el bombín correcto tras un plano.';
+} else if (State.progress === 3) {
+line1 = '¡Mecanismo secreto desbloqueado con éxito!';
+line2 = '¡SALA COMPLETADA · FELIZ NAVIDAD EN EGIBIDE!';
+}
+
+ctx.fillStyle = '#f8fafc';
+ctx.font = 'bold 23px Segoe UI, sans-serif';
+ctx.fillText(line1, 26, 128);
+ctx.fillStyle = '#bae6fd';
+ctx.font = '21px Segoe UI, sans-serif';
+ctx.fillText(line2, 26, 170);
+
+// Estado de pistas
+ctx.fillStyle = '#0f2537';
+ctx.fillRect(24, 218, w - 48, 150);
+ctx.fillStyle = '#fbbf24';
+ctx.font = 'bold 22px Segoe UI, sans-serif';
+ctx.fillText('PISTAS E INVENTARIO:', 40, 255);
+ctx.fillStyle = State.clueRevealed ? '#4ade80' : '#94a3b8';
+ctx.font = '20px monospace';
+ctx.fillText(`• Clave Puerta: ${State.clueRevealed ? 'ARRIAGA' : 'A _ R _ A _ A (sin confirmar)'}`, 40, 294);
+ctx.fillStyle = State.hasGoldKey ? '#fbbf24' : '#94a3b8';
+ctx.fillText(`• Llave de Oro: ${State.hasGoldKey ? 'EN INVENTARIO' : 'Pendiente'}`, 40, 330);
+});
+
+const quizQuestions = [
+{
+q1: '¿En qué parque emblemático de Vitoria-Gasteiz',
+q2: 'se halla la ermita de San Juan y su famosa campa?',
+opts: ['Salburua', 'Arriaga', 'Zabalgana'],
+correct: 1
+},
+{
+q1: '¿Quién es la patrona de Vitoria-Gasteiz,',
+q2: 'homenajeada cada 4 de agosto en la plaza?',
+opts: ['Virgen Blanca', 'Santa Lucía', 'Begoña'],
+correct: 0
+}
+];
+
+redrawQuiz = bindDynamicCanvas('quizScreen', 640, 260, (ctx, w, h) => {
+ctx.fillStyle = '#091524';
+ctx.fillRect(0, 0, w, h);
+ctx.strokeStyle = State.quizSolved ? '#22c55e' : '#f59e0b';
+ctx.lineWidth = 5;
+ctx.strokeRect(6, 6, w - 12, h - 12);
+
+ctx.fillStyle = '#fbbf24';
+ctx.font = 'bold 23px Segoe UI, sans-serif';
+ctx.fillText('TERMINAL CULTURAL · ÁLAVA / VITORIA-GASTEIZ', 22, 42);
+
+if (!State.quizSolved) {
+const q = quizQuestions[State.quizQuestion];
+ctx.fillStyle = '#f8fafc';
+ctx.font = '22px Segoe UI, sans-serif';
+ctx.fillText(q.q1, 22, 102);
+ctx.fillText(q.q2, 22, 136);
+ctx.fillStyle = '#93c5fd';
+ctx.font = '19px Segoe UI, sans-serif';
+ctx.fillText('Pulsa la respuesta correcta abajo:', 22, 200);
+} else {
+ctx.fillStyle = '#4ade80';
+ctx.font = 'bold 26px Segoe UI, sans-serif';
+ctx.fillText('¡RESPUESTA CORRECTA!', 22, 104);
+ctx.fillStyle = '#fef3c7';
+ctx.font = 'bold 28px monospace';
+ctx.fillText('PISTA CLAVE: A R R I A G A', 22, 160);
+ctx.fillStyle = '#cbd5e1';
+ctx.font = '20px Segoe UI, sans-serif';
+ctx.fillText('Introdúcela en el teclado de la puerta acorazada.', 22, 210);
+}
+});
+
+// Botones del Quiz
+[0, 1, 2].forEach((idx) => {
+const btn = document.getElementById(`quizBtn${idx}`);
+btn.addEventListener('click', () => {
+if (State.quizSolved) return;
+const q = quizQuestions[State.quizQuestion];
+if (idx === q.correct) {
+SFX.snapSpark();
+if (State.quizQuestion === 0) {
+State.quizQuestion = 1;
+State.clueRevealed = true;
+// Actualizamos textos de opciones para pregunta 2
+const q2 = quizQuestions[1];
+[0, 1, 2].forEach(i => document.getElementById(`quizBtnText${i}`).setAttribute('value', q2.opts[i]));
+showToast('¡Exacto! El Parque de Arriaga da pista de la clave: ARRIAGA.');
+} else {
+State.quizSolved = true;
+State.clueRevealed = true;
+showToast('¡Terminal Cultural completado! Clave confirmada: ARRIAGA.');
+}
+updateUI();
+} else {
+SFX.lockFail();
+showToast('Respuesta incorrecta. Piensa en los parques y fiestas de Vitoria.');
+}
+});
+});
+
+redrawElectro = bindDynamicCanvas('electroScreen', 512, 320, (ctx, w, h) => {
+const active = State.fuseSnapped && State.switchOn;
+ctx.fillStyle = active ? '#052e16' : '#1e1b18';
+ctx.fillRect(0, 0, w, h);
+ctx.strokeStyle = active ? '#4ade80' : '#f59e0b';
+ctx.lineWidth = 6;
+ctx.strokeRect(8, 8, w - 16, h - 16);
+
+ctx.fillStyle = active ? '#4ade80' : '#fbbf24';
+ctx.font = 'bold 26px monospace';
+ctx.fillText(active ? 'CIRCUITO CON TENSION OK' : 'SIN ALIMENTACION 24V', 26, 54);
+
+ctx.fillStyle = '#e2e8f0';
+ctx.font = '21px Segoe UI, sans-serif';
+ctx.fillText(`• Fusible 30A: ${State.fuseSnapped ? 'ENCAJADO' : 'FALTA (ponlo a la izq.)'}`, 26, 118);
+ctx.fillText(`• Interruptor: ${State.switchOn ? 'ENCENDIDO' : 'APAGADO'}`, 26, 158);
+
+if (active) {
+ctx.fillStyle = '#fef08a';
+ctx.font = 'bold 30px monospace';
+ctx.fillText('CLAVE PUERTA: ARRIAGA', 26, 238);
+} else {
+ctx.fillStyle = '#94a3b8';
+ctx.font = '19px Segoe UI, sans-serif';
+ctx.fillText('Encaja el fusible y pulsa activar.', 26, 238);
+}
+});
+
+redrawKeypad = bindDynamicCanvas('keypadScreen', 512, 128, (ctx, w, h) => {
+ctx.fillStyle = State.doorOpen ? '#052e16' : '#091524';
+ctx.fillRect(0, 0, w, h);
+ctx.strokeStyle = State.doorOpen ? '#22c55e' : '#38bdf8';
+ctx.lineWidth = 5;
+ctx.strokeRect(4, 4, w - 8, h - 8);
+ctx.fillStyle = State.doorOpen ? '#4ade80' : '#f8fafc';
+ctx.font = 'bold 42px monospace';
+const txt = State.doorOpen ? 'ACCESO CONCEDIDO' : (State.keypadCode || 'CLAVE: _ _ _ _ _ _ _');
+ctx.fillText(txt, 24, 78);
+});
+
+redrawOsc = bindDynamicCanvas('oscScreen', 256, 192, (ctx, w, h) => {
+ctx.fillStyle = '#031a12';
+ctx.fillRect(0, 0, w, h);
+ctx.strokeStyle = '#064e3b';
+ctx.lineWidth = 1;
+for (let x = 0; x < w; x += 32) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+for (let y = 0; y < h; y += 32) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+
+const active = State.fuseSnapped && State.switchOn;
+ctx.strokeStyle = active ? '#34d399' : '#f59e0b';
+ctx.lineWidth = 3;
+ctx.beginPath();
+for (let x = 0; x < w; x++) {
+const amp = active ? 52 : 10;
+const freq = active ? 0.055 : 0.02;
+const y = h / 2 + Math.sin(x * freq) * amp;
+if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+}
+ctx.stroke();
+});
+}
+
+function updateUI() {
+const hudProg = document.getElementById('hudProgress');
+let desc = 'Busca la clave para abrir la puerta acorazada.';
+if (State.progress === 1) desc = 'Entra en la sala secreta y recoge la Llave de Oro.';
+else if (State.progress === 2) desc = 'Descuelga los 8 cuadros y abre el bombín correcto.';
+else if (State.progress === 3) desc = '¡Sala completada! Has escapado del taller.';
+hudProg.textContent = `Progreso: ${State.progress}/3 · ${desc}`;
+
+document.getElementById('slot-fuse').classList.toggle('active', State.fuseSnapped);
+document.getElementById('slot-plaque').classList.toggle('active', State.plaqueFound);
+document.getElementById('slot-clue').classList.toggle('active', State.clueRevealed);
+document.getElementById('slot-key').classList.toggle('active', State.hasGoldKey);
+
+const wrist = document.getElementById('wristText');
+if (wrist) {
+wrist.setAttribute(
+'value',
+`PROGRESO ${State.progress}/3\n${State.clueRevealed ? 'Clave: ARRIAGA' : 'Clave: ???'}\n${State.hasGoldKey ? '[LLAVE DE ORO]' : 'Sin llave'}`
+);
+}
+
+if (redrawMonitor) redrawMonitor();
+if (redrawQuiz) redrawQuiz();
+if (redrawElectro) redrawElectro();
+if (redrawKeypad) redrawKeypad();
+if (redrawOsc) redrawOsc();
+}
+
+/* ==========================================================================
+5. CONSTRUCCIÓN DE PLACA #402, GUIRNALDA NAVIDEÑA Y TECLADO PUERTA
+========================================================================== */
+function buildExtras() {
+// Ajustar Placa #402 sobre la balda superior de la estantería (-2.45, 1.05, -2.15)
+const plaqueEl = document.getElementById('itemPlaque');
+plaqueEl.setAttribute('position', '-2.38 1.07 -2.02');
+plaqueEl.setAttribute('rotation', '0 35 0');
+plaqueEl.innerHTML = '';
+const pBox = document.createElement('a-box');
+pBox.setAttribute('width', '0.24');
+pBox.setAttribute('height', '0.014');
+pBox.setAttribute('depth', '0.14');
+pBox.setAttribute('color', '#cbd5e1');
+pBox.setAttribute('material', 'metalness: 0.85; roughness: 0.25');
+const pTxt = document.createElement('a-text');
+pTxt.setAttribute('value', 'PLACA #402\nARRIAGA');
+pTxt.setAttribute('align', 'center');
+pTxt.setAttribute('color', '#0f172a');
+pTxt.setAttribute('width', '0.72');
+pTxt.setAttribute('rotation', '-90 0 0');
+pTxt.setAttribute('position', '0 0.009 0');
+plaqueEl.appendChild(pBox);
+plaqueEl.appendChild(pTxt);
+
+// Guirnalda LED cálida navideña en pared Norte
+const garland = document.getElementById('garlandNorth');
+const colors = ['#fbbf24', '#ef4444', '#22c55e', '#fbbf24'];
+for (let i = -9; i <= 9; i++) {
+const bulb = document.createElement('a-sphere');
+const x = i * 0.28;
+const y = -Math.abs(Math.sin(i * 0.45)) * 0.12;
+const col = colors[Math.abs(i) % colors.length];
+bulb.setAttribute('position', `${x} ${y} 0`);
+bulb.setAttribute('radius', '0.025');
+bulb.setAttribute('color', col);
+bulb.setAttribute('material', `emissive: ${col}; emissiveIntensity: 1.1; shader: flat`);
+garland.appendChild(bulb);
+}
+
+// Teclado Alfanumérico completo (A-Z + BORRAR + ABRIR)
+const keysParent = document.getElementById('keypadKeys');
+const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+const cols = 7;
+const stepX = 0.084;
+const stepY = 0.082;
+const startX = -((cols - 1) * stepX) / 2;
+const startY = 0.10;
+
+letters.forEach((ch, idx) => {
+const r = Math.floor(idx / cols);
+const c = idx % cols;
+const x = startX + c * stepX;
+const y = startY - r * stepY;
+
+const btn = document.createElement('a-entity');
+btn.setAttribute('class', 'clickable');
+btn.setAttribute('position', `${x} ${y} 0`);
+
+const box = document.createElement('a-box');
+box.setAttribute('width', '0.072');
+box.setAttribute('height', '0.070');
+box.setAttribute('depth', '0.022');
+box.setAttribute('color', '#334155');
+box.setAttribute('material', 'metalness: 0.4; roughness: 0.4');
+
+const txt = document.createElement('a-text');
+txt.setAttribute('value', ch);
+txt.setAttribute('align', 'center');
+txt.setAttribute('color', '#f8fafc');
+txt.setAttribute('width', '0.95');
+txt.setAttribute('position', '0 0 0.014');
+
+btn.appendChild(box);
+btn.appendChild(txt);
+btn.addEventListener('click', () => {
+if (State.doorOpen) return;
+SFX.beep(780, 0.05, 'sine', 0.10);
+box.setAttribute('color', '#0284c7');
+setTimeout(() => box.setAttribute('color', '#334155'), 140);
+if (State.keypadCode.length < 10) {
+State.keypadCode += ch;
+redrawKeypad();
+}
+});
+keysParent.appendChild(btn);
+});
+
+// Botón BORRAR
+const delBtn = document.createElement('a-entity');
+delBtn.setAttribute('class', 'clickable');
+delBtn.setAttribute('position', `-0.17 -0.25 0`);
+delBtn.innerHTML = `
+<a-box width="0.22" height="0.072" depth="0.024" color="#b91c1c" material="metalness:0.3"></a-box>
+<a-text value="BORRAR" align="center" color="#ffffff" width="0.78" position="0 0 0.015"></a-text>
+`;
+delBtn.addEventListener('click', () => {
+if (State.doorOpen) return;
+SFX.beep(420, 0.06, 'sine', 0.10);
+State.keypadCode = State.keypadCode.slice(0, -1);
+redrawKeypad();
+});
+keysParent.appendChild(delBtn);
+
+// Botón ABRIR
+const okBtn = document.createElement('a-entity');
+okBtn.setAttribute('class', 'clickable');
+okBtn.setAttribute('position', `0.15 -0.25 0`);
+okBtn.innerHTML = `
+<a-box width="0.26" height="0.072" depth="0.024" color="#15803d" material="metalness:0.3"></a-box>
+<a-text value="ABRIR" align="center" color="#ffffff" width="0.82" position="0 0 0.015"></a-text>
+`;
+okBtn.addEventListener('click', submitDoorCode);
+keysParent.appendChild(okBtn);
+}
+
+function submitDoorCode() {
+if (State.doorOpen) return;
+const code = State.keypadCode.trim().toUpperCase();
+if (code === 'ARRIAGA') {
+State.doorOpen = true;
+State.clueRevealed = true;
+if (State.progress < 1) State.progress = 1;
+SFX.doorOpen();
+document.getElementById('doorStatusLed').setAttribute('color', '#22c55e');
+document.getElementById('doorStatusLed').setAttribute('material', 'emissive: #22c55e; emissiveIntensity: 1.2');
+// Animar apertura suave de la puerta acorazada
+const leaf = document.getElementById('armoredDoorLeaf');
+leaf.setAttribute('animation', 'property: position; to: -0.04 0 -1.16; dur: 1100; easing: easeInOutQuad');
+spawnSparks(new THREE.Vector3(2.9, 1.3, 0.4), '#22c55e');
+showToast('¡PUERTA ACORAZADA ABIERTA! Entra y recoge la Llave de Oro.');
+updateUI();
+} else {
+SFX.lockFail();
+showToast(`Código "${code || '---'}" incorrecto. Revisa las pistas del taller.`);
+State.keypadCode = '';
+redrawKeypad();
+}
+}
+
+/* ==========================================================================
+6. LOS 8 CUADROS Y SUS 8 BOMBINES OCULTOS (NIVEL 2)
+========================================================================== */
+function makePaintingTexture(id, title, subtitle) {
+const c = TexGen.createCanvas(512, 384);
+const ctx = c.getContext('2d');
+// Fondo pergamino / plano azul industrial
+const isBlueprint = id % 2 === 1;
+ctx.fillStyle = isBlueprint ? '#0c2d48' : '#e7dcc8';
+ctx.fillRect(0, 0, 512, 384);
+ctx.strokeStyle = isBlueprint ? '#38bdf8' : '#433020';
+ctx.lineWidth = 4;
+ctx.strokeRect(14, 14, 484, 356);
+
+// Cuadrícula sutil
+ctx.strokeStyle = isBlueprint ? 'rgba(125,211,252,0.16)' : 'rgba(67,48,32,0.12)';
+ctx.lineWidth = 1;
+for (let x = 24; x < 490; x += 32) { ctx.beginPath(); ctx.moveTo(x, 20); ctx.lineTo(x, 364); ctx.stroke(); }
+for (let y = 24; y < 364; y += 32) { ctx.beginPath(); ctx.moveTo(20, y); ctx.lineTo(490, y); ctx.stroke(); }
+
+// Dibujo técnico único por cuadro
+ctx.strokeStyle = isBlueprint ? '#e0f2fe' : '#291d12';
+ctx.lineWidth = 3;
+ctx.beginPath();
+if (id === 1) { // Estrella-Triángulo
+ctx.moveTo(256, 70); ctx.lineTo(156, 250); ctx.lineTo(356, 250); ctx.closePath();
+ctx.moveTo(256, 70); ctx.lineTo(256, 190); ctx.lineTo(156, 250);
+ctx.moveTo(256, 190); ctx.lineTo(356, 250);
+} else if (id === 2) { // Transformador
+for (let i = 0; i < 4; i++) {
+ctx.arc(170, 120 + i * 34, 18, -Math.PI / 2, Math.PI / 2);
+ctx.arc(340, 120 + i * 34, 18, Math.PI / 2, -Math.PI / 2);
+}
+ctx.moveTo(235, 80); ctx.lineTo(235, 260);
+ctx.moveTo(275, 80); ctx.lineTo(275, 260);
+} else if (id === 3) { // Torno vintage
+ctx.rect(100, 180, 310, 75);
+ctx.rect(120, 110, 90, 70);
+ctx.arc(270, 145, 28, 0, Math.PI * 2);
+ctx.moveTo(210, 145); ctx.lineTo(370, 145);
+} else if (id === 4) { // Osciloscopio Lissajous
+for (let t = 0; t <= Math.PI * 2; t += 0.03) {
+const px = 256 + Math.sin(3 * t + 0.6) * 140;
+const py = 175 + Math.sin(2 * t) * 85;
+if (t === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+}
+} else if (id === 5) { // Motor Trifásico (GANADOR)
+ctx.arc(256, 175, 92, 0, Math.PI * 2);
+ctx.arc(256, 175, 58, 0, Math.PI * 2);
+ctx.arc(256, 175, 18, 0, Math.PI * 2);
+for (let a = 0; a < 6; a++) {
+const ang = (a * Math.PI) / 3;
+ctx.moveTo(256 + Math.cos(ang) * 58, 175 + Math.sin(ang) * 58);
+ctx.lineTo(256 + Math.cos(ang) * 92, 175 + Math.sin(ang) * 92);
+}
+} else if (id === 6) { // Dinamo 1920
+ctx.rect(130, 140, 250, 110);
+ctx.arc(255, 195, 42, 0, Math.PI * 2);
+ctx.moveTo(85, 195); ctx.lineTo(130, 195);
+} else if (id === 7) { // Cuadro eléctrico
+ctx.rect(120, 80, 272, 195);
+ctx.rect(145, 105, 90, 65);
+ctx.rect(265, 105, 95, 65);
+ctx.rect(145, 195, 215, 55);
+} else { // Neumática
+ctx.rect(110, 130, 180, 70);
+ctx.moveTo(290, 165); ctx.lineTo(400, 165);
+ctx.rect(395, 135, 20, 60);
+}
+ctx.stroke();
+
+ctx.fillStyle = isBlueprint ? '#fef08a' : '#1e293b';
+ctx.font = 'bold 24px Segoe UI, sans-serif';
+ctx.fillText(`N.º ${id} · ${title}`, 28, 330);
+ctx.font = '18px monospace';
+ctx.fillText(subtitle, 28, 356);
+
+const tex = new THREE.CanvasTexture(c);
+tex.colorSpace = THREE.SRGBColorSpace;
+return tex;
+}
+
+const paintingsSpec = [
+{ id: 1, title: 'ESTRELLA-TRIANGULO', sub: 'Arranque motor 400V', pos: [-2.96, 2.02, -2.10], rot: [0, 90, 0] },
+{ id: 2, title: 'TRANSFORMADOR MT', sub: 'Devanado primario', pos: [-2.96, 2.15, 0.00], rot: [0, 90, 0] },
+{ id: 3, title: 'TORNO INDUSTRIAL', sub: 'Archivo taller 1954', pos: [-2.96, 2.02, 2.10], rot: [0, 90, 0] },
+{ id: 4, title: 'CURVAS LISSAJOUS', sub: 'Osciloscopio de fase', pos: [-0.85, 1.85, 2.96], rot: [0, 180, 0] },
+{ id: 5, title: 'MOTOR TRIFASICO', sub: 'Plano Maestro EGIBIDE', pos: [0.60, 1.85, 2.96], rot: [0, 180, 0] },
+{ id: 6, title: 'DINAMO HISTORICA', sub: 'Generador DC 1920', pos: [2.05, 1.85, 2.96], rot: [0, 180, 0] },
+{ id: 7, title: 'CUADRO GENERAL', sub: 'Protecciones 30A', pos: [2.96, 1.85, -1.95], rot: [0, -90, 0] },
+{ id: 8, title: 'CIRCUITO NEUMATICO', sub: 'Cilindro doble efecto', pos: [2.96, 1.85, 2.10], rot: [0, -90, 0] }
+];
+
+const lockCylinders = [];
+
+function build8PaintingsAndLocks() {
+const container = document.getElementById('paintingsContainer');
+
+paintingsSpec.forEach((spec) => {
+const wallVec = new THREE.Vector3(...spec.pos);
+const euler = new THREE.Euler(
+THREE.MathUtils.degToRad(spec.rot[0]),
+THREE.MathUtils.degToRad(spec.rot[1]),
+THREE.MathUtils.degToRad(spec.rot[2])
+);
+const forward = new THREE.Vector3(0, 0, 1).applyEuler(euler);
+
+// 1. BOMBÍN OCULTO EN LA PARED (detrás de cada cuadro)
+const lockPos = wallVec.clone().addScaledVector(forward, 0.02);
+const lockEl = document.createElement('a-entity');
+lockEl.setAttribute('id', `lock-${spec.id}`);
+lockEl.setAttribute('class', 'clickable');
+lockEl.setAttribute('position', `${lockPos.x} ${lockPos.y} ${lockPos.z}`);
+lockEl.setAttribute('rotation', `${spec.rot[0]} ${spec.rot[1]} ${spec.rot[2]}`);
+lockEl.dataset.lockId = spec.id;
+
+lockEl.innerHTML = `
+<a-cylinder rotation="90 0 0" radius="0.068" height="0.025" color="#64748b" material="metalness: 0.85; roughness: 0.3"></a-cylinder>
+<a-cylinder id="lockCore-${spec.id}" position="0 0 0.014" rotation="90 0 0" radius="0.038" height="0.024" color="#cbd5e1" material="metalness: 0.9; roughness: 0.2"></a-cylinder>
+<a-box position="0 0 0.028" width="0.010" height="0.044" depth="0.008" color="#0f172a"></a-box>
+<a-ring id="lockLed-${spec.id}" position="0 0 0.015" radius-inner="0.056" radius-outer="0.066" color="#475569" material="shader: flat"></a-ring>
+`;
+
+lockEl.addEventListener('click', () => handleLockAttempt(spec.id));
+container.appendChild(lockEl);
+lockCylinders.push({ id: spec.id, el: lockEl });
+
+// 2. CUADRO COLGADO DELANTE DEL BOMBÍN
+const pPos = wallVec.clone().addScaledVector(forward, 0.055);
+const frameEl = document.createElement('a-entity');
+frameEl.setAttribute('id', `cuadro-${spec.id}`);
+frameEl.setAttribute('class', 'clickable');
+frameEl.setAttribute('position', `${pPos.x} ${pPos.y} ${pPos.z}`);
+frameEl.setAttribute('rotation', `${spec.rot[0]} ${spec.rot[1]} ${spec.rot[2]}`);
+frameEl.setAttribute('data-half-h', '0.26');
+frameEl.dataset.hung = 'true';
+
+const border = document.createElement('a-box');
+border.setAttribute('width', '0.72');
+border.setAttribute('height', '0.54');
+border.setAttribute('depth', '0.036');
+border.setAttribute('color', '#451a03');
+border.setAttribute('material', 'roughness: 0.6; metalness: 0.15');
+
+const art = document.createElement('a-plane');
+art.setAttribute('position', '0 0 0.020');
+art.setAttribute('width', '0.64');
+art.setAttribute('height', '0.46');
+const tex = makePaintingTexture(spec.id, spec.title, spec.sub);
+art.addEventListener('object3dset', () => {
+const m = art.getObject3D('mesh');
+if (m) m.material = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55 });
+});
+
+frameEl.appendChild(border);
+frameEl.appendChild(art);
+
+const unhookPainting = () => {
+if (frameEl.dataset.hung !== 'true') return;
+frameEl.dataset.hung = 'false';
+SFX.unhook();
+// Ahora se vuelve objeto físico grabbable y cae con gravedad al suelo/banco
+frameEl.classList.remove('clickable');
+frameEl.classList.add('grabbable');
+const vel = forward.clone().multiplyScalar(0.8);
+vel.y = 0.4;
+Physics.registerBody(frameEl, vel);
+showToast(`Cuadro #${spec.id} (${spec.title}) descolgado. ¡Hay un bombín detrás!`);
+};
+
+frameEl.addEventListener('click', unhookPainting);
+frameEl.unhookPainting = unhookPainting;
+container.appendChild(frameEl);
+});
+}
+
+function handleLockAttempt(lockId) {
+if (State.won) return;
+if (!State.hasGoldKey) {
+SFX.lockFail();
+showToast('Este bombín está cerrado. Necesitas la Llave de Oro.');
+return;
+}
+const led = document.getElementById(`lockLed-${lockId}`);
+const core = document.getElementById(`lockCore-${lockId}`);
+
+if (lockId === State.winnerLockId) {
+// ¡VICTORIA!
+if (led) led.setAttribute('color', '#22c55e');
+if (core) core.setAttribute('animation', 'property: rotation; to: 90 0 90; dur: 450');
+const lockObj = document.getElementById(`lock-${lockId}`);
+const wPos = new THREE.Vector3();
+lockObj.object3D.getWorldPosition(wPos);
+spawnSparks(wPos, '#4ade80');
+triggerVictory();
+} else {
+SFX.lockFail();
+State.testedLocks.add(lockId);
+if (led) led.setAttribute('color', '#ef4444');
+if (core) {
+core.setAttribute('animation', 'property: rotation; from: 90 -15 0; to: 90 15 0; dur: 120; dir: alternate; loop: 3');
+}
+showToast(`Bombín #${lockId}: la Llave de Oro gira en vacío. ¡Prueba otro cuadro!`);
+}
+}
+
+/* ==========================================================================
+7. EFECTOS VISUALES (CHISPAS DE ENCAJE) Y VICTORIA OBLIGATORIA
+========================================================================== */
+function spawnSparks(worldPos, color = '#fbbf24') {
+const fx = document.getElementById('fxContainer');
+for (let i = 0; i < 14; i++) {
+const sp = document.createElement('a-sphere');
+sp.setAttribute('radius', '0.015');
+sp.setAttribute('color', color);
+sp.setAttribute('material', `emissive: ${color}; emissiveIntensity: 1.5; shader: flat`);
+sp.setAttribute('position', `${worldPos.x} ${worldPos.y} ${worldPos.z}`);
+const dx = (Math.random() - 0.5) * 0.45;
+const dy = Math.random() * 0.35;
+const dz = (Math.random() - 0.5) * 0.45;
+sp.setAttribute('animation', `property: position; to: ${worldPos.x + dx} ${worldPos.y + dy} ${worldPos.z + dz}; dur: 420; easing: easeOutQuad`);
+sp.setAttribute('animation__fade', 'property: scale; to: 0.01 0.01 0.01; dur: 420');
+fx.appendChild(sp);
+setTimeout(() => sp.remove(), 450);
+}
+}
+
+function triggerVictory() {
+if (State.won) return;
+State.won = true;
+State.progress = 3;
+updateUI();
+SFX.victory();
+
+// Iluminación verde de éxito en toda la sala
+document.getElementById('ambientLight').setAttribute('light', 'color: #bbf7d0; intensity: 0.85');
+document.getElementById('mainLight1').setAttribute('light', 'color: #4ade80; intensity: 1.25');
+document.getElementById('mainLight2').setAttribute('light', 'color: #22c55e; intensity: 1.25');
+document.getElementById('benchLight').setAttribute('light', 'color: #86efac; intensity: 0.9');
+
+showToast('¡MECANISMO DESBLOQUEADO! ¡Has escapado del Taller de Electromecánica!', 6000);
+
+const info = window.EgibideVR ? window.EgibideVR.registrarVictoria() : { haySiguiente: false };
+
+const panel = document.getElementById('victoryPanel');
+const primaryBtn = document.getElementById('winPrimaryBtn');
+const primaryTxt = document.getElementById('winPrimaryText');
+const menuBtn = document.getElementById('winMenuBtn');
+
+if (info && info.haySiguiente) {
+primaryTxt.setAttribute('value', 'SIGUIENTE SALA');
+primaryBtn.addEventListener('click', () => {
+if (window.EgibideVR) window.EgibideVR.irSiguiente();
+});
+} else {
+primaryTxt.setAttribute('value', 'TALLER COMPLETADO · MENU');
+primaryBtn.addEventListener('click', () => {
+if (window.EgibideVR) window.EgibideVR.volverMenu();
+});
+}
+
+menuBtn.addEventListener('click', () => {
+if (window.EgibideVR) window.EgibideVR.volverMenu();
+});
+
+// Desplegar el panel justo delante de la cámara del jugador
+const cam = document.getElementById('cam');
+const camPos = new THREE.Vector3();
+const camDir = new THREE.Vector3();
+cam.object3D.getWorldPosition(camPos);
+cam.object3D.getWorldDirection(camDir);
+// En Three.js getWorldDirection en cámara mira hacia -Z local, invertimos si apunta hacia atrás
+camDir.multiplyScalar(-1);
+camDir.y = 0;
+if (camDir.lengthSq() < 0.001) camDir.set(0, 0, -1);
+camDir.normalize();
+
+const targetPos = camPos.clone().addScaledVector(camDir, 1.55);
+targetPos.x = THREE.MathUtils.clamp(targetPos.x, -2.0, 2.0);
+targetPos.z = THREE.MathUtils.clamp(targetPos.z, -2.0, 2.0);
+targetPos.y = 1.55;
+
+panel.setAttribute('position', `${targetPos.x} ${targetPos.y} ${targetPos.z}`);
+panel.object3D.lookAt(camPos.x, targetPos.y, camPos.z);
+panel.setAttribute('visible', 'true');
+}
+
+/* ==========================================================================
+8. FÍSICAS PROPIAS LIGERAS + AGARRE (VR PICO NEO 3 PRO + PC) + SNAP ZONES
+========================================================================== */
+const Physics = {
+bodies: new Map(), // el -> { vx, vy, vz, halfH, sleeping }
+registerBody(el, initialVel = new THREE.Vector3()) {
+const halfH = parseFloat(el.getAttribute('data-half-h') || '0.04');
+this.bodies.set(el, {
+vx: initialVel.x,
+vy: initialVel.y,
+vz: initialVel.z,
+halfH,
+sleeping: false
+});
+},
+unregisterBody(el) {
+this.bodies.delete(el);
+},
+step(dt) {
+if (dt <= 0 || dt > 0.08) return;
+this.bodies.forEach((b, el) => {
+if (b.sleeping || el.dataset.held === 'true' || el.dataset.snapped === 'true') return;
+
+b.vy -= 9.8 * dt;
+b.vx *= 0.992;
+b.vz *= 0.992;
+
+const p = el.object3D.position;
+p.x += b.vx * dt;
+p.y += b.vy * dt;
+p.z += b.vz * dt;
+
+// Colisión paredes sala principal
+const maxX = State.doorOpen && Math.abs(p.z) < 0.65 ? 4.4 : 2.84;
+if (p.x < -2.84) { p.x = -2.84; b.vx = Math.abs(b.vx) * 0.4; }
+if (p.x > maxX) { p.x = maxX; b.vx = -Math.abs(b.vx) * 0.4; }
+if (p.z < -2.84) { p.z = -2.84; b.vz = Math.abs(b.vz) * 0.4; }
+if (p.z > 2.84) { p.z = 2.84; b.vz = -Math.abs(b.vz) * 0.4; }
+
+// Determinar superficie de apoyo debajo (banco, estantería, pedestal o suelo)
+let floorY = 0;
+// Banco de trabajo: x in [-2.80, -1.90], z in [-1.30, 1.30], top = 0.85
+if (p.x >= -2.82 && p.x <= -1.88 && p.z >= -1.32 && p.z <= 1.32 && p.y >= 0.78) {
+floorY = Math.max(floorY, 0.85);
+}
+// Estantería metálica: x in [-2.75, -2.15], z in [-2.68, -1.72]
+if (p.x >= -2.76 && p.x <= -2.14 && p.z >= -2.70 && p.z <= -1.70) {
+if (p.y >= 1.35) floorY = Math.max(floorY, 1.40);
+else if (p.y >= 1.00) floorY = Math.max(floorY, 1.05);
+else if (p.y >= 0.40) floorY = Math.max(floorY, 0.45);
+}
+// Pedestal sala secreta: x in [3.70, 4.20], z in [-0.25, 0.25], top = 0.92
+if (p.x >= 3.70 && p.x <= 4.20 && p.z >= -0.25 && p.z <= 0.25 && p.y >= 0.85) {
+floorY = Math.max(floorY, 0.92);
+}
+
+const targetY = floorY + b.halfH;
+if (p.y <= targetY) {
+p.y = targetY;
+if (Math.abs(b.vy) > 0.45) {
+b.vy = -b.vy * 0.35;
+b.vx *= 0.78;
+b.vz *= 0.78;
+} else {
+b.vy = 0;
+b.vx *= 0.72;
+b.vz *= 0.72;
+if (Math.abs(b.vx) < 0.03 && Math.abs(b.vz) < 0.03) {
+b.vx = 0; b.vz = 0;
+b.sleeping = true;
+}
+}
+}
+});
+}
+};
+
+const GrabSystem = {
+heldByHand: new Map(), // holderEl -> { item, prevPos, vel }
+sceneEl: null,
+init() {
+this.sceneEl = document.getElementById('scene');
+// Registrar objetos grabbable iniciales para que si caen tengan física
+document.querySelectorAll('.grabbable').forEach((el) => {
+if (el.id !== 'itemGoldKey') {
+// itemGoldKey flota rotando en pedestal hasta ser cogida
+Physics.registerBody(el);
+Physics.bodies.get(el).sleeping = true;
+}
+});
+},
+onItemPickedLogic(item) {
+if (item.id === 'itemPlaque' && !State.plaqueFound) {
+State.plaqueFound = true;
+State.clueRevealed = true;
+SFX.pickup();
+showToast('Placa #402 inspeccionada: "EGIBIDE · PARQUE ARRIAGA"');
+updateUI();
+} else if (item.id === 'itemGoldKey' && !State.hasGoldKey) {
+State.hasGoldKey = true;
+if (State.progress < 2) State.progress = 2;
+const mesh = document.getElementById('goldKeyMesh');
+if (mesh) mesh.removeAttribute('animation');
+SFX.snapSpark();
+const wPos = new THREE.Vector3();
+item.object3D.getWorldPosition(wPos);
+spawnSparks(wPos, '#fbbf24');
+showToast('¡Llave de Oro conseguida! Descuelga los 8 cuadros y busca el bombín correcto.');
+updateUI();
+} else {
+SFX.pickup();
+}
+},
+grab(holderEl, itemEl) {
+if (!itemEl || itemEl.dataset.held === 'true' || itemEl.dataset.snapped === 'true') return false;
+// Si es un cuadro todavía colgado, primero lo descolgamos
+if (itemEl.dataset.hung === 'true' && itemEl.unhookPainting) {
+itemEl.unhookPainting();
+}
+itemEl.dataset.held = 'true';
+Physics.unregisterBody(itemEl);
+
+holderEl.object3D.updateMatrixWorld(true);
+itemEl.object3D.updateMatrixWorld(true);
+holderEl.object3D.attach(itemEl.object3D);
+
+const pos = new THREE.Vector3();
+holderEl.object3D.getWorldPosition(pos);
+this.heldByHand.set(holderEl, {
+item: itemEl,
+prevPos: pos.clone(),
+vel: new THREE.Vector3()
+});
+
+this.onItemPickedLogic(itemEl);
+return true;
+},
+release(holderEl) {
+const entry = this.heldByHand.get(holderEl);
+if (!entry) return null;
+const itemEl = entry.item;
+this.heldByHand.delete(holderEl);
+
+itemEl.dataset.held = 'false';
+this.sceneEl.object3D.attach(itemEl.object3D);
+itemEl.object3D.updateMatrixWorld(true);
+
+// Comprobar Snap Zones antes de activar caída libre
+if (this.checkSnapZones(itemEl)) return itemEl;
+
+// Comprobar golpe con palanca sobre la puerta acorazada
+if (itemEl.id === 'itemCrowbar') {
+const p = new THREE.Vector3();
+itemEl.object3D.getWorldPosition(p);
+if (p.x > 2.2 && Math.abs(p.z) < 0.9 && !State.doorOpen) {
+triggerDoorDecoy();
+}
+}
+
+Physics.registerBody(itemEl, entry.vel);
+return itemEl;
+},
+checkSnapZones(itemEl) {
+const itemPos = new THREE.Vector3();
+itemEl.object3D.getWorldPosition(itemPos);
+
+// Snap Zone 1: Fusible 30A -> Portafusibles del banco
+if (itemEl.id === 'itemFuse' && !State.fuseSnapped) {
+const zone = document.getElementById('fuseSnapZone');
+const zPos = new THREE.Vector3();
+zone.object3D.getWorldPosition(zPos);
+if (itemPos.distanceTo(zPos) < 0.34) {
+State.fuseSnapped = true;
+itemEl.dataset.snapped = 'true';
+zone.object3D.attach(itemEl.object3D);
+itemEl.object3D.position.set(0, 0, 0.03);
+itemEl.object3D.rotation.set(0, 0, 0);
+document.getElementById('fuseRing').setAttribute('color', '#22c55e');
+SFX.snapSpark();
+spawnSparks(zPos, '#38bdf8');
+if (State.switchOn) State.clueRevealed = true;
+showToast('¡Fusible 30A encajado! Activa el interruptor para ver el diagnóstico.');
+updateUI();
+return true;
+}
+}
+
+// Snap Zone 2: Llave de Oro acercada físicamente a cualquiera de los 8 bombines
+if (itemEl.id === 'itemGoldKey' && State.hasGoldKey && !State.won) {
+for (const lc of lockCylinders) {
+const lPos = new THREE.Vector3();
+lc.el.object3D.getWorldPosition(lPos);
+if (itemPos.distanceTo(lPos) < 0.32) {
+handleLockAttempt(lc.id);
+if (lc.id === State.winnerLockId) {
+itemEl.dataset.snapped = 'true';
+lc.el.object3D.attach(itemEl.object3D);
+itemEl.object3D.position.set(0, 0, 0.06);
+itemEl.object3D.rotation.set(Math.PI / 2, 0, 0);
+return true;
+}
+break;
+}
+}
+}
+return false;
+},
+update(dt) {
+if (dt <= 0) return;
+// Actualizar velocidad de la mano para lanzamiento realista
+this.heldByHand.forEach((entry, holderEl) => {
+const curr = new THREE.Vector3();
+holderEl.object3D.getWorldPosition(curr);
+const instVel = curr.clone().sub(entry.prevPos).divideScalar(dt);
+entry.vel.lerp(instVel, 0.45);
+entry.prevPos.copy(curr);
+
+// Iluminar snap zone si acercamos el fusible
+if (entry.item.id === 'itemFuse' && !State.fuseSnapped) {
+const zone = document.getElementById('fuseSnapZone');
+const zPos = new THREE.Vector3();
+zone.object3D.getWorldPosition(zPos);
+const near = curr.distanceTo(zPos) < 0.42;
+document.getElementById('fuseRing').setAttribute('color', near ? '#38bdf8' : '#f59e0b');
+}
+
+// Detectar si golpea la puerta acorazada con la palanca mientras la sostiene
+if (entry.item.id === 'itemCrowbar' && !State.doorOpen) {
+if (curr.x > 2.48 && Math.abs(curr.z) < 0.75) {
+if (!entry.lastClang || performance.now() - entry.lastClang > 1100) {
+entry.lastClang = performance.now();
+triggerDoorDecoy();
+}
+}
+}
+});
+}
+};
+
+function triggerDoorDecoy() {
+SFX.metallicClang();
+const doorLeaf = document.getElementById('armoredDoorLeaf');
+doorLeaf.setAttribute('animation__shake', 'property: position; from: -0.04 0 0; to: -0.02 0 0.02; dur: 65; dir: alternate; loop: 4');
+showToast('¡CLANG! Puerta blindada: forzarla con manilla o palanca no surte ningún efecto.');
+}
+
+/* ==========================================================================
+9. CONTROLES PICO NEO 3 PRO + MODO PRUEBA PC (WASD + RATÓN + CURSOR)
+========================================================================== */
+function setupControlsAndInteractions() {
+const rig = document.getElementById('rig');
+const cam = document.getElementById('cam');
+const leftHand = document.getElementById('leftHand');
+const rightHand = document.getElementById('rightHand');
+const pcAnchor = document.getElementById('pcHoldAnchor');
+const pcCursor = document.getElementById('pcCursor');
+const sceneEl = document.getElementById('scene');
+
+// Ocultar retícula PC al entrar en gafas VR
+sceneEl.addEventListener('enter-vr', () => {
+pcCursor.setAttribute('visible', 'false');
+document.getElementById('hud').style.display = 'none';
+});
+sceneEl.addEventListener('exit-vr', () => {
+pcCursor.setAttribute('visible', 'true');
+document.getElementById('hud').style.display = 'flex';
+});
+
+// Mover jugador respetando límites de la habitación (y sala secreta si puerta abierta)
+function moveRig(dx, dz) {
+const p = rig.object3D.position;
+let nx = p.x + dx;
+let nz = p.z + dz;
+const allowSecret = State.doorOpen && Math.abs(nz) < 0.62;
+const maxX = allowSecret ? 4.25 : 2.65;
+nx = THREE.MathUtils.clamp(nx, -1.72, maxX);
+nz = THREE.MathUtils.clamp(nz, -2.65, 2.65);
+// Evitar atravesar el banco de trabajo (x < -1.72 entre z -1.35 y 1.35)
+if (nx < -1.72 && nz > -1.38 && nz < 1.38) nx = -1.72;
+p.x = nx;
+p.z = nz;
+}
+
+// Joysticks Pico Neo 3 Pro
+let leftAxis = { x: 0, y: 0 };
+let snapLatch = false;
+
+leftHand.addEventListener('thumbstickmoved', (e) => {
+leftAxis.x = e.detail.x || 0;
+leftAxis.y = e.detail.y || 0;
+});
+
+rightHand.addEventListener('thumbstickmoved', (e) => {
+const x = e.detail.x || 0;
+if (!snapLatch && Math.abs(x) > 0.65) {
+snapLatch = true;
+rig.object3D.rotation.y += THREE.MathUtils.degToRad(x > 0 ? -30 : 30);
+} else if (Math.abs(x) < 0.35) {
+snapLatch = false;
+}
+});
+
+// Eventos Grip & Trigger en mandos Pico
+function findNearestGrabbable(handEl, maxDist = 0.32) {
+const hPos = new THREE.Vector3();
+handEl.object3D.getWorldPosition(hPos);
+let best = null;
+let bestDist = maxDist;
+document.querySelectorAll('.grabbable, #paintingsContainer > a-entity').forEach((el) => {
+if (!el.classList.contains('grabbable') && el.dataset.hung !== 'true') return;
+if (el.dataset.held === 'true' || el.dataset.snapped === 'true') return;
+const ePos = new THREE.Vector3();
+el.object3D.getWorldPosition(ePos);
+const d = hPos.distanceTo(ePos);
+if (d < bestDist) { bestDist = d; best = el; }
+});
+return best;
+}
+
+[leftHand, rightHand].forEach((hand) => {
+hand.addEventListener('gripdown', () => {
+if (!GrabSystem.heldByHand.has(hand)) {
+const target = findNearestGrabbable(hand, 0.34);
+if (target) GrabSystem.grab(hand, target);
+}
+});
+hand.addEventListener('gripup', () => {
+if (GrabSystem.heldByHand.has(hand)) GrabSystem.release(hand);
+});
+
+hand.addEventListener('triggerdown', () => {
+if (!GrabSystem.heldByHand.has(hand)) {
+const nearGrab = findNearestGrabbable(hand, 0.25);
+if (nearGrab) {
+hand.dataset.grabViaTrigger = 'true';
+GrabSystem.grab(hand, nearGrab);
+return;
+}
+}
+// Si no coge objeto cerca, dispara clic sobre raycaster .clickable
+const rc = hand.components.raycaster;
+if (rc && rc.intersectedEls && rc.intersectedEls.length > 0) {
+rc.intersectedEls[0].emit('click');
+}
+});
+hand.addEventListener('triggerup', () => {
+if (hand.dataset.grabViaTrigger === 'true') {
+hand.dataset.grabViaTrigger = 'false';
+GrabSystem.release(hand);
+}
+});
+});
+
+// Controles PC: WASD + clic izquierdo con retícula central
+const keys = {};
+window.addEventListener('keydown', (e) => { keys[e.code] = true; });
+window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+window.addEventListener('mousedown', (e) => {
+if (e.button !== 0 || sceneEl.is('vr-mode')) return;
+getAudio();
+
+// Si ya sujetamos un objeto en modo PC, primero comprobamos si apuntamos a snap/bombín o lo soltamos
+if (GrabSystem.heldByHand.has(pcAnchor)) {
+const held = GrabSystem.heldByHand.get(pcAnchor).item;
+const rc = pcCursor.components.raycaster;
+if (rc && rc.intersectedEls && rc.intersectedEls.length > 0) {
+const hit = rc.intersectedEls[0];
+if (held.id === 'itemCrowbar' && hit.id === 'doorHandleDecoy') {
+triggerDoorDecoy();
+return;
+}
+if (held.id === 'itemGoldKey' && hit.id && hit.id.startsWith('lock-')) {
+hit.emit('click');
+return;
+}
+}
+GrabSystem.release(pcAnchor);
+return;
+}
+
+// Coger .grabbable si la retícula apunta a él
+const rc = pcCursor.components.raycaster;
+if (rc && rc.intersectedEls && rc.intersectedEls.length > 0) {
+const hit = rc.intersectedEls[0];
+if (hit.classList.contains('grabbable')) {
+GrabSystem.grab(pcAnchor, hit);
+}
+// (.clickable ya recibe su evento 'click' nativo del <a-cursor>)
+}
+});
+
+// Interacciones de botones de taller
+document.getElementById('doorHandleDecoy').addEventListener('click', triggerDoorDecoy);
+
+document.getElementById('powerSwitch').addEventListener('click', () => {
+State.switchOn = !State.switchOn;
+const toggle = document.getElementById('switchToggle');
+toggle.setAttribute('color', State.switchOn ? '#22c55e' : '#ef4444');
+toggle.setAttribute('rotation', State.switchOn ? '-25 0 0' : '25 0 0');
+SFX.beep(State.switchOn ? 840 : 360, 0.08, 'triangle', 0.14);
+
+if (State.switchOn && State.fuseSnapped) {
+State.clueRevealed = true;
+SFX.snapSpark();
+showToast('¡Circuito alimentado! Pantalla de diagnóstico revela: ARRIAGA.');
+} else if (State.switchOn && !State.fuseSnapped) {
+showToast('Interruptor encendido, pero falta el Fusible 30A en el portafusibles.');
+}
+updateUI();
+});
+
+document.getElementById('resetBtn').addEventListener('click', () => {
+SFX.beep(500, 0.1, 'square', 0.12);
+location.reload();
+});
+
+// Bucle principal de movimiento y físicas
+let lastTime = performance.now();
+function tick(now) {
+const dt = Math.min((now - lastTime) / 1000, 0.05);
+lastTime = now;
+
+// Movimiento suave WASD + Joystick izquierdo VR
+let fwd = 0, strafe = 0;
+if (keys['KeyW'] || keys['ArrowUp']) fwd -= 1;
+if (keys['KeyS'] || keys['ArrowDown']) fwd += 1;
+if (keys['KeyA'] || keys['ArrowLeft']) strafe -= 1;
+if (keys['KeyD'] || keys['ArrowRight']) strafe += 1;
+if (Math.abs(leftAxis.y) > 0.15) fwd += leftAxis.y;
+if (Math.abs(leftAxis.x) > 0.15) strafe += leftAxis.x;
+
+if (fwd !== 0 || strafe !== 0) {
+const camDir = new THREE.Vector3();
+cam.object3D.getWorldDirection(camDir);
+camDir.y = 0;
+camDir.normalize();
+// camDir apunta hacia +Z del mundo relativo al look, invertimos signo para W
+const forwardVec = camDir.clone().multiplyScalar(-1);
+const rightVec = new THREE.Vector3().crossVectors(forwardVec, new THREE.Vector3(0, 1, 0)).normalize();
+
+const move = new THREE.Vector3();
+move.addScaledVector(forwardVec, -fwd);
+move.addScaledVector(rightVec, strafe);
+if (move.lengthSq() > 0.001) {
+move.normalize().multiplyScalar(2.45 * dt);
+moveRig(move.x, move.z);
+}
+}
+
+GrabSystem.update(dt);
+Physics.step(dt);
+requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+}
+
+/* ==========================================================================
+10. INICIALIZACIÓN AL CARGAR LA ESCENA
+========================================================================== */
+const sceneEl = document.getElementById('scene');
+const startAll = () => {
+setupDynamicScreens();
+buildExtras();
+build8PaintingsAndLocks();
+GrabSystem.init();
+setupControlsAndInteractions();
+updateUI();
+};
+
+if (sceneEl.hasLoaded) startAll();
+else sceneEl.addEventListener('loaded', startAll);
+})();
+</script>
+</body>
+</html>
