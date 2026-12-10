@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EGIBIDE VR · Taller de Automoción de Navidad</title>
+  <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
+  <script src="https://dani-mar-mar.github.io/egibide-vr/egibide-core.js"></script>
+  <style>
+    body { margin: 0; overflow: hidden; background: #0d1117; font-family: system-ui, -apple-system, sans-serif; }
+    #pc-hud {
+      position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.82); color: #f8fafc;
+      padding: 8px 16px; border-radius: 999px; font-size: 13px;
+      border: 1px solid rgba(148, 163, 184, 0.35); pointer-events: none; z-index: 10;
+      letter-spacing: 0.2px; text-align: center;
+    }
+    #pc-hud b { color: #38bdf8; }
+  </style>
+</head>
+<body>
+  <div id="pc-hud">
+    <b>Modo PC:</b> WASD mover · Ratón mirar · <b>Clic izquierdo</b> coger/soltar o pulsar · <b>VR Pico Neo 3:</b> Joystick izq. mover · Joystick der. giro 30° · Grip/Gatillo agarrar
+  </div>
+
+  <a-scene
+    id="scene"
+    renderer="antialias: true; colorManagement: true; highRefreshRate: true; foveationLevel: 2"
+    background="color: #0b0f14"
+    fog="type: exponential; color: #0e131a; density: 0.035"
+  >
+    <a-assets timeout="3000">
+      <img id="logo-egibide" src="https://dani-mar-mar.github.io/egibide-vr/logo-egibide.png" crossorigin="anonymous" />
+    </a-assets>
+
+    <!-- ILUMINACIÓN -->
+    <a-entity id="ambient-light" light="type: ambient; color: #b8c7d9; intensity: 0.55"></a-entity>
+    <a-entity id="main-dir-light" light="type: directional; color: #fff6e8; intensity: 0.9" position="1.5 3.0 1.2"></a-entity>
+    <a-entity id="warm-xmas-light" light="type: point; color: #ffaa44; intensity: 0.75; distance: 6.5; decay: 1.5" position="-2.1 1.7 -2.1"></a-entity>
+    <a-entity id="cabinet-light" light="type: point; color: #60a5fa; intensity: 0.65; distance: 4.5; decay: 1.6" position="2.1 1.9 -1.2"></a-entity>
+    <a-entity id="success-light" light="type: point; color: #22c55e; intensity: 0; distance: 9; decay: 1" position="0 2.5 0"></a-entity>
+
+    <!-- ESTRUCTURA DE LA SALA (6m x 6m x 3.2m) -->
+    <a-entity id="room-structure">
+      <!-- Suelo -->
+      <a-plane id="floor" position="0 0 0" rotation="-90 0 0" width="6" height="6" material="roughness: 0.85; metalness: 0.08"></a-plane>
+      <!-- Techo -->
+      <a-plane id="ceiling" position="0 3.2 0" rotation="90 0 0" width="6" height="6" color="#1e2530" material="roughness: 0.9; metalness: 0.2"></a-plane>
+      <!-- Paredes -->
+      <a-plane id="wall-north" position="0 1.6 -3" rotation="0 0 0" width="6" height="3.2" material="roughness: 0.8; metalness: 0.1"></a-plane>
+      <a-plane id="wall-south" position="0 1.6 3" rotation="0 180 0" width="6" height="3.2" material="roughness: 0.8; metalness: 0.1"></a-plane>
+      <a-plane id="wall-west" position="-3 1.6 0" rotation="0 90 0" width="6" height="3.2" material="roughness: 0.8; metalness: 0.1"></a-plane>
+      <a-plane id="wall-east" position="3 1.6 0" rotation="0 -90 0" width="6" height="3.2" material="roughness: 0.8; metalness: 0.1"></a-plane>
+
+      <!-- Zócalos industriales -->
+      <a-box position="0 0.2 -2.97" width="6" height="0.4" depth="0.06" color="#1e293b" material="roughness: 0.6; metalness: 0.5"></a-box>
+      <a-box position="0 0.2 2.97" width="6" height="0.4" depth="0.06" color="#1e293b" material="roughness: 0.6; metalness: 0.5"></a-box>
+      <a-box position="-2.97 0.2 0" width="0.06" height="0.4" depth="6" color="#1e293b" material="roughness: 0.6; metalness: 0.5"></a-box>
+      <a-box position="2.97 0.2 0" width="0.06" height="0.4" depth="6" color="#1e293b" material="roughness: 0.6; metalness: 0.5"></a-box>
+
+      <!-- Vigas metálicas y tubos fluorescentes -->
+      <a-box position="0 3.12 -1.4" width="6" height="0.14" depth="0.16" color="#334155" material="metalness: 0.7; roughness: 0.4"></a-box>
+      <a-box position="0 3.12 1.4" width="6" height="0.14" depth="0.16" color="#334155" material="metalness: 0.7; roughness: 0.4"></a-box>
+      <!-- Luminarias -->
+      <a-entity position="-1.2 3.03 -1.4">
+        <a-box width="1.4" height="0.06" depth="0.22" color="#475569" material="metalness: 0.6; roughness: 0.4"></a-box>
+        <a-cylinder position="0 -0.04 -0.05" rotation="0 0 90" radius="0.018" height="1.32" color="#ffffff" material="emissive: #e0f2fe; emissiveIntensity: 1.8"></a-cylinder>
+        <a-cylinder position="0 -0.04 0.05" rotation="0 0 90" radius="0.018" height="1.32" color="#ffffff" material="emissive: #e0f2fe; emissiveIntensity: 1.8"></a-cylinder>
+      </a-entity>
+      <a-entity position="1.2 3.03 -1.4">
+        <a-box width="1.4" height="0.06" depth="0.22" color="#475569" material="metalness: 0.6; roughness: 0.4"></a-box>
+        <a-cylinder position="0 -0.04 -0.05" rotation="0 0 90" radius="0.018" height="1.32" color="#ffffff" material="emissive: #e0f2fe; emissiveIntensity: 1.8"></a-cylinder>
+        <a-cylinder position="0 -0.04 0.05" rotation="0 0 90" radius="0.018" height="1.32" color="#ffffff" material="emissive: #e0f2fe; emissiveIntensity: 1.8"></a-cylinder>
+      </a-entity>
+      <a-entity position="0 3.03 1.4">
+        <a-box width="1.6" height="0.06" depth="0.22" color="#475569" material="metalness: 0.6; roughness: 0.4"></a-box>
+        <a-cylinder position="0 -0.04 -0.05" rotation="0 0 90" radius="0.018" height="1.5" color="#ffffff" material="emissive: #e0f2fe; emissiveIntensity: 1.8"></a-cylinder>
+        <a-cylinder position="0 -0.04 0.05" rotation="0 0 90" radius="0.018" height="1.5" color="#ffffff" material="emissive: #e0f2fe; emissiveIntensity: 1.8"></a-cylinder>
+      </a-entity>
+    </a-entity>
+
+    <!-- CARTEL CORPORATIVO EGIBIDE EN PARED PRINCIPAL (NORTE) -->
+    <a-entity id="egibide-banner" position="0 2.52 -2.94">
+      <a-box width="3.3" height="0.62" depth="0.05" color="#0f172a" material="metalness: 0.5; roughness: 0.35"></a-box>
+      <a-box position="0 0.31 0.01" width="3.34" height="0.03" depth="0.06" color="#009fe3" material="emissive: #009fe3; emissiveIntensity: 0.9"></a-box>
+      <a-box position="0 -0.31 0.01" width="3.34" height="0.03" depth="0.06" color="#e30613" material="emissive: #e30613; emissiveIntensity: 0.9"></a-box>
+      <!-- Logo EGIBIDE -->
+      <a-plane position="-1.12 0 0.03" width="0.82" height="0.44" color="#ffffff" material="shader: flat"></a-plane>
+      <a-image src="#logo-egibide" position="-1.12 0 0.035" width="0.78" height="0.40"></a-image>
+      <!-- Rótulo limpio -->
+      <a-text
+        value="EGIBIDE · TALLER DE NAVIDAD"
+        position="0.42 0.06 0.035"
+        align="center"
+        color="#f8fafc"
+        width="3.4"
+        font="mozillavr"
+      ></a-text>
+      <a-text
+        value="AUTOMOCION · DIAGNOSTICO Y MECANICA"
+        position="0.42 -0.14 0.035"
+        align="center"
+        color="#38bdf8"
+        width="2.3"
+        font="mozillavr"
+      ></a-text>
+    </a-entity>
+
+    <!-- MONITOR / PIZARRA INDUSTRIAL DE INSTRUCCIONES -->
+    <a-entity id="workshop-monitor" position="-1.45 1.85 -2.92" rotation="0 10 0">
+      <a-box width="1.45" height="0.82" depth="0.07" color="#1e293b" material="metalness: 0.7; roughness: 0.3"></a-box>
+      <a-plane id="monitor-screen" position="0 0 0.038" width="1.35" height="0.72" material="shader: flat"></a-plane>
+      <a-text
+        id="hud-instruction"
+        value="Busca las 5 herramientas y colocalas en el armario.\nLuego pide la llave al Duende Rockero."
+        position="0 0.11 0.045"
+        align="center"
+        color="#e2e8f0"
+        width="1.25"
+        wrap-count="36"
+      ></a-text>
+      <a-text
+        id="hud-progress"
+        value="Progreso: 0/5 herramientas"
+        position="0 -0.18 0.045"
+        align="center"
+        color="#38bdf8"
+        width="1.65"
+      ></a-text>
+    </a-entity>
+
+    <!-- BOTÓN ROJO DE EMERGENCIA "REINICIAR OBJETOS" (PARED OESTE) -->
+    <a-entity id="emergency-reset" position="-2.93 1.25 0.6" rotation="0 90 0">
+      <a-box width="0.46" height="0.54" depth="0.08" color="#facc15" material="roughness: 0.5; metalness: 0.3"></a-box>
+      <a-box position="0 0 0.04" width="0.40" height="0.48" depth="0.03" color="#1e293b"></a-box>
+      <a-cylinder
+        id="btn-reset-objects"
+        class="clickable"
+        position="0 0.05 0.075"
+        rotation="90 0 0"
+        radius="0.09"
+        height="0.07"
+        color="#dc2626"
+        material="emissive: #991b1b; emissiveIntensity: 0.6; roughness: 0.3"
+      ></a-cylinder>
+      <a-text
+        value="REINICIAR\nOBJETOS"
+        position="0 -0.14 0.06"
+        align="center"
+        color="#ffffff"
+        width="1.15"
+      ></a-text>
+    </a-entity>
+
+    <!-- COCHE DE TALLER EN EL CENTRO (MULTI-PRIMITIVAS) -->
+    <a-entity id="workshop-car" position="-0.35 0 -0.25" rotation="0 16 0">
+      <!-- Chasis inferior -->
+      <a-box position="0 0.44 0" width="1.58" height="0.46" depth="3.35" color="#b91c1c" material="metalness: 0.65; roughness: 0.25"></a-box>
+      <!-- Paragolpes delantero y trasero -->
+      <a-box position="0 0.36 1.71" width="1.60" height="0.28" depth="0.16" color="#1e293b" material="roughness: 0.5; metalness: 0.3"></a-box>
+      <a-box position="0 0.36 -1.71" width="1.60" height="0.28" depth="0.16" color="#1e293b" material="roughness: 0.5; metalness: 0.3"></a-box>
+      <!-- Habitáculo / Cabina -->
+      <a-box position="0 0.88 -0.18" width="1.42" height="0.46" depth="1.78" color="#dc2626" material="metalness: 0.65; roughness: 0.25"></a-box>
+      <!-- Parabrisas y lunas -->
+      <a-box
