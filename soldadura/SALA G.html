@@ -1,0 +1,1693 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>La misión del elfo soldador · EGIBIDE Taller de Navidad</title>
+  <script src="https://dani-mar-mar.github.io/egibide-vr/egibide-core.js"></script>
+  <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: #0b1218;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      color: #f8fafc;
+    }
+
+    #hud {
+      position: fixed; top: 12px; left: 12px; right: 12px;
+      display: none; justify-content: space-between; align-items: flex-start;
+      pointer-events: none; z-index: 20; gap: 10px;
+    }
+    .hud-card {
+      background: rgba(15, 23, 42, 0.84);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      backdrop-filter: blur(8px);
+      border-radius: 12px; padding: 10px 16px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+      pointer-events: auto;
+    }
+    #hud-stats { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+    .stat-item { display: flex; flex-direction: column; }
+    .stat-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #94a3b8; }
+    .stat-val { font-size: 22px; font-weight: 800; color: #f8fafc; }
+    #hud-timer.urgent { color: #f87171; animation: pulseRed 0.7s infinite alternate; }
+    @keyframes pulseRed { from { transform: scale(1); } to { transform: scale(1.08); } }
+
+    #hud-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+    .btn {
+      border: none; border-radius: 10px; padding: 10px 16px;
+      font-weight: 700; font-size: 14px; cursor: pointer;
+      color: #fff; transition: transform 0.12s, filter 0.15s;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn:hover { filter: brightness(1.1); }
+    .btn:active { transform: scale(0.96); }
+    .btn-hint { background: linear-gradient(135deg, #d97706, #b45309); }
+    .btn-vr { background: linear-gradient(135deg, #0284c7, #0369a1); display: none; }
+    .btn-finish {
+      background: linear-gradient(135deg, #16a34a, #15803d);
+      display: none; box-shadow: 0 0 18px rgba(34,197,94,0.6);
+      animation: pulseGreen 0.9s infinite alternate;
+    }
+    @keyframes pulseGreen { from { box-shadow: 0 0 10px rgba(34,197,94,0.5); } to { box-shadow: 0 0 24px rgba(34,197,94,0.95); } }
+    .btn-reset { background: rgba(220, 38, 38, 0.85); }
+
+    #toast {
+      position: fixed; bottom: 86px; left: 50%; transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.92); border: 2px solid #f59e0b;
+      color: #fef3c7; padding: 10px 20px; border-radius: 999px;
+      font-weight: 600; font-size: 15px; text-align: center;
+      max-width: 90vw; display: none; z-index: 25; pointer-events: none;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.45);
+    }
+
+    #crosshair {
+      position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      width: 14px; height: 14px; border-radius: 50%;
+      border: 2px solid rgba(255,255,255,0.85);
+      box-shadow: 0 0 6px rgba(0,0,0,0.8);
+      pointer-events: none; z-index: 15; display: none;
+    }
+    #crosshair::after {
+      content: ""; position: absolute; top: 50%; left: 50%;
+      width: 4px; height: 4px; background: #38bdf8; border-radius: 50%;
+      transform: translate(-50%, -50%);
+    }
+    #pc-help {
+      position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.74); padding: 6px 14px; border-radius: 999px;
+      font-size: 12px; color: #cbd5e1; pointer-events: none; z-index: 15; display: none;
+    }
+
+    #mobile-controls {
+      position: fixed; inset: 0; pointer-events: none; z-index: 18; display: none;
+    }
+    #joy-base {
+      position: absolute; bottom: 26px; left: 26px;
+      width: 112px; height: 112px; border-radius: 50%;
+      background: rgba(255,255,255,0.12); border: 2px solid rgba(255,255,255,0.35);
+      pointer-events: auto; touch-action: none;
+    }
+    #joy-knob {
+      position: absolute; top: 50%; left: 50%;
+      width: 48px; height: 48px; margin: -24px 0 0 -24px;
+      border-radius: 50%; background: rgba(56, 189, 248, 0.85);
+      border: 2px solid #fff; pointer-events: none;
+    }
+    #mobile-tip {
+      position: absolute; bottom: 26px; right: 20px;
+      background: rgba(15,23,42,0.75); padding: 8px 12px; border-radius: 10px;
+      font-size: 12px; color: #e2e8f0; max-width: 190px; text-align: right;
+    }
+
+    .overlay-screen {
+      position: fixed; inset: 0; z-index: 40;
+      display: flex; align-items: center; justify-content: center;
+      background: radial-gradient(circle at center, rgba(15, 23, 42, 0.86), rgba(7, 11, 20, 0.96));
+      backdrop-filter: blur(8px); padding: 20px;
+    }
+    .modal-box {
+      max-width: 560px; width: 100%;
+      background: linear-gradient(160deg, #1e293b, #0f172a);
+      border: 2px solid rgba(248, 250, 252, 0.16);
+      border-radius: 20px; padding: 28px 26px; text-align: center;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    }
+    .badge-xmas {
+      display: inline-block; padding: 5px 14px; border-radius: 999px;
+      background: linear-gradient(90deg, #dc2626, #16a34a);
+      font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;
+      margin-bottom: 12px;
+    }
+    .modal-box h1 { margin: 0 0 10px; font-size: 28px; line-height: 1.2; color: #f8fafc; }
+    .modal-box p { margin: 0 0 18px; color: #cbd5e1; font-size: 15px; line-height: 1.55; }
+    .controls-summary {
+      background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 12px; padding: 12px; margin-bottom: 20px;
+      font-size: 13px; color: #e2e8f0; text-align: left; line-height: 1.5;
+    }
+    .modal-btns { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+    .btn-lg { padding: 14px 26px; font-size: 16px; border-radius: 12px; }
+    .btn-primary { background: linear-gradient(135deg, #16a34a, #15803d); }
+    .btn-secondary { background: linear-gradient(135deg, #0284c7, #0369a1); }
+    .btn-danger { background: linear-gradient(135deg, #dc2626, #b91c1c); }
+  </style>
+</head>
+<body>
+
+  <div id="start-screen" class="overlay-screen">
+    <div class="modal-box">
+      <div class="badge-xmas">EGIBIDE · Taller de Navidad</div>
+      <h1>La misión del elfo soldador</h1>
+      <p>
+        Es Nochebuena y el trineo de Papá Noel se ha averiado en el taller de soldadura.
+        Coge las <strong>3 piezas metálicas</strong> de la mesa, encájalas en los huecos de la plantilla del chasis
+        y pulsa <strong>Finalizar reparación</strong> antes de que se agoten los <strong>90 segundos</strong>.
+      </p>
+      <div class="controls-summary">
+        <strong>Controles por dispositivo:</strong><br>
+        • <b>Ordenador:</b> WASD / Flechas para moverte, ratón para mirar, clic izquierdo para coger/soltar.<br>
+        • <b>Móvil:</b> Joystick izquierdo para moverte, desliza para mirar, toca piezas/huecos para colocar.<br>
+        • <b>Gafas VR (Pico / Quest):</b> Joystick izq. mover, der. girar 30°, gatillo/grip para coger piezas.
+      </div>
+      <div class="modal-btns">
+        <button id="btn-start" class="btn btn-lg btn-primary">Comenzar misión</button>
+        <button id="btn-start-vr" class="btn btn-lg btn-secondary" style="display:none;">Entrar en VR</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="win-screen" class="overlay-screen" style="display:none;">
+    <div class="modal-box" style="border-color: #22c55e;">
+      <div class="badge-xmas">¡Misión cumplida!</div>
+      <h1>¡Trineo reparado! ¡Has salvado la Navidad!</h1>
+      <p id="win-time-msg">Has completado la soldadura del chasis a tiempo para el reparto.</p>
+      <div class="modal-btns" id="win-buttons-2d"></div>
+    </div>
+  </div>
+
+  <div id="lose-screen" class="overlay-screen" style="display:none;">
+    <div class="modal-box" style="border-color: #ef4444;">
+      <div class="badge-xmas" style="background:#dc2626;">Tiempo agotado</div>
+      <h1>¡Se acabó el tiempo!</h1>
+      <p>No has podido completar la reparación del trineo en 90 segundos. ¡Los regalos esperan, inténtalo de nuevo!</p>
+      <div class="modal-btns">
+        <button class="btn btn-lg btn-danger" onclick="location.reload()">Volver a jugar</button>
+        <button class="btn btn-lg btn-secondary" id="btn-lose-menu">Volver al menú</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="hud">
+    <div class="hud-card" id="hud-stats">
+      <div class="stat-item">
+        <span class="stat-label">Tiempo</span>
+        <span class="stat-val" id="hud-timer">90s</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label">Piezas encajadas</span>
+        <span class="stat-val" id="hud-progress">0 / 3</span>
+      </div>
+    </div>
+    <div class="hud-card" id="hud-actions">
+      <button id="btn-finish-2d" class="btn btn-finish">Finalizar reparación</button>
+      <button id="btn-hint" class="btn btn-hint">Pista</button>
+      <button id="btn-enter-vr" class="btn btn-vr">Entrar en VR</button>
+      <button class="btn btn-reset" onclick="location.reload()">Reiniciar</button>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+  <div id="crosshair"></div>
+  <div id="pc-help">WASD / Flechas: Mover · Ratón (clic para mirar): Cámara · Clic izq.: Coger / Soltar / Pulsar</div>
+
+  <div id="mobile-controls">
+    <div id="joy-base"><div id="joy-knob"></div></div>
+    <div id="mobile-tip">Desliza para mirar · Toca una pieza o hueco para colocar</div>
+  </div>
+
+  <a-scene
+    id="scene"
+    vr-mode-ui="enabled: false"
+    renderer="antialias: true; colorManagement: true"
+    background="color: #0b1117"
+    fog="type: exponential; color: #0e1620; density: 0.032">
+
+    <a-entity id="light-ambient" light="type: ambient; color: #cbd5e1; intensity: 0.65"></a-entity>
+    <a-entity id="light-hemi" light="type: hemisphere; color: #e2e8f0; groundColor: #334155; intensity: 0.55"></a-entity>
+    <a-entity id="light-main" light="type: directional; color: #fff7ed; intensity: 1.05" position="1.2 3.0 1.4"></a-entity>
+    <a-entity id="light-bench" light="type: point; color: #fef08a; intensity: 1.3; distance: 5.5; decay: 2" position="0 2.35 -1.1"></a-entity>
+    <a-entity id="light-xmas" light="type: point; color: #fb923c; intensity: 0.9; distance: 4.5; decay: 2" position="-2.0 1.6 -2.0"></a-entity>
+
+    <!-- HABITACIÓN INDUSTRIAL CERRADA (6m x 6m x 3.2m) -->
+    <a-entity id="room">
+      <a-plane id="floor" position="0 0 0" rotation="-90 0 0" width="6" height="6"></a-plane>
+      <a-plane position="0 3.2 0" rotation="90 0 0" width="6" height="6" material="color: #1e293b; roughness: 0.9; metalness: 0.2"></a-plane>
+
+      <a-entity position="0 3.16 -1.1">
+        <a-box width="2.2" height="0.06" depth="0.22" material="color: #475569; metalness: 0.6; roughness: 0.4"></a-box>
+        <a-cylinder position="0 -0.04 0.05" rotation="0 0 90" radius="0.025" height="2.05" material="color: #ffffff; emissive: #f8fafc; emissiveIntensity: 2.2"></a-cylinder>
+        <a-cylinder position="0 -0.04 -0.05" rotation="0 0 90" radius="0.025" height="2.05" material="color: #ffffff; emissive: #f8fafc; emissiveIntensity: 2.2"></a-cylinder>
+      </a-entity>
+      <a-entity position="0 3.16 1.2">
+        <a-box width="2.2" height="0.06" depth="0.22" material="color: #475569; metalness: 0.6; roughness: 0.4"></a-box>
+        <a-cylinder position="0 -0.04 0" rotation="0 0 90" radius="0.028" height="2.05" material="color: #ffffff; emissive: #e2e8f0; emissiveIntensity: 1.8"></a-cylinder>
+      </a-entity>
+
+      <a-plane id="wall-front" position="0 1.6 -3" rotation="0 0 0" width="6" height="3.2"></a-plane>
+      <a-plane id="wall-back" position="0 1.6 3" rotation="0 180 0" width="6" height="3.2"></a-plane>
+      <a-plane id="wall-left" position="-3 1.6 0" rotation="0 90 0" width="6" height="3.2"></a-plane>
+      <a-plane id="wall-right" position="3 1.6 0" rotation="0 -90 0" width="6" height="3.2"></a-plane>
+
+      <a-box position="-2.94 1.6 -2.94" width="0.14" height="3.2" depth="0.14" material="color: #334155; metalness: 0.7; roughness: 0.4"></a-box>
+      <a-box position="2.94 1.6 -2.94" width="0.14" height="3.2" depth="0.14" material="color: #334155; metalness: 0.7; roughness: 0.4"></a-box>
+      <a-box position="-2.94 1.6 2.94" width="0.14" height="3.2" depth="0.14" material="color: #334155; metalness: 0.7; roughness: 0.4"></a-box>
+      <a-box position="2.94 1.6 2.94" width="0.14" height="3.2" depth="0.14" material="color: #334155; metalness: 0.7; roughness: 0.4"></a-box>
+    </a-entity>
+
+    <!-- CARTEL CORPORATIVO ILUMINADO EGIBIDE -->
+    <a-entity id="egibide-sign" position="0 2.52 -2.94">
+      <a-box width="2.92" height="0.62" depth="0.06" material="color: #0f172a; metalness: 0.4; roughness: 0.5"></a-box>
+      <a-box position="0 0 0.02" width="2.78" height="0.50" depth="0.03" material="color: #f8fafc; emissive: #e2e8f0; emissiveIntensity: 0.25; roughness: 0.4"></a-box>
+      <a-box position="0 0.29 0.04" width="2.84" height="0.025" depth="0.02" material="color: #38bdf8; emissive: #38bdf8; emissiveIntensity: 1.5"></a-box>
+      <a-box position="0 -0.29 0.04" width="2.84" height="0.025" depth="0.02" material="color: #22c55e; emissive: #22c55e; emissiveIntensity: 1.3"></a-box>
+      <a-image src="https://dani-mar-mar.github.io/egibide-vr/logo-egibide.png" crossorigin="anonymous" position="-0.82 0 0.045" width="0.88" height="0.38"></a-image>
+      <a-text value="EGIBIDE · TALLER DE NAVIDAD" position="0.38 0.06 0.045" align="center" color="#0f172a" width="3.0"></a-text>
+      <a-text value="MISION ELFO SOLDADOR" position="0.38 -0.10 0.045" align="center" color="#b91c1c" width="2.2"></a-text>
+    </a-entity>
+
+    <a-entity id="garland-container"></a-entity>
+
+    <!-- MONITOR / PIZARRA INDUSTRIAL -->
+    <a-entity id="monitor-stand" position="1.78 1.62 -2.72" rotation="0 -22 0">
+      <a-box width="1.26" height="0.72" depth="0.07" material="color: #1e293b; metalness: 0.7; roughness: 0.35"></a-box>
+      <a-plane id="monitor-screen" position="0 0 0.04" width="1.16" height="0.60" material="shader: flat"></a-plane>
+      <a-cylinder position="0 0 -0.12" rotation="90 0 0" radius="0.04" height="0.22" material="color: #334155; metalness: 0.8; roughness: 0.3"></a-cylinder>
+      <a-entity id="btn-hint-3d" class="clickable" position="0 -0.46 0.04">
+        <a-box width="0.46" height="0.14" depth="0.05" material="color: #d97706; emissive: #92400e; emissiveIntensity: 0.4; metalness: 0.3; roughness: 0.4"></a-box>
+        <a-text value="PISTA" position="0 0 0.03" align="center" color="#ffffff" width="1.8"></a-text>
+      </a-entity>
+    </a-entity>
+
+    <!-- PANEL DE CONTROLES DENTRO DEL ENTORNO 3D -->
+    <a-entity position="-1.82 1.62 -2.72" rotation="0 22 0">
+      <a-box width="1.15" height="0.68" depth="0.05" material="color: #1e293b; metalness: 0.6; roughness: 0.4"></a-box>
+      <a-plane id="controls-board" position="0 0 0.03" width="1.06" height="0.58" material="shader: flat"></a-plane>
+    </a-entity>
+
+    <!-- BOTÓN ROJO 3D DE EMERGENCIA EN PARED LATERAL -->
+    <a-entity id="emergency-reset-panel" position="2.94 1.38 0.35" rotation="0 -90 0">
+      <a-box width="0.42" height="0.50" depth="0.06" material="color: #facc15; metalness: 0.4; roughness: 0.5"></a-box>
+      <a-box position="0 0.04 0.03" width="0.34" height="0.34" depth="0.03" material="color: #1e293b"></a-box>
+      <a-entity id="btn-emergency-reset" class="clickable" position="0 0.05 0.07">
+        <a-cylinder rotation="90 0 0" radius="0.09" height="0.06" material="color: #dc2626; emissive: #7f1d1d; emissiveIntensity: 0.6; metalness: 0.3; roughness: 0.3"></a-cylinder>
+        <a-box opacity="0" transparent="true" depthWrite="false" width="0.32" height="0.32" depth="0.14"></a-box>
+      </a-entity>
+      <a-text value="REINICIAR OBJETOS" position="0 -0.17 0.04" align="center" color="#0f172a" width="1.25"></a-text>
+    </a-entity>
+
+    <!-- BANCO DE TRABAJO METÁLICO SÓLIDO (altura 0.85m) -->
+    <a-entity id="workbench" position="0 0 -1.20">
+      <a-box id="bench-top" position="0 0.82 0" width="2.04" height="0.06" depth="0.94"></a-box>
+      <a-box position="0 0.82 0.475" width="2.06" height="0.065" depth="0.02" material="color: #475569; metalness: 0.85; roughness: 0.3"></a-box>
+      <a-box position="-0.94 0.395 -0.40" width="0.08" height="0.79" depth="0.08" material="color: #334155; metalness: 0.8; roughness: 0.4"></a-box>
+      <a-box position="0.94 0.395 -0.40" width="0.08" height="0.79" depth="0.08" material="color: #334155; metalness: 0.8; roughness: 0.4"></a-box>
+      <a-box position="-0.94 0.395 0.40" width="0.08" height="0.79" depth="0.08" material="color: #334155; metalness: 0.8; roughness: 0.4"></a-box>
+      <a-box position="0.94 0.395 0.40" width="0.08" height="0.79" depth="0.08" material="color: #334155; metalness: 0.8; roughness: 0.4"></a-box>
+      <a-box position="0 0.22 0" width="1.86" height="0.03" depth="0.76" material="color: #1e293b; metalness: 0.7; roughness: 0.5"></a-box>
+
+      <a-entity position="-0.88 0.89 0.34">
+        <a-box width="0.14" height="0.08" depth="0.16" material="color: #1d4ed8; metalness: 0.6; roughness: 0.4"></a-box>
+        <a-box position="0 0.05 0.05" width="0.12" height="0.06" depth="0.04" material="color: #94a3b8; metalness: 0.9; roughness: 0.25"></a-box>
+        <a-cylinder position="0 0.02 0.11" rotation="0 0 90" radius="0.012" height="0.18" material="color: #cbd5e1; metalness: 0.9; roughness: 0.2"></a-cylinder>
+      </a-entity>
+
+      <a-entity position="1.22 0 -0.15" rotation="0 -18 0">
+        <a-box position="0 0.36 0" width="0.34" height="0.72" depth="0.44" material="color: #b91c1c; metalness: 0.5; roughness: 0.45"></a-box>
+        <a-box position="0 0.60 0.225" width="0.26" height="0.18" depth="0.02" material="color: #0f172a"></a-box>
+        <a-circle position="-0.06 0.60 0.24" radius="0.03" material="color: #22c55e; emissive: #22c55e; emissiveIntensity: 1.5"></a-circle>
+        <a-cylinder position="0.06 0.60 0.24" rotation="90 0 0" radius="0.025" height="0.03" material="color: #94a3b8; metalness: 0.8"></a-cylinder>
+        <a-cylinder position="0 0.48 -0.34" radius="0.09" height="0.96" material="color: #15803d; metalness: 0.6; roughness: 0.4"></a-cylinder>
+        <a-sphere position="0 0.96 -0.34" radius="0.09" material="color: #15803d; metalness: 0.6; roughness: 0.4"></a-sphere>
+        <a-cylinder position="0 1.08 -0.34" radius="0.025" height="0.09" material="color: #d97706; metalness: 0.9; roughness: 0.2"></a-cylinder>
+      </a-entity>
+    </a-entity>
+
+    <!-- ESTRUCTURA METÁLICA DEL TRINEO + PLANTILLA CON 3 HUECOS -->
+    <a-entity id="sleigh-assembly" position="0 0.85 -1.32">
+      <a-box position="0 0.01 0.03" width="1.48" height="0.02" depth="0.46" material="color: #0f172a; metalness: 0.6; roughness: 0.4"></a-box>
+      <a-box position="0 0.022 0.03" width="1.44" height="0.005" depth="0.42" material="color: #1e293b; metalness: 0.7; roughness: 0.35"></a-box>
+
+      <a-box position="-0.56 0.06 0.02" width="0.045" height="0.04" depth="0.40" material="color: #dc2626; metalness: 0.65; roughness: 0.3"></a-box>
+      <a-cylinder position="-0.56 0.09 0.21" rotation="0 0 90" radius="0.035" height="0.045" material="color: #facc15; metalness: 0.85; roughness: 0.25"></a-cylinder>
+      <a-box position="0.56 0.06 0.02" width="0.045" height="0.04" depth="0.40" material="color: #dc2626; metalness: 0.65; roughness: 0.3"></a-box>
+      <a-cylinder position="0.56 0.09 0.21" rotation="0 0 90" radius="0.035" height="0.045" material="color: #facc15; metalness: 0.85; roughness: 0.25"></a-cylinder>
+      <a-box position="0 0.16 -0.14" width="1.16" height="0.16" depth="0.04" material="color: #991b1b; metalness: 0.55; roughness: 0.35"></a-box>
+      <a-box position="-0.56 0.13 -0.02" width="0.04" height="0.12" depth="0.28" material="color: #991b1b; metalness: 0.55; roughness: 0.35"></a-box>
+      <a-box position="0.56 0.13 -0.02" width="0.04" height="0.12" depth="0.28" material="color: #991b1b; metalness: 0.55; roughness: 0.35"></a-box>
+      <a-sphere id="sleigh-lamp-l" position="-0.56 0.11 0.23" radius="0.028" material="color: #fef08a; emissive: #ca8a04; emissiveIntensity: 0.3"></a-sphere>
+      <a-sphere id="sleigh-lamp-r" position="0.56 0.11 0.23" radius="0.028" material="color: #fef08a; emissive: #ca8a04; emissiveIntensity: 0.3"></a-sphere>
+
+      <a-entity id="snap-L" class="snap-zone" data-type="L" position="-0.38 0.08 0.05">
+        <a-box position="-0.035 0 0" width="0.045" height="0.045" depth="0.13" material="color: #0284c7; opacity: 0.32; transparent: true; emissive: #0284c7; emissiveIntensity: 0.45"></a-box>
+        <a-box position="0.025 0 0.042" width="0.12" height="0.045" depth="0.045" material="color: #0284c7; opacity: 0.32; transparent: true; emissive: #0284c7; emissiveIntensity: 0.45"></a-box>
+        <a-ring position="0 -0.045 0" rotation="-90 0 0" radius-inner="0.09" radius-outer="0.11" material="color: #38bdf8; emissive: #38bdf8; emissiveIntensity: 0.8"></a-ring>
+        <a-text value="1 · L" position="0 0.09 0" align="center" color="#7dd3fc" width="1.1"></a-text>
+      </a-entity>
+
+      <a-entity id="snap-T" class="snap-zone" data-type="T" position="0 0.08 0.05">
+        <a-box position="0 0 -0.035" width="0.16" height="0.045" depth="0.045" material="color: #0284c7; opacity: 0.32; transparent: true; emissive: #0284c7; emissiveIntensity: 0.45"></a-box>
+        <a-box position="0 0 0.025" width="0.045" height="0.045" depth="0.11" material="color: #0284c7; opacity: 0.32; transparent: true; emissive: #0284c7; emissiveIntensity: 0.45"></a-box>
+        <a-ring position="0 -0.045 0" rotation="-90 0 0" radius-inner="0.09" radius-outer="0.11" material="color: #38bdf8; emissive: #38bdf8; emissiveIntensity: 0.8"></a-ring>
+        <a-text value="2 · T" position="0 0.09 0" align="center" color="#7dd3fc" width="1.1"></a-text>
+      </a-entity>
+
+      <a-entity id="snap-EJE" class="snap-zone" data-type="EJE" position="0.38 0.08 0.05">
+        <a-cylinder rotation="0 0 90" radius="0.032" height="0.18" material="color: #0284c7; opacity: 0.32; transparent: true; emissive: #0284c7; emissiveIntensity: 0.45"></a-cylinder>
+        <a-ring position="0 -0.045 0" rotation="-90 0 0" radius-inner="0.09" radius-outer="0.11" material="color: #38bdf8; emissive: #38bdf8; emissiveIntensity: 0.8"></a-ring>
+        <a-text value="3 · EJE" position="0 0.09 0" align="center" color="#7dd3fc" width="1.1"></a-text>
+      </a-entity>
+
+      <a-entity id="btn-finish-3d" class="clickable" position="0 0.32 0.14" visible="false">
+        <a-box width="0.62" height="0.16" depth="0.06" material="color: #16a34a; emissive: #15803d; emissiveIntensity: 0.9; metalness: 0.3; roughness: 0.3"></a-box>
+        <a-text value="FINALIZAR REPARACION" position="0 0 0.035" align="center" color="#ffffff" width="1.55"></a-text>
+      </a-entity>
+    </a-entity>
+
+    <!-- 3 PIEZAS METÁLICAS MANIPULABLES -->
+    <a-entity id="piece-L" class="grabbable" data-type="L" data-label="Escuadra en L" position="-0.62 0.895 -0.92">
+      <a-box position="-0.035 0 0" width="0.042" height="0.042" depth="0.125" material="color: #cbd5e1; metalness: 0.85; roughness: 0.25"></a-box>
+      <a-box position="0.025 0 0.042" width="0.115" height="0.042" depth="0.042" material="color: #cbd5e1; metalness: 0.85; roughness: 0.25"></a-box>
+      <a-box position="-0.005 0 0.015" rotation="0 45 0" width="0.055" height="0.036" depth="0.02" material="color: #f59e0b; metalness: 0.85; roughness: 0.2"></a-box>
+      <a-cylinder position="-0.035 0.024 -0.04" radius="0.008" height="0.012" material="color: #fbbf24; metalness: 0.9; roughness: 0.2"></a-cylinder>
+      <a-cylinder position="0.055 0.024 0.042" radius="0.008" height="0.012" material="color: #fbbf24; metalness: 0.9; roughness: 0.2"></a-cylinder>
+      <a-box opacity="0" transparent="true" depthWrite="false" width="0.18" height="0.10" depth="0.18"></a-box>
+    </a-entity>
+
+    <a-entity id="piece-T" class="grabbable" data-type="T" data-label="Soporte en T" position="0.0 0.895 -0.92">
+      <a-box position="0 0 -0.035" width="0.155" height="0.042" depth="0.042" material="color: #94a3b8; metalness: 0.88; roughness: 0.22"></a-box>
+      <a-box position="0 0 0.025" width="0.042" height="0.042" depth="0.105" material="color: #94a3b8; metalness: 0.88; roughness: 0.22"></a-box>
+      <a-box position="0 0 -0.01" width="0.056" height="0.048" depth="0.056" material="color: #dc2626; metalness: 0.6; roughness: 0.3"></a-box>
+      <a-cylinder position="-0.055 0.024 -0.035" radius="0.008" height="0.012" material="color: #fbbf24; metalness: 0.9; roughness: 0.2"></a-cylinder>
+      <a-cylinder position="0.055 0.024 -0.035" radius="0.008" height="0.012" material="color: #fbbf24; metalness: 0.9; roughness: 0.2"></a-cylinder>
+      <a-box opacity="0" transparent="true" depthWrite="false" width="0.19" height="0.10" depth="0.18"></a-box>
+    </a-entity>
+
+    <a-entity id="piece-EJE" class="grabbable" data-type="EJE" data-label="Eje Estabilizador" position="0.62 0.895 -0.92">
+      <a-cylinder rotation="0 0 90" radius="0.024" height="0.175" material="color: #e2e8f0; metalness: 0.92; roughness: 0.18"></a-cylinder>
+      <a-cylinder position="-0.072 0 0" rotation="0 0 90" radius="0.036" height="0.022" material="color: #475569; metalness: 0.85; roughness: 0.3"></a-cylinder>
+      <a-cylinder position="0.072 0 0" rotation="0 0 90" radius="0.036" height="0.022" material="color: #475569; metalness: 0.85; roughness: 0.3"></a-cylinder>
+      <a-cylinder position="0 0 0" rotation="0 0 90" radius="0.030" height="0.036" material="color: #16a34a; metalness: 0.65; roughness: 0.3"></a-cylinder>
+      <a-box opacity="0" transparent="true" depthWrite="false" width="0.20" height="0.10" depth="0.12"></a-box>
+    </a-entity>
+
+    <!-- ESTANTERÍA METÁLICA IZQUIERDA -->
+    <a-entity id="shelf-left" position="-2.62 0 -0.8">
+      <a-box position="-0.22 0.9 -0.72" width="0.04" height="1.8" depth="0.04" material="color: #475569; metalness: 0.8; roughness: 0.4"></a-box>
+      <a-box position="0.22 0.9 -0.72" width="0.04" height="1.8" depth="0.04" material="color: #475569; metalness: 0.8; roughness: 0.4"></a-box>
+      <a-box position="-0.22 0.9 0.72" width="0.04" height="1.8" depth="0.04" material="color: #475569; metalness: 0.8; roughness: 0.4"></a-box>
+      <a-box position="0.22 0.9 0.72" width="0.04" height="1.8" depth="0.04" material="color: #475569; metalness: 0.8; roughness: 0.4"></a-box>
+      <a-box position="0 0.41 0" width="0.48" height="0.025" depth="1.48" material="color: #64748b; metalness: 0.75; roughness: 0.35"></a-box>
+      <a-box position="0 1.06 0" width="0.48" height="0.025" depth="1.48" material="color: #64748b; metalness: 0.75; roughness: 0.35"></a-box>
+      <a-box position="0 1.71 0" width="0.48" height="0.025" depth="1.48" material="color: #64748b; metalness: 0.75; roughness: 0.35"></a-box>
+      <a-entity position="0.02 1.19 -0.35" rotation="0 75 0">
+        <a-box width="0.20" height="0.24" depth="0.18" material="color: #1e293b; metalness: 0.4; roughness: 0.4"></a-box>
+        <a-box position="0 0.04 0.092" width="0.13" height="0.06" depth="0.01" material="color: #0284c7; metalness: 0.9; roughness: 0.1"></a-box>
+      </a-entity>
+      <a-entity position="0 0.52 0.32">
+        <a-box width="0.28" height="0.18" depth="0.46" material="color: #dc2626; metalness: 0.5; roughness: 0.4"></a-box>
+        <a-box position="0 0.11 0" width="0.03" height="0.03" depth="0.18" material="color: #cbd5e1; metalness: 0.8"></a-box>
+      </a-entity>
+      <a-entity position="0.04 1.09 0.25" rotation="0 25 0">
+        <a-cylinder rotation="90 0 0" radius="0.014" height="0.28" material="color: #92400e; roughness: 0.7"></a-cylinder>
+        <a-box position="0 0 -0.13" width="0.11" height="0.035" depth="0.04" material="color: #94a3b8; metalness: 0.9; roughness: 0.25"></a-box>
+      </a-entity>
+    </a-entity>
+
+    <!-- ESTANTERÍA METÁLICA DERECHA -->
+    <a-entity id="shelf-right" position="2.62 0 -0.8">
+      <a-box position="-0.22 0.9 -0.72" width="0.04" height="1.8" depth="0.04" material="color: #475569; metalness: 0.8; roughness: 0.4"></a-box>
+      <a-box position="0.22 0.9 -0.72" width="0.04" height="1.8" depth="0.04" material="color: #475569; metalness: 0.8; roughness: 0.4"></a-box>
+      <a-box position="-0.22 0.9 0.72" width="0.04" height="1.8" depth="0.04" material="color: #475569; metalness: 0.8; roughness: 0.4"></a-box>
+      <a-box position="0.22 0.9 0.72" width="0.04" height="1.8" depth="0.04" material="color: #475569; metalness: 0.8; roughness: 0.4"></a-box>
+      <a-box position="0 0.41 0" width="0.48" height="0.025" depth="1.48" material="color: #64748b; metalness: 0.75; roughness: 0.35"></a-box>
+      <a-box position="0 1.06 0" width="0.48" height="0.025" depth="1.48" material="color: #64748b; metalness: 0.75; roughness: 0.35"></a-box>
+      <a-box position="0 1.71 0" width="0.48" height="0.025" depth="1.48" material="color: #64748b; metalness: 0.75; roughness: 0.35"></a-box>
+      <a-entity position="0 0.56 -0.25">
+        <a-box width="0.26" height="0.26" depth="0.26" material="color: #16a34a; roughness: 0.6"></a-box>
+        <a-box width="0.27" height="0.27" depth="0.04" material="color: #facc15; metalness: 0.4"></a-box>
+        <a-box width="0.04" height="0.27" depth="0.27" material="color: #facc15; metalness: 0.4"></a-box>
+      </a-entity>
+      <a-entity position="0 1.18 0.25" rotation="0 -20 0">
+        <a-box width="0.22" height="0.20" depth="0.22" material="color: #dc2626; roughness: 0.5"></a-box>
+        <a-box width="0.23" height="0.21" depth="0.035" material="color: #ffffff"></a-box>
+        <a-box width="0.035" height="0.21" depth="0.23" material="color: #ffffff"></a-box>
+      </a-entity>
+      <a-cylinder position="0 1.15 -0.3" rotation="0 0 90" radius="0.09" height="0.08" material="color: #d97706; metalness: 0.85; roughness: 0.25"></a-cylinder>
+    </a-entity>
+
+    <!-- ÁRBOL DE NAVIDAD DE TALLER Y REGALOS -->
+    <a-entity id="xmas-tree" position="-2.18 0 -2.18">
+      <a-cylinder position="0 0.08 0" radius="0.28" height="0.16" material="color: #7f1d1d; metalness: 0.5; roughness: 0.4"></a-cylinder>
+      <a-cylinder position="0 0.26 0" radius="0.07" height="0.28" material="color: #78350f; roughness: 0.8"></a-cylinder>
+      <a-cone position="0 0.72 0" radius-bottom="0.52" radius-top="0.12" height="0.72" material="color: #15803d; metalness: 0.25; roughness: 0.55"></a-cone>
+      <a-cone position="0 1.18 0" radius-bottom="0.40" radius-top="0.09" height="0.60" material="color: #16a34a; metalness: 0.25; roughness: 0.55"></a-cone>
+      <a-cone position="0 1.58 0" radius-bottom="0.26" radius-top="0.02" height="0.48" material="color: #22c55e; metalness: 0.25; roughness: 0.55"></a-cone>
+      <a-octahedron position="0 1.88 0" radius="0.09" material="color: #facc15; emissive: #f59e0b; emissiveIntensity: 1.4; metalness: 0.9; roughness: 0.2"></a-octahedron>
+      <a-sphere position="0.34 0.56 0.20" radius="0.032" material="color: #ef4444; emissive: #ef4444; emissiveIntensity: 1.8"></a-sphere>
+      <a-sphere position="-0.30 0.62 0.24" radius="0.032" material="color: #facc15; emissive: #facc15; emissiveIntensity: 1.8"></a-sphere>
+      <a-sphere position="0.18 1.06 0.26" radius="0.03" material="color: #38bdf8; emissive: #38bdf8; emissiveIntensity: 1.8"></a-sphere>
+      <a-sphere position="-0.22 1.12 0.20" radius="0.03" material="color: #ef4444; emissive: #ef4444; emissiveIntensity: 1.8"></a-sphere>
+      <a-sphere position="0.10 1.46 0.14" radius="0.028" material="color: #facc15; emissive: #facc15; emissiveIntensity: 1.8"></a-sphere>
+      <a-entity position="0.46 0.14 0.24" rotation="0 22 0">
+        <a-box width="0.28" height="0.28" depth="0.28" material="color: #dc2626; roughness: 0.55"></a-box>
+        <a-box width="0.29" height="0.29" depth="0.045" material="color: #facc15"></a-box>
+        <a-box width="0.045" height="0.29" depth="0.29" material="color: #facc15"></a-box>
+      </a-entity>
+      <a-entity position="-0.38 0.11 0.36" rotation="0 -18 0">
+        <a-box width="0.22" height="0.22" depth="0.22" material="color: #0284c7; roughness: 0.55"></a-box>
+        <a-box width="0.23" height="0.23" depth="0.04" material="color: #ffffff"></a-box>
+        <a-box width="0.04" height="0.23" depth="0.23" material="color: #ffffff"></a-box>
+      </a-entity>
+    </a-entity>
+
+    <a-entity id="sparks-container"></a-entity>
+
+    <!-- PANEL 3D DE VICTORIA -->
+    <a-entity id="victory-panel-3d" position="0 1.55 -0.35" visible="false">
+      <a-box width="1.48" height="0.92" depth="0.05" material="color: #0f172a; metalness: 0.4; roughness: 0.4"></a-box>
+      <a-box position="0 0 0.022" width="1.42" height="0.86" depth="0.015" material="color: #064e3b; emissive: #065f46; emissiveIntensity: 0.4"></a-box>
+      <a-text value="¡SALA TERMINADA!" position="0 0.29 0.04" align="center" color="#4ade80" width="2.5"></a-text>
+      <a-text value="¡Trineo reparado! ¡Has salvado la Navidad!" position="0 0.15 0.04" align="center" color="#f8fafc" width="1.55"></a-text>
+
+      <a-entity id="btn-vic-primary" class="clickable" position="0 -0.04 0.05">
+        <a-box width="1.05" height="0.16" depth="0.04" material="color: #16a34a; emissive: #15803d; emissiveIntensity: 0.7; metalness: 0.2; roughness: 0.35"></a-box>
+        <a-text id="btn-vic-primary-txt" value="SIGUIENTE SALA" position="0 0 0.025" align="center" color="#ffffff" width="1.75"></a-text>
+      </a-entity>
+
+      <a-entity id="btn-vic-menu" class="clickable" position="-0.27 -0.27 0.05">
+        <a-box width="0.50" height="0.12" depth="0.04" material="color: #0284c7; emissive: #0369a1; emissiveIntensity: 0.5; metalness: 0.2; roughness: 0.35"></a-box>
+        <a-text value="VOLVER AL MENU" position="0 0 0.025" align="center" color="#ffffff" width="1.2"></a-text>
+      </a-entity>
+
+      <a-entity id="btn-vic-replay" class="clickable" position="0.29 -0.27 0.05">
+        <a-box width="0.46" height="0.12" depth="0.04" material="color: #d97706; emissive: #b45309; emissiveIntensity: 0.5; metalness: 0.2; roughness: 0.35"></a-box>
+        <a-text value="VOLVER A JUGAR" position="0 0 0.025" align="center" color="#ffffff" width="1.15"></a-text>
+      </a-entity>
+    </a-entity>
+
+    <!-- RIG DEL JUGADOR -->
+    <a-entity id="rig" position="0 0 0.25">
+      <a-entity id="camera" camera position="0 1.6 0">
+        <a-cursor
+          id="pc-cursor"
+          raycaster="objects: .grabbable, .clickable; far: 3.8"
+          material="color: #38bdf8; shader: flat; opacity: 0.85"
+          geometry="primitive: ring; radiusInner: 0.008; radiusOuter: 0.014"
+          position="0 0 -1">
+        </a-cursor>
+        <a-entity id="cam-hold-anchor" position="0 -0.14 -0.62"></a-entity>
+      </a-entity>
+
+      <a-entity id="left-hand"
+        hand-controls="hand: left; handModelStyle: lowPoly; color: #38bdf8"
+        raycaster="objects: .clickable; far: 3.5; showLine: false; lineColor: #38bdf8">
+      </a-entity>
+
+      <a-entity id="right-hand"
+        hand-controls="hand: right; handModelStyle: lowPoly; color: #38bdf8"
+        raycaster="objects: .clickable; far: 3.5; showLine: false; lineColor: #4ade80">
+      </a-entity>
+    </a-entity>
+
+  </a-scene>
+
+  <script>
+  (function () {
+    "use strict";
+
+    // 1. AUDIO SINTÉTICO (WEB AUDIO API)
+    let audioCtx = null;
+    function ensureAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+    }
+
+    function playTone(freqStart, freqEnd, duration, type, gainVal) {
+      ensureAudio();
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type || "sine";
+      osc.frequency.setValueAtTime(freqStart, now);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), now + duration);
+      gain.gain.setValueAtTime(gainVal || 0.16, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + duration);
+    }
+
+    function playWeldNoise(duration) {
+      ensureAudio();
+      if (!audioCtx) return;
+      const sampleRate = audioCtx.sampleRate;
+      const length = Math.floor(sampleRate * duration);
+      const buffer = audioCtx.createBuffer(1, length, sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < length; i++) {
+        data[i] = (Math.random() * 2 - 1) * (1 - i / length);
+      }
+      const src = audioCtx.createBufferSource();
+      src.buffer = buffer;
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.frequency.value = 2400;
+      filter.Q.value = 1.8;
+      const gain = audioCtx.createGain();
+      gain.gain.value = 0.25;
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(audioCtx.destination);
+      src.start();
+    }
+
+    const SFX = {
+      grab: () => playTone(480, 760, 0.06, "triangle", 0.12),
+      bounce: (v) => playTone(140, 55, 0.08, "sine", Math.min(0.18, v * 0.05)),
+      snap: () => {
+        playWeldNoise(0.28);
+        playTone(523.25, 783.99, 0.18, "triangle", 0.18);
+      },
+      error: () => {
+        playTone(190, 140, 0.14, "sawtooth", 0.15);
+        setTimeout(() => playTone(150, 110, 0.18, "sawtooth", 0.14), 120);
+      },
+      victory: () => {
+        playWeldNoise(0.45);
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+          setTimeout(() => playTone(f, f * 1.02, 0.28, "triangle", 0.18), idx * 110);
+        });
+      },
+      defeat: () => {
+        [392, 349.23, 293.66, 246.94].forEach((f, idx) => {
+          setTimeout(() => playTone(f, f * 0.95, 0.24, "sawtooth", 0.12), idx * 140);
+        });
+      }
+    };
+
+    // 2. TEXTURAS PROCEDURALES (<canvas>)
+    function makeCanvasTex(w, h, drawFn) {
+      const c = document.createElement("canvas");
+      c.width = w; c.height = h;
+      const ctx = c.getContext("2d");
+      drawFn(ctx, w, h);
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function applyCanvasMap(el, tex, matOpts) {
+      el.setAttribute("material", matOpts);
+      const setMap = () => {
+        const mesh = el.getObject3D("mesh");
+        if (mesh && mesh.material) {
+          mesh.material.map = tex;
+          mesh.material.needsUpdate = true;
+        }
+      };
+      if (el.hasLoaded) setMap();
+      else el.addEventListener("loaded", setMap);
+    }
+
+    const monCanvas = document.createElement("canvas");
+    monCanvas.width = 960; monCanvas.height = 500;
+    const mctx = monCanvas.getContext("2d");
+    const monTex = new THREE.CanvasTexture(monCanvas);
+    monTex.colorSpace = THREE.SRGBColorSpace;
+
+    function buildTextures() {
+      const floorTex = makeCanvasTex(1024, 1024, (ctx, w, h) => {
+        ctx.fillStyle = "#4b5563";
+        ctx.fillRect(0, 0, w, h);
+        for (let i = 0; i < 14000; i++) {
+          const v = 60 + Math.floor(Math.random() * 45);
+          ctx.fillStyle = `rgb(${v},${v + 4},${v + 8})`;
+          ctx.fillRect(Math.random() * w, Math.random() * h, 3, 3);
+        }
+        ctx.strokeStyle = "rgba(15,23,42,0.45)";
+        ctx.lineWidth = 4;
+        for (let g = 0; g <= w; g += 256) {
+          ctx.beginPath(); ctx.moveTo(g, 0); ctx.lineTo(g, h); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(0, g); ctx.lineTo(w, g); ctx.stroke();
+        }
+        ctx.strokeStyle = "#facc15";
+        ctx.lineWidth = 14;
+        ctx.strokeRect(270, 175, 484, 240);
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(270, 415, 484, 28);
+        ctx.clip();
+        ctx.fillStyle = "#111827";
+        ctx.fillRect(270, 415, 484, 28);
+        ctx.fillStyle = "#facc15";
+        for (let x = 240; x < 780; x += 36) {
+          ctx.beginPath();
+          ctx.moveTo(x, 443); ctx.lineTo(x + 18, 443);
+          ctx.lineTo(x + 36, 415); ctx.lineTo(x + 18, 415);
+          ctx.closePath(); ctx.fill();
+        }
+        ctx.restore();
+      });
+      applyCanvasMap(document.getElementById("floor"), floorTex, { roughness: 0.88, metalness: 0.08 });
+
+      const wallTex = makeCanvasTex(512, 512, (ctx, w, h) => {
+        ctx.fillStyle = "#cbd5e1";
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = "rgba(100,116,139,0.28)";
+        ctx.lineWidth = 3;
+        for (let x = 0; x < w; x += 128) {
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+        }
+        const zY = Math.floor(h * 0.65);
+        ctx.fillStyle = "#334155";
+        ctx.fillRect(0, zY, w, h - zY);
+        ctx.fillStyle = "#eab308";
+        ctx.fillRect(0, zY - 12, w, 12);
+        ctx.fillStyle = "#1e293b";
+        ctx.fillRect(0, h - 18, w, 18);
+      });
+      ["wall-front", "wall-back", "wall-left", "wall-right"].forEach(id => {
+        applyCanvasMap(document.getElementById(id), wallTex, { roughness: 0.82, metalness: 0.12 });
+      });
+
+      const benchTex = makeCanvasTex(512, 256, (ctx, w, h) => {
+        ctx.fillStyle = "#64748b";
+        ctx.fillRect(0, 0, w, h);
+        for (let i = 0; i < 2800; i++) {
+          const y = Math.random() * h;
+          const len = 25 + Math.random() * 80;
+          const b = 85 + Math.floor(Math.random() * 45);
+          ctx.strokeStyle = `rgba(${b},${b + 6},${b + 12},0.35)`;
+          ctx.beginPath(); ctx.moveTo(Math.random() * w, y); ctx.lineTo(Math.random() * w + len, y); ctx.stroke();
+        }
+        ctx.strokeStyle = "rgba(15,23,42,0.4)";
+        ctx.lineWidth = 6;
+        ctx.strokeRect(4, 4, w - 8, h - 8);
+      });
+      applyCanvasMap(document.getElementById("bench-top"), benchTex, { metalness: 0.78, roughness: 0.34 });
+
+      const ctrlTex = makeCanvasTex(768, 420, (ctx, w, h) => {
+        ctx.fillStyle = "#0f172a"; ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 8; ctx.strokeRect(10, 10, w - 20, h - 20);
+        ctx.fillStyle = "#38bdf8"; ctx.font = "bold 34px sans-serif";
+        ctx.fillText("CONTROLES DEL TALLER", 40, 62);
+        ctx.fillStyle = "#f8fafc"; ctx.font = "bold 23px sans-serif";
+        ctx.fillText("Gafas VR (Pico Neo 3 Pro / Meta Quest):", 40, 118);
+        ctx.fillStyle = "#cbd5e1"; ctx.font = "21px sans-serif";
+        ctx.fillText("• Joystick izq.: Moverse   |  Joystick der.: Girar 30°", 48, 152);
+        ctx.fillText("• Grip / Gatillo: Coger y soltar piezas con la mano", 48, 184);
+        ctx.fillText("• Gatillo apuntando: Pulsar botones (Pista / Finalizar)", 48, 216);
+        ctx.fillStyle = "#f8fafc"; ctx.font = "bold 23px sans-serif";
+        ctx.fillText("Ordenador y Móvil:", 40, 274);
+        ctx.fillStyle = "#cbd5e1"; ctx.font = "21px sans-serif";
+        ctx.fillText("• PC: WASD mover · Ratón mirar · Clic coger/soltar", 48, 308);
+        ctx.fillText("• Móvil: Joystick táctil · Desliza mirar · Toca piezas", 48, 340);
+      });
+      applyCanvasMap(document.getElementById("controls-board"), ctrlTex, { shader: "flat" });
+
+      applyCanvasMap(document.getElementById("monitor-screen"), monTex, { shader: "flat" });
+      updateMonitorCanvas();
+    }
+
+    let gameState = "ready";
+    let timeLeft = 90;
+    let placedCount = 0;
+    let lastShownSec = 90;
+    let currentHintLine = "";
+    const isMobile = ("ontouchstart" in window) || navigator.maxTouchPoints > 0;
+
+    function updateMonitorCanvas() {
+      mctx.fillStyle = "#07131e";
+      mctx.fillRect(0, 0, 960, 500);
+      mctx.strokeStyle = gameState === "won" ? "#22c55e" : (timeLeft <= 20 ? "#ef4444" : "#38bdf8");
+      mctx.lineWidth = 10;
+      mctx.strokeRect(12, 12, 936, 476);
+
+      mctx.fillStyle = "#38bdf8";
+      mctx.font = "bold 36px sans-serif";
+      mctx.fillText("DIAGNÓSTICO TRINEO · EGIBIDE", 42, 66);
+
+      mctx.fillStyle = "#e2e8f0";
+      mctx.font = "27px sans-serif";
+      if (placedCount < 3) {
+        mctx.fillText("1. Coge las 3 piezas metálicas y encájalas en su hueco.", 42, 126);
+        mctx.fillText("2. Completa la reparación antes de que acabe el tiempo.", 42, 166);
+      } else if (gameState !== "won") {
+        mctx.fillStyle = "#4ade80";
+        mctx.fillText("¡Las 3 piezas están encajadas en el chasis!", 42, 126);
+        mctx.fillText("Pulsa el botón verde FINALIZAR REPARACIÓN.", 42, 166);
+      } else {
+        mctx.fillStyle = "#4ade80";
+        mctx.fillText("¡TRINEO REPARADO! ¡HAS SALVADO LA NAVIDAD!", 42, 146);
+      }
+
+      mctx.fillStyle = "#0f172a";
+      mctx.fillRect(42, 212, 415, 140);
+      mctx.fillRect(495, 212, 420, 140);
+      mctx.strokeStyle = "#1e293b"; mctx.lineWidth = 4;
+      mctx.strokeRect(42, 212, 415, 140);
+      mctx.strokeRect(495, 212, 420, 140);
+
+      mctx.fillStyle = "#94a3b8"; mctx.font = "bold 24px sans-serif";
+      mctx.fillText("PROGRESO", 68, 252);
+      mctx.fillText("TIEMPO RESTANTE", 522, 252);
+
+      mctx.fillStyle = placedCount === 3 ? "#4ade80" : "#f8fafc";
+      mctx.font = "bold 56px sans-serif";
+      mctx.fillText(`Progreso: ${placedCount}/3`, 68, 326);
+
+      mctx.fillStyle = timeLeft <= 20 ? "#f87171" : "#facc15";
+      mctx.fillText(`${Math.ceil(timeLeft)} s`, 522, 326);
+
+      mctx.fillStyle = currentHintLine ? "#fbbf24" : "#64748b";
+      mctx.font = "24px sans-serif";
+      mctx.fillText(currentHintLine || "Pulsa PISTA si necesitas ayuda con alguna pieza.", 42, 430);
+
+      monTex.needsUpdate = true;
+    }
+
+    function buildGarland() {
+      const container = document.getElementById("garland-container");
+      const colors = ["#fbbf24", "#ef4444", "#22c55e", "#f59e0b"];
+      for (let i = 0; i <= 22; i++) {
+        const t = i / 22;
+        const x = -2.85 + t * 5.7;
+        const sag = Math.sin(t * Math.PI * 4) * 0.14;
+        const y = 2.95 - Math.abs(sag);
+        const bulb = document.createElement("a-sphere");
+        bulb.setAttribute("position", `${x.toFixed(2)} ${y.toFixed(2)} -2.93`);
+        bulb.setAttribute("radius", "0.028");
+        bulb.setAttribute("material", `color: ${colors[i % colors.length]}; emissive: ${colors[i % colors.length]}; emissiveIntensity: 1.8`);
+        container.appendChild(bulb);
+      }
+    }
+
+    // 3. ESTADO DEL JUEGO, HUD Y DETECCIÓN WEBXR
+    const hudEl = document.getElementById("hud");
+    const timerHudEl = document.getElementById("hud-timer");
+    const progHudEl = document.getElementById("hud-progress");
+    const toastEl = document.getElementById("toast");
+    const btnFinish2D = document.getElementById("btn-finish-2d");
+    const btnFinish3D = document.getElementById("btn-finish-3d");
+    const sceneEl = document.getElementById("scene");
+    const camHoldAnchor = document.getElementById("cam-hold-anchor");
+
+    let toastTimeout = null;
+    function showToast(msg, color = "#f59e0b") {
+      toastEl.textContent = msg;
+      toastEl.style.borderColor = color;
+      toastEl.style.display = "block";
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => { toastEl.style.display = "none"; }, 3600);
+    }
+
+    async function checkWebXRSupport() {
+      let supported = false;
+      if (navigator.xr && navigator.xr.isSessionSupported) {
+        try {
+          supported = await navigator.xr.isSessionSupported("immersive-vr");
+        } catch (e) { supported = false; }
+      }
+      document.getElementById("btn-start-vr").style.display = supported ? "inline-flex" : "none";
+      document.getElementById("btn-enter-vr").style.display = supported ? "inline-flex" : "none";
+    }
+    checkWebXRSupport();
+
+    function updateHUD() {
+      const s = Math.max(0, Math.ceil(timeLeft));
+      timerHudEl.textContent = s + "s";
+      timerHudEl.classList.toggle("urgent", s <= 20);
+      progHudEl.textContent = `${placedCount} / 3`;
+    }
+
+    function startMission(enterVR = false) {
+      ensureAudio();
+      if (gameState === "ready") {
+        gameState = "playing";
+        timeLeft = 90;
+        updateHUD();
+        updateMonitorCanvas();
+      }
+      document.getElementById("start-screen").style.display = "none";
+      hudEl.style.display = "flex";
+      if (isMobile) {
+        document.getElementById("mobile-controls").style.display = "block";
+      } else {
+        document.getElementById("crosshair").style.display = "block";
+        document.getElementById("pc-help").style.display = "block";
+      }
+      if (enterVR && sceneEl && sceneEl.enterVR) sceneEl.enterVR();
+      showToast("¡Misión iniciada! Encaja las 3 piezas en el chasis del trineo.", "#38bdf8");
+    }
+
+    document.getElementById("btn-start").addEventListener("click", () => startMission(false));
+    document.getElementById("btn-start-vr").addEventListener("click", () => startMission(true));
+    document.getElementById("btn-enter-vr").addEventListener("click", () => {
+      ensureAudio();
+      if (sceneEl && sceneEl.enterVR) sceneEl.enterVR();
+    });
+
+    sceneEl.addEventListener("enter-vr", () => {
+      if (gameState === "ready") startMission(false);
+      document.getElementById("crosshair").style.display = "none";
+      document.getElementById("pc-help").style.display = "none";
+      document.getElementById("mobile-controls").style.display = "none";
+    });
+    sceneEl.addEventListener("exit-vr", () => {
+      if (gameState === "playing") {
+        if (isMobile) document.getElementById("mobile-controls").style.display = "block";
+        else {
+          document.getElementById("crosshair").style.display = "block";
+          document.getElementById("pc-help").style.display = "block";
+        }
+      }
+    });
+
+    // 4. FÍSICAS PROPIAS, AGARRE Y ZONAS DE ENCAJE
+    const pieces = [];
+    const snapZones = [];
+    let camHeldPiece = null;
+
+    function initGrabbablesAndSnaps() {
+      document.querySelectorAll(".grabbable").forEach(el => {
+        const pObj = el.object3D;
+        pieces.push({
+          el,
+          obj: pObj,
+          type: el.dataset.type,
+          label: el.dataset.label,
+          initPos: pObj.position.clone(),
+          initQuat: pObj.quaternion.clone(),
+          vel: new THREE.Vector3(),
+          prevWorldPos: new THREE.Vector3(),
+          heldBy: null,
+          locked: false,
+          falling: false,
+          halfHeight: 0.045,
+          highlightUntil: 0
+        });
+      });
+
+      document.querySelectorAll(".snap-zone").forEach(el => {
+        snapZones.push({
+          el,
+          obj: el.object3D,
+          type: el.dataset.type,
+          occupied: false,
+          highlightUntil: 0
+        });
+      });
+    }
+
+    function triggerHint() {
+      ensureAudio();
+      if (gameState !== "playing") return;
+      if (placedCount === 3) {
+        currentHintLine = "¡Todo encajado! Pulsa FINALIZAR REPARACIÓN.";
+        showToast(currentHintLine, "#22c55e");
+        updateMonitorCanvas();
+        return;
+      }
+      const nextPiece = pieces.find(p => !p.locked);
+      if (!nextPiece) return;
+      const targetSnap = snapZones.find(z => z.type === nextPiece.type);
+      const mapText = {
+        "L": "Pista: Coge la Escuadra en L y colócala en el hueco 1 · L.",
+        "T": "Pista: Coge el Soporte en T y colócalo en el hueco 2 · T.",
+        "EJE": "Pista: Coge el Eje Estabilizador y colócalo en el hueco 3 · EJE."
+      };
+      currentHintLine = mapText[nextPiece.type];
+      showToast(currentHintLine, "#f59e0b");
+      updateMonitorCanvas();
+      SFX.grab();
+      nextPiece.highlightUntil = performance.now() + 4000;
+      if (targetSnap) targetSnap.highlightUntil = performance.now() + 4000;
+    }
+
+    document.getElementById("btn-hint").addEventListener("click", triggerHint);
+    document.getElementById("btn-hint-3d").addEventListener("click", triggerHint);
+    document.getElementById("btn-emergency-reset").addEventListener("click", () => location.reload());
+
+    function spawnSparks(worldPos, count = 20, colorHex = "#fbbf24") {
+      const container = document.getElementById("sparks-container");
+      for (let i = 0; i < count; i++) {
+        const sp = document.createElement("a-sphere");
+        sp.setAttribute("radius", (0.008 + Math.random() * 0.01).toFixed(3));
+        sp.setAttribute("material", `color: ${colorHex}; emissive: ${colorHex}; emissiveIntensity: 2.2`);
+        sp.setAttribute("position", `${worldPos.x} ${worldPos.y} ${worldPos.z}`);
+        container.appendChild(sp);
+
+        const vx = (Math.random() - 0.5) * 1.9;
+        const vy = 0.6 + Math.random() * 1.6;
+        const vz = (Math.random() - 0.5) * 1.9;
+        const start = performance.now();
+        function animSpark() {
+          const t = (performance.now() - start) / 1000;
+          if (t > 0.65) {
+            if (sp.parentNode) sp.parentNode.removeChild(sp);
+            return;
+          }
+          sp.object3D.position.set(
+            worldPos.x + vx * t,
+            worldPos.y + vy * t - 4.9 * t * t,
+            worldPos.z + vz * t
+          );
+          sp.object3D.scale.setScalar(Math.max(0.05, 1 - t / 0.65));
+          requestAnimationFrame(animSpark);
+        }
+        requestAnimationFrame(animSpark);
+      }
+    }
+
+    function setSnapVisual(snap, mode) {
+      const meshes = [];
+      snap.obj.traverse(c => {
+        if (c.isMesh && c.material && c.material.color && (!c.el || c.el.tagName !== "A-TEXT")) {
+          meshes.push(c.material);
+        }
+      });
+      let col = 0x0284c7, em = 0x0284c7, ei = 0.45, op = 0.32;
+      if (mode === "match") { col = 0x22c55e; em = 0x4ade80; ei = 1.6; op = 0.68; }
+      else if (mode === "wrong") { col = 0xef4444; em = 0xef4444; ei = 1.4; op = 0.65; }
+      else if (mode === "hint") { col = 0xfacc15; em = 0xf59e0b; ei = 1.5; op = 0.7; }
+      else if (mode === "done") { col = 0x16a34a; em = 0x22c55e; ei = 0.9; op = 0.15; }
+      meshes.forEach(m => {
+        m.color.setHex(col);
+        if (m.emissive) { m.emissive.setHex(em); m.emissiveIntensity = ei; }
+        if (m.transparent) m.opacity = op;
+      });
+    }
+
+    function grabPiece(piece, holderObj3D) {
+      if (!piece || piece.locked || gameState !== "playing") return false;
+      if (piece.heldBy && piece.heldBy !== holderObj3D) {
+        sceneEl.object3D.attach(piece.obj);
+      }
+      piece.heldBy = holderObj3D;
+      piece.falling = false;
+      piece.vel.set(0, 0, 0);
+      holderObj3D.attach(piece.obj);
+      piece.obj.getWorldPosition(piece.prevWorldPos);
+      SFX.grab();
+      return true;
+    }
+
+    function returnPieceToInitial(piece) {
+      sceneEl.object3D.attach(piece.obj);
+      piece.heldBy = null;
+      piece.falling = false;
+      piece.vel.set(0, 0, 0);
+      piece.obj.position.copy(piece.initPos);
+      piece.obj.quaternion.copy(piece.initQuat);
+    }
+
+    function snapPieceToZone(piece, snap) {
+      snap.occupied = true;
+      piece.locked = true;
+      piece.heldBy = null;
+      piece.falling = false;
+      piece.vel.set(0, 0, 0);
+      piece.el.classList.remove("grabbable");
+
+      snap.obj.attach(piece.obj);
+      piece.obj.position.set(0, 0, 0);
+      piece.obj.quaternion.identity();
+
+      const wp = new THREE.Vector3();
+      snap.obj.getWorldPosition(wp);
+      spawnSparks(wp, 24, "#38bdf8");
+      setSnapVisual(snap, "done");
+      SFX.snap();
+
+      placedCount++;
+      currentHintLine = `¡${piece.label} soldada correctamente! (${placedCount}/3)`;
+      updateHUD();
+      updateMonitorCanvas();
+
+      if (placedCount === 3) {
+        btnFinish2D.style.display = "inline-flex";
+        btnFinish3D.setAttribute("visible", "true");
+        showToast("¡Todas las piezas encajadas! Pulsa FINALIZAR REPARACIÓN.", "#22c55e");
+      } else {
+        showToast(`¡${piece.label} encajada! (${placedCount}/3)`, "#38bdf8");
+      }
+    }
+
+    function releasePiece(piece, extraReleaseVel) {
+      if (!piece || !piece.heldBy) return;
+      sceneEl.object3D.attach(piece.obj);
+      piece.heldBy = null;
+      if (camHeldPiece === piece) camHeldPiece = null;
+      if (extraReleaseVel) piece.vel.copy(extraReleaseVel);
+
+      const wp = new THREE.Vector3();
+      const zp = new THREE.Vector3();
+      piece.obj.getWorldPosition(wp);
+
+      let nearest = null;
+      let minDist = Infinity;
+      snapZones.forEach(z => {
+        z.obj.getWorldPosition(zp);
+        const d = wp.distanceTo(zp);
+        if (d < minDist) { minDist = d; nearest = z; }
+      });
+
+      if (nearest && minDist < 0.27) {
+        if (!nearest.occupied && nearest.type === piece.type) {
+          snapPieceToZone(piece, nearest);
+          return;
+        } else {
+          SFX.error();
+          setSnapVisual(nearest, "wrong");
+          setTimeout(() => setSnapVisual(nearest, nearest.occupied ? "done" : "idle"), 550);
+          returnPieceToInitial(piece);
+          showToast("¡Hueco incorrecto! La pieza vuelve a su posición inicial.", "#ef4444");
+          return;
+        }
+      }
+
+      piece.falling = true;
+    }
+
+    // 5. FINALIZAR REPARACIÓN, VICTORIA (CONEXIÓN EGIBIDE) Y DERROTA
+    function finishRepair() {
+      if (gameState !== "playing" || placedCount < 3) return;
+      gameState = "won";
+      SFX.victory();
+      btnFinish2D.style.display = "none";
+      btnFinish3D.setAttribute("visible", "false");
+
+      snapZones.forEach((z, idx) => {
+        const wp = new THREE.Vector3();
+        z.obj.getWorldPosition(wp);
+        setTimeout(() => spawnSparks(wp, 30, "#fbbf24"), idx * 140);
+      });
+
+      document.getElementById("sleigh-lamp-l").setAttribute("material", "color: #fef08a; emissive: #facc15; emissiveIntensity: 2.8");
+      document.getElementById("sleigh-lamp-r").setAttribute("material", "color: #fef08a; emissive: #facc15; emissiveIntensity: 2.8");
+      document.getElementById("light-bench").setAttribute("light", "color: #4ade80; intensity: 1.8");
+      document.getElementById("light-ambient").setAttribute("light", "color: #bbf7d0; intensity: 0.85");
+
+      const sleigh = document.getElementById("sleigh-assembly");
+      sleigh.setAttribute("animation", "property: position; to: 0 0.90 -1.32; dir: alternate; dur: 900; loop: 2; easing: easeInOutQuad");
+
+      currentHintLine = "¡TRINEO REPARADO! ¡HAS SALVADO LA NAVIDAD!";
+      updateMonitorCanvas();
+
+      const info = window.EgibideVR ? window.EgibideVR.registrarVictoria() : { haySiguiente: false };
+
+      const panel3D = document.getElementById("victory-panel-3d");
+      const rigObj = document.getElementById("rig").object3D;
+      const camObj = document.getElementById("camera").object3D;
+      const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rigObj.rotation.y + camObj.rotation.y, 0))
+      );
+      const px = THREE.MathUtils.clamp(rigObj.position.x + dir.x * 1.15, -2.0, 2.0);
+      const pz = THREE.MathUtils.clamp(rigObj.position.z + dir.z * 1.15, -2.1, 2.1);
+      panel3D.object3D.position.set(px, 1.55, pz);
+      panel3D.object3D.lookAt(rigObj.position.x, 1.55, rigObj.position.z);
+
+      const primaryTxt = document.getElementById("btn-vic-primary-txt");
+      const primaryBtn = document.getElementById("btn-vic-primary");
+      const menuBtn = document.getElementById("btn-vic-menu");
+      const replayBtn = document.getElementById("btn-vic-replay");
+
+      primaryTxt.setAttribute("value", info.haySiguiente ? "SIGUIENTE SALA" : "TALLER COMPLETADO · MENU");
+      primaryBtn.onclick = () => {
+        if (info.haySiguiente) { if (window.EgibideVR) window.EgibideVR.irSiguiente(); }
+        else { if (window.EgibideVR) window.EgibideVR.volverMenu(); }
+      };
+      menuBtn.onclick = () => { if (window.EgibideVR) window.EgibideVR.volverMenu(); };
+      replayBtn.onclick = () => location.reload();
+
+      panel3D.setAttribute("visible", "true");
+
+      if (!sceneEl.is("vr-mode")) {
+        if (document.pointerLockElement) document.exitPointerLock();
+        const usedSec = Math.round(90 - timeLeft);
+        document.getElementById("win-time-msg").textContent =
+          `Has completado la soldadura del chasis en ${usedSec} segundos. ¡Los regalos saldrán a tiempo!`;
+        const winBtns = document.getElementById("win-buttons-2d");
+        winBtns.innerHTML = "";
+
+        const b1 = document.createElement("button");
+        b1.className = "btn btn-lg btn-primary";
+        b1.textContent = info.haySiguiente ? "SIGUIENTE SALA" : "TALLER COMPLETADO · MENU";
+        b1.onclick = () => {
+          if (info.haySiguiente) { if (window.EgibideVR) window.EgibideVR.irSiguiente(); }
+          else { if (window.EgibideVR) window.EgibideVR.volverMenu(); }
+        };
+        winBtns.appendChild(b1);
+
+        const b2 = document.createElement("button");
+        b2.className = "btn btn-lg btn-secondary";
+        b2.textContent = "VOLVER AL MENU";
+        b2.onclick = () => { if (window.EgibideVR) window.EgibideVR.volverMenu(); };
+        winBtns.appendChild(b2);
+
+        const b3 = document.createElement("button");
+        b3.className = "btn btn-lg btn-hint";
+        b3.textContent = "Volver a jugar";
+        b3.onclick = () => location.reload();
+        winBtns.appendChild(b3);
+
+        setTimeout(() => {
+          if (!sceneEl.is("vr-mode")) {
+            document.getElementById("win-screen").style.display = "flex";
+          }
+        }, 1200);
+      }
+    }
+
+    btnFinish2D.addEventListener("click", finishRepair);
+    btnFinish3D.addEventListener("click", finishRepair);
+
+    function triggerDefeat() {
+      if (gameState !== "playing") return;
+      gameState = "lost";
+      SFX.defeat();
+      currentHintLine = "¡TIEMPO AGOTADO! INTÉNTALO DE NUEVO.";
+      updateMonitorCanvas();
+      if (document.pointerLockElement) document.exitPointerLock();
+      document.getElementById("light-bench").setAttribute("light", "color: #ef4444; intensity: 1.5");
+      if (sceneEl.is("vr-mode") && sceneEl.exitVR) sceneEl.exitVR();
+      document.getElementById("lose-screen").style.display = "flex";
+    }
+    document.getElementById("btn-lose-menu").addEventListener("click", () => {
+      if (window.EgibideVR) window.EgibideVR.volverMenu();
+      else location.reload();
+    });
+
+    // 6. MOTOR UNIFICADO (VR PICO/QUEST + PC + MÓVIL + FÍSICAS)
+    AFRAME.registerComponent("workshop-engine", {
+      init: function () {
+        this.rig = document.getElementById("rig").object3D;
+        this.cam = document.getElementById("camera").object3D;
+        this.leftHand = document.getElementById("left-hand");
+        this.rightHand = document.getElementById("right-hand");
+
+        this.keys = {};
+        this.yaw = 0;
+        this.pitch = -0.14;
+        this.cam.rotation.x = this.pitch;
+
+        this.snapTurnReady = true;
+        this.vrHeld = { left: null, right: null };
+        this.joyVec = { x: 0, y: 0 };
+
+        this.setupPCControls();
+        this.setupMobileControls();
+        this.setupVRControls();
+      },
+
+      setupPCControls: function () {
+        window.addEventListener("keydown", e => { this.keys[e.code] = true; });
+        window.addEventListener("keyup", e => { this.keys[e.code] = false; });
+
+        const canvas = sceneEl.canvas;
+        let isDragging = false;
+        let lastX = 0, lastY = 0, dragDist = 0;
+
+        document.addEventListener("mousemove", e => {
+          if (gameState !== "playing" || sceneEl.is("vr-mode")) return;
+          if (document.pointerLockElement === canvas) {
+            this.yaw -= e.movementX * 0.0022;
+            this.pitch = THREE.MathUtils.clamp(this.pitch - e.movementY * 0.0022, -1.35, 1.35);
+            this.rig.rotation.y = this.yaw;
+            this.cam.rotation.x = this.pitch;
+          } else if (isDragging) {
+            const dx = e.clientX - lastX;
+            const dy = e.clientY - lastY;
+            dragDist += Math.hypot(dx, dy);
+            lastX = e.clientX; lastY = e.clientY;
+            this.yaw -= dx * 0.0032;
+            this.pitch = THREE.MathUtils.clamp(this.pitch - dy * 0.0032, -1.35, 1.35);
+            this.rig.rotation.y = this.yaw;
+            this.cam.rotation.x = this.pitch;
+          }
+        });
+
+        canvas.addEventListener("mousedown", e => {
+          if (gameState !== "playing" || isMobile || sceneEl.is("vr-mode")) return;
+          if (e.button !== 0) return;
+          isDragging = true;
+          dragDist = 0;
+          lastX = e.clientX; lastY = e.clientY;
+        });
+
+        canvas.addEventListener("mouseup", e => {
+          if (gameState !== "playing" || isMobile || sceneEl.is("vr-mode")) return;
+          if (e.button !== 0) return;
+          isDragging = false;
+          if (dragDist < 8) {
+            this.handleCenterInteract();
+            if (document.pointerLockElement !== canvas && canvas.requestPointerLock) {
+              try { canvas.requestPointerLock(); } catch (_) {}
+            }
+          }
+        });
+      },
+
+      handleCenterInteract: function () {
+        ensureAudio();
+        const cursor = document.getElementById("pc-cursor");
+        const rc = cursor.components.raycaster;
+        if (!rc) return;
+
+        if (camHeldPiece) {
+          const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(this.cam.getWorldQuaternion(new THREE.Quaternion()));
+          releasePiece(camHeldPiece, forward.multiplyScalar(1.2));
+          return;
+        }
+
+        const hits = rc.intersectedEls || [];
+        for (let i = 0; i < hits.length; i++) {
+          const el = hits[i];
+          if (el.classList.contains("clickable")) {
+            const vis = el.getAttribute("visible");
+            if (vis !== false && vis !== "false") {
+              el.click();
+              return;
+            }
+          }
+          if (el.classList.contains("grabbable")) {
+            const p = pieces.find(item => item.el === el);
+            if (p && grabPiece(p, camHoldAnchor.object3D)) {
+              p.obj.position.set(0, 0, 0);
+              camHeldPiece = p;
+              return;
+            }
+          }
+        }
+      },
+
+      setupMobileControls: function () {
+        if (!isMobile) return;
+        const joyBase = document.getElementById("joy-base");
+        const joyKnob = document.getElementById("joy-knob");
+        let joyTouchId = null;
+
+        joyBase.addEventListener("touchstart", e => {
+          e.stopPropagation();
+          joyTouchId = e.changedTouches[0].identifier;
+        }, { passive: false });
+
+        joyBase.addEventListener("touchmove", e => {
+          e.preventDefault(); e.stopPropagation();
+          for (const t of e.changedTouches) {
+            if (t.identifier !== joyTouchId) continue;
+            const rect = joyBase.getBoundingClientRect();
+            const cx = rect.left + rect.width / 2;
+            const cy = rect.top + rect.height / 2;
+            const maxR = 38;
+            let dx = t.clientX - cx;
+            let dy = t.clientY - cy;
+            const dist = Math.hypot(dx, dy);
+            if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
+            joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+            this.joyVec.x = dx / maxR;
+            this.joyVec.y = dy / maxR;
+          }
+        }, { passive: false });
+
+        const resetJoy = e => {
+          for (const t of e.changedTouches) {
+            if (t.identifier === joyTouchId) {
+              joyTouchId = null;
+              joyKnob.style.transform = "translate(0px, 0px)";
+              this.joyVec.x = 0; this.joyVec.y = 0;
+            }
+          }
+        };
+        joyBase.addEventListener("touchend", resetJoy);
+        joyBase.addEventListener("touchcancel", resetJoy);
+
+        const canvas = sceneEl.canvas;
+        let lookTouchId = null, lastX = 0, lastY = 0, moved = 0, startT = 0;
+
+        canvas.addEventListener("touchstart", e => {
+          if (gameState !== "playing" || sceneEl.is("vr-mode") || lookTouchId !== null) return;
+          const t = e.changedTouches[0];
+          lookTouchId = t.identifier;
+          lastX = t.clientX; lastY = t.clientY;
+          moved = 0; startT = performance.now();
+        }, { passive: true });
+
+        canvas.addEventListener("touchmove", e => {
+          if (gameState !== "playing" || sceneEl.is("vr-mode")) return;
+          for (const t of e.changedTouches) {
+            if (t.identifier !== lookTouchId) continue;
+            const dx = t.clientX - lastX;
+            const dy = t.clientY - lastY;
+            moved += Math.hypot(dx, dy);
+            lastX = t.clientX; lastY = t.clientY;
+            this.yaw -= dx * 0.0045;
+            this.pitch = THREE.MathUtils.clamp(this.pitch - dy * 0.0045, -1.35, 1.35);
+            this.rig.rotation.y = this.yaw;
+            this.cam.rotation.x = this.pitch;
+          }
+        }, { passive: true });
+
+        canvas.addEventListener("touchend", e => {
+          for (const t of e.changedTouches) {
+            if (t.identifier !== lookTouchId) continue;
+            lookTouchId = null;
+            if (moved < 14 && (performance.now() - startT) < 350) {
+              this.handleTouchTap(t.clientX, t.clientY);
+            }
+          }
+        }, { passive: true });
+      },
+
+      handleTouchTap: function (clientX, clientY) {
+        ensureAudio();
+        const camThree = document.getElementById("camera").getObject3D("camera");
+        if (!camThree) return;
+        const ndc = new THREE.Vector2(
+          (clientX / window.innerWidth) * 2 - 1,
+          -(clientY / window.innerHeight) * 2 + 1
+        );
+        const raycaster = new THREE.Raycaster();
+        raycaster.setFromCamera(ndc, camThree);
+        raycaster.far = 4.2;
+
+        const clickables = Array.from(document.querySelectorAll(".clickable"))
+          .filter(el => el.getAttribute("visible") !== false && el.getAttribute("visible") !== "false")
+          .map(el => el.object3D);
+        const cHits = raycaster.intersectObjects(clickables, true);
+        if (cHits.length > 0) {
+          let node = cHits[0].object;
+          while (node && (!node.el || !node.el.classList.contains("clickable"))) node = node.parent;
+          if (node && node.el) {
+            node.el.click();
+            return;
+          }
+        }
+
+        if (camHeldPiece) {
+          const snapObjs = snapZones.map(z => z.obj);
+          const sHits = raycaster.intersectObjects(snapObjs, true);
+          if (sHits.length > 0) {
+            let node = sHits[0].object;
+            while (node && (!node.el || !node.el.classList.contains("snap-zone"))) node = node.parent;
+            if (node && node.el) {
+              const zone = snapZones.find(z => z.el === node.el);
+              if (zone) {
+                if (!zone.occupied && zone.type === camHeldPiece.type) {
+                  const held = camHeldPiece;
+                  camHeldPiece = null;
+                  snapPieceToZone(held, zone);
+                  return;
+                } else {
+                  SFX.error();
+                  setSnapVisual(zone, "wrong");
+                  setTimeout(() => setSnapVisual(zone, zone.occupied ? "done" : "idle"), 550);
+                  const held = camHeldPiece;
+                  camHeldPiece = null;
+                  returnPieceToInitial(held);
+                  showToast("¡Hueco incorrecto! La pieza vuelve a su posición inicial.", "#ef4444");
+                  return;
+                }
+              }
+            }
+          }
+          releasePiece(camHeldPiece, new THREE.Vector3(0, 0.5, 0));
+          return;
+        }
+
+        const grabObjs = pieces.filter(p => !p.locked).map(p => p.obj);
+        const gHits = raycaster.intersectObjects(grabObjs, true);
+        if (gHits.length > 0) {
+          let node = gHits[0].object;
+          while (node && (!node.el || !node.el.classList.contains("grabbable"))) node = node.parent;
+          if (node && node.el) {
+            const p = pieces.find(item => item.el === node.el);
+            if (p && grabPiece(p, camHoldAnchor.object3D)) {
+              p.obj.position.set(0, 0, 0);
+              camHeldPiece = p;
+              showToast(`Pieza cogida: ${p.label}. Toca su hueco en el chasis.`, "#38bdf8");
+            }
+          }
+        }
+      },
+
+      setupVRControls: function () {
+        const bindHand = (handEl, side) => {
+          const tryGrabOrClick = (isTrigger) => {
+            ensureAudio();
+            if (this.vrHeld[side]) return;
+
+            const handPos = new THREE.Vector3();
+            handEl.object3D.getWorldPosition(handPos);
+            const pPos = new THREE.Vector3();
+            let closest = null, bestD = 0.28;
+
+            pieces.forEach(p => {
+              if (p.locked) return;
+              p.obj.getWorldPosition(pPos);
+              const d = handPos.distanceTo(pPos);
+              if (d < bestD) { bestD = d; closest = p; }
+            });
+
+            if (closest && gameState === "playing") {
+              if (grabPiece(closest, handEl.object3D)) {
+                this.vrHeld[side] = closest;
+                return;
+              }
+            }
+
+            if (isTrigger) {
+              const rc = handEl.components.raycaster;
+              if (rc && rc.intersectedEls && rc.intersectedEls.length > 0) {
+                const target = rc.intersectedEls.find(el => {
+                  const vis = el.getAttribute("visible");
+                  return el.classList.contains("clickable") && vis !== false && vis !== "false";
+                });
+                if (target) target.click();
+              }
+            }
+          };
+
+          const tryRelease = () => {
+            const p = this.vrHeld[side];
+            if (!p) return;
+            this.vrHeld[side] = null;
+            releasePiece(p, p.vel.clone());
+          };
+
+          handEl.addEventListener("gripdown", () => tryGrabOrClick(false));
+          handEl.addEventListener("gripup", tryRelease);
+          handEl.addEventListener("triggerdown", () => tryGrabOrClick(true));
+          handEl.addEventListener("triggerup", tryRelease);
+
+          handEl.addEventListener("raycaster-intersection", e => {
+            const hasClickable = (e.detail.els || []).some(el => el.getAttribute("visible") !== false && el.getAttribute("visible") !== "false");
+            if (hasClickable) handEl.setAttribute("raycaster", "showLine", true);
+          });
+          handEl.addEventListener("raycaster-intersection-cleared", () => {
+            handEl.setAttribute("raycaster", "showLine", false);
+          });
+        };
+
+        bindHand(this.leftHand, "left");
+        bindHand(this.rightHand, "right");
+      },
+
+      clampPlayerPosition: function () {
+        this.rig.position.x = THREE.MathUtils.clamp(this.rig.position.x, -2.42, 2.42);
+        this.rig.position.z = THREE.MathUtils.clamp(this.rig.position.z, -2.42, 2.42);
+        if (Math.abs(this.rig.position.x) < 1.16 && this.rig.position.z < -0.58 && this.rig.position.z > -1.78) {
+          const distFront = Math.abs(this.rig.position.z - (-0.58));
+          const distBack = Math.abs(this.rig.position.z - (-1.78));
+          const distSide = 1.16 - Math.abs(this.rig.position.x);
+          if (distFront <= distBack && distFront <= distSide) this.rig.position.z = -0.58;
+          else if (distBack <= distFront && distBack <= distSide) this.rig.position.z = -1.78;
+          else this.rig.position.x = this.rig.position.x >= 0 ? 1.16 : -1.16;
+        }
+      },
+
+      tick: function (time, delta) {
+        const dt = Math.min(delta / 1000, 0.05);
+        if (dt <= 0) return;
+
+        if (gameState === "playing") {
+          timeLeft -= dt;
+          if (timeLeft <= 0) {
+            timeLeft = 0;
+            updateHUD();
+            triggerDefeat();
+          } else {
+            const ceilSec = Math.ceil(timeLeft);
+            if (ceilSec !== lastShownSec) {
+              lastShownSec = ceilSec;
+              updateHUD();
+              updateMonitorCanvas();
+            }
+          }
+        }
+
+        let moveX = 0, moveZ = 0;
+        if (gameState === "playing" || gameState === "won") {
+          if (this.keys["KeyW"] || this.keys["ArrowUp"]) moveZ -= 1;
+          if (this.keys["KeyS"] || this.keys["ArrowDown"]) moveZ += 1;
+          if (this.keys["KeyA"] || this.keys["ArrowLeft"]) moveX -= 1;
+          if (this.keys["KeyD"] || this.keys["ArrowRight"]) moveX += 1;
+          if (Math.abs(this.joyVec.x) > 0.1 || Math.abs(this.joyVec.y) > 0.1) {
+            moveX += this.joyVec.x;
+            moveZ += this.joyVec.y;
+          }
+
+          const xrSession = sceneEl.xrSession;
+          if (xrSession && xrSession.inputSources) {
+            for (const src of xrSession.inputSources) {
+              if (!src.gamepad || !src.gamepad.axes) continue;
+              const ax = src.gamepad.axes;
+              const xAxis = ax.length >= 4 ? ax[2] : (ax[0] || 0);
+              const yAxis = ax.length >= 4 ? ax[3] : (ax[1] || 0);
+
+              if (src.handedness === "left") {
+                if (Math.abs(xAxis) > 0.15) moveX += xAxis;
+                if (Math.abs(yAxis) > 0.15) moveZ += yAxis;
+              } else if (src.handedness === "right") {
+                if (Math.abs(xAxis) > 0.65) {
+                  if (this.snapTurnReady) {
+                    this.yaw -= Math.sign(xAxis) * THREE.MathUtils.degToRad(30);
+                    this.rig.rotation.y = this.yaw;
+                    this.snapTurnReady = false;
+                  }
+                } else if (Math.abs(xAxis) < 0.25) {
+                  this.snapTurnReady = true;
+                }
+              }
+            }
+          }
+
+          if (Math.abs(moveX) > 0.01 || Math.abs(moveZ) > 0.01) {
+            const len = Math.hypot(moveX, moveZ);
+            if (len > 1) { moveX /= len; moveZ /= len; }
+            const camQuat = this.cam.getWorldQuaternion(new THREE.Quaternion());
+            const euler = new THREE.Euler().setFromQuaternion(camQuat, "YXZ");
+            const yawOnly = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, euler.y, 0));
+            const moveVec = new THREE.Vector3(moveX, 0, moveZ).applyQuaternion(yawOnly);
+            this.rig.position.addScaledVector(moveVec, 2.2 * dt);
+            this.clampPlayerPosition();
+          }
+        }
+
+        const wp = new THREE.Vector3();
+        const zp = new THREE.Vector3();
+        const now = performance.now();
+
+        pieces.forEach(p => {
+          if (p.heldBy) {
+            p.obj.getWorldPosition(wp);
+            const instVel = wp.clone().sub(p.prevWorldPos).divideScalar(dt);
+            if (instVel.length() < 12) p.vel.lerp(instVel, 0.35);
+            p.prevWorldPos.copy(wp);
+          } else if (p.falling && !p.locked) {
+            const prevY = p.obj.position.y;
+            p.vel.y -= 9.8 * dt;
+            p.obj.position.addScaledVector(p.vel, dt);
+
+            if (p.obj.position.x < -2.85 || p.obj.position.x > 2.85) {
+              p.obj.position.x = THREE.MathUtils.clamp(p.obj.position.x, -2.85, 2.85);
+              p.vel.x *= -0.45;
+            }
+            if (p.obj.position.z < -2.85 || p.obj.position.z > 2.85) {
+              p.obj.position.z = THREE.MathUtils.clamp(p.obj.position.z, -2.85, 2.85);
+              p.vel.z *= -0.45;
+            }
+
+            const onBenchXZ = Math.abs(p.obj.position.x) <= 1.02 && p.obj.position.z >= -1.67 && p.obj.position.z <= -0.73;
+            const benchTopY = 0.85 + p.halfHeight;
+            if (onBenchXZ && prevY >= benchTopY - 0.05 && p.obj.position.y <= benchTopY && p.vel.y <= 0) {
+              p.obj.position.y = benchTopY;
+              if (Math.abs(p.vel.y) > 0.5) {
+                SFX.bounce(Math.abs(p.vel.y));
+                p.vel.y = -p.vel.y * 0.32;
+                p.vel.x *= 0.6; p.vel.z *= 0.6;
+              } else {
+                p.vel.set(0, 0, 0);
+                p.falling = false;
+              }
+            }
+
+            const onLeftShelf = p.obj.position.x >= -2.86 && p.obj.position.x <= -2.38 && p.obj.position.z >= -1.55 && p.obj.position.z <= -0.05;
+            const onRightShelf = p.obj.position.x >= 2.38 && p.obj.position.x <= 2.86 && p.obj.position.z >= -1.55 && p.obj.position.z <= -0.05;
+            if (onLeftShelf || onRightShelf) {
+              [1.72, 1.07, 0.42].forEach(sy => {
+                const topY = sy + p.halfHeight;
+                if (prevY >= topY - 0.05 && p.obj.position.y <= topY && p.vel.y <= 0) {
+                  p.obj.position.y = topY;
+                  if (Math.abs(p.vel.y) > 0.5) {
+                    SFX.bounce(Math.abs(p.vel.y));
+                    p.vel.y = -p.vel.y * 0.32;
+                    p.vel.x *= 0.6; p.vel.z *= 0.6;
+                  } else {
+                    p.vel.set(0, 0, 0);
+                    p.falling = false;
+                  }
+                }
+              });
+            }
+
+            if (p.obj.position.y <= p.halfHeight) {
+              p.obj.position.y = p.halfHeight;
+              if (Math.abs(p.vel.y) > 0.5) {
+                SFX.bounce(Math.abs(p.vel.y));
+                p.vel.y = -p.vel.y * 0.35;
+                p.vel.x *= 0.65; p.vel.z *= 0.65;
+              } else {
+                p.vel.set(0, 0, 0);
+                p.falling = false;
+              }
+            }
+          }
+
+          const pieceMats = [];
+          p.obj.traverse(c => {
+            if (c.isMesh && c.material && c.material.emissive && !c.material.transparent) {
+              pieceMats.push(c.material);
+            }
+          });
+          if (p.highlightUntil > now) {
+            const pulse = 0.5 + 0.5 * Math.sin(now * 0.012);
+            pieceMats.forEach(m => { m.emissive.setHex(0xf59e0b); m.emissiveIntensity = 0.4 + pulse * 0.8; });
+          } else {
+            pieceMats.forEach(m => { m.emissive.setHex(0x000000); m.emissiveIntensity = 0; });
+          }
+        });
+
+        snapZones.forEach(z => {
+          if (z.occupied) {
+            setSnapVisual(z, "done");
+            return;
+          }
+          if (z.highlightUntil > now) {
+            setSnapVisual(z, "hint");
+            return;
+          }
+          z.obj.getWorldPosition(zp);
+          let mode = "idle";
+          pieces.forEach(p => {
+            if (!p.heldBy) return;
+            p.obj.getWorldPosition(wp);
+            if (wp.distanceTo(zp) < 0.32) {
+              mode = (p.type === z.type) ? "match" : "wrong";
+            }
+          });
+          setSnapVisual(z, mode);
+        });
+      }
+    });
+
+    sceneEl.addEventListener("loaded", () => {
+      buildTextures();
+      buildGarland();
+      initGrabbablesAndSnaps();
+      sceneEl.setAttribute("workshop-engine", "");
+    });
+  })();
+  </script>
+</body>
+</html>
