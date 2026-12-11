@@ -1,0 +1,1213 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>EGIBIDE VR · Taller de Navidad · Energías Renovables (ODS 7)</title>
+  <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
+  <script src="https://dani-mar-mar.github.io/egibide-vr/egibide-core.js"></script>
+  <style>
+    * { box-sizing: border-box; user-select: none; }
+    body, html {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: #0f172a;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+    #hud {
+      position: fixed; inset: 0; pointer-events: none; z-index: 20;
+      display: flex; flex-direction: column; justify-content: space-between; padding: 12px 16px;
+    }
+    .hud-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
+    .hud-card {
+      background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 10px; padding: 10px 14px; color: #f8fafc;
+      backdrop-filter: blur(6px); box-shadow: 0 4px 16px rgba(0,0,0,0.35);
+    }
+    .hud-title { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #38bdf8; font-weight: 700; margin-bottom: 4px; }
+    .hud-timers { display: flex; gap: 16px; align-items: center; }
+    .timer-box { display: flex; flex-direction: column; }
+    .timer-val { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .timer-val.warn { color: #fbbf24; }
+    .timer-val.danger { color: #f87171; animation: pulse 0.7s infinite alternate; }
+    @keyframes pulse { from { opacity: 1; } to { opacity: 0.55; } }
+    .meter-row { display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 13px; }
+    .bar-wrap { width: 118px; height: 10px; background: rgba(255,255,255,0.12); border-radius: 99px; overflow: hidden; }
+    .bar-fill { height: 100%; width: 0%; transition: width 0.35s ease; }
+    .bar-flow { background: linear-gradient(90deg, #0ea5e9, #22d3ee); }
+    .bar-bat { background: linear-gradient(90deg, #16a34a, #4ade80); }
+    .hud-inv { display: flex; gap: 8px; font-size: 12px; flex-wrap: wrap; }
+    .inv-pill { padding: 4px 8px; border-radius: 6px; background: rgba(30,41,59,0.9); border: 1px solid rgba(148,163,184,0.3); }
+    .inv-pill.done { background: rgba(22,101,52,0.85); border-color: #4ade80; color: #dcfce7; }
+    .hud-bottom { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+    .hud-help {
+      background: rgba(15, 23, 42, 0.78); border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 8px; padding: 8px 12px; color: #cbd5e1; font-size: 12px; max-width: 540px; line-height: 1.4;
+    }
+    .hud-actions { display: flex; gap: 8px; pointer-events: auto; }
+    .hud-toast {
+      position: fixed; top: 92px; left: 50%; transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.92); border: 1px solid #38bdf8; color: #f8fafc;
+      padding: 8px 16px; border-radius: 99px; font-size: 13px; font-weight: 600;
+      opacity: 0; transition: opacity 0.25s; pointer-events: none; z-index: 25;
+    }
+    .hud-toast.show { opacity: 1; }
+    #hud-quiz-hint {
+      position: fixed; bottom: 72px; left: 50%; transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.94); border: 2px solid #f59e0b; color: #fef3c7;
+      padding: 10px 18px; border-radius: 10px; font-size: 13px; display: none;
+      z-index: 25; text-align: center; max-width: 600px; box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+    }
+    .btn-menu-hud {
+      cursor: pointer; background: #1d4ed8; color: #fff;
+      border: 1px solid #60a5fa; border-radius: 8px; padding: 8px 14px; font-size: 12px;
+      font-weight: 700; letter-spacing: 0.04em; box-shadow: 0 4px 12px rgba(29,78,216,0.4);
+    }
+    .btn-menu-hud:hover { background: #2563eb; }
+    .btn-dl-hud {
+      cursor: pointer; background: #0d9488; color: #fff;
+      border: 1px solid #5eead4; border-radius: 8px; padding: 8px 14px; font-size: 12px;
+      font-weight: 700; letter-spacing: 0.04em; box-shadow: 0 4px 12px rgba(13,148,136,0.4);
+    }
+    .btn-dl-hud:hover { background: #0f766e; }
+    #victory-overlay {
+      position: fixed; inset: 0; background: rgba(2, 6, 23, 0.84); z-index: 40;
+      display: none; align-items: center; justify-content: center; backdrop-filter: blur(6px);
+    }
+    #victory-overlay.active { display: flex; }
+    .victory-modal {
+      background: linear-gradient(160deg, #0f172a, #1e293b); border: 2px solid #22c55e;
+      border-radius: 16px; padding: 28px 32px; max-width: 520px; width: 92%;
+      color: #f8fafc; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,0.65);
+    }
+    .victory-modal h2 { margin: 0 0 8px; color: #4ade80; font-size: 26px; }
+    .victory-modal p { color: #cbd5e1; font-size: 14px; line-height: 1.5; margin: 0 0 18px; }
+    .victory-actions { display: flex; flex-direction: column; gap: 10px; }
+    .v-btn { cursor: pointer; border: none; border-radius: 10px; padding: 12px 16px; font-size: 14px; font-weight: 700; }
+    .v-btn:hover { filter: brightness(1.1); }
+    .v-btn-green { background: #16a34a; color: #fff; }
+    .v-btn-teal { background: #0d9488; color: #fff; }
+    .v-btn-amber { background: #d97706; color: #fff; }
+    .v-btn-blue { background: #2563eb; color: #fff; font-size: 12px; padding: 9px 14px; }
+    .v-btn-close { background: transparent; color: #94a3b8; border: 1px solid #475569; font-size: 12px; padding: 8px; }
+  </style>
+</head>
+<body>
+
+  <div id="hud">
+    <div class="hud-top">
+      <div class="hud-card">
+        <div class="hud-title">EGIBIDE · ODS 7 Energías Renovables</div>
+        <div class="hud-timers">
+          <div class="timer-box">
+            <span style="font-size:10px;color:#94a3b8;">TIEMPO GLOBAL</span>
+            <span id="hud-global-time" class="timer-val">15:00</span>
+          </div>
+          <div class="timer-box">
+            <span style="font-size:10px;color:#94a3b8;">ACCIÓN ACTIVA</span>
+            <span id="hud-action-time" class="timer-val">--</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-card">
+        <div class="hud-title">Estado de la Red Limpia</div>
+        <div class="meter-row">
+          <span style="width:76px;">Caudal Río:</span>
+          <div class="bar-wrap"><div id="bar-flow" class="bar-fill bar-flow"></div></div>
+          <span id="txt-flow" style="width:38px;text-align:right;font-weight:700;">0%</span>
+        </div>
+        <div class="meter-row">
+          <span style="width:76px;">Batería:</span>
+          <div class="bar-wrap"><div id="bar-bat" class="bar-fill bar-bat"></div></div>
+          <span id="txt-bat" style="width:38px;text-align:right;font-weight:700;">0%</span>
+        </div>
+      </div>
+
+      <div class="hud-card">
+        <div class="hud-title">Inventario de Montaje (<span id="txt-total-prog">0/11</span>)</div>
+        <div class="hud-inv">
+          <span id="pill-canal" class="inv-pill">Canal: 0/5</span>
+          <span id="pill-wind" class="inv-pill">Eólica: 0/4</span>
+          <span id="pill-cable" class="inv-pill">Cables: 0/2</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="hud-bottom">
+      <div class="hud-help">
+        <strong>PC:</strong> WASD mover · Ratón mirar · Clic izq. coger/soltar o responder (teclas <b>1 / 2 / 3</b>) ·
+        <strong>VR Pico Neo 3:</strong> Joystick izq. mover · Joystick der. giro 30° · Grip/Gatillo agarrar · Gatillo botones.
+      </div>
+      <div class="hud-actions">
+        <button class="btn-dl-hud" onclick="descargarJuegoHTML()">DESCARGAR HTML</button>
+        <button id="btn-hud-menu" class="btn-menu-hud" onclick="egibideGoMenu()">VOLVER AL MENÚ</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="hud-toast" class="hud-toast"></div>
+  <div id="hud-quiz-hint"></div>
+
+  <div id="victory-overlay">
+    <div class="victory-modal">
+      <h2>¡MISIÓN ODS 7 COMPLETADA!</h2>
+      <p>La central hidroeléctrica y el aerogenerador han cargado la batería central al 100% con energía limpia y renovable.</p>
+      <div class="victory-actions">
+        <button id="ov-btn-next" class="v-btn v-btn-green">SIGUIENTE SALA</button>
+        <button class="v-btn v-btn-teal" onclick="descargarJuegoHTML()">DESCARGAR ARCHIVO HTML DEL JUEGO</button>
+        <button class="v-btn v-btn-amber" onclick="descargarCertificado()">DESCARGAR CERTIFICADO DE MISIÓN</button>
+        <button class="v-btn v-btn-blue" onclick="egibideGoMenu()">VOLVER AL MENÚ</button>
+        <button class="v-btn v-btn-close" onclick="cerrarOverlayVictoria()">VER ESCENA EN 3D</button>
+      </div>
+    </div>
+  </div>
+
+  <a-scene id="scene" renderer="antialias: true; colorManagement: true;" background="color: #93c5fd" fog="type: linear; color: #bae6fd; near: 26; far: 68">
+    <a-entity id="light-ambient" light="type: ambient; color: #cbd5e1; intensity: 0.65"></a-entity>
+    <a-entity id="light-hemi" light="type: hemisphere; color: #e0f2fe; groundColor: #4d7c0f; intensity: 0.55"></a-entity>
+    <a-entity id="light-sun" light="type: directional; color: #fffbeb; intensity: 0.85" position="14 22 10"></a-entity>
+    <a-entity id="light-workshop" light="type: point; color: #fef3c7; intensity: 0.9; distance: 11; decay: 1.5" position="0 2.8 3"></a-entity>
+    <a-entity id="light-victory" light="type: point; color: #22c55e; intensity: 0; distance: 28; decay: 1" position="0 4 -4"></a-entity>
+
+    <a-sky color="#7dd3fc"></a-sky>
+    <a-sphere position="24 26 -30" radius="2.6" material="shader: flat; color: #fef08a"></a-sphere>
+
+    <!-- RIG DEL JUGADOR -->
+    <a-entity id="rig" position="0 0 3.2" rotation="0 0 0" vr-locomotion>
+      <a-entity id="camera" camera position="0 1.6 0" look-controls="pointerLockEnabled: true">
+        <a-cursor id="pc-cursor" fuse="false" raycaster="objects: .clickable, .grabbable; far: 6"
+                  material="color: #38bdf8; shader: flat; opacity: 0.9"
+                  geometry="primitive: ring; radiusInner: 0.008; radiusOuter: 0.015"></a-cursor>
+        <a-entity id="pc-carry-anchor" position="0 -0.18 -1.05"></a-entity>
+      </a-entity>
+      <a-entity id="leftHand" hand-controls="hand: left; handModelStyle: lowPoly; color: #cbd5e1"
+                raycaster="objects: .clickable; far: 4.5; showLine: true" line="color: #38bdf8; opacity: 0.65"
+                vr-hand-grab="hand: left"></a-entity>
+      <a-entity id="rightHand" hand-controls="hand: right; handModelStyle: lowPoly; color: #cbd5e1"
+                raycaster="objects: .clickable; far: 4.5; showLine: true" line="color: #38bdf8; opacity: 0.65"
+                vr-hand-grab="hand: right"></a-entity>
+    </a-entity>
+
+    <!-- PANEL 3D ACERTIJO ODS 7 -->
+    <a-entity id="quiz-panel-3d" visible="false" position="0 1.5 1">
+      <a-plane width="2.1" height="1.35" material="color: #0f172a; metalness: 0.2; roughness: 0.8; opacity: 0.96"></a-plane>
+      <a-box position="0 0 -0.02" width="2.16" height="1.41" depth="0.03" material="color: #f59e0b; metalness: 0.5; roughness: 0.4"></a-box>
+      <a-text id="quiz-header-3d" value="DESBLOQUEO ODS 7 · 45s" position="0 0.54 0.02" align="center" color="#fbbf24" width="2.4"></a-text>
+      <a-text id="quiz-question-3d" value="Pregunta..." position="0 0.30 0.02" align="center" color="#f8fafc" width="1.85" wrap-count="40"></a-text>
+      <a-entity id="quiz-opt-0" class="clickable" position="0 0.02 0.03">
+        <a-box width="1.85" height="0.16" depth="0.03" material="color: #1e293b; metalness: 0.2; roughness: 0.6"></a-box>
+        <a-text id="quiz-opt-0-txt" value="1) Opción A" position="0 0 0.02" align="center" color="#e2e8f0" width="1.75" wrap-count="42"></a-text>
+      </a-entity>
+      <a-entity id="quiz-opt-1" class="clickable" position="0 -0.19 0.03">
+        <a-box width="1.85" height="0.16" depth="0.03" material="color: #1e293b; metalness: 0.2; roughness: 0.6"></a-box>
+        <a-text id="quiz-opt-1-txt" value="2) Opción B" position="0 0 0.02" align="center" color="#e2e8f0" width="1.75" wrap-count="42"></a-text>
+      </a-entity>
+      <a-entity id="quiz-opt-2" class="clickable" position="0 -0.40 0.03">
+        <a-box width="1.85" height="0.16" depth="0.03" material="color: #1e293b; metalness: 0.2; roughness: 0.6"></a-box>
+        <a-text id="quiz-opt-2-txt" value="3) Opción C" position="0 0 0.02" align="center" color="#e2e8f0" width="1.75" wrap-count="42"></a-text>
+      </a-entity>
+      <a-entity id="quiz-cancel-btn" class="clickable" position="0.88 0.54 0.03">
+        <a-box width="0.22" height="0.14" depth="0.03" material="color: #991b1b"></a-box>
+        <a-text value="X" position="0 0 0.02" align="center" color="#fff" width="2.2"></a-text>
+      </a-entity>
+    </a-entity>
+
+    <!-- PANEL 3D DE VICTORIA -->
+    <a-entity id="victory-panel-3d" visible="false" position="0 1.6 0">
+      <a-box width="2.3" height="1.35" depth="0.06" material="color: #052e16; metalness: 0.2; roughness: 0.6"></a-box>
+      <a-box position="0 0 -0.01" width="2.38" height="1.43" depth="0.04" material="color: #22c55e; emissive: #16a34a; emissiveIntensity: 0.4"></a-box>
+      <a-text value="¡SALA TERMINADA!" position="0 0.44 0.04" align="center" color="#4ade80" width="3.8"></a-text>
+      <a-text value="Batería al 100% · Energía Renovable y Sostenible (ODS 7)" position="0 0.18 0.04" align="center" color="#ecfdf5" width="2.0" wrap-count="36"></a-text>
+      <a-entity id="v3d-btn-primary" class="clickable" position="0 -0.14 0.05">
+        <a-box width="1.75" height="0.24" depth="0.04" material="color: #16a34a; emissive: #15803d; emissiveIntensity: 0.25"></a-box>
+        <a-text id="v3d-btn-primary-txt" value="SIGUIENTE SALA" position="0 0 0.03" align="center" color="#ffffff" width="2.6"></a-text>
+      </a-entity>
+      <a-entity id="v3d-btn-secondary" class="clickable" position="0 -0.45 0.05">
+        <a-box width="1.15" height="0.17" depth="0.04" material="color: #2563eb"></a-box>
+        <a-text value="VOLVER AL MENU" position="0 0 0.03" align="center" color="#ffffff" width="2.0"></a-text>
+      </a-entity>
+    </a-entity>
+
+    <!-- 1. TALLER INDUSTRIAL EGIBIDE · NAVIDAD (6m x 6m x 3.2m) -->
+    <a-entity id="egibide-workshop" position="0 0 3">
+      <a-plane id="workshop-floor" rotation="-90 0 0" width="6" height="6" position="0 0.01 0" material="roughness: 0.88; metalness: 0.08"></a-plane>
+      <a-box position="0 3.2 0" width="6.2" height="0.12" depth="6.2" material="color: #334155; metalness: 0.6; roughness: 0.5"></a-box>
+      <a-box position="-1.5 3.12 0" width="0.14" height="0.07" depth="2.4" material="color: #ffffff; emissive: #e0f2fe; emissiveIntensity: 1.4"></a-box>
+      <a-box position="1.5 3.12 0" width="0.14" height="0.07" depth="2.4" material="color: #ffffff; emissive: #e0f2fe; emissiveIntensity: 1.4"></a-box>
+
+      <a-box position="0 1.6 3" width="6.1" height="3.2" depth="0.15" material="color: #cbd5e1; roughness: 0.85"></a-box>
+      <a-box position="0 0.45 2.91" width="6.0" height="0.9" depth="0.04" material="color: #334155; metalness: 0.3; roughness: 0.7"></a-box>
+      <a-box position="0 0.92 2.90" width="6.0" height="0.06" depth="0.05" material="color: #eab308; roughness: 0.5"></a-box>
+
+      <a-box position="-3 1.6 0" width="0.15" height="3.2" depth="6.1" material="color: #cbd5e1; roughness: 0.85"></a-box>
+      <a-box position="-2.91 0.45 0" width="0.04" height="0.9" depth="6.0" material="color: #334155; metalness: 0.3; roughness: 0.7"></a-box>
+      <a-box position="-2.90 0.92 0" width="0.05" height="0.06" depth="6.0" material="color: #eab308; roughness: 0.5"></a-box>
+
+      <a-box position="3 1.6 0" width="0.15" height="3.2" depth="6.1" material="color: #cbd5e1; roughness: 0.85"></a-box>
+      <a-box position="2.91 0.45 0" width="0.04" height="0.9" depth="6.0" material="color: #334155; metalness: 0.3; roughness: 0.7"></a-box>
+      <a-box position="2.90 0.92 0" width="0.05" height="0.06" depth="6.0" material="color: #eab308; roughness: 0.5"></a-box>
+
+      <a-box position="-2.65 1.6 -3" width="0.7" height="3.2" depth="0.2" material="color: #334155; metalness: 0.5; roughness: 0.5"></a-box>
+      <a-box position="2.65 1.6 -3" width="0.7" height="3.2" depth="0.2" material="color: #334155; metalness: 0.5; roughness: 0.5"></a-box>
+      <a-box position="0 2.9 -3" width="6.0" height="0.6" depth="0.2" material="color: #1e293b; metalness: 0.5; roughness: 0.5"></a-box>
+
+      <!-- Cartel corporativo iluminado EGIBIDE -->
+      <a-entity id="egibide-sign" position="0.65 2.25 2.88" rotation="0 180 0">
+        <a-box width="2.9" height="0.92" depth="0.06" material="color: #0f172a; metalness: 0.5; roughness: 0.35"></a-box>
+        <a-box position="0 0 -0.01" width="2.98" height="1.00" depth="0.03" material="color: #38bdf8; emissive: #0284c7; emissiveIntensity: 0.7"></a-box>
+        <a-plane position="-0.88 0 0.035" width="0.78" height="0.58" material="color: #ffffff; shader: flat"></a-plane>
+        <a-image src="https://dani-mar-mar.github.io/egibide-vr/logo-egibide.png" crossorigin="anonymous" position="-0.88 0 0.042" width="0.72" height="0.52"></a-image>
+        <a-text value="EGIBIDE · TALLER DE NAVIDAD" position="0.44 0.14 0.04" align="center" color="#f8fafc" width="2.8"></a-text>
+        <a-text value="FP ENERGIAS RENOVABLES · ODS 7" position="0.44 -0.15 0.04" align="center" color="#4ade80" width="2.2"></a-text>
+      </a-entity>
+
+      <!-- Monitor de instrucciones y progreso -->
+      <a-entity id="workshop-monitor" position="-1.85 1.95 2.86" rotation="0 180 0">
+        <a-box width="1.65" height="0.78" depth="0.06" material="color: #0f172a; metalness: 0.7; roughness: 0.3"></a-box>
+        <a-plane position="0 0 0.035" width="1.52" height="0.66" material="color: #082f49; emissive: #0c4a6e; emissiveIntensity: 0.55"></a-plane>
+        <a-text value="1. Lleva el río hasta la hidroeléctrica.\n2. Monta el aerogenerador y carga la batería." position="0 0.14 0.045" align="center" color="#e0f2fe" width="1.45" wrap-count="38"></a-text>
+        <a-text id="board-progress" value="Progreso: 0/11 · Batería: 0%" position="0 -0.18 0.045" align="center" color="#4ade80" width="2.1"></a-text>
+      </a-entity>
+
+      <!-- Botón rojo 3D REINICIAR OBJETOS -->
+      <a-entity id="btn-reset-objects" class="clickable" position="2.88 1.35 0.4" rotation="0 -90 0">
+        <a-box width="0.58" height="0.34" depth="0.06" material="color: #1e293b; metalness: 0.6; roughness: 0.4"></a-box>
+        <a-cylinder position="0 0.02 0.05" rotation="90 0 0" radius="0.09" height="0.07" material="color: #dc2626; emissive: #ef4444; emissiveIntensity: 0.45"></a-cylinder>
+        <a-text value="REINICIAR OBJETOS" position="0 -0.11 0.04" align="center" color="#fca5a5" width="1.35"></a-text>
+      </a-entity>
+
+      <!-- Banco de trabajo (y = 0.85m) -->
+      <a-entity id="workbench" position="-2.25 0 0">
+        <a-box id="workbench-top" position="0 0.82 0" width="0.95" height="0.06" depth="3.4" material="roughness: 0.65; metalness: 0.15"></a-box>
+        <a-box position="-0.40 0.40 -1.55" width="0.08" height="0.80" depth="0.08" material="color: #334155; metalness: 0.8"></a-box>
+        <a-box position="0.40 0.40 -1.55" width="0.08" height="0.80" depth="0.08" material="color: #334155; metalness: 0.8"></a-box>
+        <a-box position="-0.40 0.40 1.55" width="0.08" height="0.80" depth="0.08" material="color: #334155; metalness: 0.8"></a-box>
+        <a-box position="0.40 0.40 1.55" width="0.08" height="0.80" depth="0.08" material="color: #334155; metalness: 0.8"></a-box>
+        <a-entity position="-0.2 0.865 1.1" rotation="0 25 0">
+          <a-box width="0.035" height="0.015" depth="0.28" material="color: #94a3b8; metalness: 0.9"></a-box>
+          <a-cylinder position="0 0 -0.15" radius="0.038" height="0.016" material="color: #94a3b8; metalness: 0.9"></a-cylinder>
+        </a-entity>
+        <a-entity position="0.22 0.875 1.35" rotation="0 -15 0">
+          <a-box width="0.11" height="0.04" depth="0.17" material="color: #eab308; roughness: 0.5"></a-box>
+          <a-box position="0 0.022 -0.04" width="0.08" height="0.005" depth="0.05" material="color: #0f172a; emissive: #22c55e; emissiveIntensity: 0.25"></a-box>
+        </a-entity>
+        <a-entity position="0.32 0.92 -1.3">
+          <a-box width="0.16" height="0.10" depth="0.14" material="color: #1d4ed8; metalness: 0.7"></a-box>
+          <a-cylinder position="0.11 0 0" rotation="0 0 90" radius="0.018" height="0.16" material="color: #cbd5e1; metalness: 0.9"></a-cylinder>
+        </a-entity>
+      </a-entity>
+
+      <!-- Estantería metálica -->
+      <a-entity id="metal-shelf" position="2.42 0 -0.8">
+        <a-box position="-0.38 0.9 -0.85" width="0.05" height="1.8" depth="0.05" material="color: #475569; metalness: 0.8"></a-box>
+        <a-box position="0.38 0.9 -0.85" width="0.05" height="1.8" depth="0.05" material="color: #475569; metalness: 0.8"></a-box>
+        <a-box position="-0.38 0.9 0.85" width="0.05" height="1.8" depth="0.05" material="color: #475569; metalness: 0.8"></a-box>
+        <a-box position="0.38 0.9 0.85" width="0.05" height="1.8" depth="0.05" material="color: #475569; metalness: 0.8"></a-box>
+        <a-box position="0 0.55 0" width="0.80" height="0.04" depth="1.76" material="color: #64748b; metalness: 0.75"></a-box>
+        <a-box position="0 1.15 0" width="0.80" height="0.04" depth="1.76" material="color: #64748b; metalness: 0.75"></a-box>
+        <a-box position="0 1.75 0" width="0.80" height="0.04" depth="1.76" material="color: #64748b; metalness: 0.75"></a-box>
+        <a-box position="0 1.88 -0.45" width="0.35" height="0.22" depth="0.45" material="color: #b91c1c; metalness: 0.4"></a-box>
+      </a-entity>
+
+      <!-- Árbol de Navidad de taller -->
+      <a-entity id="xmas-tree" position="2.15 0 2.05">
+        <a-cylinder position="0 0.18 0" radius="0.26" height="0.36" material="color: #991b1b; metalness: 0.5"></a-cylinder>
+        <a-cylinder position="0 0.38 0" radius="0.10" height="0.3" material="color: #475569; metalness: 0.8"></a-cylinder>
+        <a-cone position="0 0.82 0" radius-bottom="0.58" radius-top="0.12" height="0.72" material="color: #15803d; roughness: 0.75"></a-cone>
+        <a-torus position="0 0.55 0" rotation="90 0 0" radius="0.50" radius-tubular="0.022" material="color: #cbd5e1; metalness: 0.9"></a-torus>
+        <a-cone position="0 1.28 0" radius-bottom="0.44" radius-top="0.09" height="0.60" material="color: #16a34a; roughness: 0.75"></a-cone>
+        <a-torus position="0 1.05 0" rotation="90 0 0" radius="0.36" radius-tubular="0.018" material="color: #eab308; metalness: 0.85"></a-torus>
+        <a-cone position="0 1.68 0" radius-bottom="0.28" radius-top="0.03" height="0.46" material="color: #22c55e; roughness: 0.75"></a-cone>
+        <a-octahedron position="0 1.98 0" radius="0.11" material="color: #facc15; emissive: #f59e0b; emissiveIntensity: 0.9"></a-octahedron>
+        <a-sphere position="0.35 0.65 0.20" radius="0.045" material="color: #fef08a; emissive: #f59e0b; emissiveIntensity: 1.2"></a-sphere>
+        <a-sphere position="-0.32 0.70 0.25" radius="0.045" material="color: #f87171; emissive: #ef4444; emissiveIntensity: 1.1"></a-sphere>
+        <a-sphere position="0.22 1.15 0.22" radius="0.04" material="color: #60a5fa; emissive: #3b82f6; emissiveIntensity: 1.1"></a-sphere>
+        <a-sphere position="0 1.52 0.18" radius="0.035" material="color: #fef08a; emissive: #f59e0b; emissiveIntensity: 1.2"></a-sphere>
+      </a-entity>
+
+      <!-- Guirnalda LED cálida -->
+      <a-entity id="xmas-garland" position="0 2.58 -2.86">
+        <a-box width="5.2" height="0.03" depth="0.03" material="color: #14532d"></a-box>
+        <a-sphere position="-2.2 -0.06 0" radius="0.04" material="color: #fef08a; emissive: #f59e0b; emissiveIntensity: 1.3"></a-sphere>
+        <a-sphere position="-1.1 -0.09 0" radius="0.04" material="color: #f87171; emissive: #ef4444; emissiveIntensity: 1.1"></a-sphere>
+        <a-sphere position="0.0 -0.09 0" radius="0.04" material="color: #fef08a; emissive: #f59e0b; emissiveIntensity: 1.3"></a-sphere>
+        <a-sphere position="1.1 -0.06 0" radius="0.04" material="color: #4ade80; emissive: #22c55e; emissiveIntensity: 1.1"></a-sphere>
+        <a-sphere position="2.2 -0.06 0" radius="0.04" material="color: #fef08a; emissive: #f59e0b; emissiveIntensity: 1.3"></a-sphere>
+      </a-entity>
+    </a-entity>
+
+    <!-- 2. VALLE VERDE DE ENERGÍAS RENOVABLES (ODS 7) -->
+    <a-entity id="green-valley">
+      <a-plane id="valley-ground" position="0 -0.02 -11" rotation="-90 0 0" width="60" height="44" material="roughness: 0.95; metalness: 0.02"></a-plane>
+      <a-cone position="-22 4.5 -28" radius-bottom="12" radius-top="1.5" height="9" material="color: #3f6212"></a-cone>
+      <a-cone position="-22 7.8 -28" radius-bottom="4.2" radius-top="1.5" height="2.6" material="color: #f8fafc"></a-cone>
+      <a-cone position="0 5.5 -32" radius-bottom="16" radius-top="2" height="11" material="color: #365314"></a-cone>
+      <a-cone position="0 9.4 -32" radius-bottom="5.5" radius-top="2" height="3.2" material="color: #f8fafc"></a-cone>
+      <a-cone position="22 5.0 -27" radius-bottom="13" radius-top="1.8" height="10" material="color: #3f6212"></a-cone>
+      <a-cone position="22 8.5 -27" radius-bottom="4.5" radius-top="1.8" height="2.8" material="color: #f8fafc"></a-cone>
+
+      <a-entity position="-14 0 -2"><a-cylinder radius="0.18" height="1.2" position="0 0.6 0" material="color: #78350f"></a-cylinder><a-cone position="0 2.0 0" radius-bottom="1.0" height="2.2" material="color: #166534"></a-cone></a-entity>
+      <a-entity position="-15 0 -14"><a-cylinder radius="0.18" height="1.2" position="0 0.6 0" material="color: #78350f"></a-cylinder><a-cone position="0 2.2 0" radius-bottom="1.1" height="2.4" material="color: #15803d"></a-cone></a-entity>
+      <a-entity position="14 0 -6"><a-cylinder radius="0.18" height="1.2" position="0 0.6 0" material="color: #78350f"></a-cylinder><a-cone position="0 2.0 0" radius-bottom="1.0" height="2.2" material="color: #166534"></a-cone></a-entity>
+      <a-entity position="15 0 -17"><a-cylinder radius="0.18" height="1.2" position="0 0.6 0" material="color: #78350f"></a-cylinder><a-cone position="0 2.3 0" radius-bottom="1.2" height="2.5" material="color: #15803d"></a-cone></a-entity>
+
+      <!-- Río animado -->
+      <a-entity id="river-system" position="-9.5 0 -9">
+        <a-box position="0 -0.05 0" width="4.4" height="0.08" depth="24" material="color: #475569; roughness: 0.9"></a-box>
+        <a-box position="-2.3 0.15 0" width="0.5" height="0.35" depth="24" material="color: #78716c; roughness: 0.9"></a-box>
+        <a-box position="2.3 0.15 0" width="0.5" height="0.35" depth="24" material="color: #78716c; roughness: 0.9"></a-box>
+        <a-plane id="river-water" position="0 0.18 0" rotation="-90 0 0" width="4.1" height="24" material="color: #0284c7; roughness: 0.15; metalness: 0.1; opacity: 0.92"></a-plane>
+      </a-entity>
+
+      <!-- Compuerta de desvío -->
+      <a-entity id="sluice-gate" position="-7.0 0 -5.5">
+        <a-box position="0 0.65 0" width="0.6" height="1.3" depth="1.6" material="color: #475569; metalness: 0.6"></a-box>
+        <a-box position="0.1 0.55 0" width="0.12" height="0.9" depth="0.9" material="color: #eab308; metalness: 0.5"></a-box>
+        <a-text value="COMPUERTA DEL RIO" position="0.35 1.48 0" rotation="0 90 0" align="center" color="#e0f2fe" width="2.6"></a-text>
+        <a-box position="0.35 0.52 0" width="0.65" height="0.18" depth="0.65" material="color: #38bdf8; opacity: 0.85"></a-box>
+      </a-entity>
+
+      <!-- Terreno excavado del canal -->
+      <a-entity id="canal-trench">
+        <a-box position="-3.4 0.02 -9.4" rotation="0 -48 0" width="1.35" height="0.06" depth="11.2" material="color: #78350f; roughness: 0.95"></a-box>
+        <a-box position="-2.8 0.40 -9.6" width="0.35" height="0.80" depth="0.35" material="color: #64748b"></a-box>
+        <a-box position="-1.4 0.34 -11.4" width="0.35" height="0.68" depth="0.35" material="color: #64748b"></a-box>
+      </a-entity>
+
+      <!-- Segmentos de agua dinámica del canal -->
+      <a-entity id="canal-water-segments">
+        <a-box id="water-seg-1" visible="false" position="-5.6 0.96 -6.2" rotation="0 -50 0" width="0.45" height="0.12" depth="1.8" material="color: #22d3ee; emissive: #0284c7; emissiveIntensity: 0.35; opacity: 0.88"></a-box>
+        <a-box id="water-seg-2" visible="false" position="-4.2 0.88 -7.8" rotation="0 -45 0" width="0.45" height="0.12" depth="1.8" material="color: #22d3ee; emissive: #0284c7; emissiveIntensity: 0.35; opacity: 0.88"></a-box>
+        <a-box id="water-seg-3" visible="false" position="-2.8 0.82 -9.6" rotation="0 -48 0" width="0.45" height="0.12" depth="1.9" material="color: #22d3ee; emissive: #0284c7; emissiveIntensity: 0.35; opacity: 0.88"></a-box>
+        <a-box id="water-seg-4" visible="false" position="-1.4 0.72 -11.4" rotation="0 -48 0" width="0.45" height="0.12" depth="1.8" material="color: #22d3ee; emissive: #0284c7; emissiveIntensity: 0.35; opacity: 0.88"></a-box>
+        <a-box id="water-seg-5" visible="false" position="-0.3 0.56 -13.0" rotation="-14 -40 0" width="0.38" height="0.14" depth="1.9" material="color: #22d3ee; emissive: #0284c7; emissiveIntensity: 0.45; opacity: 0.92"></a-box>
+        <a-entity id="water-overflow-fx" visible="false" position="-5.6 0.9 -6.2">
+          <a-sphere position="0 -0.25 0" radius="0.24" material="color: #bae6fd; opacity: 0.75"></a-sphere>
+          <a-text value="¡DESBORDAMIENTO! FALTA TRAMO ANTERIOR" position="0 0.6 0" align="center" color="#fef08a" width="3.2"></a-text>
+        </a-entity>
+      </a-entity>
+
+      <!-- Central Hidroeléctrica -->
+      <a-entity id="hydro-plant" position="0.5 0 -15">
+        <a-box position="0 1.15 0" width="3.4" height="2.3" depth="2.8" material="color: #94a3b8; roughness: 0.8; metalness: 0.15"></a-box>
+        <a-box position="0 2.38 0" width="3.6" height="0.22" depth="3.0" material="color: #0f172a; metalness: 0.5"></a-box>
+        <a-box position="-0.8 0.75 1.45" width="1.2" height="1.2" depth="0.35" material="color: #1e293b; metalness: 0.7"></a-box>
+        <a-entity id="hydro-turbine-rotor" position="-0.8 0.75 1.65">
+          <a-cylinder rotation="90 0 0" radius="0.46" height="0.14" material="color: #0284c7; metalness: 0.8"></a-cylinder>
+          <a-box width="0.92" height="0.08" depth="0.18" material="color: #38bdf8; metalness: 0.7"></a-box>
+          <a-box width="0.08" height="0.92" depth="0.18" material="color: #38bdf8; metalness: 0.7"></a-box>
+        </a-entity>
+        <a-sphere id="hydro-beacon" position="1.2 2.65 0" radius="0.18" material="color: #ef4444; emissive: #dc2626; emissiveIntensity: 0.6"></a-sphere>
+        <a-text value="CENTRAL HIDROELECTRICA" position="0 2.85 1.4" align="center" color="#f8fafc" width="4.2"></a-text>
+        <a-text id="hydro-status-txt" value="ESPERANDO CAUDAL" position="0.6 1.25 1.45" align="center" color="#fbbf24" width="2.4"></a-text>
+      </a-entity>
+
+      <!-- Colina eólica -->
+      <a-entity id="wind-hill" position="9 0 -12">
+        <a-cylinder position="0 0.45 0" radius="4.6" height="0.9" material="color: #4d7c0f; roughness: 0.95"></a-cylinder>
+        <a-cylinder position="0 0.95 0" radius="2.8" height="0.35" material="color: #65a30d; roughness: 0.95"></a-cylinder>
+        <a-cylinder position="0 1.85 0" radius-bottom="0.26" radius-top="0.17" height="1.5" material="color: #f8fafc; metalness: 0.35"></a-cylinder>
+        <a-box position="0 2.65 0.12" width="0.52" height="0.48" depth="0.96" material="color: #e2e8f0; metalness: 0.4"></a-box>
+        <a-entity id="wind-rotor-pivot" position="0 2.65 0.68">
+          <a-cylinder rotation="90 0 0" radius="0.10" height="0.18" material="color: #475569; metalness: 0.85"></a-cylinder>
+        </a-entity>
+        <a-text value="PARQUE EOLICO" position="0 3.75 0" align="center" color="#f8fafc" width="4.2"></a-text>
+      </a-entity>
+
+      <!-- Subestación y Gran Batería Central -->
+      <a-entity id="substation" position="8.5 0 -3.2">
+        <a-box position="0 0.08 0" width="3.8" height="0.16" depth="3.2" material="color: #64748b; roughness: 0.85"></a-box>
+        <a-box position="0 1.25 0" width="1.9" height="2.2" depth="1.3" material="color: #1e293b; metalness: 0.65; roughness: 0.35"></a-box>
+        <a-box position="-0.5 2.45 0" width="0.3" height="0.25" depth="0.3" material="color: #dc2626; metalness: 0.7"></a-box>
+        <a-box position="0.5 2.45 0" width="0.3" height="0.25" depth="0.3" material="color: #0f172a; metalness: 0.7"></a-box>
+        <a-box id="bat-bar-1" position="0 0.60 0.67" width="1.35" height="0.28" depth="0.05" material="color: #334155"></a-box>
+        <a-box id="bat-bar-2" position="0 1.00 0.67" width="1.35" height="0.28" depth="0.05" material="color: #334155"></a-box>
+        <a-box id="bat-bar-3" position="0 1.40 0.67" width="1.35" height="0.28" depth="0.05" material="color: #334155"></a-box>
+        <a-box id="bat-bar-4" position="0 1.80 0.67" width="1.35" height="0.28" depth="0.05" material="color: #334155"></a-box>
+        <a-text id="bat-pct-3d" value="BATERIA: 0%" position="0 2.18 0.68" align="center" color="#4ade80" width="3.0"></a-text>
+        <a-text value="SUBESTACION ODS 7" position="0 2.85 0" align="center" color="#f8fafc" width="3.8"></a-text>
+        <a-entity id="cable-line-hidro" visible="false">
+          <a-cylinder position="-4.2 0.25 -5.8" rotation="75 -38 0" radius="0.045" height="14.2" material="color: #38bdf8; emissive: #0ea5e9; emissiveIntensity: 0.8"></a-cylinder>
+        </a-entity>
+        <a-entity id="cable-line-eolico" visible="false">
+          <a-cylinder position="0.2 1.1 -4.4" rotation="78 0 0" radius="0.045" height="8.9" material="color: #4ade80; emissive: #22c55e; emissiveIntensity: 0.8"></a-cylinder>
+        </a-entity>
+      </a-entity>
+    </a-entity>
+
+    <!-- 3. ZONAS DE ENCAJE (SNAP ZONES) -->
+    <a-entity id="snap-zones">
+      <a-entity id="snap-canal-1" class="snap-zone" data-target="canal-1" position="-5.6 1.05 -6.2" rotation="0 -50 0">
+        <a-box width="0.95" height="0.45" depth="1.75" material="color: #38bdf8; wireframe: true; opacity: 0.6"></a-box>
+        <a-text value="1. TRAMO RECTO" position="0 0.55 0" align="center" color="#bae6fd" width="2.2"></a-text>
+      </a-entity>
+      <a-entity id="snap-canal-2" class="snap-zone" data-target="canal-2" position="-4.2 0.98 -7.8" rotation="0 -45 0">
+        <a-box width="0.95" height="0.45" depth="1.65" material="color: #38bdf8; wireframe: true; opacity: 0.6"></a-box>
+        <a-text value="2. CODO DESVIO" position="0 0.55 0" align="center" color="#bae6fd" width="2.2"></a-text>
+      </a-entity>
+      <a-entity id="snap-canal-3" class="snap-zone" data-target="canal-3" position="-2.8 0.90 -9.6" rotation="0 -48 0">
+        <a-box width="0.95" height="0.45" depth="1.75" material="color: #38bdf8; wireframe: true; opacity: 0.6"></a-box>
+        <a-text value="3. ACUEDUCTO" position="0 0.55 0" align="center" color="#bae6fd" width="2.2"></a-text>
+      </a-entity>
+      <a-entity id="snap-canal-4" class="snap-zone" data-target="canal-4" position="-1.4 0.78 -11.4" rotation="0 -48 0">
+        <a-box width="0.95" height="0.50" depth="1.65" material="color: #38bdf8; wireframe: true; opacity: 0.6"></a-box>
+        <a-text value="4. REGULADORA" position="0 0.58 0" align="center" color="#bae6fd" width="2.2"></a-text>
+      </a-entity>
+      <a-entity id="snap-canal-5" class="snap-zone" data-target="canal-5" position="-0.3 0.60 -13.0" rotation="-14 -40 0">
+        <a-cylinder radius="0.34" height="1.8" rotation="90 0 0" material="color: #38bdf8; wireframe: true; opacity: 0.6"></a-cylinder>
+        <a-text value="5. TUBERIA FORZADA" position="0 0.62 0" align="center" color="#bae6fd" width="2.4"></a-text>
+      </a-entity>
+
+      <a-entity id="snap-wind-hub" class="snap-zone" data-target="wind-hub" position="9 2.65 -11.20">
+        <a-sphere radius="0.32" material="color: #facc15; wireframe: true; opacity: 0.65"></a-sphere>
+        <a-text value="BUJE" position="0 0.45 0" align="center" color="#fef08a" width="2.0"></a-text>
+      </a-entity>
+      <a-entity id="snap-wind-blade1" class="snap-zone" data-target="wind-blade1" position="9 3.45 -11.20">
+        <a-box width="0.24" height="1.15" depth="0.14" material="color: #4ade80; wireframe: true; opacity: 0.6"></a-box>
+        <a-text value="ASPA 1" position="0 0.70 0" align="center" color="#bbf7d0" width="2.0"></a-text>
+      </a-entity>
+      <a-entity id="snap-wind-blade2" class="snap-zone" data-target="wind-blade2" position="8.3 2.25 -11.20" rotation="0 0 120">
+        <a-box width="0.24" height="1.15" depth="0.14" material="color: #4ade80; wireframe: true; opacity: 0.6"></a-box>
+      </a-entity>
+      <a-entity id="snap-wind-blade3" class="snap-zone" data-target="wind-blade3" position="9.7 2.25 -11.20" rotation="0 0 -120">
+        <a-box width="0.24" height="1.15" depth="0.14" material="color: #4ade80; wireframe: true; opacity: 0.6"></a-box>
+      </a-entity>
+
+      <a-entity id="snap-cable-hidro" class="snap-zone" data-target="cable-hidro" position="7.2 0.75 -3.6">
+        <a-cylinder radius="0.32" height="0.45" material="color: #38bdf8; wireframe: true; opacity: 0.65"></a-cylinder>
+        <a-text value="CABLE HIDRO" position="0 0.55 0" align="center" color="#bae6fd" width="2.2"></a-text>
+      </a-entity>
+      <a-entity id="snap-cable-eolico" class="snap-zone" data-target="cable-eolico" position="9.8 0.75 -3.6">
+        <a-cylinder radius="0.32" height="0.45" material="color: #4ade80; wireframe: true; opacity: 0.65"></a-cylinder>
+        <a-text value="CABLE EOLICO" position="0 0.55 0" align="center" color="#bbf7d0" width="2.2"></a-text>
+      </a-entity>
+    </a-entity>
+
+    <!-- 4. PIEZAS MANIPULABLES ("grabbable") -->
+    <a-entity id="grabbables-container">
+      <a-entity id="canal-1" class="grabbable" data-piece="canal-1" data-label="Tramo Recto Canal" position="-2.25 1.04 2.2">
+        <a-box position="0 -0.14 0" width="0.82" height="0.08" depth="1.45" material="color: #64748b; roughness: 0.75"></a-box>
+        <a-box position="-0.36 0.04 0" width="0.10" height="0.32" depth="1.45" material="color: #94a3b8; roughness: 0.6"></a-box>
+        <a-box position="0.36 0.04 0" width="0.10" height="0.32" depth="1.45" material="color: #94a3b8; roughness: 0.6"></a-box>
+        <a-text value="1. RECTO" position="0 0.34 0" align="center" color="#38bdf8" width="2.0"></a-text>
+      </a-entity>
+
+      <a-entity id="canal-2" class="grabbable" data-piece="canal-2" data-label="Codo de Desvío" position="-2.25 1.04 3.8">
+        <a-box position="0 -0.14 0" width="0.82" height="0.08" depth="1.25" material="color: #475569; roughness: 0.7"></a-box>
+        <a-box position="-0.34 0.04 -0.1" width="0.12" height="0.32" depth="1.15" rotation="0 18 0" material="color: #0ea5e9"></a-box>
+        <a-box position="0.34 0.04 0.1" width="0.12" height="0.32" depth="1.15" rotation="0 18 0" material="color: #0ea5e9"></a-box>
+        <a-text value="2. CODO" position="0 0.34 0" align="center" color="#38bdf8" width="2.0"></a-text>
+      </a-entity>
+
+      <a-entity id="canal-3" class="grabbable" data-piece="canal-3" data-label="Acueducto Elevado" position="-4.5 0.24 -4.5">
+        <a-box position="0 -0.12 0" width="0.82" height="0.10" depth="1.5" material="color: #78716c"></a-box>
+        <a-box position="-0.36 0.06 0" width="0.10" height="0.32" depth="1.5" material="color: #a8a29e"></a-box>
+        <a-box position="0.36 0.06 0" width="0.10" height="0.32" depth="1.5" material="color: #a8a29e"></a-box>
+        <a-cylinder position="-0.28 -0.26 -0.5" radius="0.07" height="0.25" material="color: #57534e"></a-cylinder>
+        <a-cylinder position="0.28 -0.26 0.5" radius="0.07" height="0.25" material="color: #57534e"></a-cylinder>
+        <a-text value="3. ACUEDUCTO" position="0 0.36 0" align="center" color="#38bdf8" width="2.0"></a-text>
+      </a-entity>
+
+      <a-entity id="canal-4" class="grabbable" data-piece="canal-4" data-label="Compuerta Reguladora" position="-2.2 0.24 -6.8">
+        <a-box position="0 -0.14 0" width="0.80" height="0.08" depth="1.35" material="color: #475569; metalness: 0.4"></a-box>
+        <a-box position="-0.35 0.05 0" width="0.10" height="0.34" depth="1.35" material="color: #64748b; metalness: 0.5"></a-box>
+        <a-box position="0.35 0.05 0" width="0.10" height="0.34" depth="1.35" material="color: #64748b; metalness: 0.5"></a-box>
+        <a-box position="0 0.26 0" width="0.72" height="0.14" depth="0.14" material="color: #eab308; metalness: 0.6"></a-box>
+        <a-torus position="0 0.42 0" radius="0.12" radius-tubular="0.02" material="color: #dc2626; metalness: 0.7"></a-torus>
+        <a-text value="4. REGULADORA" position="0 0.62 0" align="center" color="#38bdf8" width="2.0"></a-text>
+      </a-entity>
+
+      <a-entity id="canal-5" class="grabbable" data-piece="canal-5" data-label="Tubería Forzada" position="-1.8 0.28 -10.5">
+        <a-cylinder rotation="90 0 0" radius="0.26" height="1.55" material="color: #1d4ed8; metalness: 0.65"></a-cylinder>
+        <a-torus position="0 0 0.68" radius="0.29" radius-tubular="0.035" material="color: #94a3b8; metalness: 0.85"></a-torus>
+        <a-torus position="0 0 -0.68" radius="0.29" radius-tubular="0.035" material="color: #94a3b8; metalness: 0.85"></a-torus>
+        <a-text value="5. TUBERIA" position="0 0.42 0" align="center" color="#38bdf8" width="2.0"></a-text>
+      </a-entity>
+
+      <a-entity id="wind-hub" class="grabbable" data-piece="wind-hub" data-label="Buje Eólico" position="2.42 1.36 1.8">
+        <a-sphere radius="0.22" material="color: #f8fafc; metalness: 0.4"></a-sphere>
+        <a-cone position="0 0 0.20" rotation="90 0 0" radius-bottom="0.20" radius-top="0.04" height="0.26" material="color: #eab308; metalness: 0.5"></a-cone>
+        <a-text value="BUJE" position="0 0.36 0" align="center" color="#fef08a" width="1.8"></a-text>
+      </a-entity>
+
+      <a-entity id="wind-blade1" class="grabbable" data-piece="wind-blade1" data-label="Aspa Eólica 1" position="4.2 0.20 -5.8" rotation="90 20 0">
+        <a-box width="0.20" height="1.15" depth="0.06" material="color: #f8fafc; roughness: 0.3"></a-box>
+        <a-box position="0 0.42 0" width="0.23" height="0.20" depth="0.07" material="color: #ef4444"></a-box>
+        <a-text value="ASPA 1" position="0 0 0.14" align="center" color="#4ade80" width="1.8"></a-text>
+      </a-entity>
+
+      <a-entity id="wind-blade2" class="grabbable" data-piece="wind-blade2" data-label="Aspa Eólica 2" position="6.2 0.20 -8.2" rotation="90 -35 0">
+        <a-box width="0.20" height="1.15" depth="0.06" material="color: #f8fafc; roughness: 0.3"></a-box>
+        <a-box position="0 0.42 0" width="0.23" height="0.20" depth="0.07" material="color: #ef4444"></a-box>
+        <a-text value="ASPA 2" position="0 0 0.14" align="center" color="#4ade80" width="1.8"></a-text>
+      </a-entity>
+
+      <a-entity id="wind-blade3" class="grabbable" data-piece="wind-blade3" data-label="Aspa Eólica 3" position="11.2 0.20 -7.4" rotation="90 45 0">
+        <a-box width="0.20" height="1.15" depth="0.06" material="color: #f8fafc; roughness: 0.3"></a-box>
+        <a-box position="0 0.42 0" width="0.23" height="0.20" depth="0.07" material="color: #ef4444"></a-box>
+        <a-text value="ASPA 3" position="0 0 0.14" align="center" color="#4ade80" width="1.8"></a-text>
+      </a-entity>
+
+      <a-entity id="cable-hidro" class="grabbable" data-piece="cable-hidro" data-label="Cable Hidroeléctrico" position="3.6 0.26 -11.5">
+        <a-cylinder radius="0.24" height="0.34" material="color: #0284c7; metalness: 0.6"></a-cylinder>
+        <a-torus position="0 0.17 0" rotation="90 0 0" radius="0.26" radius-tubular="0.03" material="color: #eab308"></a-torus>
+        <a-torus position="0 -0.17 0" rotation="90 0 0" radius="0.26" radius-tubular="0.03" material="color: #eab308"></a-torus>
+        <a-text value="CABLE HIDRO" position="0 0.40 0" align="center" color="#38bdf8" width="1.9"></a-text>
+      </a-entity>
+
+      <a-entity id="cable-eolico" class="grabbable" data-piece="cable-eolico" data-label="Cable Eólico" position="10.4 0.26 -5.2">
+        <a-cylinder radius="0.24" height="0.34" material="color: #16a34a; metalness: 0.6"></a-cylinder>
+        <a-torus position="0 0.17 0" rotation="90 0 0" radius="0.26" radius-tubular="0.03" material="color: #eab308"></a-torus>
+        <a-torus position="0 -0.17 0" rotation="90 0 0" radius="0.26" radius-tubular="0.03" material="color: #eab308"></a-torus>
+        <a-text value="CABLE EOLICO" position="0 0.40 0" align="center" color="#4ade80" width="1.9"></a-text>
+      </a-entity>
+    </a-entity>
+
+    <!-- Chispas visuales de encaje magnético -->
+    <a-entity id="spark-fx" visible="false" position="0 0 0">
+      <a-sphere position="0.2 0.2 0" radius="0.06" material="color: #fef08a; emissive: #f59e0b; emissiveIntensity: 1.5"></a-sphere>
+      <a-sphere position="-0.2 0.25 0.1" radius="0.06" material="color: #4ade80; emissive: #22c55e; emissiveIntensity: 1.5"></a-sphere>
+      <a-sphere position="0 0.35 -0.2" radius="0.06" material="color: #38bdf8; emissive: #0ea5e9; emissiveIntensity: 1.5"></a-sphere>
+      <a-entity light="type: point; color: #fde047; intensity: 2.2; distance: 4"></a-entity>
+    </a-entity>
+  </a-scene>
+
+  <script>
+  (function() {
+    'use strict';
+
+    const INITIAL_HTML = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+    const Textures = {};
+
+    function makeCanvasTex(w, h, drawFn, rx = 1, ry = 1) {
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      drawFn(c.getContext('2d'), w, h);
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(rx, ry); tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function initProceduralTextures() {
+      Textures.concrete = makeCanvasTex(512, 512, (ctx, w, h) => {
+        ctx.fillStyle = '#475569'; ctx.fillRect(0, 0, w, h);
+        for (let i = 0; i < 6000; i++) {
+          const g = 55 + Math.floor(Math.random() * 35);
+          ctx.fillStyle = `rgb(${g},${g+5},${g+14})`;
+          ctx.fillRect(Math.random()*w, Math.random()*h, 2, 2);
+        }
+        ctx.strokeStyle = 'rgba(15,23,42,0.45)'; ctx.lineWidth = 3;
+        ctx.strokeRect(4, 4, w-8, h-8);
+        ctx.strokeStyle = '#eab308'; ctx.lineWidth = 14;
+        ctx.strokeRect(20, 20, w-40, h-40);
+      });
+
+      Textures.wood = makeCanvasTex(256, 256, (ctx, w, h) => {
+        ctx.fillStyle = '#92400e'; ctx.fillRect(0, 0, w, h);
+        for (let y = 0; y < h; y += 3) {
+          ctx.fillStyle = `rgba(69,26,3,${0.12 + Math.random()*0.2})`;
+          ctx.fillRect(0, y, w, 2);
+        }
+      }, 1, 2);
+
+      Textures.grass = makeCanvasTex(256, 256, (ctx, w, h) => {
+        ctx.fillStyle = '#3f6212'; ctx.fillRect(0, 0, w, h);
+        for (let i = 0; i < 4000; i++) {
+          const r = 45 + Math.floor(Math.random()*40);
+          const g = 95 + Math.floor(Math.random()*55);
+          ctx.fillStyle = `rgb(${r},${g},20)`;
+          ctx.fillRect(Math.random()*w, Math.random()*h, 3, 3);
+        }
+      }, 12, 10);
+
+      Textures.water = makeCanvasTex(256, 256, (ctx, w, h) => {
+        const g = ctx.createLinearGradient(0, 0, w, 0);
+        g.addColorStop(0, '#0369a1'); g.addColorStop(0.5, '#0ea5e9'); g.addColorStop(1, '#0369a1');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+        for (let i = 0; i < 120; i++) {
+          ctx.fillStyle = 'rgba(224,242,254,0.35)';
+          ctx.fillRect(Math.random()*w, Math.random()*h, 4, 24);
+        }
+      }, 2, 6);
+
+      const applyTex = (sel, tex) => {
+        const el = document.querySelector(sel);
+        if (!el) return;
+        const setMap = () => {
+          const mesh = el.getObject3D('mesh');
+          if (mesh && mesh.material) { mesh.material.map = tex; mesh.material.needsUpdate = true; }
+        };
+        if (el.hasLoaded) setMap(); else el.addEventListener('loaded', setMap);
+      };
+      applyTex('#workshop-floor', Textures.concrete);
+      applyTex('#workbench-top', Textures.wood);
+      applyTex('#valley-ground', Textures.grass);
+      applyTex('#river-water', Textures.water);
+    }
+
+    let audioCtx = null;
+    function getAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+      return audioCtx;
+    }
+    function playTone(freq, dur, type = 'sine', vol = 0.14, delay = 0) {
+      const ctx = getAudio(); if (!ctx) return;
+      const t0 = ctx.currentTime + delay;
+      const osc = ctx.createOscillator(), gain = ctx.createGain();
+      osc.type = type; osc.frequency.setValueAtTime(freq, t0);
+      gain.gain.setValueAtTime(vol, t0); gain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.start(t0); osc.stop(t0 + dur);
+    }
+    const playSnapSound = () => { playTone(523.25, 0.12, 'triangle', 0.18, 0); playTone(783.99, 0.18, 'sine', 0.16, 0.08); };
+    const playUnlockSound = () => { playTone(440, 0.1, 'sine', 0.12, 0); playTone(554.37, 0.1, 'sine', 0.12, 0.07); playTone(659.25, 0.18, 'triangle', 0.14, 0.14); };
+    const playErrorSound = () => { playTone(180, 0.18, 'sawtooth', 0.1, 0); playTone(140, 0.22, 'sawtooth', 0.1, 0.12); };
+    const playBounceSound = (v) => { if (v >= 0.6) playTone(95 + Math.min(80, v * 12), 0.07, 'sine', Math.min(0.12, v * 0.02), 0); };
+    const playVictorySound = () => [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => playTone(f, 0.35, 'triangle', 0.16, i * 0.11));
+
+    const ODS7_RIDDLES = [
+      { q: "ODS 7 · Meta 7.2: ¿Qué busca aumentar considerablemente para el año 2030?", opts: ["La proporción de energía renovable", "El uso de carbón térmico", "Las pérdidas en red eléctrica"], ans: 0 },
+      { q: "Indicador 7.2.1 del ODS 7: ¿Cómo mide la proporción de energía renovable?", opts: ["Solo en transporte aéreo", "En el consumo final total de energía", "En exportaciones de petróleo"], ans: 1 },
+      { q: "Dato clave ODS 7: Según la ONU, aproximadamente cuántas personas viven sin electricidad (dato histórico)?", opts: ["1 de cada 5 personas", "1 de cada 100 personas", "Ninguna persona"], ans: 0 },
+      { q: "Puzle hidráulico: Para que el río fluya sin bombas hacia la turbina, ¿qué pendiente requiere el canal?", opts: ["Descendente por gravedad", "Ascendente contra corriente", "Horizontal sin salida"], ans: 0 },
+      { q: "Puzle eólico: ¿Cómo deben orientarse las palas frente al viento para maximizar la generación?", opts: ["En plano perpendicular al viento", "Paralelas sin superficie de empuje", "Bloqueadas con freno mecánico"], ans: 0 },
+      { q: "ODS 7 · Meta 7.1: Garantizar el acceso universal a servicios energéticos...", opts: ["Asequibles, fiables y modernos", "Exclusivos para grandes ciudades", "Basados solo en diésel"], ans: 0 },
+      { q: "ODS 7 · Meta 7.3: ¿Qué objetivo establece sobre la tasa mundial de mejora de la eficiencia energética?", opts: ["Reducirla a la mitad", "Duplicarla para 2030", "Mantenerla congelada"], ans: 1 },
+      { q: "¿Qué transformación ocurre en una central hidroeléctrica?", opts: ["Energía potencial/cinética del agua a eléctrica", "Energía nuclear a energía química", "Calor solar a combustión fósil"], ans: 0 },
+      { q: "¿Por qué es vital una batería central en una red con energías renovables?", opts: ["Almacena excedentes para equilibrar oferta y demanda", "Consume energía para calentar el río", "Impide el paso de corriente"], ans: 0 },
+      { q: "¿Qué función cumple la tubería forzada antes de la turbina?", opts: ["Aumentar presión y velocidad del agua hacia los álabes", "Evaporar el caudal del río", "Frenar el flujo"], ans: 0 },
+      { q: "En el aerogenerador, ¿qué elemento une las 3 palas al eje del rotor?", opts: ["El buje", "La zapata de hormigón", "El transformador"], ans: 0 },
+      { q: "ODS 7 y sostenibilidad: ¿Cuál de estas fuentes NO es renovable?", opts: ["Gas natural", "Energía hidroeléctrica", "Energía eólica"], ans: 0 },
+      { q: "¿Qué ventaja aporta combinar hidroeléctrica y eólica en el valle?", opts: ["Mayor fiabilidad y suministro limpio continuo", "Duplica emisiones de CO2", "Elimina los cables"], ans: 0 }
+    ];
+
+    const GameState = {
+      globalSeconds: 900, actionSeconds: 0, actionActive: false,
+      activeQuizPiece: null, quizRiddleIdx: 0,
+      riddleAssignments: {}, unlockedPieces: {}, cooldownUntil: {},
+      placedPieces: new Set(), canalPlaced: new Set(), windPlaced: new Set(), cablesPlaced: new Set(),
+      hydroActive: false, windActive: false, batteryPct: 0, flowPct: 0,
+      victoryTriggered: false, gameOver: false
+    };
+
+    const PIECE_IDS = ['canal-1','canal-2','canal-3','canal-4','canal-5','wind-hub','wind-blade1','wind-blade2','wind-blade3','cable-hidro','cable-eolico'];
+    PIECE_IDS.forEach((id, i) => { GameState.riddleAssignments[id] = i % ODS7_RIDDLES.length; });
+
+    function getGroundHeight(x, z) {
+      const d = Math.hypot(x - 9, z + 12);
+      if (d < 2.8) return 1.12;
+      if (d < 4.6) return 0.90;
+      return 0;
+    }
+
+    const COLLIDER_SURFACES = [
+      { minX: -2.75, maxX: -1.75, minZ: 1.25, maxZ: 4.75, y: 0.85 },
+      { minX: 2.00, maxX: 2.85, minZ: 1.30, maxZ: 3.10, y: 1.77 },
+      { minX: 2.00, maxX: 2.85, minZ: 1.30, maxZ: 3.10, y: 1.17 },
+      { minX: 2.00, maxX: 2.85, minZ: 1.30, maxZ: 3.10, y: 0.57 }
+    ];
+
+    function getSupportHeight(x, z, currY) {
+      let best = getGroundHeight(x, z);
+      for (const s of COLLIDER_SURFACES) {
+        if (x >= s.minX && x <= s.maxX && z >= s.minZ && z <= s.maxZ && currY >= s.y - 0.18 && s.y > best) best = s.y;
+      }
+      return best;
+    }
+
+    function showToast(msg, dur = 2600) {
+      const el = document.getElementById('hud-toast');
+      el.textContent = msg; el.classList.add('show');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.remove('show'), dur);
+    }
+
+    function triggerSparks(pos) {
+      const fx = document.getElementById('spark-fx');
+      fx.object3D.position.copy(pos); fx.setAttribute('visible', true);
+      clearTimeout(triggerSparks._t);
+      triggerSparks._t = setTimeout(() => fx.setAttribute('visible', false), 550);
+    }
+
+    function updateSystems() {
+      let contiguous = 0;
+      for (let i = 1; i <= 5; i++) {
+        if (GameState.canalPlaced.has('canal-' + i)) contiguous = i; else break;
+      }
+      let hasGap = false;
+      for (let i = 1; i <= 5; i++) {
+        const showWater = i <= contiguous;
+        document.getElementById('water-seg-' + i).setAttribute('visible', showWater);
+        if (!showWater && GameState.canalPlaced.has('canal-' + i)) hasGap = true;
+      }
+      const overflowEl = document.getElementById('water-overflow-fx');
+      if (hasGap) {
+        const gp = [[-6.4,0.9,-5.7],[-5.0,0.85,-7.0],[-3.5,0.80,-8.7],[-2.1,0.70,-10.5],[-0.8,0.58,-12.2]][contiguous];
+        overflowEl.setAttribute('position', `${gp[0]} ${gp[1]} ${gp[2]}`);
+        overflowEl.setAttribute('visible', true);
+      } else overflowEl.setAttribute('visible', false);
+
+      GameState.flowPct = contiguous * 20;
+      document.getElementById('bar-flow').style.width = GameState.flowPct + '%';
+      document.getElementById('txt-flow').textContent = GameState.flowPct + '%';
+
+      const wasHydro = GameState.hydroActive;
+      GameState.hydroActive = (contiguous === 5);
+      if (GameState.hydroActive && !wasHydro) {
+        document.getElementById('hydro-beacon').setAttribute('material', 'color: #22c55e; emissive: #16a34a; emissiveIntensity: 0.9');
+        document.getElementById('hydro-status-txt').setAttribute('value', 'GENERANDO ENERGIA');
+        document.getElementById('hydro-status-txt').setAttribute('color', '#4ade80');
+        playUnlockSound();
+        showToast('¡Central Hidroeléctrica ACTIVA! Monta el aerogenerador y cables.');
+      }
+
+      const wasWind = GameState.windActive;
+      GameState.windActive = ['wind-hub','wind-blade1','wind-blade2','wind-blade3'].every(id => GameState.windPlaced.has(id));
+      if (GameState.windActive && !wasWind) {
+        const pivot = document.getElementById('wind-rotor-pivot').object3D;
+        ['wind-hub','wind-blade1','wind-blade2','wind-blade3'].forEach(id => pivot.attach(document.getElementById(id).object3D));
+        playUnlockSound();
+        showToast('¡Aerogenerador girando! Conecta los cables a la batería central.');
+      }
+
+      let bat = 0;
+      if (GameState.cablesPlaced.has('cable-hidro')) {
+        document.getElementById('cable-line-hidro').setAttribute('visible', true);
+        if (GameState.hydroActive) bat += 50;
+      }
+      if (GameState.cablesPlaced.has('cable-eolico')) {
+        document.getElementById('cable-line-eolico').setAttribute('visible', true);
+        if (GameState.windActive) bat += 50;
+      }
+      GameState.batteryPct = bat;
+      document.getElementById('bar-bat').style.width = bat + '%';
+      document.getElementById('txt-bat').textContent = bat + '%';
+      document.getElementById('bat-pct-3d').setAttribute('value', `BATERIA: ${bat}%`);
+      for (let b = 1; b <= 4; b++) {
+        document.getElementById('bat-bar-' + b).setAttribute('material', bat >= b * 25
+          ? 'color: #22c55e; emissive: #16a34a; emissiveIntensity: 0.9'
+          : 'color: #334155; emissive: #000000; emissiveIntensity: 0');
+      }
+
+      const total = GameState.placedPieces.size;
+      document.getElementById('txt-total-prog').textContent = `${total}/11`;
+      document.getElementById('pill-canal').textContent = `Canal: ${GameState.canalPlaced.size}/5`;
+      document.getElementById('pill-wind').textContent = `Eólica: ${GameState.windPlaced.size}/4`;
+      document.getElementById('pill-cable').textContent = `Cables: ${GameState.cablesPlaced.size}/2`;
+      if (GameState.canalPlaced.size === 5) document.getElementById('pill-canal').classList.add('done');
+      if (GameState.windPlaced.size === 4) document.getElementById('pill-wind').classList.add('done');
+      if (GameState.cablesPlaced.size === 2) document.getElementById('pill-cable').classList.add('done');
+      document.getElementById('board-progress').setAttribute('value', `Progreso: ${total}/11 · Batería: ${bat}%`);
+
+      if (bat >= 100 && !GameState.victoryTriggered) triggerVictory();
+    }
+
+    function triggerVictory() {
+      GameState.victoryTriggered = true;
+      GameState.actionActive = false;
+      closeQuizPanel();
+      document.getElementById('light-victory').setAttribute('light', 'intensity', 1.8);
+      document.getElementById('light-ambient').setAttribute('light', 'color', '#bbf7d0');
+      playVictorySound();
+
+      const info = window.EgibideVR ? window.EgibideVR.registrarVictoria() : { haySiguiente: false };
+      const vPanel = document.getElementById('victory-panel-3d');
+      const cam = document.getElementById('camera').object3D;
+      const wp = new THREE.Vector3(), dir = new THREE.Vector3();
+      cam.getWorldPosition(wp); cam.getWorldDirection(dir);
+      dir.y = 0; if (dir.lengthSq() < 0.001) dir.set(0, 0, -1); dir.normalize();
+      vPanel.object3D.position.set(wp.x + dir.x * 2.2, Math.max(1.4, wp.y - 0.05), wp.z + dir.z * 2.2);
+      vPanel.object3D.lookAt(wp.x, vPanel.object3D.position.y, wp.z);
+
+      const pTxt = document.getElementById('v3d-btn-primary-txt');
+      const pBtn = document.getElementById('v3d-btn-primary');
+      const sBtn = document.getElementById('v3d-btn-secondary');
+      const ovBtn = document.getElementById('ov-btn-next');
+
+      if (info && info.haySiguiente) {
+        pTxt.setAttribute('value', 'SIGUIENTE SALA');
+        ovBtn.textContent = 'SIGUIENTE SALA';
+        pBtn.onclick = ovBtn.onclick = () => { if (window.EgibideVR) window.EgibideVR.irSiguiente(); };
+      } else {
+        pTxt.setAttribute('value', 'TALLER COMPLETADO · MENU');
+        ovBtn.textContent = 'TALLER COMPLETADO · MENU';
+        pBtn.onclick = ovBtn.onclick = () => { if (window.EgibideVR) window.EgibideVR.volverMenu(); };
+      }
+      sBtn.onclick = () => { if (window.EgibideVR) window.EgibideVR.volverMenu(); };
+      vPanel.setAttribute('visible', true);
+
+      if (document.pointerLockElement) document.exitPointerLock();
+      if (!document.getElementById('scene').is('vr-mode')) {
+        setTimeout(() => document.getElementById('victory-overlay').classList.add('active'), 800);
+      }
+    }
+
+    function openQuizForPiece(pieceId, onSuccess) {
+      const now = performance.now();
+      if (GameState.cooldownUntil[pieceId] && now < GameState.cooldownUntil[pieceId]) {
+        const rem = Math.ceil((GameState.cooldownUntil[pieceId] - now) / 1000);
+        playErrorSound();
+        showToast(`Pieza bloqueada (${rem}s). ¡Prepárate para el nuevo acertijo!`);
+        return;
+      }
+      GameState.activeQuizPiece = { id: pieceId, onSuccess };
+      GameState.quizRiddleIdx = GameState.riddleAssignments[pieceId];
+      GameState.actionSeconds = 45; GameState.actionActive = true;
+
+      const r = ODS7_RIDDLES[GameState.quizRiddleIdx];
+      document.getElementById('quiz-header-3d').setAttribute('value', 'ACERTIJO ODS 7 · 45s');
+      document.getElementById('quiz-question-3d').setAttribute('value', r.q);
+      for (let i = 0; i < 3; i++) document.getElementById(`quiz-opt-${i}-txt`).setAttribute('value', `${i+1}) ${r.opts[i]}`);
+
+      const panel = document.getElementById('quiz-panel-3d');
+      const cam = document.getElementById('camera').object3D;
+      const wp = new THREE.Vector3(), dir = new THREE.Vector3();
+      cam.getWorldPosition(wp); cam.getWorldDirection(dir);
+      dir.y = 0; if (dir.lengthSq() < 0.001) dir.set(0, 0, -1); dir.normalize();
+      panel.object3D.position.set(wp.x + dir.x * 1.75, Math.max(1.35, wp.y - 0.05), wp.z + dir.z * 1.75);
+      panel.object3D.lookAt(wp.x, panel.object3D.position.y, wp.z);
+      panel.setAttribute('visible', true);
+
+      const hint = document.getElementById('hud-quiz-hint');
+      hint.innerHTML = `<strong>${r.q}</strong><br>` + r.opts.map((o, i) => `[<b>${i+1}</b>] ${o}`).join(' &nbsp;|&nbsp; ');
+      hint.style.display = 'block';
+    }
+
+    function closeQuizPanel() {
+      GameState.activeQuizPiece = null; GameState.actionActive = false;
+      document.getElementById('quiz-panel-3d').setAttribute('visible', false);
+      document.getElementById('hud-quiz-hint').style.display = 'none';
+      document.getElementById('hud-action-time').textContent = '--';
+      document.getElementById('hud-action-time').className = 'timer-val';
+    }
+
+    function submitQuizAnswer(idx) {
+      if (!GameState.activeQuizPiece) return;
+      const { id, onSuccess } = GameState.activeQuizPiece;
+      const r = ODS7_RIDDLES[GameState.quizRiddleIdx];
+      if (idx === r.ans) {
+        GameState.unlockedPieces[id] = true;
+        playUnlockSound();
+        showToast('¡Correcto! Pieza desbloqueada. Llévala a su zona luminosa.');
+        closeQuizPanel();
+        if (onSuccess) onSuccess();
+      } else {
+        playErrorSound();
+        GameState.riddleAssignments[id] = (GameState.riddleAssignments[id] + 3) % ODS7_RIDDLES.length;
+        GameState.cooldownUntil[id] = performance.now() + 4000;
+        closeQuizPanel();
+        showToast('Incorrecto. Pieza bloqueada 4s y acertijo actualizado.');
+      }
+    }
+
+    AFRAME.registerComponent('vr-locomotion', {
+      init: function() {
+        this.keys = {}; this.snapCooldown = false;
+        this.joyLeft = { x: 0, y: 0 }; this.joyRightX = 0;
+        window.addEventListener('keydown', e => {
+          this.keys[e.code] = true;
+          if (GameState.activeQuizPiece) {
+            if (e.key === '1') submitQuizAnswer(0);
+            if (e.key === '2') submitQuizAnswer(1);
+            if (e.key === '3') submitQuizAnswer(2);
+          }
+        });
+        window.addEventListener('keyup', e => { this.keys[e.code] = false; });
+        document.getElementById('leftHand').addEventListener('thumbstickmoved', e => { this.joyLeft = { x: e.detail.x, y: e.detail.y }; });
+        document.getElementById('rightHand').addEventListener('thumbstickmoved', e => { this.joyRightX = e.detail.x; });
+      },
+      tick: function(t, dtMs) {
+        if (GameState.gameOver) return;
+        const dt = Math.min(0.05, (dtMs || 16) / 1000);
+        const rig = this.el.object3D, cam = document.getElementById('camera').object3D;
+
+        if (Math.abs(this.joyRightX) > 0.65) {
+          if (!this.snapCooldown) {
+            rig.rotation.y += (this.joyRightX > 0 ? -1 : 1) * THREE.MathUtils.degToRad(30);
+            this.snapCooldown = true;
+          }
+        } else if (Math.abs(this.joyRightX) < 0.25) this.snapCooldown = false;
+
+        let mx = this.joyLeft.x, mz = this.joyLeft.y;
+        if (this.keys['KeyW'] || this.keys['ArrowUp']) mz -= 1;
+        if (this.keys['KeyS'] || this.keys['ArrowDown']) mz += 1;
+        if (this.keys['KeyA'] || this.keys['ArrowLeft']) mx -= 1;
+        if (this.keys['KeyD'] || this.keys['ArrowRight']) mx += 1;
+
+        if (Math.abs(mx) > 0.12 || Math.abs(mz) > 0.12) {
+          const fwd = new THREE.Vector3(); cam.getWorldDirection(fwd); fwd.y = 0;
+          if (fwd.lengthSq() > 0.0001) fwd.normalize();
+          const right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0,1,0)).normalize();
+          const spd = 3.6 * dt;
+          let nx = THREE.MathUtils.clamp(rig.position.x + (right.x * mx - fwd.x * mz) * spd, -15.5, 15.5);
+          let nz = THREE.MathUtils.clamp(rig.position.z + (right.z * mx - fwd.z * mz) * spd, -17.5, 5.4);
+          if (nz > 0.35) nx = THREE.MathUtils.clamp(nx, -2.55, 2.55);
+          else if (nz > -0.35) nx = THREE.MathUtils.clamp(nx, -2.10, 2.10);
+          rig.position.set(nx, getGroundHeight(nx, nz), nz);
+        }
+      }
+    });
+
+    let pcActiveGrab = null;
+    let lastReleaseAt = 0;
+    const PhysicsSystem = {
+      bodies: new Map(), snapZones: [],
+      registerGrabbable: function(el) { this.bodies.set(el, { vel: new THREE.Vector3(), heldBy: null, locked: false }); },
+      initSnapZones: function() {
+        this.snapZones = Array.from(document.querySelectorAll('.snap-zone')).map(el => ({
+          el, target: el.getAttribute('data-target'), filled: false, mesh: el.querySelector('a-box, a-cylinder, a-sphere')
+        }));
+      },
+      grab: function(el, parentObj3D, tag) {
+        const b = this.bodies.get(el);
+        if (!b || b.locked) return false;
+        b.heldBy = tag; b.vel.set(0, 0, 0);
+        parentObj3D.attach(el.object3D);
+        return true;
+      },
+      release: function(el, throwVel) {
+        const b = this.bodies.get(el);
+        if (!b) return;
+        b.heldBy = null;
+        document.getElementById('scene').object3D.attach(el.object3D);
+        if (throwVel) b.vel.copy(throwVel);
+        this.trySnap(el);
+      },
+      trySnap: function(el) {
+        const pid = el.getAttribute('data-piece');
+        const z = this.snapZones.find(s => s.target === pid && !s.filled);
+        if (!z) return false;
+        const pPos = new THREE.Vector3(), zPos = new THREE.Vector3();
+        el.object3D.getWorldPosition(pPos); z.el.object3D.getWorldPosition(zPos);
+        if (pPos.distanceTo(zPos) <= 1.25) { this.lockIntoSnap(el, z); return true; }
+        return false;
+      },
+      lockIntoSnap: function(el, z) {
+        const b = this.bodies.get(el);
+        if (b) { b.heldBy = null; b.locked = true; b.vel.set(0, 0, 0); }
+        z.filled = true;
+        document.getElementById('scene').object3D.attach(el.object3D);
+        const zPos = new THREE.Vector3(), zQuat = new THREE.Quaternion();
+        z.el.object3D.getWorldPosition(zPos); z.el.object3D.getWorldQuaternion(zQuat);
+        el.object3D.position.copy(zPos); el.object3D.quaternion.copy(zQuat);
+        el.classList.remove('grabbable'); z.el.setAttribute('visible', false);
+        triggerSparks(zPos); playSnapSound();
+        const pid = el.getAttribute('data-piece');
+        GameState.placedPieces.add(pid);
+        if (pid.startsWith('canal-')) GameState.canalPlaced.add(pid);
+        else if (pid.startsWith('wind-')) GameState.windPlaced.add(pid);
+        else if (pid.startsWith('cable-')) GameState.cablesPlaced.add(pid);
+        updateSystems();
+      },
+      step: function(dt) {
+        const held = [];
+        this.bodies.forEach((b, el) => { if (b.heldBy) held.push({ el, b }); });
+        for (const z of this.snapZones) {
+          if (z.filled) continue;
+          let hi = false;
+          const zPos = new THREE.Vector3(); z.el.object3D.getWorldPosition(zPos);
+          for (const { el, b } of held) {
+            if (el.getAttribute('data-piece') === z.target) {
+              const pPos = new THREE.Vector3(); el.object3D.getWorldPosition(pPos);
+              const d = pPos.distanceTo(zPos);
+              if (d < 1.35) hi = true;
+              if (d < 0.48) { if (b.heldBy === 'pc') pcActiveGrab = null; this.lockIntoSnap(el, z); break; }
+            }
+          }
+          if (z.mesh && !z.filled) {
+            z.mesh.setAttribute('material', hi
+              ? 'color: #facc15; wireframe: true; opacity: 0.95; emissive: #eab308; emissiveIntensity: 0.8'
+              : 'color: #38bdf8; wireframe: true; opacity: 0.55; emissive: #000000; emissiveIntensity: 0');
+          }
+        }
+        this.bodies.forEach((b, el) => {
+          if (b.heldBy || b.locked) return;
+          const pos = el.object3D.position;
+          const sy = getSupportHeight(pos.x, pos.z, pos.y) + 0.18;
+          if (pos.y > sy || b.vel.lengthSq() > 0.002) {
+            b.vel.y -= 9.8 * dt;
+            pos.addScaledVector(b.vel, dt);
+            if (pos.y <= sy) {
+              pos.y = sy;
+              if (b.vel.y < -0.5) {
+                playBounceSound(Math.abs(b.vel.y));
+                b.vel.y = -b.vel.y * 0.32; b.vel.x *= 0.65; b.vel.z *= 0.65;
+              } else b.vel.set(0, 0, 0);
+            }
+            pos.x = THREE.MathUtils.clamp(pos.x, -15, 15);
+            pos.z = THREE.MathUtils.clamp(pos.z, -16.5, 5.2);
+          }
+        });
+      }
+    };
+
+    AFRAME.registerComponent('vr-hand-grab', {
+      schema: { hand: { type: 'string', default: 'right' } },
+      init: function() {
+        this.heldEl = null;
+        this.prevPos = new THREE.Vector3(); this.currPos = new THREE.Vector3(); this.handVel = new THREE.Vector3();
+        const onDown = () => {
+          if (this.heldEl || GameState.activeQuizPiece) return;
+          const hp = new THREE.Vector3(); this.el.object3D.getWorldPosition(hp);
+          let closest = null, minD = 0.55;
+          document.querySelectorAll('.grabbable').forEach(el => {
+            const p = new THREE.Vector3(); el.object3D.getWorldPosition(p);
+            const d = hp.distanceTo(p); if (d < minD) { minD = d; closest = el; }
+          });
+          if (closest) {
+            const pid = closest.getAttribute('data-piece');
+            if (!GameState.unlockedPieces[pid]) {
+              openQuizForPiece(pid, () => {
+                if (PhysicsSystem.grab(closest, this.el.object3D, this.data.hand)) this.heldEl = closest;
+              });
+            } else if (PhysicsSystem.grab(closest, this.el.object3D, this.data.hand)) this.heldEl = closest;
+          }
+        };
+        const onUp = () => {
+          if (!this.heldEl) return;
+          const el = this.heldEl; this.heldEl = null;
+          PhysicsSystem.release(el, this.handVel.clone().multiplyScalar(1.15));
+        };
+        this.el.addEventListener('gripdown', onDown); this.el.addEventListener('triggerdown', onDown);
+        this.el.addEventListener('gripup', onUp); this.el.addEventListener('triggerup', onUp);
+      },
+      tick: function(t, dtMs) {
+        const dt = Math.max(0.008, (dtMs || 16) / 1000);
+        this.el.object3D.getWorldPosition(this.currPos);
+        this.handVel.subVectors(this.currPos, this.prevPos).divideScalar(dt);
+        this.prevPos.copy(this.currPos);
+      }
+    });
+
+    function releasePcGrab() {
+      if (!pcActiveGrab) return;
+      const el = pcActiveGrab; pcActiveGrab = null;
+      lastReleaseAt = performance.now();
+      const dir = new THREE.Vector3();
+      document.getElementById('camera').object3D.getWorldDirection(dir);
+      PhysicsSystem.release(el, dir.multiplyScalar(2.4));
+    }
+
+    function initInteractions() {
+      document.getElementById('btn-reset-objects').addEventListener('click', () => { playSnapSound(); location.reload(); });
+      for (let i = 0; i < 3; i++) document.getElementById(`quiz-opt-${i}`).addEventListener('click', () => submitQuizAnswer(i));
+      document.getElementById('quiz-cancel-btn').addEventListener('click', closeQuizPanel);
+
+      document.querySelectorAll('.grabbable').forEach(el => {
+        PhysicsSystem.registerGrabbable(el);
+        el.addEventListener('click', () => {
+          if (performance.now() - lastReleaseAt < 260) return;
+          if (pcActiveGrab === el) { releasePcGrab(); return; }
+          if (pcActiveGrab) releasePcGrab();
+          if (GameState.activeQuizPiece) return;
+          const pid = el.getAttribute('data-piece');
+          const doGrab = () => {
+            if (PhysicsSystem.grab(el, document.getElementById('pc-carry-anchor').object3D, 'pc')) {
+              pcActiveGrab = el;
+              showToast(`Llevando: ${el.getAttribute('data-label')}. Acércate a su zona y haz clic.`);
+            }
+          };
+          if (!GameState.unlockedPieces[pid]) openQuizForPiece(pid, doGrab); else doGrab();
+        });
+      });
+
+      window.addEventListener('mousedown', e => {
+        getAudio();
+        if (e.button === 0 && pcActiveGrab && !GameState.activeQuizPiece) {
+          if (performance.now() - (initInteractions._lastGrabAt || 0) > 220) releasePcGrab();
+        }
+      });
+      document.getElementById('pc-cursor').addEventListener('click', () => { initInteractions._lastGrabAt = performance.now(); });
+    }
+
+    let lastTick = performance.now(), secAcc = 0;
+    function mainLoop(now) {
+      requestAnimationFrame(mainLoop);
+      const dt = Math.min(0.05, (now - lastTick) / 1000); lastTick = now;
+      if (Textures.water) Textures.water.offset.y -= dt * 0.65;
+      if (GameState.hydroActive) document.getElementById('hydro-turbine-rotor').object3D.rotation.z -= dt * 6.5;
+      if (GameState.windActive) document.getElementById('wind-rotor-pivot').object3D.rotation.z -= dt * 2.2;
+      PhysicsSystem.step(dt);
+
+      secAcc += dt;
+      if (secAcc >= 1.0) {
+        secAcc -= 1.0;
+        if (!GameState.victoryTriggered && !GameState.gameOver && GameState.globalSeconds > 0) {
+          GameState.globalSeconds--;
+          const m = String(Math.floor(GameState.globalSeconds / 60)).padStart(2, '0');
+          const s = String(GameState.globalSeconds % 60).padStart(2, '0');
+          const gEl = document.getElementById('hud-global-time');
+          gEl.textContent = `${m}:${s}`;
+          if (GameState.globalSeconds <= 60) gEl.className = 'timer-val danger';
+          else if (GameState.globalSeconds <= 180) gEl.className = 'timer-val warn';
+          if (GameState.globalSeconds === 0) {
+            GameState.gameOver = true; playErrorSound();
+            showToast('¡Tiempo agotado! Pulsa REINICIAR OBJETOS para intentarlo de nuevo.', 6000);
+          }
+        }
+        if (GameState.actionActive && GameState.activeQuizPiece) {
+          GameState.actionSeconds--;
+          const aEl = document.getElementById('hud-action-time');
+          aEl.textContent = `${GameState.actionSeconds}s`;
+          aEl.className = GameState.actionSeconds <= 10 ? 'timer-val danger' : 'timer-val warn';
+          document.getElementById('quiz-header-3d').setAttribute('value', `ACERTIJO ODS 7 · ${GameState.actionSeconds}s`);
+          if (GameState.actionSeconds <= 0) {
+            const pid = GameState.activeQuizPiece.id;
+            playErrorSound();
+            GameState.riddleAssignments[pid] = (GameState.riddleAssignments[pid] + 1) % ODS7_RIDDLES.length;
+            GameState.cooldownUntil[pid] = performance.now() + 4000;
+            closeQuizPanel();
+            showToast('Tiempo parcial (45s) agotado. Pieza bloqueada 4s y acertijo cambiado.');
+          }
+        }
+      }
+    }
+
+    window.egibideGoMenu = () => {
+      if (window.EgibideVR && typeof window.EgibideVR.volverMenu === 'function') window.EgibideVR.volverMenu();
+      else location.reload();
+    };
+    window.cerrarOverlayVictoria = () => document.getElementById('victory-overlay').classList.remove('active');
+    window.descargarJuegoHTML = () => {
+      const blob = new Blob([INITIAL_HTML], { type: 'text/html;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'egibide-vr-ods7-energia-renovable.html';
+      a.click(); URL.revokeObjectURL(a.href);
+    };
+    window.descargarCertificado = () => {
+      const el = 900 - GameState.globalSeconds, min = Math.floor(el / 60), sec = el % 60;
+      const cert = `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Certificado EGIBIDE ODS 7</title></head>
+      <body style="font-family:sans-serif;background:#0f172a;color:#f8fafc;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;">
+      <div style="border:4px solid #22c55e;border-radius:18px;padding:40px;max-width:640px;text-align:center;background:#1e293b;">
+        <h1 style="color:#4ade80;margin-top:0;">CERTIFICADO DE MISIÓN CUMPLIDA</h1>
+        <h2 style="color:#38bdf8;">EGIBIDE · Taller de Navidad · Energías Renovables (ODS 7)</h2>
+        <p style="font-size:18px;line-height:1.6;">Misión completada: desvío del canal hidroeléctrico, montaje del aerogenerador y carga al 100% de la batería central con energía limpia.</p>
+        <p style="color:#fde047;font-weight:bold;font-size:20px;">Tiempo empleado: ${min}m ${sec}s · Batería: 100%</p>
+        <p style="color:#94a3b8;font-size:13px;">Fecha: ${new Date().toLocaleDateString('es-ES')}</p>
+      </div></body></html>`;
+      const blob = new Blob([cert], { type: 'text/html;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = 'certificado-egibide-ods7.html';
+      a.click(); URL.revokeObjectURL(a.href);
+    };
+
+    const sceneEl = document.getElementById('scene');
+    const onReady = () => {
+      initProceduralTextures();
+      PhysicsSystem.initSnapZones();
+      initInteractions();
+      updateSystems();
+      requestAnimationFrame(mainLoop);
+      showToast('¡Bienvenido al Taller de Navidad EGIBIDE! Lleva el río a la hidroeléctrica.');
+    };
+    if (sceneEl.hasLoaded) onReady(); else sceneEl.addEventListener('loaded', onReady);
+  })();
+  </script>
+</body>
+</html>
