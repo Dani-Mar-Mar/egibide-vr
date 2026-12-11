@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Iniciando Escape Room Egibide...</title>
+  <style>
+    body { background: #111; color: #fff; font-family: sans-serif; display: grid; place-items: center; height: 100vh; margin: 0; text-align: center; }
+  </style>
+</head>
+<body>
+  <div id="estado">Preparando recorrido aleatorio...</div>
+
+  <script>
+    const REPO = 'dani-mar-mar/egibide-vr';
+    const CARPETAS = ['automocion', 'soldadura', 'electromecanica', 'pintura'];
+    // Si quieres limitar la partida a N salas en vez de todas, cambia este número (0 = todas)
+    const MAX_NIVELES = 0; 
+
+    async function iniciarRecorrido() {
+      const niveles = [];
+
+      for (const carpeta of CARPETAS) {
+        try {
+          const res = await fetch(`https://api.github.com/repos/${REPO}/contents/${carpeta}`);
+          if (!res.ok) continue;
+          const archivos = await res.json();
+          archivos
+            .filter(f => f.name.endsWith('.html'))
+            .forEach(f => niveles.push(`${carpeta}/${f.name}`));
+        } catch (e) {
+          console.warn(`No se pudo leer ${carpeta}`, e);
+        }
+      }
+
+      if (niveles.length === 0) {
+        document.getElementById('estado').textContent = 'No se encontraron niveles disponibles.';
+        return;
+      }
+
+      // Barajar niveles (Fisher-Yates)
+      for (let i = niveles.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [niveles[i], niveles[j]] = [niveles[j], niveles[i]];
+      }
+
+      const seleccion = MAX_NIVELES > 0 ? niveles.slice(0, MAX_NIVELES) : niveles;
+
+      // Guardar la cola de partida
+      localStorage.setItem('egibide_modo', 'aleatorio');
+      localStorage.setItem('egibide_cola', JSON.stringify(seleccion));
+      localStorage.setItem('egibide_indice', '0');
+
+      // Saltar al primer nivel
+      window.location.href = seleccion[0];
+    }
+
+    iniciarRecorrido();
+  </script>
+</body>
+</html>
