@@ -37,25 +37,32 @@
     #pc-status {
       position: fixed;
       top: 14px;
-      left: 50%;
-      transform: translateX(-50%);
+      left: 14px;
       z-index: 20;
       background: rgba(6, 10, 16, 0.88);
       color: #fff;
       border: 1px solid rgba(255, 255, 255, 0.25);
       border-radius: 999px;
-      padding: 6px 18px;
+      padding: 6px 16px;
       font-size: 13px;
       font-weight: 600;
       pointer-events: none;
       letter-spacing: 0.3px;
       white-space: nowrap;
+      max-width: calc(100vw - 440px);
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
-    #btn-fullscreen {
+    #top-controls {
       position: fixed;
       top: 14px;
       right: 14px;
       z-index: 30;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .top-btn {
       background: rgba(12, 24, 38, 0.92);
       color: #00e5ff;
       border: 1px solid rgba(0, 229, 255, 0.65);
@@ -65,11 +72,28 @@
       font-weight: 700;
       cursor: pointer;
       box-shadow: 0 4px 14px rgba(0,0,0,0.6);
-      transition: background 0.15s ease;
+      transition: background 0.15s ease, color 0.15s ease;
     }
-    #btn-fullscreen:hover {
+    .top-btn:hover {
       background: rgba(0, 120, 160, 0.9);
       color: #ffffff;
+    }
+    #btn-vr {
+      color: #69ff9c;
+      border-color: rgba(105, 255, 156, 0.7);
+    }
+    #btn-vr:hover {
+      background: rgba(20, 130, 68, 0.92);
+      color: #ffffff;
+    }
+    .a-enter-vr {
+      z-index: 35 !important;
+      right: 14px !important;
+      bottom: 14px !important;
+      display: block !important;
+    }
+    .a-enter-vr-button {
+      display: block !important;
     }
     #danger-vignette {
       position: fixed;
@@ -113,7 +137,10 @@
   <div id="jumpscare-flash"></div>
   <div id="blackout-overlay"></div>
   <div id="pc-status">EGIBIDE · Taller Navideño de Soldadura · Linterna: ON</div>
-  <button id="btn-fullscreen" type="button">⛶ Pantalla Completa (PC)</button>
+  <div id="top-controls">
+    <button id="btn-fullscreen" class="top-btn" type="button">⛶ Pantalla Completa (PC)</button>
+    <button id="btn-vr" class="top-btn" type="button">🥽 Pantalla Completa (VR)</button>
+  </div>
   <div id="pc-hud">
     <strong>PC:</strong> <b>WASD</b> Mover · <b>Mayús</b> Esprintar · <b>Ratón</b> Mirar (clic para capturar) · <b>F</b> Linterna · <b>E</b> Agarrar / Abrir · <b>Clic Der</b> Colocar / Soltar · <b>Mantener Clic Izq</b> Soldar<br/>
     <strong>VR:</strong> <b>Joystick Izq</b> Mover (<b>Pulsar</b> Esprintar) · <b>Joystick Der</b> Girar cámara · <b>Gatillos</b> Cajones, Objetos, Colocar y Soldar · <b>Gatillos Internos</b> Linterna · <b>B/Y</b> Soltar
@@ -125,6 +152,7 @@
     background="color: #020305"
     fog="type: exponential; color: #020305; density: 0.068"
     vr-mode-ui="enabled: true"
+    keyboard-shortcuts="enterVR: false"
   >
     <a-assets id="assets"></a-assets>
 
@@ -695,7 +723,7 @@
     function toggleFlashlight() {
       if (GAME.caught) return;
       const now = performance.now();
-      if (now - lastFlashToggleAt < 120) return;
+      if (now - lastFlashToggleAt < 180) return;
       lastFlashToggleAt = now;
       setFlashlightState(!GAME.flashlightOn, false);
     }
@@ -835,11 +863,20 @@
     // 8. COMPONENTE VR + COMPONENTE GAME-LOOP (FUNCIONA EN XRSession.rAF)
     // =========================================================================
     const HAND_STATE = {
-      left: { el: null, held: null, prevPos: new THREE.Vector3(), vel: new THREE.Vector3(), triggerHeld: false, lastTrigAt: 0, prevTrigBtn: false, prevGripBtn: false, prevDropBtn: false },
-      right: { el: null, held: null, prevPos: new THREE.Vector3(), vel: new THREE.Vector3(), triggerHeld: false, lastTrigAt: 0, prevTrigBtn: false, prevGripBtn: false, prevDropBtn: false }
+      left: {
+        el: null, held: null, prevPos: new THREE.Vector3(), vel: new THREE.Vector3(),
+        triggerHeld: false, gripHeld: false, lastTrigAt: 0,
+        prevTrigBtn: false, prevGripBtn: false, prevDropBtn: false
+      },
+      right: {
+        el: null, held: null, prevPos: new THREE.Vector3(), vel: new THREE.Vector3(),
+        triggerHeld: false, gripHeld: false, lastTrigAt: 0,
+        prevTrigBtn: false, prevGripBtn: false, prevDropBtn: false
+      }
     };
     const VR_AXES = { lx: 0, ly: 0, rx: 0, ry: 0 };
     const XR_POLL = {
+      active: false,
       lx: 0, ly: 0, rx: 0, ry: 0,
       sprintHeld: false,
       sprintToggle: false,
@@ -867,7 +904,7 @@
     function vrTriggerInteract(handState) {
       if (GAME.caught) return;
       const now = performance.now();
-      if (now - handState.lastTrigAt < 110) return;
+      if (now - handState.lastTrigAt < 180) return;
       handState.lastTrigAt = now;
 
       const ray = handState.el && handState.el.components ? handState.el.components.raycaster : null;
@@ -975,15 +1012,17 @@
           if (!axis || axis.length < 2) return;
           const x = axis.length >= 4 ? (Math.abs(axis[2]) > Math.abs(axis[0]) ? axis[2] : axis[0]) : axis[0];
           const y = axis.length >= 4 ? (Math.abs(axis[3]) > Math.abs(axis[1]) ? axis[3] : axis[1]) : axis[1];
-          if (Math.abs(x) > 0.05 || Math.abs(y) > 0.05) {
-            if (side === 'left') { VR_AXES.lx = x; VR_AXES.ly = y; }
-            else { VR_AXES.rx = x; VR_AXES.ry = y; }
-          }
+          if (side === 'left') { VR_AXES.lx = x; VR_AXES.ly = y; }
+          else { VR_AXES.rx = x; VR_AXES.ry = y; }
         });
 
         this.el.addEventListener('gripdown', () => {
           SFX.unlock();
+          state.gripHeld = true;
           toggleFlashlight();
+        });
+        this.el.addEventListener('gripup', () => {
+          state.gripHeld = false;
         });
 
         this.el.addEventListener('triggerdown', () => {
@@ -1202,7 +1241,7 @@
     }
 
     // =========================================================================
-    // 10. PIEZAS, REGALOS Y CAJONES (SIN NOMBRES FLOTANTES)
+    // 10. PIEZAS, REGALOS Y CAJONES
     // =========================================================================
     function buildSleighPartMesh(kind) {
       const root = document.createElement('a-entity');
@@ -2183,7 +2222,7 @@
     }
 
     // =========================================================================
-    // 14. CRAMPUS ALTO Y DELGADO + GRANDES CUERNOS CURVADOS + JUMPSCARE Y REINICIO
+    // 14. CRAMPUS + JUMPSCARE Y REINICIO
     // =========================================================================
     const KRAMPUS = {
       el: null,
@@ -2384,8 +2423,10 @@
 
       HAND_STATE.left.held = null;
       HAND_STATE.left.triggerHeld = false;
+      HAND_STATE.left.gripHeld = false;
       HAND_STATE.right.held = null;
       HAND_STATE.right.triggerHeld = false;
+      HAND_STATE.right.gripHeld = false;
 
       XR_POLL.sprintHeld = false;
       XR_POLL.sprintToggle = false;
@@ -2684,7 +2725,7 @@
     }
 
     // =========================================================================
-    // 16. CONTROLES PC Y VR CORREGIDOS SOBRE A-FRAME TICK (XRSession.rAF)
+    // 16. CONTROLES PC Y VR (PANTALLA COMPLETA PC + PANTALLA COMPLETA VR)
     // =========================================================================
     const KEYS = {};
 
@@ -2694,22 +2735,71 @@
       const cam = document.getElementById('camera');
       const cursor = document.getElementById('pc-cursor');
       const flashlightEl = document.getElementById('flashlight-rig');
+      const topControls = document.getElementById('top-controls');
       const btnFs = document.getElementById('btn-fullscreen');
+      const btnVr = document.getElementById('btn-vr');
+
+      if (sceneEl.canvas) {
+        sceneEl.canvas.setAttribute('tabindex', '0');
+      }
+
+      function focusGameCanvas() {
+        if (sceneEl.canvas) {
+          sceneEl.canvas.setAttribute('tabindex', '0');
+          sceneEl.canvas.focus({ preventScroll: true });
+        }
+      }
+
+      function safeRequestPointerLock() {
+        if (sceneEl.is('vr-mode') || !sceneEl.canvas || !sceneEl.canvas.requestPointerLock) return;
+        if (document.pointerLockElement === sceneEl.canvas) return;
+        try {
+          const res = sceneEl.canvas.requestPointerLock();
+          if (res && typeof res.catch === 'function') res.catch(() => {});
+        } catch (err) {}
+      }
+
+      function clearAllKeys() {
+        Object.keys(KEYS).forEach(k => { KEYS[k] = false; });
+        pcWeldingActive = false;
+      }
 
       function toggleFullscreen() {
         SFX.unlock();
+        btnFs.blur();
         if (!document.fullscreenElement) {
           const target = document.documentElement;
           const req = target.requestFullscreen || target.webkitRequestFullscreen || target.msRequestFullscreen;
           if (req) {
             Promise.resolve(req.call(target)).then(() => {
-              if (sceneEl.canvas && sceneEl.canvas.requestPointerLock) {
-                sceneEl.canvas.requestPointerLock();
-              }
-            }).catch(() => {});
+              focusGameCanvas();
+              safeRequestPointerLock();
+            }).catch(() => {
+              focusGameCanvas();
+            });
           }
         } else {
           if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+        }
+      }
+
+      async function enterVRFullscreen() {
+        SFX.unlock();
+        btnVr.blur();
+        if (document.pointerLockElement && document.exitPointerLock) {
+          try { document.exitPointerLock(); } catch (e) {}
+        }
+        if (document.fullscreenElement && document.exitFullscreen) {
+          try { await document.exitFullscreen(); } catch (e) {}
+        }
+        try {
+          await sceneEl.enterVR();
+        } catch (err) {
+          const pcStatus = document.getElementById('pc-status');
+          if (pcStatus) {
+            pcStatus.textContent = 'No se detectaron gafas WebXR conectadas. Usa PC o abre desde tus gafas VR.';
+          }
+          setTimeout(updateStatusHUD, 3500);
         }
       }
 
@@ -2718,14 +2808,28 @@
         toggleFullscreen();
       });
 
+      btnVr.addEventListener('click', (e) => {
+        e.stopPropagation();
+        enterVRFullscreen();
+      });
+
       document.addEventListener('fullscreenchange', () => {
         btnFs.textContent = document.fullscreenElement ? '✕ Salir Pantalla Completa' : '⛶ Pantalla Completa (PC)';
+        btnFs.blur();
+        if (document.fullscreenElement && !sceneEl.is('vr-mode')) {
+          focusGameCanvas();
+          safeRequestPointerLock();
+        }
       });
 
       sceneEl.addEventListener('enter-vr', () => {
+        clearAllKeys();
+        if (document.pointerLockElement && document.exitPointerLock) {
+          try { document.exitPointerLock(); } catch (e) {}
+        }
         document.getElementById('pc-hud').style.display = 'none';
         document.getElementById('pc-status').style.display = 'none';
-        btnFs.style.display = 'none';
+        topControls.style.display = 'none';
         cursor.setAttribute('visible', 'false');
         const rightHand = document.getElementById('rightHand');
         rightHand.object3D.add(flashlightEl.object3D);
@@ -2734,41 +2838,86 @@
       });
 
       sceneEl.addEventListener('exit-vr', () => {
+        VR_AXES.lx = 0; VR_AXES.ly = 0; VR_AXES.rx = 0; VR_AXES.ry = 0;
+        XR_POLL.active = false;
+        XR_POLL.lx = 0; XR_POLL.ly = 0; XR_POLL.rx = 0; XR_POLL.ry = 0;
+        XR_POLL.sprintHeld = false;
+        XR_POLL.sprintToggle = false;
         document.getElementById('pc-hud').style.display = 'block';
         document.getElementById('pc-status').style.display = 'block';
-        btnFs.style.display = 'block';
+        topControls.style.display = 'flex';
         cursor.setAttribute('visible', 'true');
         cam.object3D.add(flashlightEl.object3D);
         flashlightEl.object3D.position.set(0.24, -0.20, -0.30);
         flashlightEl.object3D.rotation.set(0, 0, 0);
+        focusGameCanvas();
+      });
+
+      window.addEventListener('blur', clearAllKeys);
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) clearAllKeys();
       });
 
       window.addEventListener('contextmenu', (e) => e.preventDefault());
 
-      window.addEventListener('keydown', (e) => {
-        const k = e.key.toLowerCase();
-        KEYS[k] = true;
-        if (e.key === 'Shift') KEYS['shift'] = true;
-        if (GAME.caught) return;
+      function mapKeyIds(e) {
+        const ids = [];
+        if (e.key) ids.push(e.key.toLowerCase());
+        if (e.code) {
+          if (e.code === 'KeyW' || e.code === 'ArrowUp') ids.push('w');
+          if (e.code === 'KeyS' || e.code === 'ArrowDown') ids.push('s');
+          if (e.code === 'KeyA' || e.code === 'ArrowLeft') ids.push('a');
+          if (e.code === 'KeyD' || e.code === 'ArrowRight') ids.push('d');
+          if (e.code === 'KeyF') ids.push('f');
+          if (e.code === 'KeyE') ids.push('e');
+          if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') ids.push('shift');
+        }
+        return ids;
+      }
 
-        if (k === 'f') {
-          SFX.unlock();
-          toggleFlashlight();
-        } else if (k === 'e') {
+      // Captura global para que todas las teclas funcionen tanto en ventana normal como en Pantalla Completa
+      document.addEventListener('keydown', (e) => {
+        const ids = mapKeyIds(e);
+        ids.forEach(id => { KEYS[id] = true; });
+        if (e.key === 'Shift') KEYS['shift'] = true;
+
+        if (GAME.caught || sceneEl.is('vr-mode')) return;
+
+        // Tecla F: EXCLUSIVA para encender y apagar la linterna (sin activar pantalla completa/VR)
+        if (ids.includes('f')) {
+          e.preventDefault();
+          e.stopPropagation();
+          if (!e.repeat) {
+            SFX.unlock();
+            toggleFlashlight();
+          }
+          return;
+        }
+
+        if (ids.includes('e') && !e.repeat) {
+          e.preventDefault();
           handlePCGrabOrInteract();
         }
-      });
+      }, true);
 
-      window.addEventListener('keyup', (e) => {
-        const k = e.key.toLowerCase();
-        KEYS[k] = false;
+      document.addEventListener('keyup', (e) => {
+        const ids = mapKeyIds(e);
+        ids.forEach(id => { KEYS[id] = false; });
         if (e.key === 'Shift') KEYS['shift'] = false;
-      });
 
-      window.addEventListener('mousedown', (e) => {
+        if (ids.includes('f')) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      }, true);
+
+      document.addEventListener('mousedown', (e) => {
         SFX.unlock();
         if (GAME.caught || sceneEl.is('vr-mode')) return;
-        if (e.target === btnFs) return;
+        if (e.target && e.target.closest && e.target.closest('#top-controls, .a-enter-vr')) return;
+
+        focusGameCanvas();
+        if (e.button === 0) safeRequestPointerLock();
 
         if (e.button === 2) {
           handlePCPlaceOrDrop();
@@ -2780,14 +2929,15 @@
           } else {
             const rc = cursor.components.raycaster;
             const hit = rc && rc.intersectedEls && rc.intersectedEls.length > 0 ? rc.intersectedEls[0] : null;
-            if (hit && hit.classList.contains('clickable')) {
-              hit.emit('click');
+            if (hit) {
+              const clickEl = findAncestorWithClass(hit, 'clickable');
+              if (clickEl) clickEl.emit('click');
             }
           }
         }
       });
 
-      window.addEventListener('mouseup', (e) => {
+      document.addEventListener('mouseup', (e) => {
         if (e.button === 0) pcWeldingActive = false;
       });
 
@@ -2840,6 +2990,7 @@
 
       // Lectura directa y fiable de WebXR Gamepads (joysticks + gatillos + gatillos internos + click stick)
       function pollWebXRGamepads() {
+        XR_POLL.active = false;
         XR_POLL.lx = 0; XR_POLL.ly = 0;
         XR_POLL.rx = 0; XR_POLL.ry = 0;
         XR_POLL.sprintHeld = false;
@@ -2852,6 +3003,8 @@
         for (let i = 0; i < session.inputSources.length; i++) {
           const src = session.inputSources[i];
           if (!src.gamepad) continue;
+          XR_POLL.active = true;
+
           const ax = src.gamepad.axes || [];
           const btns = src.gamepad.buttons || [];
           let sx = 0, sy = 0;
@@ -2887,10 +3040,10 @@
             XR_POLL.ry = sy;
           }
 
-          // Respaldo directo WebXR de botones por si A-Frame no mapea el perfil del mando
+          // Respaldo directo WebXR sincronizado con los eventos de vr-hand para evitar dobles disparos
           const handState = HAND_STATE[side];
           const trigPressed = !!(btns[0] && (btns[0].pressed || btns[0].value > 0.55));
-          if (trigPressed && !handState.prevTrigBtn) {
+          if (trigPressed && !handState.prevTrigBtn && !handState.triggerHeld) {
             SFX.unlock();
             handState.triggerHeld = true;
             vrTriggerInteract(handState);
@@ -2900,9 +3053,12 @@
           handState.prevTrigBtn = trigPressed;
 
           const gripPressed = !!(btns[1] && (btns[1].pressed || btns[1].value > 0.55));
-          if (gripPressed && !handState.prevGripBtn) {
+          if (gripPressed && !handState.prevGripBtn && !handState.gripHeld) {
             SFX.unlock();
+            handState.gripHeld = true;
             toggleFlashlight();
+          } else if (!gripPressed && handState.prevGripBtn) {
+            handState.gripHeld = false;
           }
           handState.prevGripBtn = gripPressed;
 
@@ -2924,9 +3080,9 @@
 
         pollWebXRGamepads();
 
-        const stickLX = Math.abs(XR_POLL.lx) > Math.abs(VR_AXES.lx) ? XR_POLL.lx : VR_AXES.lx;
-        const stickLY = Math.abs(XR_POLL.ly) > Math.abs(VR_AXES.ly) ? XR_POLL.ly : VR_AXES.ly;
-        const stickRX = Math.abs(XR_POLL.rx) > Math.abs(VR_AXES.rx) ? XR_POLL.rx : VR_AXES.rx;
+        const stickLX = XR_POLL.active ? XR_POLL.lx : VR_AXES.lx;
+        const stickLY = XR_POLL.active ? XR_POLL.ly : VR_AXES.ly;
+        const stickRX = XR_POLL.active ? XR_POLL.rx : VR_AXES.rx;
 
         // Mover/girar cámara con joystick del mando derecho
         if (Math.abs(stickRX) > 0.16) {
