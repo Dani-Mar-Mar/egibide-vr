@@ -1,3 +1,25 @@
+### Diagnóstico del problema en Pico Neo 3 Pro
+
+Al revisar el código JavaScript anterior se detectaron **cuatro causas críticas** por las que no podías desplazarte dentro de las gafas:
+
+1. **Bucle parado durante la sesión WebXR (`window.requestAnimationFrame`):**  
+   El código usaba `window.requestAnimationFrame(mainLoop)` fuera del ciclo de A-Frame. En navegadores standalone como el de **Pico Neo 3 Pro**, al entrar en modo inmersivo WebXR, el navegador pausa o restringe `window.requestAnimationFrame` y solo ejecuta el bucle de `XRSession.requestAnimationFrame`. Como consecuencia, el movimiento, las físicas y el temporizador dejaban de actualizarse en VR.  
+   **Solución:** Mover el bucle principal al método `tick(time, dt)` de un componente registrado con `AFRAME.registerComponent('escape-room-engine', ...)`, que A-Frame ejecuta nativamente dentro del bucle WebXR.
+
+2. **Eventos `thumbstickmoved` en `hand-controls` con A-Frame 1.6.0:**  
+   En Pico Neo 3 Pro, los controladores usan el perfil WebXR `xr-standard`, donde el joystick físico está mapeado en **`axes[2]` (X) y `axes[3]` (Y)** (reservando `axes[0..1]` para touchpad, que quedan en `0`), y `hand-controls` en A-Frame 1.6.0 no siempre reemite `thumbstickmoved` en navegadores Pico.  
+   **Solución:** Leer directamente `sceneEl.renderer.xr.getSession().inputSources` (`source.gamepad.axes` y `buttons`) en cada `tick`, priorizando `axes[2], axes[3]` con respaldo a `axes[0], axes[1]` y a `tracked-controls` / eventos. Se aplica lo mismo a **Trigger** (`buttons[0]`) y **Grip** (`buttons[1]`) para que el agarre también funcione sin depender del perfil del controlador.
+
+3. **Dirección de mirada de la cámara WebXR:**  
+   En Three.js, `Object3D.getWorldDirection()` (usado sobre el `<a-entity>`) devuelve `+Z` (hacia atrás), mientras que `THREE.Camera.getWorldDirection()` sobre la cámara activa (`renderer.xr.getCamera()` en VR o `camera.getObject3D('camera')` en PC) devuelve directamente `-Z` (hacia donde mira el jugador).
+
+4. **Jerarquía del Rig y pivote del Snap Turn:**  
+   Se normalizó la jerarquía exacta (`#rig` → `#camera`, `#leftHand`, `#rightHand`) y el giro por pasos de 30° ahora pivota alrededor de la posición mundial actual de la cabeza, exige volver a zona neutral antes de permitir otro giro, y aplica una transición suave de `100 ms`.
+
+---
+
+### Código HTML completo corregido (listo para guardar como `.html`)
+
 ```html
 <!DOCTYPE html>
 <html lang="es">
@@ -45,6 +67,7 @@
 
   <a-scene
     id="scene"
+    escape-room-engine
     renderer="antialias: true; colorManagement: true; highRefreshRate: true"
     background="color: #0d161a"
     vr-mode-ui="enabled: true">
@@ -60,7 +83,7 @@
 
     <!-- ==================== RIG JUGADOR (PICO NEO 3 PRO + PC) ==================== -->
     <a-entity id="rig" position="0 0 2.0">
-      <a-camera id="player-cam" position="0 1.6 0" look-controls="pointerLockEnabled: false" wasd-controls="enabled: false">
+      <a-camera id="camera" position="0 1.6 0" look-controls="pointerLockEnabled: false" wasd-controls="enabled: false">
         <a-entity id="pc-reticle" position="0 0 -0.95">
           <a-ring id="reticle-ring" radius-inner="0.008" radius-outer="0.014" material="color: #7ef7d4; shader: flat; opacity: 0.85"></a-ring>
           <a-circle radius="0.0025" material="color: #ffffff; shader: flat; opacity: 0.9"></a-circle>
@@ -68,12 +91,12 @@
         <a-entity id="pc-hold-anchor" position="0 -0.16 -0.72"></a-entity>
       </a-camera>
 
-      <a-entity id="left-hand"
+      <a-entity id="leftHand"
         hand-controls="hand: left; handModelStyle: lowPoly; color: #a7d7e8"
         raycaster="objects: .clickable; far: 2.3; showLine: true; lineColor: #4ce8c2; lineOpacity: 0.55">
       </a-entity>
 
-      <a-entity id="right-hand"
+      <a-entity id="rightHand"
         hand-controls="hand: right; handModelStyle: lowPoly; color: #a7d7e8"
         raycaster="objects: .clickable; far: 2.3; showLine: true; lineColor: #4ce8c2; lineOpacity: 0.55">
       </a-entity>
@@ -89,19 +112,16 @@
       <a-plane id="wall-west" position="-3 1.6 0" rotation="0 90 0" width="6" height="3.2" material="roughness: 0.78; metalness: 0.12"></a-plane>
       <a-plane id="wall-east" position="3 1.6 0" rotation="0 -90 0" width="6" height="3.2" material="roughness: 0.78; metalness: 0.12"></a-plane>
 
-      <!-- Zócalos industriales -->
       <a-box position="0 0.14 -2.97" width="6" height="0.28" depth="0.06" material="color: #24343a; roughness: 0.6; metalness: 0.35"></a-box>
       <a-box position="0 0.14 2.97" width="6" height="0.28" depth="0.06" material="color: #24343a; roughness: 0.6; metalness: 0.35"></a-box>
       <a-box position="-2.97 0.14 0" width="0.06" height="0.28" depth="6" material="color: #24343a; roughness: 0.6; metalness: 0.35"></a-box>
       <a-box position="2.97 0.14 0" width="0.06" height="0.28" depth="6" material="color: #24343a; roughness: 0.6; metalness: 0.35"></a-box>
 
-      <!-- Columnas esquineras metálicas -->
       <a-box position="-2.93 1.6 -2.93" width="0.16" height="3.2" depth="0.16" material="color: #2c3b42; metalness: 0.55; roughness: 0.4"></a-box>
       <a-box position="2.93 1.6 -2.93" width="0.16" height="3.2" depth="0.16" material="color: #2c3b42; metalness: 0.55; roughness: 0.4"></a-box>
       <a-box position="-2.93 1.6 2.93" width="0.16" height="3.2" depth="0.16" material="color: #2c3b42; metalness: 0.55; roughness: 0.4"></a-box>
       <a-box position="2.93 1.6 2.93" width="0.16" height="3.2" depth="0.16" material="color: #2c3b42; metalness: 0.55; roughness: 0.4"></a-box>
 
-      <!-- Tubos fluorescentes emisivos en techo -->
       <a-entity id="ceiling-lights">
         <a-entity position="-1.3 3.16 -1.3">
           <a-box width="1.25" height="0.06" depth="0.22" material="color: #364347; metalness: 0.6; roughness: 0.3"></a-box>
@@ -125,7 +145,6 @@
         </a-entity>
       </a-entity>
 
-      <!-- Baliza de Alerta Ecológica -->
       <a-entity id="alert-beacon" position="-0.35 2.48 -2.93">
         <a-cylinder radius="0.075" height="0.05" rotation="90 0 0" material="color: #222; metalness: 0.7; roughness: 0.3"></a-cylinder>
         <a-sphere id="beacon-bulb" position="0 0 0.04" radius="0.055" material="color: #ff4433; emissive: #ff3322; emissiveIntensity: 1.4; roughness: 0.2"></a-sphere>
@@ -395,6 +414,18 @@
     (function () {
       'use strict';
 
+      // =========================================================================
+      // CONSTANTES DE LOCOMOCIÓN Y JUEGO (AJUSTABLES)
+      // =========================================================================
+      const VR_MOVE_SPEED = 2.1;         // Velocidad cómoda de desplazamiento (m/s)
+      const VR_ACCEL = 10.0;             // Aceleración suave
+      const VR_DECEL = 12.0;             // Desaceleración suave
+      const JOYSTICK_DEADZONE = 0.16;    // Zona muerta del joystick izquierdo
+      const SNAP_TURN_DEGREES = 30;      // Giro por pasos (grados)
+      const SNAP_TRIGGER_THRESHOLD = 0.62;
+      const SNAP_RELEASE_THRESHOLD = 0.25;
+      const SNAP_TURN_DURATION = 0.10;   // Duración de la transición suave del giro (s)
+
       const TIEMPO_LIMITE_SEGUNDOS = 240;
       const SNAP_RADIUS_VR = 0.27;
       const SNAP_RADIUS_PC = 0.38;
@@ -403,10 +434,10 @@
 
       const sceneEl = document.getElementById('scene');
       const rigEl = document.getElementById('rig');
-      const camEl = document.getElementById('player-cam');
+      const camEl = document.getElementById('camera');
       const pcHoldAnchor = document.getElementById('pc-hold-anchor');
-      const leftHandEl = document.getElementById('left-hand');
-      const rightHandEl = document.getElementById('right-hand');
+      const leftHandEl = document.getElementById('leftHand');
+      const rightHandEl = document.getElementById('rightHand');
       const grabbablesRoot = document.getElementById('grabbables-root');
       const fxContainer = document.getElementById('fx-container');
 
@@ -436,6 +467,9 @@
         inVR: false
       };
 
+      // =========================================================================
+      // SINTETIZADOR DE AUDIO (WEB AUDIO API)
+      // =========================================================================
       let audioCtx = null;
       function ensureAudio() {
         if (!audioCtx) {
@@ -496,6 +530,9 @@
         playTone(1046.5, 'sine', 0.8, 0.12, 0.55);
       }
 
+      // =========================================================================
+      // TEXTURAS PROCEDURALES Y RÓTULOS EN CANVAS
+      // =========================================================================
       function makeCanvasTexture(w, h, drawFn, repeatX = 1, repeatY = 1) {
         const canvas = document.createElement('canvas');
         canvas.width = w;
@@ -885,6 +922,9 @@
         }
       }
 
+      // =========================================================================
+      // MOTOR DE AGARRE, FÍSICAS Y SNAP ZONES
+      // =========================================================================
       const grabbables = [];
       const snapZones = [];
 
@@ -919,8 +959,8 @@
       }
 
       const handTracking = {
-        left: { el: leftHandEl, prevPos: new THREE.Vector3(), vel: new THREE.Vector3(), holding: null, init: false },
-        right: { el: rightHandEl, prevPos: new THREE.Vector3(), vel: new THREE.Vector3(), holding: null, init: false }
+        left:  { el: leftHandEl,  prevPos: new THREE.Vector3(), vel: new THREE.Vector3(), holding: null, init: false, triggerDown: false, gripDown: false },
+        right: { el: rightHandEl, prevPos: new THREE.Vector3(), vel: new THREE.Vector3(), holding: null, init: false, triggerDown: false, gripDown: false }
       };
       let pcHeldItem = null;
 
@@ -1023,6 +1063,9 @@
         item.vel.copy(extraVel || new THREE.Vector3(0, 0, 0));
       }
 
+      // =========================================================================
+      // CONSTRUCCIÓN DE LOS 4 ENIGMAS
+      // =========================================================================
       function buildEnigma1() {
         const compContainer = document.getElementById('e1-compartments');
         const speciesDefs = [
@@ -1727,11 +1770,16 @@
           if (window.EgibideVR && window.EgibideVR.volverMenu) window.EgibideVR.volverMenu();
         });
 
+        const activeCam = getActiveThreeCamera();
         const camPos = new THREE.Vector3();
-        const camDir = new THREE.Vector3();
-        camEl.object3D.getWorldPosition(camPos);
-        camEl.object3D.getWorldDirection(camDir);
-        const forward = camDir.multiplyScalar(-1);
+        const forward = new THREE.Vector3();
+        if (activeCam) {
+          activeCam.getWorldPosition(camPos);
+          activeCam.getWorldDirection(forward);
+        } else {
+          camEl.object3D.getWorldPosition(camPos);
+          forward.set(0, 0, -1);
+        }
         forward.y = 0;
         if (forward.lengthSq() < 0.001) forward.set(0, 0, -1);
         forward.normalize();
@@ -1855,81 +1903,189 @@
         });
       }
 
-      const vrInput = { moveX: 0, moveY: 0, snapCooldown: 0 };
+      // =========================================================================
+      // LECTURA ROBUSTA DE MANDOS PICO NEO 3 PRO (WEBXR GAMEPAD API + FALLBACKS)
+      // =========================================================================
+      const fallbackAxes = { left: { x: 0, y: 0 }, right: { x: 0, y: 0 } };
+      const currentMoveVel = new THREE.Vector3();
+      let snapTurnArmed = true;
+      let snapTurnRemainingRad = 0;
+
+      function getActiveThreeCamera() {
+        const isPresenting = !!(sceneEl.renderer && sceneEl.renderer.xr && sceneEl.renderer.xr.isPresenting);
+        if (isPresenting) {
+          return sceneEl.renderer.xr.getCamera();
+        }
+        return camEl.getObject3D('camera');
+      }
+
+      function readGamepadForHand(handedness) {
+        const xr = sceneEl.renderer && sceneEl.renderer.xr;
+        const session = xr && xr.getSession ? xr.getSession() : null;
+        if (session && session.inputSources) {
+          for (const src of session.inputSources) {
+            if (src.handedness === handedness && src.gamepad) {
+              return src.gamepad;
+            }
+          }
+        }
+        const handEl = handedness === 'left' ? leftHandEl : rightHandEl;
+        const tc = handEl && handEl.components && handEl.components['tracked-controls'];
+        if (tc && tc.controller && tc.controller.gamepad) {
+          return tc.controller.gamepad;
+        }
+        return null;
+      }
+
+      function getThumbstickAxes(handedness) {
+        const gp = readGamepadForHand(handedness);
+        if (gp && gp.axes && gp.axes.length >= 2) {
+          // Estándar WebXR xr-standard (Pico Neo 3 Pro): thumbstick en axes[2], axes[3]
+          if (gp.axes.length >= 4) {
+            const tx = gp.axes[2] || 0;
+            const ty = gp.axes[3] || 0;
+            if (Math.abs(tx) > 0.01 || Math.abs(ty) > 0.01) {
+              return { x: tx, y: ty };
+            }
+          }
+          // Fallback para navegadores/perfiles que mapean joystick en axes[0], axes[1]
+          const ax = gp.axes[0] || 0;
+          const ay = gp.axes[1] || 0;
+          if (Math.abs(ax) > 0.01 || Math.abs(ay) > 0.01) {
+            return { x: ax, y: ay };
+          }
+        }
+        return fallbackAxes[handedness];
+      }
+
+      function applyRadialDeadzone(x, y, deadzone) {
+        const mag = Math.hypot(x, y);
+        if (mag <= deadzone) return { x: 0, y: 0 };
+        const scaled = Math.min(1, (mag - deadzone) / (1 - deadzone));
+        return { x: (x / mag) * scaled, y: (y / mag) * scaled };
+      }
+
+      function onVRButtonPress(side, isTrigger) {
+        ensureAudio();
+        const ht = handTracking[side];
+        if (ht.holding) return;
+
+        const handPos = new THREE.Vector3();
+        getHandWorldPos(ht.el, handPos);
+
+        let closest = null;
+        let closestDist = 0.27;
+        const objPos = new THREE.Vector3();
+        for (const item of grabbables) {
+          if (item.meta.locked || item.state === 'held') continue;
+          item.el.object3D.getWorldPosition(objPos);
+          const d = handPos.distanceTo(objPos);
+          if (d < closestDist) {
+            closestDist = d;
+            closest = item;
+          }
+        }
+
+        if (closest) {
+          grabItem(closest, side, ht.el);
+          return;
+        }
+
+        if (isTrigger) {
+          const ray = ht.el.components.raycaster;
+          if (ray && ray.intersectedEls && ray.intersectedEls.length > 0) {
+            const target = ray.intersectedEls[0].closest('.clickable');
+            if (target) {
+              target.emit('click');
+              return;
+            }
+          }
+          const bPos = new THREE.Vector3();
+          for (const el of document.querySelectorAll('.clickable')) {
+            if (!el.object3D.visible) continue;
+            el.object3D.getWorldPosition(bPos);
+            if (handPos.distanceTo(bPos) < 0.14) {
+              el.emit('click');
+              return;
+            }
+          }
+        }
+      }
+
+      function onVRButtonRelease(side) {
+        const ht = handTracking[side];
+        if (ht.holding) releaseItem(ht.holding, ht.vel);
+      }
+
+      function pollVRButtons() {
+        ['left', 'right'].forEach(side => {
+          const gp = readGamepadForHand(side);
+          if (!gp || !gp.buttons) return;
+          const ht = handTracking[side];
+          const trig = !!(gp.buttons[0] && (gp.buttons[0].pressed || gp.buttons[0].value > 0.55));
+          const grip = !!(gp.buttons[1] && (gp.buttons[1].pressed || gp.buttons[1].value > 0.55));
+
+          if (trig && !ht.triggerDown) {
+            ht.triggerDown = true;
+            onVRButtonPress(side, true);
+          } else if (!trig && ht.triggerDown) {
+            ht.triggerDown = false;
+            if (!ht.gripDown) onVRButtonRelease(side);
+          }
+
+          if (grip && !ht.gripDown) {
+            ht.gripDown = true;
+            onVRButtonPress(side, false);
+          } else if (!grip && ht.gripDown) {
+            ht.gripDown = false;
+            if (!ht.triggerDown) onVRButtonRelease(side);
+          }
+        });
+      }
 
       function setupVRControls() {
+        // Eventos de respaldo para emuladores / WebXR Emulator
         leftHandEl.addEventListener('thumbstickmoved', (e) => {
-          vrInput.moveX = Math.abs(e.detail.x) > 0.15 ? e.detail.x : 0;
-          vrInput.moveY = Math.abs(e.detail.y) > 0.15 ? e.detail.y : 0;
+          fallbackAxes.left.x = e.detail.x || 0;
+          fallbackAxes.left.y = e.detail.y || 0;
         });
-
         rightHandEl.addEventListener('thumbstickmoved', (e) => {
-          if (vrInput.snapCooldown > 0) return;
-          if (Math.abs(e.detail.x) > 0.65) {
-            const angle = e.detail.x > 0 ? -30 : 30;
-            rigEl.object3D.rotation.y += THREE.MathUtils.degToRad(angle);
-            vrInput.snapCooldown = 0.28;
+          fallbackAxes.right.x = e.detail.x || 0;
+          fallbackAxes.right.y = e.detail.y || 0;
+        });
+        leftHandEl.addEventListener('axismoved', (e) => {
+          const a = e.detail && e.detail.axis;
+          if (!a) return;
+          if (a.length >= 4 && (Math.abs(a[2]) > 0.01 || Math.abs(a[3]) > 0.01)) {
+            fallbackAxes.left.x = a[2]; fallbackAxes.left.y = a[3];
+          } else if (a.length >= 2) {
+            fallbackAxes.left.x = a[0]; fallbackAxes.left.y = a[1];
+          }
+        });
+        rightHandEl.addEventListener('axismoved', (e) => {
+          const a = e.detail && e.detail.axis;
+          if (!a) return;
+          if (a.length >= 4 && (Math.abs(a[2]) > 0.01 || Math.abs(a[3]) > 0.01)) {
+            fallbackAxes.right.x = a[2]; fallbackAxes.right.y = a[3];
+          } else if (a.length >= 2) {
+            fallbackAxes.right.x = a[0]; fallbackAxes.right.y = a[1];
           }
         });
 
         ['left', 'right'].forEach(side => {
-          const handEl = side === 'left' ? leftHandEl : rightHandEl;
-          const tryGrabOrClick = (isTrigger) => {
-            ensureAudio();
-            const ht = handTracking[side];
-            if (ht.holding) return;
-
-            const handPos = new THREE.Vector3();
-            getHandWorldPos(handEl, handPos);
-
-            let closest = null;
-            let closestDist = 0.27;
-            const objPos = new THREE.Vector3();
-            for (const item of grabbables) {
-              if (item.meta.locked || item.state === 'held') continue;
-              item.el.object3D.getWorldPosition(objPos);
-              const d = handPos.distanceTo(objPos);
-              if (d < closestDist) {
-                closestDist = d;
-                closest = item;
-              }
-            }
-
-            if (closest) {
-              grabItem(closest, side, handEl);
-              return;
-            }
-
-            if (isTrigger) {
-              const ray = handEl.components.raycaster;
-              if (ray && ray.intersectedEls && ray.intersectedEls.length > 0) {
-                const target = ray.intersectedEls[0].closest('.clickable');
-                if (target) {
-                  target.emit('click');
-                  return;
-                }
-              }
-              const bPos = new THREE.Vector3();
-              for (const el of document.querySelectorAll('.clickable')) {
-                if (!el.object3D.visible) continue;
-                el.object3D.getWorldPosition(bPos);
-                if (handPos.distanceTo(bPos) < 0.14) {
-                  el.emit('click');
-                  return;
-                }
-              }
-            }
-          };
-
-          const tryRelease = () => {
-            const ht = handTracking[side];
-            if (ht.holding) releaseItem(ht.holding, ht.vel);
-          };
-
-          handEl.addEventListener('gripdown', () => tryGrabOrClick(false));
-          handEl.addEventListener('triggerdown', () => tryGrabOrClick(true));
-          handEl.addEventListener('gripup', tryRelease);
-          handEl.addEventListener('triggerup', tryRelease);
+          const ht = handTracking[side];
+          ht.el.addEventListener('gripdown', () => {
+            if (!ht.gripDown) { ht.gripDown = true; onVRButtonPress(side, false); }
+          });
+          ht.el.addEventListener('triggerdown', () => {
+            if (!ht.triggerDown) { ht.triggerDown = true; onVRButtonPress(side, true); }
+          });
+          ht.el.addEventListener('gripup', () => {
+            if (ht.gripDown) { ht.gripDown = false; if (!ht.triggerDown) onVRButtonRelease(side); }
+          });
+          ht.el.addEventListener('triggerup', () => {
+            if (ht.triggerDown) { ht.triggerDown = false; if (!ht.gripDown) onVRButtonRelease(side); }
+          });
         });
 
         sceneEl.addEventListener('enter-vr', () => {
@@ -1945,6 +2101,9 @@
         });
       }
 
+      // =========================================================================
+      // CONTROLES PC (WASD, RATÓN, RETÍCULA CENTRAL, CLIC / E)
+      // =========================================================================
       const keysPressed = {};
       const pcRaycaster = new THREE.Raycaster();
       const centerNDC = new THREE.Vector2(0, 0);
@@ -2057,253 +2216,319 @@
         }
       }
 
-      let lastTick = performance.now();
+      // =========================================================================
+      // COMPONENTE PRINCIPAL DE A-FRAME (EJECUTADO NATIVAMENTE EN BUCLE WEBXR)
+      // =========================================================================
       let lastTimerSec = -1;
 
-      function mainLoop(now) {
-        requestAnimationFrame(mainLoop);
-        const dt = Math.min((now - lastTick) / 1000, 0.05);
-        lastTick = now;
+      AFRAME.registerComponent('escape-room-engine', {
+        init: function () {
+          initRoomProceduralTextures();
+          buildEnigma1();
+          buildEnigma2();
+          buildEnigma3();
+          buildKeypad();
+          setupUIButtons();
+          setupVRControls();
+          setupPCControls();
+          renderMainScreen();
+        },
 
-        const forward = new THREE.Vector3();
-        camEl.object3D.getWorldDirection(forward);
-        forward.multiplyScalar(-1);
-        forward.y = 0;
-        if (forward.lengthSq() > 0.0001) forward.normalize();
-        const right = new THREE.Vector3().crossVectors(forward, new THREE.Vector3(0, 1, 0)).normalize();
+        tick: function (time, deltaMs) {
+          const dt = Math.min((deltaMs || 16.67) / 1000, 0.05);
+          const now = performance.now();
+          const isPresenting = !!(sceneEl.renderer && sceneEl.renderer.xr && sceneEl.renderer.xr.isPresenting);
+          gameState.inVR = isPresenting;
 
-        let moveFwd = 0, moveRight = 0;
-        if (keysPressed['KeyW'] || keysPressed['ArrowUp']) moveFwd += 1;
-        if (keysPressed['KeyS'] || keysPressed['ArrowDown']) moveFwd -= 1;
-        if (keysPressed['KeyD'] || keysPressed['ArrowRight']) moveRight += 1;
-        if (keysPressed['KeyA'] || keysPressed['ArrowLeft']) moveRight -= 1;
-
-        if (gameState.inVR) {
-          moveFwd -= vrInput.moveY;
-          moveRight += vrInput.moveX;
-          if (vrInput.snapCooldown > 0) vrInput.snapCooldown -= dt;
-        }
-
-        if (Math.abs(moveFwd) > 0.01 || Math.abs(moveRight) > 0.01) {
-          const speed = 2.15;
-          const moveVec = new THREE.Vector3()
-            .addScaledVector(forward, moveFwd)
-            .addScaledVector(right, moveRight);
-          if (moveVec.length() > 1) moveVec.normalize();
-          rigEl.object3D.position.addScaledVector(moveVec, speed * dt);
-          clampPlayerPosition();
-        }
-
-        if (pcHeldItem) {
-          if (keysPressed['KeyQ']) pcHeldItem.el.object3D.rotation.y += 2.2 * dt;
-          if (keysPressed['KeyR']) pcHeldItem.el.object3D.rotation.y -= 2.2 * dt;
-        }
-
-        ['left', 'right'].forEach(side => {
-          const ht = handTracking[side];
-          const curr = new THREE.Vector3();
-          getHandWorldPos(ht.el, curr);
-          if (ht.init && dt > 0.001) {
-            const instVel = curr.clone().sub(ht.prevPos).divideScalar(dt);
-            ht.vel.lerp(instVel, 0.42);
+          // 1. Dirección de cámara activa (WebXR headset o cámara PC)
+          const activeCam = getActiveThreeCamera();
+          const forward = new THREE.Vector3();
+          if (activeCam) {
+            activeCam.getWorldDirection(forward);
+          } else {
+            forward.set(0, 0, -1);
           }
-          ht.prevPos.copy(curr);
-          ht.init = true;
-        });
+          forward.y = 0;
+          if (forward.lengthSq() < 1e-5) {
+            forward.set(0, 0, -1).applyAxisAngle(new THREE.Vector3(0, 1, 0), rigEl.object3D.rotation.y);
+          } else {
+            forward.normalize();
+          }
+          const right = new THREE.Vector3().crossVectors(forward, new THREE.Vector3(0, 1, 0)).normalize();
 
-        for (const item of grabbables) {
-          if (item.state !== 'free') continue;
-          const pos = item.el.object3D.position;
-          const prevBottom = pos.y - item.halfHeight;
+          // 2. Entrada de locomoción: Joystick izquierdo VR + WASD PC
+          let inputRight = 0;
+          let inputFwd = 0;
 
-          item.vel.y -= 9.8 * dt;
-          pos.addScaledVector(item.vel, dt);
+          if (keysPressed['KeyW'] || keysPressed['ArrowUp']) inputFwd += 1;
+          if (keysPressed['KeyS'] || keysPressed['ArrowDown']) inputFwd -= 1;
+          if (keysPressed['KeyD'] || keysPressed['ArrowRight']) inputRight += 1;
+          if (keysPressed['KeyA'] || keysPressed['ArrowLeft']) inputRight -= 1;
 
-          let landedOnSurface = false;
-          for (const surf of supportSurfaces) {
-            if (pos.x >= surf.minX && pos.x <= surf.maxX && pos.z >= surf.minZ && pos.z <= surf.maxZ) {
-              const newBottom = pos.y - item.halfHeight;
-              if (prevBottom >= surf.topY - 0.08 && newBottom <= surf.topY && item.vel.y <= 0) {
-                pos.y = surf.topY + item.halfHeight;
-                if (item.vel.y < -0.55) {
-                  playDrop(Math.abs(item.vel.y));
-                  item.vel.y = -item.vel.y * 0.25;
-                  item.vel.x *= 0.62;
-                  item.vel.z *= 0.62;
-                } else {
-                  item.vel.set(0, 0, 0);
+          const rawLeft = getThumbstickAxes('left');
+          const cleanLeft = applyRadialDeadzone(rawLeft.x, rawLeft.y, JOYSTICK_DEADZONE);
+          inputRight += cleanLeft.x;
+          inputFwd += -cleanLeft.y; // En WebXR: joystick arriba -> axes[3] negativo
+
+          const inputVec = new THREE.Vector3()
+            .addScaledVector(forward, inputFwd)
+            .addScaledVector(right, inputRight);
+          if (inputVec.length() > 1) inputVec.normalize();
+
+          const desiredVel = inputVec.multiplyScalar(VR_MOVE_SPEED);
+          const hasMoveInput = desiredVel.lengthSq() > 0.0001;
+          const accelRate = hasMoveInput ? VR_ACCEL : VR_DECEL;
+          const alpha = 1 - Math.exp(-accelRate * dt);
+          currentMoveVel.lerp(desiredVel, alpha);
+          if (!hasMoveInput && currentMoveVel.lengthSq() < 0.0004) {
+            currentMoveVel.set(0, 0, 0);
+          }
+
+          if (currentMoveVel.lengthSq() > 0) {
+            rigEl.object3D.position.addScaledVector(currentMoveVel, dt);
+            clampPlayerPosition();
+          }
+
+          // 3. Giro por pasos (Snap Turn 30°) con joystick derecho y transición suave
+          const rawRight = getThumbstickAxes('right');
+          if (Math.abs(rawRight.x) < SNAP_RELEASE_THRESHOLD) {
+            snapTurnArmed = true;
+          } else if (snapTurnArmed && Math.abs(rawRight.x) >= SNAP_TRIGGER_THRESHOLD) {
+            const dir = rawRight.x > 0 ? -1 : 1;
+            snapTurnRemainingRad += dir * THREE.MathUtils.degToRad(SNAP_TURN_DEGREES);
+            snapTurnArmed = false;
+          }
+
+          if (Math.abs(snapTurnRemainingRad) > 0.0001) {
+            const maxStep = (THREE.MathUtils.degToRad(SNAP_TURN_DEGREES) / SNAP_TURN_DURATION) * dt;
+            const step = Math.abs(snapTurnRemainingRad) <= maxStep
+              ? snapTurnRemainingRad
+              : Math.sign(snapTurnRemainingRad) * maxStep;
+            snapTurnRemainingRad -= step;
+
+            const pivotCam = camEl.getObject3D('camera') || camEl.object3D;
+            const headBefore = new THREE.Vector3();
+            pivotCam.getWorldPosition(headBefore);
+
+            rigEl.object3D.rotation.y += step;
+            rigEl.object3D.updateMatrixWorld(true);
+
+            const headAfter = new THREE.Vector3();
+            pivotCam.getWorldPosition(headAfter);
+            rigEl.object3D.position.x += (headBefore.x - headAfter.x);
+            rigEl.object3D.position.z += (headBefore.z - headAfter.z);
+            clampPlayerPosition();
+          }
+
+          // 4. Botones Trigger/Grip directos en Pico Neo 3 Pro
+          if (isPresenting) {
+            pollVRButtons();
+          }
+
+          // Rotación manual de objeto sostenido en PC (Q/R)
+          if (pcHeldItem) {
+            if (keysPressed['KeyQ']) pcHeldItem.el.object3D.rotation.y += 2.2 * dt;
+            if (keysPressed['KeyR']) pcHeldItem.el.object3D.rotation.y -= 2.2 * dt;
+          }
+
+          // 5. Velocidad de manos VR para lanzamientos físicos
+          ['left', 'right'].forEach(side => {
+            const ht = handTracking[side];
+            const curr = new THREE.Vector3();
+            getHandWorldPos(ht.el, curr);
+            if (ht.init && dt > 0.001) {
+              const instVel = curr.clone().sub(ht.prevPos).divideScalar(dt);
+              ht.vel.lerp(instVel, 0.42);
+            }
+            ht.prevPos.copy(curr);
+            ht.init = true;
+          });
+
+          // 6. Físicas ligeras propias
+          for (const item of grabbables) {
+            if (item.state !== 'free') continue;
+            const pos = item.el.object3D.position;
+            const prevBottom = pos.y - item.halfHeight;
+
+            item.vel.y -= 9.8 * dt;
+            pos.addScaledVector(item.vel, dt);
+
+            let landedOnSurface = false;
+            for (const surf of supportSurfaces) {
+              if (pos.x >= surf.minX && pos.x <= surf.maxX && pos.z >= surf.minZ && pos.z <= surf.maxZ) {
+                const newBottom = pos.y - item.halfHeight;
+                if (prevBottom >= surf.topY - 0.08 && newBottom <= surf.topY && item.vel.y <= 0) {
+                  pos.y = surf.topY + item.halfHeight;
+                  if (item.vel.y < -0.55) {
+                    playDrop(Math.abs(item.vel.y));
+                    item.vel.y = -item.vel.y * 0.25;
+                    item.vel.x *= 0.62;
+                    item.vel.z *= 0.62;
+                  } else {
+                    item.vel.set(0, 0, 0);
+                  }
+                  landedOnSurface = true;
+                  break;
                 }
-                landedOnSurface = true;
+              }
+            }
+
+            if (!landedOnSurface && pos.y - item.halfHeight <= 0) {
+              pos.y = item.halfHeight;
+              if (item.vel.y < -0.55) {
+                playDrop(Math.abs(item.vel.y));
+                item.vel.y = -item.vel.y * 0.28;
+                item.vel.x *= 0.68;
+                item.vel.z *= 0.68;
+              } else {
+                item.vel.set(0, 0, 0);
+              }
+            }
+
+            if (pos.x < -2.84 || pos.x > 2.84) {
+              pos.x = THREE.MathUtils.clamp(pos.x, -2.84, 2.84);
+              item.vel.x *= -0.4;
+            }
+            if (pos.z < -2.84 || pos.z > 2.84) {
+              pos.z = THREE.MathUtils.clamp(pos.z, -2.84, 2.84);
+              item.vel.z *= -0.4;
+            }
+          }
+
+          // 7. Iluminación de Snap Zones
+          const activeSnapRadius = isPresenting ? SNAP_RADIUS_VR : SNAP_RADIUS_PC;
+          const heldList = [];
+          if (pcHeldItem) heldList.push(pcHeldItem);
+          if (handTracking.left.holding) heldList.push(handTracking.left.holding);
+          if (handTracking.right.holding) heldList.push(handTracking.right.holding);
+
+          const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3();
+          for (const z of snapZones) {
+            if (z.occupiedBy && z.occupiedBy.meta.locked) continue;
+            let highlighted = false;
+            z.el.object3D.getWorldPosition(tmpA);
+            for (const hItem of heldList) {
+              if (!z.acceptsFn(hItem)) continue;
+              hItem.el.object3D.getWorldPosition(tmpB);
+              if (tmpA.distanceTo(tmpB) < (z.radius || activeSnapRadius)) {
+                highlighted = true;
                 break;
               }
             }
-          }
-
-          if (!landedOnSurface && pos.y - item.halfHeight <= 0) {
-            pos.y = item.halfHeight;
-            if (item.vel.y < -0.55) {
-              playDrop(Math.abs(item.vel.y));
-              item.vel.y = -item.vel.y * 0.28;
-              item.vel.x *= 0.68;
-              item.vel.z *= 0.68;
-            } else {
-              item.vel.set(0, 0, 0);
+            if (z.ringEl && !z.occupiedBy) {
+              z.ringEl.setAttribute(
+                'material',
+                highlighted
+                  ? 'color: #ffffff; emissive: #6bffd0; emissiveIntensity: 1.25; shader: flat'
+                  : `color: ${z.baseColor || '#2ce8b5'}; emissive: ${z.baseColor || '#2ce8b5'}; emissiveIntensity: 0.3; shader: flat`
+              );
             }
           }
 
-          if (pos.x < -2.84 || pos.x > 2.84) {
-            pos.x = THREE.MathUtils.clamp(pos.x, -2.84, 2.84);
-            item.vel.x *= -0.4;
-          }
-          if (pos.z < -2.84 || pos.z > 2.84) {
-            pos.z = THREE.MathUtils.clamp(pos.z, -2.84, 2.84);
-            item.vel.z *= -0.4;
-          }
-        }
-
-        const activeSnapRadius = gameState.inVR ? SNAP_RADIUS_VR : SNAP_RADIUS_PC;
-        const heldList = [];
-        if (pcHeldItem) heldList.push(pcHeldItem);
-        if (handTracking.left.holding) heldList.push(handTracking.left.holding);
-        if (handTracking.right.holding) heldList.push(handTracking.right.holding);
-
-        const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3();
-        for (const z of snapZones) {
-          if (z.occupiedBy && z.occupiedBy.meta.locked) continue;
-          let highlighted = false;
-          z.el.object3D.getWorldPosition(tmpA);
-          for (const hItem of heldList) {
-            if (!z.acceptsFn(hItem)) continue;
-            hItem.el.object3D.getWorldPosition(tmpB);
-            if (tmpA.distanceTo(tmpB) < (z.radius || activeSnapRadius)) {
-              highlighted = true;
-              break;
-            }
-          }
-          if (z.ringEl && !z.occupiedBy) {
-            z.ringEl.setAttribute(
-              'material',
-              highlighted
-                ? 'color: #ffffff; emissive: #6bffd0; emissiveIntensity: 1.25; shader: flat'
-                : `color: ${z.baseColor || '#2ce8b5'}; emissive: ${z.baseColor || '#2ce8b5'}; emissiveIntensity: 0.3; shader: flat`
-            );
-          }
-        }
-
-        if (analyzerTipEl && analyzerItem) {
-          const tipPos = new THREE.Vector3();
-          analyzerTipEl.object3D.getWorldPosition(tipPos);
-          const tubePos = new THREE.Vector3();
-          let nearTube = null;
-          for (const t of tubes) {
-            t.el.object3D.getWorldPosition(tubePos);
-            if (tipPos.distanceTo(tubePos) < 0.30) {
-              nearTube = t;
-              break;
-            }
-          }
-          if (nearTube && (nearTube.meta.id !== lastScannedTubeId || now - lastScanTime > 2200)) {
-            lastScannedTubeId = nearTube.meta.id;
-            lastScanTime = now;
-            if (!gameState.enigma1Solved) {
-              playError();
-              renderWaterScreen('ENIGMA 2 BLOQUEADO', ['Resuelve primero el Archivo de Especies (Mesa Central).'], '#ffaa33');
-            } else if (!gameState.enigma2Solved) {
-              nearTube.meta.scanned = true;
-              gameState.lastProgressAt = now;
-              playScan();
-              const tel = nearTube.meta.telemetry;
-              renderWaterScreen(tel.title, tel.lines, tel.accent);
-              if (analyzerLedEl) {
-                analyzerLedEl.setAttribute('material', `color: ${tel.accent}; emissive: ${tel.accent}; emissiveIntensity: 1.4`);
+          // 8. Escáner de Agua (Enigma 2)
+          if (analyzerTipEl && analyzerItem) {
+            const tipPos = new THREE.Vector3();
+            analyzerTipEl.object3D.getWorldPosition(tipPos);
+            const tubePos = new THREE.Vector3();
+            let nearTube = null;
+            for (const t of tubes) {
+              t.el.object3D.getWorldPosition(tubePos);
+              if (tipPos.distanceTo(tubePos) < 0.30) {
+                nearTube = t;
+                break;
               }
             }
-          } else if (!nearTube && now - lastScanTime > 1200) {
-            lastScannedTubeId = null;
+            if (nearTube && (nearTube.meta.id !== lastScannedTubeId || now - lastScanTime > 2200)) {
+              lastScannedTubeId = nearTube.meta.id;
+              lastScanTime = now;
+              if (!gameState.enigma1Solved) {
+                playError();
+                renderWaterScreen('ENIGMA 2 BLOQUEADO', ['Resuelve primero el Archivo de Especies (Mesa Central).'], '#ffaa33');
+              } else if (!gameState.enigma2Solved) {
+                nearTube.meta.scanned = true;
+                gameState.lastProgressAt = now;
+                playScan();
+                const tel = nearTube.meta.telemetry;
+                renderWaterScreen(tel.title, tel.lines, tel.accent);
+                if (analyzerLedEl) {
+                  analyzerLedEl.setAttribute('material', `color: ${tel.accent}; emissive: ${tel.accent}; emissiveIntensity: 1.4`);
+                }
+              }
+            } else if (!nearTube && now - lastScanTime > 1200) {
+              lastScannedTubeId = null;
+            }
+          }
+
+          // 9. Retícula PC
+          if (!isPresenting) {
+            const ring = document.getElementById('reticle-ring');
+            const hit = !pcHeldItem ? getReticleTarget() : null;
+            if (pcHeldItem) {
+              ring.setAttribute('material', 'color: #ffd54f; shader: flat; opacity: 0.95');
+            } else if (hit) {
+              ring.setAttribute('material', 'color: #45ff9e; shader: flat; opacity: 1.0');
+              ring.setAttribute('radius-outer', '0.019');
+            } else {
+              ring.setAttribute('material', 'color: #7ef7d4; shader: flat; opacity: 0.75');
+              ring.setAttribute('radius-outer', '0.014');
+            }
+          }
+
+          // 10. Partículas chispas
+          for (let i = activeSparks.length - 1; i >= 0; i--) {
+            const sp = activeSparks[i];
+            sp.life -= dt;
+            if (sp.life <= 0) {
+              sp.el.remove();
+              activeSparks.splice(i, 1);
+              continue;
+            }
+            sp.vel.y -= 4.5 * dt;
+            sp.pos.addScaledVector(sp.vel, dt);
+            sp.el.object3D.position.copy(sp.pos);
+            const s = Math.max(0.1, sp.life * 1.4);
+            sp.el.object3D.scale.set(s, s, s);
+          }
+
+          // 11. Animación de puerta y ecosistema al completar
+          if (gameState.enigma4Solved) {
+            if (gameState.doorOpenProgress < 1) {
+              gameState.doorOpenProgress = Math.min(1, gameState.doorOpenProgress + dt * 0.75);
+              const offset = gameState.doorOpenProgress * 0.56;
+              document.getElementById('door-left').object3D.position.x = -0.26 - offset;
+              document.getElementById('door-right').object3D.position.x = 0.26 + offset;
+            }
+
+            const t = now * 0.0025;
+            const bfly = document.getElementById('bio-butterfly').object3D;
+            bfly.position.set(Math.cos(t) * 0.16, 1.06 + Math.sin(t * 2.5) * 0.05, Math.sin(t) * 0.16);
+            bfly.rotation.y = -t;
+
+            const fish = document.getElementById('bio-fish').object3D;
+            fish.position.set(-0.15 + Math.cos(t * 1.3) * 0.07, 0.76, 0.12 + Math.sin(t * 1.3) * 0.07);
+            fish.rotation.y = -t * 1.3 + Math.PI / 2;
+
+            const frog = document.getElementById('bio-frog').object3D;
+            frog.position.y = 0.76 + Math.max(0, Math.sin(t * 2.1)) * 0.04;
+          }
+
+          // 12. Temporizador y pista automática
+          if (!gameState.enigma4Solved) {
+            if (gameState.timeRemaining > 0) {
+              gameState.timeRemaining = Math.max(0, gameState.timeRemaining - dt);
+            }
+            if (!gameState.hintActive && (now - gameState.lastProgressAt) > 38000) {
+              gameState.hintActive = true;
+              renderMainScreen();
+            }
+            const secNow = Math.ceil(gameState.timeRemaining);
+            if (secNow !== lastTimerSec) {
+              lastTimerSec = secNow;
+              renderMainScreen();
+            }
           }
         }
-
-        if (!gameState.inVR) {
-          const ring = document.getElementById('reticle-ring');
-          const hit = !pcHeldItem ? getReticleTarget() : null;
-          if (pcHeldItem) {
-            ring.setAttribute('material', 'color: #ffd54f; shader: flat; opacity: 0.95');
-          } else if (hit) {
-            ring.setAttribute('material', 'color: #45ff9e; shader: flat; opacity: 1.0');
-            ring.setAttribute('radius-outer', '0.019');
-          } else {
-            ring.setAttribute('material', 'color: #7ef7d4; shader: flat; opacity: 0.75');
-            ring.setAttribute('radius-outer', '0.014');
-          }
-        }
-
-        for (let i = activeSparks.length - 1; i >= 0; i--) {
-          const sp = activeSparks[i];
-          sp.life -= dt;
-          if (sp.life <= 0) {
-            sp.el.remove();
-            activeSparks.splice(i, 1);
-            continue;
-          }
-          sp.vel.y -= 4.5 * dt;
-          sp.pos.addScaledVector(sp.vel, dt);
-          sp.el.object3D.position.copy(sp.pos);
-          const s = Math.max(0.1, sp.life * 1.4);
-          sp.el.object3D.scale.set(s, s, s);
-        }
-
-        if (gameState.enigma4Solved) {
-          if (gameState.doorOpenProgress < 1) {
-            gameState.doorOpenProgress = Math.min(1, gameState.doorOpenProgress + dt * 0.75);
-            const offset = gameState.doorOpenProgress * 0.56;
-            document.getElementById('door-left').object3D.position.x = -0.26 - offset;
-            document.getElementById('door-right').object3D.position.x = 0.26 + offset;
-          }
-
-          const t = now * 0.0025;
-          const bfly = document.getElementById('bio-butterfly').object3D;
-          bfly.position.set(Math.cos(t) * 0.16, 1.06 + Math.sin(t * 2.5) * 0.05, Math.sin(t) * 0.16);
-          bfly.rotation.y = -t;
-
-          const fish = document.getElementById('bio-fish').object3D;
-          fish.position.set(-0.15 + Math.cos(t * 1.3) * 0.07, 0.76, 0.12 + Math.sin(t * 1.3) * 0.07);
-          fish.rotation.y = -t * 1.3 + Math.PI / 2;
-
-          const frog = document.getElementById('bio-frog').object3D;
-          frog.position.y = 0.76 + Math.max(0, Math.sin(t * 2.1)) * 0.04;
-        }
-
-        if (!gameState.enigma4Solved) {
-          if (gameState.timeRemaining > 0) {
-            gameState.timeRemaining = Math.max(0, gameState.timeRemaining - dt);
-          }
-          if (!gameState.hintActive && (now - gameState.lastProgressAt) > 38000) {
-            gameState.hintActive = true;
-            renderMainScreen();
-          }
-          const secNow = Math.ceil(gameState.timeRemaining);
-          if (secNow !== lastTimerSec) {
-            lastTimerSec = secNow;
-            renderMainScreen();
-          }
-        }
-      }
-
-      function init() {
-        initRoomProceduralTextures();
-        buildEnigma1();
-        buildEnigma2();
-        buildEnigma3();
-        buildKeypad();
-        setupUIButtons();
-        setupVRControls();
-        setupPCControls();
-        renderMainScreen();
-        requestAnimationFrame(mainLoop);
-      }
-
-      if (sceneEl.hasLoaded) init();
-      else sceneEl.addEventListener('loaded', init, { once: true });
+      });
     })();
   </script>
 </body>
