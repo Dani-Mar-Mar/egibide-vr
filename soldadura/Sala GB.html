@@ -1,3 +1,12 @@
+Aquí tienes el código HTML completo con los controles de Realidad Virtual actualizados exactamente como pediste:
+
+### Controles VR actualizados
+- **Joystick Mando Izquierdo**: Mover al personaje + **Pulsar el joystick izquierdo** para esprintar (funciona tanto manteniendo pulsado como con un clic rápido para alternar).
+- **Joystick Mando Derecho**: Mover/girar la cámara suavemente sobre tu posición.
+- **Gatillos principales (`trigger`)**: Interactuar con cajones, abrir regalos, pulsar botones, coger objetos, colocar piezas en su zona y mantener pulsado para soldar con la pistola MIG.
+- **Gatillos internos (`grip`)**: Encender y apagar la linterna.
+- **Botón B / Y**: Soltar objeto en la mano (si necesitas dejarlo en el suelo).
+
 ```html
 <!DOCTYPE html>
 <html lang="es">
@@ -30,7 +39,7 @@
       font-size: 13px;
       line-height: 1.48;
       pointer-events: none;
-      max-width: 570px;
+      max-width: 600px;
       box-shadow: 0 4px 18px rgba(0,0,0,0.65);
     }
     #pc-hud strong { color: #00e5ff; }
@@ -116,7 +125,7 @@
   <button id="btn-fullscreen" type="button">⛶ Pantalla Completa (PC)</button>
   <div id="pc-hud">
     <strong>PC:</strong> <b>WASD</b> Mover · <b>Mayús</b> Esprintar · <b>Ratón</b> Mirar (clic para capturar) · <b>F</b> Linterna · <b>E</b> Agarrar / Abrir · <b>Clic Der</b> Colocar / Soltar · <b>Mantener Clic Izq</b> Soldar<br/>
-    <strong>VR:</strong> <b>Stick Izq</b> Mover (clic esprinta) · <b>Stick Der</b> Girar cámara · <b>Gatillo / Grip</b> Agarrar, Interactuar y Soldar · <b>A/X</b> Linterna · <b>B/Y</b> Colocar / Soltar
+    <strong>VR:</strong> <b>Joystick Izq</b> Mover (<b>Pulsar</b> Esprintar) · <b>Joystick Der</b> Mover cámara · <b>Gatillos</b> Cajones, Objetos, Colocar y Soldar · <b>Gatillos Internos</b> Linterna · <b>B/Y</b> Soltar
   </div>
 
   <a-scene
@@ -651,7 +660,7 @@
     }
 
     // =========================================================================
-    // 5. LINTERNA (F EN PC / A o X EN VR)
+    // 5. LINTERNA (F EN PC / GATILLOS INTERNOS EN VR)
     // =========================================================================
     const FLASHLIGHT = { spot: null, beamEl: null, lensEl: null };
 
@@ -734,14 +743,14 @@
       ctx.fillText(`Progreso: ${GAME.stepProgress}/3`, 734, 57);
       ctx.textAlign = 'left';
 
-      let line1 = '1. Busca 7 piezas y 5 regalos en el laberinto. Coge con E y coloca con Clic Der.';
-      let line2 = '2. Apaga la linterna (F) o escóndete en Cabinas Empotradas si ves ojos rojos.';
+      let line1 = '1. Busca 7 piezas y 5 regalos en el laberinto (E / Gatillos VR).';
+      let line2 = '2. Apaga la linterna (F / Gatillo Interno VR) o entra en Cabinas.';
       if (step1Done && !step2Done) {
         line1 = '1. ¡Trineo armado! Abre los 5 regalos y equipa la máquina MIG.';
-        line2 = '2. Coloca Bombona, Carrete, Pinza de masa y Máscara con Clic Derecho.';
+        line2 = '2. Coloca Bombona, Carrete, Pinza y Máscara (Clic Der / Gatillo VR).';
       } else if (step1Done && step2Done && !step3Done) {
         line1 = '1. ¡Máquina lista! Coge la PISTOLA MIG/MAG y acércala';
-        line2 = '2. a los 4 carriles luminosos del trineo manteniendo Clic Izquierdo.';
+        line2 = '2. a los 4 carriles luminosos manteniendo Clic Izq / Gatillo VR.';
       } else if (GAME.won) {
         line1 = '¡MISION COMPLETADA! El trineo de Santa está soldado.';
         line2 = 'Usa el panel frente a ti para avanzar o volver al menú.';
@@ -775,7 +784,7 @@
 
       ctx.fillStyle = '#ff9d42';
       ctx.font = 'bold 18px Segoe UI, Arial';
-      ctx.fillText('CONSEJO: Esprinta con MAYUS y sigue las flechas amarillas para volver.', 30, 355);
+      ctx.fillText('CONSEJO: Esprinta (MAYUS / Pulsar Joystick Izq) y sigue las flechas.', 30, 355);
 
       TEX.monitorTex.needsUpdate = true;
       updateStatusHUD();
@@ -828,48 +837,78 @@
     }
 
     // =========================================================================
-    // 8. COMPONENTE VR PICO NEO 3 PRO / WEBXR
+    // 8. COMPONENTE VR (JOYSTICKS + GATILLOS INTERACTUAR + GATILLOS INTERNOS LINTERNA)
     // =========================================================================
     const HAND_STATE = {
       left: { el: null, held: null, prevPos: new THREE.Vector3(), vel: new THREE.Vector3(), triggerHeld: false },
       right: { el: null, held: null, prevPos: new THREE.Vector3(), vel: new THREE.Vector3(), triggerHeld: false }
     };
     const VR_AXES = { lx: 0, ly: 0, rx: 0, ry: 0 };
-    const XR_POLL = { lx: 0, ly: 0, rx: 0, ry: 0, sprint: false };
+    const XR_POLL = {
+      lx: 0, ly: 0, rx: 0, ry: 0,
+      sprintHeld: false,
+      sprintToggle: false,
+      prevStickBtn: false,
+      stickPressStart: 0
+    };
 
-    function vrRaycastInteractOrGrab(handState, allowWeldOrPlace) {
+    function findAncestorWithClass(el, className) {
+      let cur = el;
+      while (cur) {
+        if (cur.classList && cur.classList.contains(className)) return cur;
+        cur = cur.parentElement;
+      }
+      return null;
+    }
+
+    function vrTriggerInteract(handState) {
       if (GAME.caught) return;
       const ray = handState.el.components.raycaster;
       const hit = (ray && ray.intersectedEls && ray.intersectedEls.length > 0) ? ray.intersectedEls[0] : null;
 
-      if (handState.held && allowWeldOrPlace) {
+      // 1) Si apunta a un botón 3D o un cajón con el gatillo, interactuar siempre primero
+      if (hit) {
+        const clickableEl = findAncestorWithClass(hit, 'clickable');
+        if (clickableEl) { clickableEl.emit('click'); return; }
+        const drawerEl = findAncestorWithClass(hit, 'drawer');
+        if (drawerEl) { drawerEl.emit('click'); return; }
+      }
+
+      // 2) Si ya lleva un objeto en esa mano:
+      if (handState.held) {
+        // Pistola MIG: mantener gatillo suelda en updateWelding()
         if (handState.held.id === 'pistola_mig') return;
-        if (hit && hit.classList.contains('snap-zone')) {
-          const z = GAME.snapZones.find(sz => sz.markerEl === hit || sz.el === hit);
-          if (z && !z.filled && z.id === handState.held.snapId) {
-            const it = handState.held;
-            document.getElementById('items-root').object3D.attach(it.el.object3D);
-            it.heldByHand = null;
-            handState.held = null;
-            snapItemToZone(it, z);
-            return;
+
+        // Si apunta a su zona de encaje correspondiente, colocarlo
+        if (hit && handState.held.snapId) {
+          const snapEl = findAncestorWithClass(hit, 'snap-zone');
+          if (snapEl) {
+            const z = GAME.snapZones.find(sz => (sz.markerEl === snapEl || sz.el === snapEl) && !sz.filled);
+            if (z && z.id === handState.held.snapId) {
+              const it = handState.held;
+              document.getElementById('items-root').object3D.attach(it.el.object3D);
+              it.heldByHand = null;
+              handState.held = null;
+              snapItemToZone(it, z);
+              return;
+            }
           }
         }
-        if (trySnapItem(handState.held, 2.2)) {
+        // Si está cerca de su zona correspondiente (hasta 2.4m), colocarlo
+        if (trySnapItem(handState.held, 2.4)) {
           handState.held.heldByHand = null;
           handState.held = null;
           return;
         }
+        return;
       }
 
+      // 3) Mano vacía + rayo sobre regalo o pieza agarrable
       if (hit) {
-        if (hit.classList.contains('clickable')) { hit.emit('click'); return; }
-        if (hit.classList.contains('drawer')) { hit.emit('click'); return; }
-        let cur = hit;
-        while (cur && !cur.classList.contains('grabbable') && cur.parentElement) cur = cur.parentElement;
-        if (cur && cur.classList.contains('grabbable')) {
-          const item = GAME.grabbables.find(g => g.el === cur);
-          if (item && !handState.held) {
+        const grabEl = findAncestorWithClass(hit, 'grabbable');
+        if (grabEl) {
+          const item = GAME.grabbables.find(g => g.el === grabEl);
+          if (item) {
             if (item.isGift && !item.opened) {
               const revealed = unwrapGift(item);
               if (revealed) grabItemWithHand(handState, revealed);
@@ -883,8 +922,7 @@
         }
       }
 
-      if (handState.held) return;
-
+      // 4) Mano vacía + proximidad física (cajones, regalos y piezas)
       const handPos = new THREE.Vector3();
       handState.el.object3D.getWorldPosition(handPos);
 
@@ -892,7 +930,7 @@
         const d = GAME.drawers[i];
         const dPos = new THREE.Vector3();
         d.handleEl.object3D.getWorldPosition(dPos);
-        if (handPos.distanceTo(dPos) < 0.36) { toggleDrawer(d); return; }
+        if (handPos.distanceTo(dPos) < 0.42) { toggleDrawer(d); return; }
       }
 
       for (let i = 0; i < GAME.grabbables.length; i++) {
@@ -900,14 +938,14 @@
         if (!item.isGift || item.opened) continue;
         const iPos = new THREE.Vector3();
         item.el.object3D.getWorldPosition(iPos);
-        if (handPos.distanceTo(iPos) < 0.42) {
+        if (handPos.distanceTo(iPos) < 0.46) {
           const revealed = unwrapGift(item);
           if (revealed) grabItemWithHand(handState, revealed);
           return;
         }
       }
 
-      let best = null, bestDist = 0.42;
+      let best = null, bestDist = 0.46;
       for (let i = 0; i < GAME.grabbables.length; i++) {
         const item = GAME.grabbables[i];
         if (item.snapped || item.isGift || !item.el.object3D.visible) continue;
@@ -935,51 +973,48 @@
         this.el.addEventListener('axismove', (evt) => {
           const axis = evt.detail && evt.detail.axis;
           if (!axis || axis.length < 2) return;
-          const x = axis.length >= 4 ? axis[2] : axis[0];
-          const y = axis.length >= 4 ? axis[3] : axis[1];
+          const x = axis.length >= 4 ? (Math.abs(axis[2]) > Math.abs(axis[0]) ? axis[2] : axis[0]) : axis[0];
+          const y = axis.length >= 4 ? (Math.abs(axis[3]) > Math.abs(axis[1]) ? axis[3] : axis[1]) : axis[1];
           if (Math.abs(x) > 0.05 || Math.abs(y) > 0.05) {
             if (side === 'left') { VR_AXES.lx = x; VR_AXES.ly = y; }
             else { VR_AXES.rx = x; VR_AXES.ry = y; }
           }
         });
 
-        ['abuttondown', 'xbuttondown'].forEach(ev => {
-          this.el.addEventListener(ev, () => { SFX.unlock(); toggleFlashlight(); });
-        });
-
-        ['bbuttondown', 'ybuttondown'].forEach(ev => {
-          this.el.addEventListener(ev, () => {
-            SFX.unlock();
-            if (state.held) {
-              if (!trySnapItem(state.held, 2.2)) releaseHeldFromHand(state);
-              else { state.held.heldByHand = null; state.held = null; }
-            }
-          });
-        });
-
-        this.el.addEventListener('thumbstickdown', () => {
-          if (side === 'left') XR_POLL.sprint = !XR_POLL.sprint;
-        });
-
+        // GATILLOS INTERNOS DE LOS MANDOS (gripdown): encender y apagar la linterna
         this.el.addEventListener('gripdown', () => {
           SFX.unlock();
-          vrRaycastInteractOrGrab(state, false);
-          if (state.held && !state.held.grabMode) state.held.grabMode = 'grip';
-        });
-        this.el.addEventListener('gripup', () => {
-          if (state.held && state.held.grabMode === 'grip') releaseHeldFromHand(state);
+          toggleFlashlight();
         });
 
+        // GATILLOS PRINCIPALES (triggerdown/up): interactuar con cajones, objetos, colocar y soldar
         this.el.addEventListener('triggerdown', () => {
           SFX.unlock();
           state.triggerHeld = true;
-          vrRaycastInteractOrGrab(state, true);
-          if (state.held && !state.held.grabMode) state.held.grabMode = 'trigger';
+          vrTriggerInteract(state);
         });
         this.el.addEventListener('triggerup', () => {
           state.triggerHeld = false;
-          if (state.held && state.held.grabMode === 'trigger' && state.held.id !== 'pistola_mig') {
-            releaseHeldFromHand(state);
+        });
+
+        // Botones B / Y: soltar el objeto de esa mano
+        ['bbuttondown', 'ybuttondown'].forEach(ev => {
+          this.el.addEventListener(ev, () => {
+            SFX.unlock();
+            if (state.held) releaseHeldFromHand(state);
+          });
+        });
+
+        // Fallback por evento A-Frame al pulsar el joystick izquierdo para esprintar
+        this.el.addEventListener('thumbstickdown', () => {
+          if (side === 'left' && !XR_POLL.prevStickBtn) {
+            XR_POLL.sprintToggle = !XR_POLL.sprintToggle;
+            XR_POLL.stickPressStart = performance.now();
+          }
+        });
+        this.el.addEventListener('thumbstickup', () => {
+          if (side === 'left' && performance.now() - XR_POLL.stickPressStart > 350) {
+            XR_POLL.sprintToggle = false;
           }
         });
       },
@@ -1006,7 +1041,6 @@
       item.isFalling = false;
       item.vel.set(0, 0, 0);
       item.heldByHand = handState;
-      item.grabMode = null;
       handState.held = item;
       handState.el.object3D.attach(item.el.object3D);
       SFX.grab();
@@ -1017,7 +1051,6 @@
       if (!item) return;
       document.getElementById('items-root').object3D.attach(item.el.object3D);
       item.heldByHand = null;
-      item.grabMode = null;
       handState.held = null;
       if (trySnapItem(item, 1.4)) return;
       item.vel.copy(handState.vel).clampLength(0, 8.5);
@@ -2125,8 +2158,8 @@
         const dx = Math.abs(tipPos.x - seamPos.x);
         const dy = Math.abs(tipPos.y - seamPos.y);
         const dz = Math.abs(tipPos.z - seamPos.z);
-        const reachXZ = gunInfo.hand === 'pc' ? 1.65 : 0.60;
-        const reachY = gunInfo.hand === 'pc' ? 1.45 : 0.60;
+        const reachXZ = gunInfo.hand === 'pc' ? 1.65 : 0.65;
+        const reachY = gunInfo.hand === 'pc' ? 1.45 : 0.65;
 
         if (dx < reachXZ && dy < reachY && dz < 1.25 && isTriggering) {
           weldedThisFrame = true;
@@ -2357,6 +2390,9 @@
       HAND_STATE.left.triggerHeld = false;
       HAND_STATE.right.held = null;
       HAND_STATE.right.triggerHeld = false;
+
+      XR_POLL.sprintHeld = false;
+      XR_POLL.sprintToggle = false;
 
       setFlashlightState(true, true);
       document.getElementById('ambient-light').setAttribute('color', '#243142');
@@ -2760,13 +2796,14 @@
         const rc = cursor.components.raycaster;
         const hit = rc && rc.intersectedEls && rc.intersectedEls.length > 0 ? rc.intersectedEls[0] : null;
 
-        if (hit && hit.classList.contains('clickable')) { hit.emit('click'); return; }
-        if (hit && hit.classList.contains('drawer')) { hit.emit('click'); return; }
         if (hit) {
-          let cur = hit;
-          while (cur && !cur.classList.contains('grabbable') && cur.parentElement) cur = cur.parentElement;
-          if (cur && cur.classList.contains('grabbable')) {
-            const item = GAME.grabbables.find(g => g.el === cur);
+          const clickEl = findAncestorWithClass(hit, 'clickable');
+          if (clickEl) { clickEl.emit('click'); return; }
+          const drawerEl = findAncestorWithClass(hit, 'drawer');
+          if (drawerEl) { drawerEl.emit('click'); return; }
+          const grabEl = findAncestorWithClass(hit, 'grabbable');
+          if (grabEl) {
+            const item = GAME.grabbables.find(g => g.el === grabEl);
             if (item) {
               if (item.isGift && !item.opened) {
                 const revealed = unwrapGift(item);
@@ -2786,13 +2823,16 @@
 
         const rc = cursor.components.raycaster;
         const hit = rc && rc.intersectedEls && rc.intersectedEls.length > 0 ? rc.intersectedEls[0] : null;
-        if (hit && hit.classList.contains('snap-zone') && item.snapId) {
-          const z = GAME.snapZones.find(sz => (sz.markerEl === hit || sz.el === hit) && !sz.filled);
-          if (z && z.id === item.snapId) {
-            document.getElementById('items-root').object3D.attach(item.el.object3D);
-            GAME.pcHeldEl = null;
-            snapItemToZone(item, z);
-            return;
+        if (hit && item.snapId) {
+          const snapEl = findAncestorWithClass(hit, 'snap-zone');
+          if (snapEl) {
+            const z = GAME.snapZones.find(sz => (sz.markerEl === snapEl || sz.el === snapEl) && !sz.filled);
+            if (z && z.id === item.snapId) {
+              document.getElementById('items-root').object3D.attach(item.el.object3D);
+              GAME.pcHeldEl = null;
+              snapItemToZone(item, z);
+              return;
+            }
           }
         }
         releasePCHeld();
@@ -2801,6 +2841,8 @@
       function pollWebXRGamepads() {
         XR_POLL.lx = 0; XR_POLL.ly = 0;
         XR_POLL.rx = 0; XR_POLL.ry = 0;
+        XR_POLL.sprintHeld = false;
+
         const xr = sceneEl.renderer && sceneEl.renderer.xr;
         if (!xr || !xr.isPresenting) return;
         const session = xr.getSession();
@@ -2818,8 +2860,27 @@
             sx = ax[0];
             sy = ax[1];
           }
-          if (src.handedness === 'left') { XR_POLL.lx = sx; XR_POLL.ly = sy; }
-          else if (src.handedness === 'right') { XR_POLL.rx = sx; XR_POLL.ry = sy; }
+          if (src.handedness === 'left') {
+            XR_POLL.lx = sx;
+            XR_POLL.ly = sy;
+
+            // Pulsar el joystick izquierdo (buttons[3] en xr-standard) para esprintar
+            const stickBtn = src.gamepad.buttons && src.gamepad.buttons[3];
+            const pressed = !!(stickBtn && stickBtn.pressed);
+            XR_POLL.sprintHeld = pressed;
+            if (pressed && !XR_POLL.prevStickBtn) {
+              XR_POLL.sprintToggle = !XR_POLL.sprintToggle;
+              XR_POLL.stickPressStart = performance.now();
+            } else if (!pressed && XR_POLL.prevStickBtn) {
+              if (performance.now() - XR_POLL.stickPressStart > 350) {
+                XR_POLL.sprintToggle = false;
+              }
+            }
+            XR_POLL.prevStickBtn = pressed;
+          } else if (src.handedness === 'right') {
+            XR_POLL.rx = sx;
+            XR_POLL.ry = sy;
+          }
         }
       }
 
@@ -2840,10 +2901,24 @@
         const stickLY = Math.abs(XR_POLL.ly) > Math.abs(VR_AXES.ly) ? XR_POLL.ly : VR_AXES.ly;
         const stickRX = Math.abs(XR_POLL.rx) > Math.abs(VR_AXES.rx) ? XR_POLL.rx : VR_AXES.rx;
 
-        if (Math.abs(stickRX) > 0.16) {
-          rig.object3D.rotation.y -= stickRX * 2.25 * dt;
+        const activeCam = sceneEl.camera || cam.object3D;
+
+        // Mover/girar cámara con joystick del mando derecho (pivotando sobre la cabeza del jugador)
+        if (Math.abs(stickRX) > 0.14) {
+          const beforePos = new THREE.Vector3();
+          activeCam.getWorldPosition(beforePos);
+          rig.object3D.rotation.y -= stickRX * 2.35 * dt;
+          rig.object3D.updateMatrixWorld(true);
+          const afterPos = new THREE.Vector3();
+          activeCam.getWorldPosition(afterPos);
+          rig.object3D.position.x += beforePos.x - afterPos.x;
+          rig.object3D.position.z += beforePos.z - afterPos.z;
+          const resolvedRot = resolveXZCollision(rig.object3D.position.x, rig.object3D.position.z, 0.28);
+          rig.object3D.position.x = resolvedRot.x;
+          rig.object3D.position.z = resolvedRot.z;
         }
 
+        // Movimiento con WASD (PC) o joystick izquierdo (VR) + Esprintar (Mayús / pulsar joystick izquierdo)
         let moveX = 0, moveZ = 0;
         if (KEYS['w'] || KEYS['arrowup']) moveZ -= 1;
         if (KEYS['s'] || KEYS['arrowdown']) moveZ += 1;
@@ -2854,13 +2929,13 @@
 
         const moveLen = Math.hypot(moveX, moveZ);
         if (moveLen > 0.05) {
-          const isSprinting = !!KEYS['shift'] || XR_POLL.sprint;
+          const isSprinting = !!KEYS['shift'] || XR_POLL.sprintHeld || XR_POLL.sprintToggle;
           const speed = isSprinting ? 8.2 : 5.3;
           const normX = moveX / Math.max(1, moveLen);
           const normZ = moveZ / Math.max(1, moveLen);
 
           const camQuat = new THREE.Quaternion();
-          cam.object3D.getWorldQuaternion(camQuat);
+          activeCam.getWorldQuaternion(camQuat);
           const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camQuat);
           fwd.y = 0;
           if (fwd.lengthSq() < 0.0001) fwd.set(0, 0, -1);
