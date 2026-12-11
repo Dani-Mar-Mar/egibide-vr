@@ -1,12 +1,3 @@
-Aquí tienes el código HTML completo con los controles de Realidad Virtual actualizados exactamente como pediste:
-
-### Controles VR actualizados
-- **Joystick Mando Izquierdo**: Mover al personaje + **Pulsar el joystick izquierdo** para esprintar (funciona tanto manteniendo pulsado como con un clic rápido para alternar).
-- **Joystick Mando Derecho**: Mover/girar la cámara suavemente sobre tu posición.
-- **Gatillos principales (`trigger`)**: Interactuar con cajones, abrir regalos, pulsar botones, coger objetos, colocar piezas en su zona y mantener pulsado para soldar con la pistola MIG.
-- **Gatillos internos (`grip`)**: Encender y apagar la linterna.
-- **Botón B / Y**: Soltar objeto en la mano (si necesitas dejarlo en el suelo).
-
 ```html
 <!DOCTYPE html>
 <html lang="es">
@@ -125,7 +116,7 @@ Aquí tienes el código HTML completo con los controles de Realidad Virtual actu
   <button id="btn-fullscreen" type="button">⛶ Pantalla Completa (PC)</button>
   <div id="pc-hud">
     <strong>PC:</strong> <b>WASD</b> Mover · <b>Mayús</b> Esprintar · <b>Ratón</b> Mirar (clic para capturar) · <b>F</b> Linterna · <b>E</b> Agarrar / Abrir · <b>Clic Der</b> Colocar / Soltar · <b>Mantener Clic Izq</b> Soldar<br/>
-    <strong>VR:</strong> <b>Joystick Izq</b> Mover (<b>Pulsar</b> Esprintar) · <b>Joystick Der</b> Mover cámara · <b>Gatillos</b> Cajones, Objetos, Colocar y Soldar · <b>Gatillos Internos</b> Linterna · <b>B/Y</b> Soltar
+    <strong>VR:</strong> <b>Joystick Izq</b> Mover (<b>Pulsar</b> Esprintar) · <b>Joystick Der</b> Girar cámara · <b>Gatillos</b> Cajones, Objetos, Colocar y Soldar · <b>Gatillos Internos</b> Linterna · <b>B/Y</b> Soltar
   </div>
 
   <a-scene
@@ -177,7 +168,6 @@ Aquí tienes el código HTML completo con los controles de Realidad Virtual actu
       ></a-entity>
     </a-entity>
 
-    <!-- Oscuridad en el laberinto; SOLO la zona de montaje del trineo está iluminada -->
     <a-light id="ambient-light" type="ambient" color="#243142" intensity="0.08"></a-light>
     <a-light id="hemi-light" type="hemisphere" color="#33455e" ground-color="#0b0c10" intensity="0.08"></a-light>
     <a-light id="sleigh-hall-light-1" type="point" color="#fff0d8" intensity="1.45" distance="12.5" decay="1.4" position="0 3.05 26.8"></a-light>
@@ -582,7 +572,8 @@ Aquí tienes el código HTML completo con los controles de Realidad Virtual actu
       inBooth: false,
       caught: false,
       won: false,
-      pcHeldEl: null
+      pcHeldEl: null,
+      loopFn: null
     };
 
     function addWallAABB(cx, cz, w, d) {
@@ -700,8 +691,12 @@ Aquí tienes el código HTML completo con los controles de Realidad Virtual actu
       updateStatusHUD();
     }
 
+    let lastFlashToggleAt = 0;
     function toggleFlashlight() {
       if (GAME.caught) return;
+      const now = performance.now();
+      if (now - lastFlashToggleAt < 120) return;
+      lastFlashToggleAt = now;
       setFlashlightState(!GAME.flashlightOn, false);
     }
 
@@ -744,7 +739,7 @@ Aquí tienes el código HTML completo con los controles de Realidad Virtual actu
       ctx.textAlign = 'left';
 
       let line1 = '1. Busca 7 piezas y 5 regalos en el laberinto (E / Gatillos VR).';
-      let line2 = '2. Apaga la linterna (F / Gatillo Interno VR) o entra en Cabinas.';
+      let line2 = '2. Apaga linterna (F / Gatillo Interno VR) o entra en Cabinas.';
       if (step1Done && !step2Done) {
         line1 = '1. ¡Trineo armado! Abre los 5 regalos y equipa la máquina MIG.';
         line2 = '2. Coloca Bombona, Carrete, Pinza y Máscara (Clic Der / Gatillo VR).';
@@ -837,11 +832,11 @@ Aquí tienes el código HTML completo con los controles de Realidad Virtual actu
     }
 
     // =========================================================================
-    // 8. COMPONENTE VR (JOYSTICKS + GATILLOS INTERACTUAR + GATILLOS INTERNOS LINTERNA)
+    // 8. COMPONENTE VR + COMPONENTE GAME-LOOP (FUNCIONA EN XRSession.rAF)
     // =========================================================================
     const HAND_STATE = {
-      left: { el: null, held: null, prevPos: new THREE.Vector3(), vel: new THREE.Vector3(), triggerHeld: false },
-      right: { el: null, held: null, prevPos: new THREE.Vector3(), vel: new THREE.Vector3(), triggerHeld: false }
+      left: { el: null, held: null, prevPos: new THREE.Vector3(), vel: new THREE.Vector3(), triggerHeld: false, lastTrigAt: 0, prevTrigBtn: false, prevGripBtn: false, prevDropBtn: false },
+      right: { el: null, held: null, prevPos: new THREE.Vector3(), vel: new THREE.Vector3(), triggerHeld: false, lastTrigAt: 0, prevTrigBtn: false, prevGripBtn: false, prevDropBtn: false }
     };
     const VR_AXES = { lx: 0, ly: 0, rx: 0, ry: 0 };
     const XR_POLL = {
@@ -851,6 +846,14 @@ Aquí tienes el código HTML completo con los controles de Realidad Virtual actu
       prevStickBtn: false,
       stickPressStart: 0
     };
+
+    AFRAME.registerComponent('game-loop', {
+      tick: function (time, delta) {
+        if (!GAME.loopFn) return;
+        const dt = Math.min(0.05, Math.max(0.001, (delta || 16) / 1000));
+        GAME.loopFn(dt);
+      }
+    });
 
     function findAncestorWithClass(el, className) {
       let cur = el;
@@ -863,10 +866,13 @@ Aquí tienes el código HTML completo con los controles de Realidad Virtual actu
 
     function vrTriggerInteract(handState) {
       if (GAME.caught) return;
-      const ray = handState.el.components.raycaster;
+      const now = performance.now();
+      if (now - handState.lastTrigAt < 110) return;
+      handState.lastTrigAt = now;
+
+      const ray = handState.el && handState.el.components ? handState.el.components.raycaster : null;
       const hit = (ray && ray.intersectedEls && ray.intersectedEls.length > 0) ? ray.intersectedEls[0] : null;
 
-      // 1) Si apunta a un botón 3D o un cajón con el gatillo, interactuar siempre primero
       if (hit) {
         const clickableEl = findAncestorWithClass(hit, 'clickable');
         if (clickableEl) { clickableEl.emit('click'); return; }
@@ -874,12 +880,9 @@ Aquí tienes el código HTML completo con los controles de Realidad Virtual actu
         if (drawerEl) { drawerEl.emit('click'); return; }
       }
 
-      // 2) Si ya lleva un objeto en esa mano:
       if (handState.held) {
-        // Pistola MIG: mantener gatillo suelda en updateWelding()
         if (handState.held.id === 'pistola_mig') return;
 
-        // Si apunta a su zona de encaje correspondiente, colocarlo
         if (hit && handState.held.snapId) {
           const snapEl = findAncestorWithClass(hit, 'snap-zone');
           if (snapEl) {
@@ -894,7 +897,6 @@ Aquí tienes el código HTML completo con los controles de Realidad Virtual actu
             }
           }
         }
-        // Si está cerca de su zona correspondiente (hasta 2.4m), colocarlo
         if (trySnapItem(handState.held, 2.4)) {
           handState.held.heldByHand = null;
           handState.held = null;
@@ -903,7 +905,6 @@ Aquí tienes el código HTML completo con los controles de Realidad Virtual actu
         return;
       }
 
-      // 3) Mano vacía + rayo sobre regalo o pieza agarrable
       if (hit) {
         const grabEl = findAncestorWithClass(hit, 'grabbable');
         if (grabEl) {
@@ -922,7 +923,6 @@ Aquí tienes el código HTML completo con los controles de Realidad Virtual actu
         }
       }
 
-      // 4) Mano vacía + proximidad física (cajones, regalos y piezas)
       const handPos = new THREE.Vector3();
       handState.el.object3D.getWorldPosition(handPos);
 
@@ -981,13 +981,11 @@ Aquí tienes el código HTML completo con los controles de Realidad Virtual actu
           }
         });
 
-        // GATILLOS INTERNOS DE LOS MANDOS (gripdown): encender y apagar la linterna
         this.el.addEventListener('gripdown', () => {
           SFX.unlock();
           toggleFlashlight();
         });
 
-        // GATILLOS PRINCIPALES (triggerdown/up): interactuar con cajones, objetos, colocar y soldar
         this.el.addEventListener('triggerdown', () => {
           SFX.unlock();
           state.triggerHeld = true;
@@ -997,7 +995,6 @@ Aquí tienes el código HTML completo con los controles de Realidad Virtual actu
           state.triggerHeld = false;
         });
 
-        // Botones B / Y: soltar el objeto de esa mano
         ['bbuttondown', 'ybuttondown'].forEach(ev => {
           this.el.addEventListener(ev, () => {
             SFX.unlock();
@@ -1005,7 +1002,6 @@ Aquí tienes el código HTML completo con los controles de Realidad Virtual actu
           });
         });
 
-        // Fallback por evento A-Frame al pulsar el joystick izquierdo para esprintar
         this.el.addEventListener('thumbstickdown', () => {
           if (side === 'left' && !XR_POLL.prevStickBtn) {
             XR_POLL.sprintToggle = !XR_POLL.sprintToggle;
@@ -2428,6 +2424,12 @@ Aquí tienes el código HTML completo con los controles de Realidad Virtual actu
       document.getElementById('vr-hud-banner').setAttribute('visible', 'false');
     }
 
+    const CATCH_ANIM = {
+      active: false,
+      elapsed: 0,
+      didReset: false
+    };
+
     function triggerKrampusJumpscareAndReset() {
       if (GAME.caught) return;
       GAME.caught = true;
@@ -2435,56 +2437,54 @@ Aquí tienes el código HTML completo con los controles de Realidad Virtual actu
       pcWeldingActive = false;
 
       if (KRAMPUS.el) KRAMPUS.el.setAttribute('visible', 'false');
-      const jsRig = document.getElementById('krampus-jumpscare-rig');
-      const flashEl = document.getElementById('jumpscare-flash');
       document.getElementById('vr-hud-banner').setAttribute('visible', 'false');
-
-      jsRig.setAttribute('visible', 'true');
+      document.getElementById('krampus-jumpscare-rig').setAttribute('visible', 'true');
       SFX.jumpscare();
 
-      const start = performance.now();
+      CATCH_ANIM.active = true;
+      CATCH_ANIM.elapsed = 0;
+      CATCH_ANIM.didReset = false;
+    }
+
+    function updateCatchAnimation(dt) {
+      if (!CATCH_ANIM.active) return;
+      CATCH_ANIM.elapsed += dt * 1000;
+      const elapsed = CATCH_ANIM.elapsed;
+      const jsRig = document.getElementById('krampus-jumpscare-rig');
+      const flashEl = document.getElementById('jumpscare-flash');
+
       const JUMPSCARE_DUR = 650;
       const FADE_OUT_DUR = 750;
       const HOLD_BLACK_DUR = 320;
       const FADE_IN_DUR = 1100;
-      let didReset = false;
 
-      function animStep(now) {
-        const elapsed = now - start;
-
-        if (elapsed < JUMPSCARE_DUR) {
-          const shakeX = (Math.random() - 0.5) * 0.08;
-          const shakeY = -0.04 + (Math.random() - 0.5) * 0.08;
-          const shakeZ = -0.48 + (Math.random() - 0.5) * 0.06;
-          jsRig.object3D.position.set(shakeX, shakeY, shakeZ);
-          jsRig.object3D.rotation.z = (Math.random() - 0.5) * 0.25;
-          flashEl.style.opacity = (0.55 + Math.random() * 0.45).toFixed(2);
-          requestAnimationFrame(animStep);
-        } else if (elapsed < JUMPSCARE_DUR + FADE_OUT_DUR) {
-          const t = (elapsed - JUMPSCARE_DUR) / FADE_OUT_DUR;
-          flashEl.style.opacity = String(Math.max(0, 1 - t * 1.4));
-          setBlackoutOpacity(t);
-          requestAnimationFrame(animStep);
-        } else if (elapsed < JUMPSCARE_DUR + FADE_OUT_DUR + HOLD_BLACK_DUR) {
-          setBlackoutOpacity(1);
-          flashEl.style.opacity = '0';
-          jsRig.setAttribute('visible', 'false');
-          if (!didReset) {
-            didReset = true;
-            resetGameStateToStart();
-          }
-          requestAnimationFrame(animStep);
-        } else if (elapsed < JUMPSCARE_DUR + FADE_OUT_DUR + HOLD_BLACK_DUR + FADE_IN_DUR) {
-          const t = (elapsed - (JUMPSCARE_DUR + FADE_OUT_DUR + HOLD_BLACK_DUR)) / FADE_IN_DUR;
-          setBlackoutOpacity(1 - t);
-          requestAnimationFrame(animStep);
-        } else {
-          setBlackoutOpacity(0);
-          GAME.caught = false;
+      if (elapsed < JUMPSCARE_DUR) {
+        const shakeX = (Math.random() - 0.5) * 0.08;
+        const shakeY = -0.04 + (Math.random() - 0.5) * 0.08;
+        const shakeZ = -0.48 + (Math.random() - 0.5) * 0.06;
+        jsRig.object3D.position.set(shakeX, shakeY, shakeZ);
+        jsRig.object3D.rotation.z = (Math.random() - 0.5) * 0.25;
+        flashEl.style.opacity = (0.55 + Math.random() * 0.45).toFixed(2);
+      } else if (elapsed < JUMPSCARE_DUR + FADE_OUT_DUR) {
+        const t = (elapsed - JUMPSCARE_DUR) / FADE_OUT_DUR;
+        flashEl.style.opacity = String(Math.max(0, 1 - t * 1.4));
+        setBlackoutOpacity(t);
+      } else if (elapsed < JUMPSCARE_DUR + FADE_OUT_DUR + HOLD_BLACK_DUR) {
+        setBlackoutOpacity(1);
+        flashEl.style.opacity = '0';
+        jsRig.setAttribute('visible', 'false');
+        if (!CATCH_ANIM.didReset) {
+          CATCH_ANIM.didReset = true;
+          resetGameStateToStart();
         }
+      } else if (elapsed < JUMPSCARE_DUR + FADE_OUT_DUR + HOLD_BLACK_DUR + FADE_IN_DUR) {
+        const t = (elapsed - (JUMPSCARE_DUR + FADE_OUT_DUR + HOLD_BLACK_DUR)) / FADE_IN_DUR;
+        setBlackoutOpacity(1 - t);
+      } else {
+        setBlackoutOpacity(0);
+        CATCH_ANIM.active = false;
+        GAME.caught = false;
       }
-
-      requestAnimationFrame(animStep);
     }
 
     function updateKrampus(dt) {
@@ -2684,7 +2684,7 @@ Aquí tienes el código HTML completo con los controles de Realidad Virtual actu
     }
 
     // =========================================================================
-    // 16. CONTROLES PC (PANTALLA COMPLETA, F/E/CLIC DER/MAYÚS) Y VR (JOYSTICKS WEBXR)
+    // 16. CONTROLES PC Y VR CORREGIDOS SOBRE A-FRAME TICK (XRSession.rAF)
     // =========================================================================
     const KEYS = {};
 
@@ -2838,6 +2838,7 @@ Aquí tienes el código HTML completo con los controles de Realidad Virtual actu
         releasePCHeld();
       }
 
+      // Lectura directa y fiable de WebXR Gamepads (joysticks + gatillos + gatillos internos + click stick)
       function pollWebXRGamepads() {
         XR_POLL.lx = 0; XR_POLL.ly = 0;
         XR_POLL.rx = 0; XR_POLL.ry = 0;
@@ -2850,8 +2851,9 @@ Aquí tienes el código HTML completo con los controles de Realidad Virtual actu
 
         for (let i = 0; i < session.inputSources.length; i++) {
           const src = session.inputSources[i];
-          if (!src.gamepad || !src.gamepad.axes) continue;
-          const ax = src.gamepad.axes;
+          if (!src.gamepad) continue;
+          const ax = src.gamepad.axes || [];
+          const btns = src.gamepad.buttons || [];
           let sx = 0, sy = 0;
           if (ax.length >= 4) {
             sx = Math.abs(ax[2]) > Math.abs(ax[0]) ? ax[2] : ax[0];
@@ -2860,12 +2862,15 @@ Aquí tienes el código HTML completo con los controles de Realidad Virtual actu
             sx = ax[0];
             sy = ax[1];
           }
-          if (src.handedness === 'left') {
+
+          const side = src.handedness === 'left' ? 'left' : (src.handedness === 'right' ? 'right' : null);
+          if (!side) continue;
+
+          if (side === 'left') {
             XR_POLL.lx = sx;
             XR_POLL.ly = sy;
 
-            // Pulsar el joystick izquierdo (buttons[3] en xr-standard) para esprintar
-            const stickBtn = src.gamepad.buttons && src.gamepad.buttons[3];
+            const stickBtn = btns[3];
             const pressed = !!(stickBtn && stickBtn.pressed);
             XR_POLL.sprintHeld = pressed;
             if (pressed && !XR_POLL.prevStickBtn) {
@@ -2877,20 +2882,42 @@ Aquí tienes el código HTML completo con los controles de Realidad Virtual actu
               }
             }
             XR_POLL.prevStickBtn = pressed;
-          } else if (src.handedness === 'right') {
+          } else {
             XR_POLL.rx = sx;
             XR_POLL.ry = sy;
           }
+
+          // Respaldo directo WebXR de botones por si A-Frame no mapea el perfil del mando
+          const handState = HAND_STATE[side];
+          const trigPressed = !!(btns[0] && (btns[0].pressed || btns[0].value > 0.55));
+          if (trigPressed && !handState.prevTrigBtn) {
+            SFX.unlock();
+            handState.triggerHeld = true;
+            vrTriggerInteract(handState);
+          } else if (!trigPressed && handState.prevTrigBtn) {
+            handState.triggerHeld = false;
+          }
+          handState.prevTrigBtn = trigPressed;
+
+          const gripPressed = !!(btns[1] && (btns[1].pressed || btns[1].value > 0.55));
+          if (gripPressed && !handState.prevGripBtn) {
+            SFX.unlock();
+            toggleFlashlight();
+          }
+          handState.prevGripBtn = gripPressed;
+
+          const dropPressed = !!(btns[5] && btns[5].pressed);
+          if (dropPressed && !handState.prevDropBtn) {
+            SFX.unlock();
+            if (handState.held) releaseHeldFromHand(handState);
+          }
+          handState.prevDropBtn = dropPressed;
         }
       }
 
-      let lastTime = performance.now();
-      function gameLoop(now) {
-        requestAnimationFrame(gameLoop);
-        const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
-        lastTime = now;
-
+      GAME.loopFn = function tickFrame(dt) {
         if (GAME.caught) {
+          updateCatchAnimation(dt);
           updateSparks(dt);
           return;
         }
@@ -2901,21 +2928,9 @@ Aquí tienes el código HTML completo con los controles de Realidad Virtual actu
         const stickLY = Math.abs(XR_POLL.ly) > Math.abs(VR_AXES.ly) ? XR_POLL.ly : VR_AXES.ly;
         const stickRX = Math.abs(XR_POLL.rx) > Math.abs(VR_AXES.rx) ? XR_POLL.rx : VR_AXES.rx;
 
-        const activeCam = sceneEl.camera || cam.object3D;
-
-        // Mover/girar cámara con joystick del mando derecho (pivotando sobre la cabeza del jugador)
-        if (Math.abs(stickRX) > 0.14) {
-          const beforePos = new THREE.Vector3();
-          activeCam.getWorldPosition(beforePos);
-          rig.object3D.rotation.y -= stickRX * 2.35 * dt;
-          rig.object3D.updateMatrixWorld(true);
-          const afterPos = new THREE.Vector3();
-          activeCam.getWorldPosition(afterPos);
-          rig.object3D.position.x += beforePos.x - afterPos.x;
-          rig.object3D.position.z += beforePos.z - afterPos.z;
-          const resolvedRot = resolveXZCollision(rig.object3D.position.x, rig.object3D.position.z, 0.28);
-          rig.object3D.position.x = resolvedRot.x;
-          rig.object3D.position.z = resolvedRot.z;
+        // Mover/girar cámara con joystick del mando derecho
+        if (Math.abs(stickRX) > 0.16) {
+          rig.object3D.rotation.y -= stickRX * 2.25 * dt;
         }
 
         // Movimiento con WASD (PC) o joystick izquierdo (VR) + Esprintar (Mayús / pulsar joystick izquierdo)
@@ -2935,7 +2950,7 @@ Aquí tienes el código HTML completo con los controles de Realidad Virtual actu
           const normZ = moveZ / Math.max(1, moveLen);
 
           const camQuat = new THREE.Quaternion();
-          activeCam.getWorldQuaternion(camQuat);
+          cam.object3D.getWorldQuaternion(camQuat);
           const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camQuat);
           fwd.y = 0;
           if (fwd.lengthSq() < 0.0001) fwd.set(0, 0, -1);
@@ -2958,9 +2973,9 @@ Aquí tienes el código HTML completo con los controles de Realidad Virtual actu
         updateWelding(dt);
         updateSparks(dt);
         updateKrampus(dt);
-      }
+      };
 
-      requestAnimationFrame(gameLoop);
+      sceneEl.setAttribute('game-loop', '');
     }
 
     // =========================================================================
