@@ -47,6 +47,8 @@
     .solda h2 { color: #fb923c; }
     .electro { border-color: #4ade80; }
     .electro h2 { color: #4ade80; }
+    .soste { border-color: #2dd4bf; }
+    .soste h2 { color: #2dd4bf; }
     .otros { border-color: #c084fc; display: none; }
     .otros h2 { color: #c084fc; }
     .grid {
@@ -102,6 +104,11 @@
     <div class="grid" id="grid-electromecanica"><p class="vacio">Cargando retos...</p></div>
   </section>
 
+  <section class="clase soste">
+    <h2>🌱 Taller de Sostenibilidad</h2>
+    <div class="grid" id="grid-sostenibilidad"><p class="vacio">Cargando retos...</p></div>
+  </section>
+
   <section class="clase otros" id="seccion-otros">
     <h2>📁 Otros retos detectados</h2>
     <div class="grid" id="grid-otros"></div>
@@ -111,8 +118,8 @@
     const USUARIO = 'Dani-Mar-Mar';
     const REPO = 'egibide-vr';
     const RAMA = 'main';
-    const CARPETAS = ['automocion', 'soldadura', 'electromecanica'];
-    const CACHE_KEY = 'egibide_vr_tree_v2';
+    const CARPETAS = ['automocion', 'soldadura', 'electromecanica', 'sostenibilidad'];
+    const CACHE_KEY = 'egibide_vr_tree_v3';
     const RUTAS_KEY = 'egibide_vr_rutas_v1';
     const COMPLETADAS_KEY = 'egibide_vr_completadas_v1';
     const CACHE_MS = 3 * 60 * 1000;
@@ -147,20 +154,29 @@
 
     function pintarSalas(tree) {
       ultimoTree = tree;
-      const grupos = { automocion: [], soldadura: [], electromecanica: [], otros: [] };
+      const grupos = {
+        automocion: [],
+        soldadura: [],
+        electromecanica: [],
+        sostenibilidad: [],
+        otros: []
+      };
       const completadas = obtenerCompletadas().map(c => c.toLowerCase());
+      const excluidos = ['index.html', 'jugar.html', 'victoria.html'];
 
       const htmlFiles = tree
         .filter(item =>
           item.type === 'blob' &&
           /\.html?$/i.test(item.path) &&
-          item.path.toLowerCase() !== 'index.html'
+          !excluidos.includes(item.path.toLowerCase())
         )
         .sort((a, b) => a.path.localeCompare(b.path, 'es', { numeric: true }));
 
       htmlFiles.forEach(item => {
         const partes = item.path.split('/');
-        const carpetaNorm = partes.length >= 2 ? normalizar(partes[0]) : '';
+        let carpetaNorm = partes.length >= 2 ? normalizar(partes[0]) : '';
+        if (carpetaNorm === 'sostenbilidad') carpetaNorm = 'sostenibilidad';
+
         if (CARPETAS.includes(carpetaNorm)) {
           grupos[carpetaNorm].push({
             path: item.path,
