@@ -1,0 +1,1025 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Operación: Última Gota · Supervivencia Hídrica 2089</title>
+  <style>
+    :root {
+      --bg: #07111e;
+      --panel: #0d1b2e;
+      --panel-2: #12243d;
+      --border: #1f3b5c;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --water: #38bdf8;
+      --water-dark: #0284c7;
+      --danger: #ef4444;
+      --warn: #f59e0b;
+      --ok: #22c55e;
+      --accent: #2dd4bf;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #102542 0%, var(--bg) 65%);
+      color: var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      display: flex;
+      justify-content: center;
+      padding: 20px 14px 40px;
+    }
+    .app {
+      width: 100%;
+      max-width: 860px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    header {
+      background: linear-gradient(135deg, #0c223d, #0a1729);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+    }
+    header h1 {
+      margin: 0;
+      font-size: 1.35rem;
+      letter-spacing: 0.4px;
+      color: #f8fafc;
+    }
+    header small {
+      display: block;
+      color: var(--accent);
+      font-weight: 600;
+      margin-top: 2px;
+    }
+    .btn-mini {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 8px 13px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.85rem;
+      transition: 0.15s;
+    }
+    .btn-mini:hover { border-color: var(--water); color: #fff; }
+
+    /* HUD DE ESTADO */
+    .hud {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+    @media (max-width: 650px) {
+      .hud { grid-template-columns: 1fr; }
+    }
+    .stat-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 13px 15px;
+    }
+    .stat-label {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+    .stat-value {
+      font-size: 1.45rem;
+      font-weight: 800;
+      margin-bottom: 8px;
+    }
+    .bar-track {
+      height: 10px;
+      background: #07101c;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid #1a304d;
+    }
+    .bar-fill {
+      height: 100%;
+      transition: width 0.4s ease, background 0.4s ease;
+    }
+    .bar-water { background: linear-gradient(90deg, var(--water-dark), var(--water)); }
+    .bar-susp { background: linear-gradient(90deg, #f59e0b, #ef4444); }
+    .bar-day { background: linear-gradient(90deg, #14b8a6, #22c55e); }
+
+    /* CONSECUENCIAS ACTIVAS */
+    .flags-box {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px 15px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .flags-title {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--muted);
+      margin-right: 4px;
+    }
+    .badge {
+      font-size: 0.78rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-weight: 600;
+      border: 1px solid transparent;
+    }
+    .badge-good { background: rgba(34, 197, 94, 0.14); color: #86efac; border-color: rgba(34, 197, 94, 0.4); }
+    .badge-bad { background: rgba(239, 68, 68, 0.15); color: #fca5a5; border-color: rgba(239, 68, 68, 0.4); }
+    .badge-info { background: rgba(56, 189, 248, 0.14); color: #7dd3fc; border-color: rgba(56, 189, 248, 0.4); }
+
+    /* PANEL NARRATIVO */
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+    }
+    .consequence-alert {
+      background: rgba(245, 158, 11, 0.11);
+      border-left: 4px solid var(--warn);
+      padding: 10px 14px;
+      border-radius: 8px;
+      margin-bottom: 14px;
+      font-size: 0.92rem;
+      line-height: 1.45;
+      color: #fde68a;
+    }
+    .resolution-box {
+      background: rgba(45, 212, 191, 0.1);
+      border-left: 4px solid var(--accent);
+      padding: 12px 15px;
+      border-radius: 8px;
+      margin-bottom: 16px;
+      font-size: 0.94rem;
+      line-height: 1.5;
+    }
+    .delta-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+      font-size: 0.84rem;
+      font-weight: 700;
+    }
+    .delta-pos { color: #4ade80; }
+    .delta-neg { color: #f87171; }
+    .delta-neu { color: #cbd5e1; }
+
+    .event-title {
+      margin: 0 0 8px;
+      font-size: 1.2rem;
+      color: #f8fafc;
+    }
+    .event-desc {
+      margin: 0 0 18px;
+      line-height: 1.6;
+      color: #cbd5e1;
+      font-size: 0.98rem;
+    }
+
+    /* OPCIONES */
+    .options {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .opt-btn {
+      text-align: left;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 13px 15px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 0.95rem;
+      line-height: 1.45;
+      transition: transform 0.1s, border-color 0.15s, background 0.15s;
+    }
+    .opt-btn:hover {
+      border-color: var(--water);
+      background: #172f4f;
+      transform: translateY(-1px);
+    }
+    .opt-btn b { color: var(--water); }
+
+    .free-box {
+      margin-top: 4px;
+      background: #0a1627;
+      border: 1px dashed #2e537d;
+      border-radius: 10px;
+      padding: 13px;
+    }
+    .free-box label {
+      display: block;
+      font-size: 0.86rem;
+      color: var(--accent);
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+    .free-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .free-row input {
+      flex: 1;
+      min-width: 220px;
+      background: #06101d;
+      border: 1px solid var(--border);
+      color: #fff;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 0.94rem;
+      outline: none;
+    }
+    .free-row input:focus { border-color: var(--accent); }
+    .btn-send {
+      background: linear-gradient(135deg, #0ea5e9, #14b8a6);
+      border: none;
+      color: #04131f;
+      font-weight: 800;
+      padding: 10px 18px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.92rem;
+    }
+    .btn-send:hover { filter: brightness(1.08); }
+
+    /* BITÁCORA */
+    .log-card {
+      background: #081322;
+      border: 1px solid #162b45;
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .log-card h3 {
+      margin: 0 0 8px;
+      font-size: 0.88rem;
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+      color: var(--muted);
+    }
+    .log-list {
+      margin: 0;
+      padding-left: 18px;
+      font-size: 0.86rem;
+      color: #94a3b8;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      max-height: 170px;
+      overflow-y: auto;
+    }
+    .ending-banner {
+      text-align: center;
+      padding: 16px 10px;
+    }
+    .ending-banner h2 {
+      font-size: 1.7rem;
+      margin: 0 0 10px;
+    }
+    .btn-restart-big {
+      margin-top: 16px;
+      background: linear-gradient(135deg, #22c55e, #0ea5e9);
+      color: #04131f;
+      border: none;
+      padding: 13px 26px;
+      border-radius: 10px;
+      font-size: 1rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div>
+        <h1>💧 OPERACIÓN: ÚLTIMA GOTA</h1>
+        <small>Año 2089 · Supervivencia doméstica frente a la Policía Hidro-Táctica</small>
+      </div>
+      <button class="btn-mini" onclick="Game.reset()">↻ Reiniciar partida</button>
+    </header>
+
+    <section class="hud">
+      <div class="stat-card">
+        <div class="stat-label"><span>📅 Supervivencia</span><span id="hud-day-sub">Meta: 7 días</span></div>
+        <div class="stat-value" id="hud-day">Día 1 / 7</div>
+        <div class="bar-track"><div class="bar-fill bar-day" id="bar-day" style="width:14%"></div></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label"><span>🚰 Agua disponible</span><span id="hud-water-sub">Consumo noche: -8L</span></div>
+        <div class="stat-value" id="hud-water">100 L</div>
+        <div class="bar-track"><div class="bar-fill bar-water" id="bar-water" style="width:100%"></div></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label"><span>🚨 Sospecha Hidro-Táctica</span><span id="hud-susp-sub">Arresto al 100%</span></div>
+        <div class="stat-value" id="hud-susp">0%</div>
+        <div class="bar-track"><div class="bar-fill bar-susp" id="bar-susp" style="width:0%"></div></div>
+      </div>
+    </section>
+
+    <section class="flags-box" id="flags-box">
+      <span class="flags-title">📌 Estado y Consecuencias Activas:</span>
+      <span class="badge badge-info">Casa en calma (por ahora)</span>
+    </section>
+
+    <main class="card" id="main-card"></main>
+
+    <section class="log-card">
+      <h3>📖 Diario de Supervivencia</h3>
+      <ul class="log-list" id="log-list">
+        <li>Día 1: Despiertas con 100 L en la cisterna de emergencia y Doña Visillos vigilando desde el 4ºB.</li>
+      </ul>
+    </section>
+  </div>
+
+  <script>
+    // =========================================================================
+    // AUDIO SINTÉTICO LIGERO (WEB AUDIO API)
+    // =========================================================================
+    const SFX = (() => {
+      let ctx = null;
+      function play(freq, type = 'sine', dur = 0.12, vol = 0.1) {
+        try {
+          if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+          if (ctx.state === 'suspended') ctx.resume();
+          const o = ctx.createOscillator();
+          const g = ctx.createGain();
+          o.type = type;
+          o.frequency.setValueAtTime(freq, ctx.currentTime);
+          g.gain.setValueAtTime(vol, ctx.currentTime);
+          g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+          o.connect(g).connect(ctx.destination);
+          o.start();
+          o.stop(ctx.currentTime + dur + 0.02);
+        } catch (_) {}
+      }
+      return {
+        drip: () => play(680, 'sine', 0.09, 0.08),
+        good: () => { play(523, 'triangle', 0.12, 0.1); setTimeout(() => play(659, 'triangle', 0.16, 0.1), 90); },
+        bad: () => { play(190, 'sawtooth', 0.18, 0.09); setTimeout(() => play(145, 'sawtooth', 0.22, 0.09), 120); },
+        siren: () => { play(740, 'square', 0.2, 0.07); setTimeout(() => play(520, 'square', 0.25, 0.07), 190); }
+      };
+    })();
+
+    // =========================================================================
+    // MOTOR DE SUPERVIVENCIA Y CONSECUENCIAS MULTI-DÍA
+    // =========================================================================
+    const Game = {
+      state: null,
+
+      reset() {
+        this.state = {
+          day: 1,
+          water: 100,
+          suspicion: 0,
+          over: false,
+          victory: false,
+          endReason: '',
+          lastResolution: null,
+          overnightAlerts: [],
+          log: ['Día 1: Arrancas con 100 L de agua. La Policía Hidro-Táctica patrulla el edificio.'],
+          flags: {
+            grifoRoto: false,
+            grifoSellado: false,
+            cafeCalcetin: false,
+            visillosFuriosa: false,
+            visillosConfundida: false,
+            banoSeco: false,
+            filtroCasero: false,
+            dronesAlerta: false,
+            contadorTrucado: false,
+            maestroAhorro: false,
+            hidratado: false
+          }
+        };
+        this.render();
+      },
+
+      getDailyDrain() {
+        const f = this.state.flags;
+        let base = 8;
+        if (f.filtroCasero) base -= 2;
+        if (f.banoSeco) base -= 2;
+        if (f.maestroAhorro) base -= 2;
+        if (f.hidratado) { base -= 2; }
+        const leak = f.grifoRoto ? 7 : 0;
+        return { base: Math.max(3, base), leak, total: Math.max(3, base) + leak };
+      },
+
+      getActiveBadges() {
+        const f = this.state.flags;
+        const list = [];
+        if (f.grifoRoto) list.push({ text: '🔧 Grifo reventado (-7L/noche)', cls: 'badge-bad' });
+        if (f.grifoSellado) list.push({ text: '✔ Grifo sellado', cls: 'badge-good' });
+        if (f.cafeCalcetin) list.push({ text: '🧦 Arma biológica: Café de Calcetín', cls: 'badge-info' });
+        if (f.visillosFuriosa) list.push({ text: '👵 Doña Visillos vigilando (+6% sosp./noche)', cls: 'badge-bad' });
+        if (f.visillosConfundida) list.push({ text: '👵 Doña Visillos despistada', cls: 'badge-good' });
+        if (f.banoSeco) list.push({ text: '🌵 Baño seco (-2L/noche)', cls: 'badge-good' });
+        if (f.filtroCasero) list.push({ text: '🧪 Filtro casero (-2L/noche)', cls: 'badge-good' });
+        if (f.dronesAlerta) list.push({ text: '🛸 Drones en tu ventana (+5% sosp./noche)', cls: 'badge-bad' });
+        if (f.contadorTrucado) list.push({ text: '⚡ Contador trucado (-5% sosp./noche)', cls: 'badge-info' });
+        if (f.maestroAhorro) list.push({ text: '🏅 Modo Ahorro Extremo (-2L/noche)', cls: 'badge-good' });
+        return list;
+      },
+
+      // Definición de los 7 días con consecuencias dinámicas
+      getDayScenario(day) {
+        const f = this.state.flags;
+        switch (day) {
+          case 1:
+            return {
+              title: 'Día 1 · El Grifo Rebelde y las Botas en el Rellano',
+              desc: 'Suena un inquietante "PLOC... PLOC... PLOC...". El grifo de la cocina gotea sobre una sartén vieja haciendo eco por todo el patio interior, mientras escuchas en el rellano las botas de un agente de la Policía Hidro-Táctica revisando contadores. ¡Cada gota perdida es oro líquido!',
+              options: [
+                {
+                  label: '1. Apretar el grifo con una llave inglesa gigante a lo bruto.',
+                  run: () => {
+                    this.state.flags.grifoRoto = true;
+                    return {
+                      w: -12, s: +18,
+                      msg: '¡CRACK! Partes el embellecedor del grifo y sale un chorro hacia el techo antes de poder taponarlo con un corcho. A partir de hoy el grifo pierde agua cada noche si no lo arreglas.'
+                    };
+                  }
+                },
+                {
+                  label: '2. Beber directamente del grifo cada 30 segundos como un hámster gigante.',
+                  run: () => {
+                    this.state.flags.hidratado = true;
+                    return {
+                      w: -3, s: +6,
+                      msg: 'Te pasas la mañana pegado al caño con los mofletes hinchados. Silencias el "ploc", acabas empachado de agua del grifo y hoy apenas necesitarás beber de tu reserva.'
+                    };
+                  }
+                },
+                {
+                  label: '3. Meter calcetines viejos en un cubo debajo y escurrirlos luego en la cafetera.',
+                  run: () => {
+                    this.state.flags.cafeCalcetin = true;
+                    this.state.flags.grifoSellado = true;
+                    return {
+                      w: -1, s: +2,
+                      msg: 'Los calcetines amortiguan el ruido por completo y terminas atando una goma alrededor del caño. Obtienes un termo de "Café de Calcetín" de olor letal en tu inventario.'
+                    };
+                  }
+                }
+              ],
+              evalFree: (txt) => this.evaluateFreeText(1, txt)
+            };
+
+          case 2:
+            return {
+              title: 'Día 2 · La Cisterna Cantarina y el Periscopio Vecinal',
+              desc: (f.grifoRoto
+                ? 'Con el suelo aún húmedo por la fuga de ayer, tu problema empeora: '
+                : 'Superado el primer susto, llega otro marrón: ')
+                + 'la cisterna del váter no deja de rellenarse con un silbido agudo ("SHHHHHHH"). De pronto ves brillar la lente del periscopio térmico de Doña Visillos asomando por la rejilla de ventilación del baño.',
+              options: [
+                {
+                  label: '1. Meter dos ladrillos y una botella llena en la cisterna + poner audio de un documental del Sáhara.',
+                  run: () => {
+                    this.state.flags.visillosConfundida = true;
+                    return {
+                      w: +6, s: -6,
+                      msg: '¡Genio del ahorro! Los ladrillos desplazan volumen de sobra y el sonido de camellos confunde el periscopio de Doña Visillos, que se retira murmurando "qué secos están".'
+                    };
+                  }
+                },
+                {
+                  label: '2. Tirar de la cadena 3 veces seguidas a ver si "se reinicia" la boya.',
+                  run: () => {
+                    this.state.flags.visillosFuriosa = true;
+                    return {
+                      w: -18, s: +22,
+                      msg: '¡Desperdicio épico! El estruendo retumba hasta el portal. Doña Visillos anota tu piso en su libreta roja y empieza a vigilarte cada noche.'
+                    };
+                  }
+                },
+                {
+                  label: '3. Desconectar la cisterna para siempre y convertir el baño en "baño seco" usando tierra de tus macetas.',
+                  run: () => {
+                    this.state.flags.banoSeco = true;
+                    return {
+                      w: +4, s: +8,
+                      msg: 'Tus cactus se quedan sin sustrato, pero ya no gastarás agua en la cisterna durante el resto de la semana. Tu baño ahora huele a vivero.'
+                    };
+                  }
+                }
+              ],
+              evalFree: (txt) => this.evaluateFreeText(2, txt)
+            };
+
+          case 3:
+            return {
+              title: 'Día 3 · Redada de la Brigada del Albornoz',
+              desc: (f.visillosFuriosa
+                ? '¡Gracias al chivatazo de Doña Visillos, '
+                : 'Por una alerta rutinaria en tu bloque, ')
+                + 'dos agentes de la Policía Hidro-Táctica aporrean tu puerta con sensores de humedad y una orden de registro express. Buscan pruebas de "ducha ilícita o tubería ilegal".'
+                + (f.grifoRoto ? ' ¡Encima el grifo roto de la cocina está goteando!' : ''),
+              options: [
+                {
+                  label: f.cafeCalcetin
+                    ? '1. Ofrecerles amablemente tu termo de "Café de Calcetín" del Día 1.'
+                    : '1. Hervir una sopa instantánea rancia con agua de reserva para despistar el sensor de vapor.',
+                  run: () => {
+                    if (f.cafeCalcetin) {
+                      this.state.flags.cafeCalcetin = false;
+                      return {
+                        w: 0, s: -20,
+                        msg: 'Abres el termo. Una nube verdosa con aroma a vestuario de 1998 tumba el olfato de los agentes. "¡Aquí no hay agua potable, solo armas químicas!", gritan huyendo escaleras abajo.'
+                      };
+                    }
+                    return {
+                      w: -6, s: -6,
+                      msg: 'Los agentes huelen el caldo de ave sintético y dan por válido el vapor de la cocina. Pierdes algo de agua, pero evitas la multa.'
+                    };
+                  }
+                },
+                {
+                  label: '2. Espolvorearte talco por toda la cara y fingir que practicas "ayuno hídrico tibetano".',
+                  run: () => {
+                    return {
+                      w: -2, s: -10,
+                      msg: 'Les recibes tosiendo polvo blanco como un pergamino antiguo. Conmovidos (y asqueados), te dan una palmadita que levanta una nube de talco y se marchan.'
+                    };
+                  }
+                },
+                {
+                  label: '3. Esconderte dentro de la lavadora y poner en el móvil el sonido de un perro rabioso.',
+                  run: () => {
+                    return {
+                      w: -5, s: +16,
+                      msg: 'La lavadora suda por tu respiración y el "ladrido" suena con eco metálico de centrifugado. Los agentes apuntan tu puerta como sospechosa.'
+                    };
+                  }
+                }
+              ],
+              evalFree: (txt) => this.evaluateFreeText(3, txt)
+            };
+
+          case 4:
+            return {
+              title: 'Día 4 · Tormenta Ácida de 12 Minutos',
+              desc: '¡Milagro atmosférico! Nubes negras descargan lluvia por primera vez en ocho meses. Recoger agua pluvial sin "Licencia Pluvial" es delito grave, y varios drones con cámara térmica sobrevuelan los tejados buscando cubos sospechosos.',
+              options: [
+                {
+                  label: '1. Montar un paraguas del revés camuflado como antena parabólica conectado a un filtro de carbón y tela.',
+                  run: () => {
+                    this.state.flags.filtroCasero = true;
+                    return {
+                      w: +24, s: +7,
+                      msg: 'Los drones creen que estás sintonizando telenovelas piratas mientras recoges 24 L de agua limpia. Además construyes un filtro casero que reduce tu consumo diario.'
+                    };
+                  }
+                },
+                {
+                  label: '2. Sacar 14 cacerolas por la ventana a plena luz del día gritando "¡LLUVIA GRATIS!".',
+                  run: () => {
+                    this.state.flags.dronesAlerta = true;
+                    return {
+                      w: +34, s: +28,
+                      msg: 'Recoges una fortuna hídrica, pero tres drones te graban en 4K haciendo malabares con ollas. Se quedan rondando tu ventana los próximos días.'
+                    };
+                  }
+                },
+                {
+                  label: '3. Aprovechar el goteo del aire acondicionado clandestino del vecino con una pajita larga.',
+                  run: () => {
+                    return {
+                      w: +13, s: +3,
+                      msg: 'Sigilo maestro. Mientras todo el bloque mira al cielo, tú recolectas agua destilada en silencio absoluto.'
+                    };
+                  }
+                }
+              ],
+              evalFree: (txt) => this.evaluateFreeText(4, txt)
+            };
+
+          case 5:
+            return {
+              title: 'Día 5 · La Lavadora Poseída y el Pirata del Contador',
+              desc: 'Tu lavadora prehistórica entra sola en modo "Prelavado + Doble Aclarado" por un cortocircuito. Al mismo tiempo, un tipo con chándal reflectante llama a la mirilla ofreciéndote trucar el contador de agua a cambio de 15 litros al contado.',
+              options: [
+                {
+                  label: '1. Desenchufar la lavadora, sifonar el agua jabonosa para fregar/váter y decirle al tipo que eres inspector.',
+                  run: () => {
+                    return {
+                      w: +9, s: -8,
+                      msg: 'El tipo sale corriendo a zancadas y tú recuperas litros de agua gris aprovechable para tareas sucias.'
+                    };
+                  }
+                },
+                {
+                  label: '2. Pagar los 15 litros al pirata para que coloque un imán cuántico en tu contador.',
+                  run: () => {
+                    this.state.flags.contadorTrucado = true;
+                    return {
+                      w: -15, s: -22,
+                      msg: 'El contador se queda congelado mirando al infinito. Tu sospecha en la central baja cada día, aunque te duele entregar 15 litros.'
+                    };
+                  }
+                },
+                {
+                  label: '3. Dejar que termine los 3 aclarados poniendo heavy metal a todo volumen para tapar el ruido.',
+                  run: () => {
+                    return {
+                      w: -22, s: +17,
+                      msg: 'Tu ropa sale reluciente, pero la factura hídrica se desploma y los vecinos denuncian un "concierto húmedo".'
+                    };
+                  }
+                }
+              ],
+              evalFree: (txt) => this.evaluateFreeText(5, txt)
+            };
+
+          case 6:
+            return {
+              title: 'Día 6 · Ola de Calor de 42°C y Guerra en el WhatsApp del Bloque',
+              desc: 'El termómetro marca 42°C dentro de casa. Doña Visillos escribe en el grupo vecinal que "alguien del 4º huele sospechosamente a jabón de coco" y tus tuberías crujen por el calor.'
+                + (f.grifoRoto ? ' Además, tu grifo roto de la cocina empieza a escupir aire caliente y agua.' : ''),
+              options: [
+                {
+                  label: '1. Refrescarte con una toalla pulverizada con 0,3 L y mandar al grupo una foto borrosa de un cactus diciendo "Es mi desodorante".',
+                  run: () => {
+                    this.state.flags.maestroAhorro = true;
+                    return {
+                      w: -2, s: -10,
+                      msg: 'Tu ingenio minimalista calma las aguas en el chat vecinal y adoptas técnicas de ahorro extremo para la recta final.'
+                    };
+                  }
+                },
+                {
+                  label: '2. Rendirte al calor y darte una ducha helada de 20 minutos cantando ópera.',
+                  run: () => {
+                    return {
+                      w: -34, s: +34,
+                      msg: 'Fue el mejor momento de tu vida… durante 20 minutos. Ahora media planta sabe que te has bañado como un emperador romano.'
+                    };
+                  }
+                },
+                {
+                  label: '3. Cambiar 8 L al panadero del bajo por vapor condensado de su horno + masilla epoxi para sellar tus fugas.',
+                  run: () => {
+                    const fixed = this.state.flags.grifoRoto;
+                    this.state.flags.grifoRoto = false;
+                    this.state.flags.grifoSellado = true;
+                    return {
+                      w: +5, s: +4,
+                      msg: fixed
+                        ? '¡Jugada maestra! Recuperas 13 L netos (+5 L tras el trueque) y por fin sellas el maldito grifo roto del Día 1.'
+                        : 'El panadero te pasa un bidón de agua destilada tibia (+5 L netos) y dejas la fontanería sellada a prueba de inspectores.'
+                    };
+                  }
+                }
+              ],
+              evalFree: (txt) => this.evaluateFreeText(6, txt)
+            };
+
+          case 7:
+            return {
+              title: 'Día 7 · El Juicio Final del Inspector Jefe',
+              desc: 'Último día de la semana. El Inspector Jefe de la Policía Hidro-Táctica sube en persona con un escáner ultravioleta de humedad y orden de cierre para todo el piso.'
+                + (f.grifoRoto ? ' ¡Cuidado! El grifo roto sigue goteando detrás de ti.' : ''),
+              options: [
+                {
+                  label: '1. Presentar tu piso como un "Laboratorio Piloto de Cero Desperdicio" enseñando tus inventos ecológicos.',
+                  run: () => {
+                    const bonus = (f.filtroCasero || f.maestroAhorro || f.banoSeco) ? 26 : 12;
+                    return {
+                      w: +4, s: -bonus,
+                      msg: bonus > 15
+                        ? '¡Impresionado por tus sistemas reales de reciclaje, el Inspector te felicita y te propone para un diploma ciudadano!'
+                        : 'Logras convencerle a medias con tu discurso ecológico y baja la guardia lo justo.'
+                    };
+                  }
+                },
+                {
+                  label: '2. Tirar 6 L de agua sucia al rellano del 3º para que su alarma salte abajo y salgan corriendo.',
+                  run: () => {
+                    return {
+                      w: -6, s: -16,
+                      msg: '¡Distracción sucia pero efectiva! Los sensores pitan en el piso inferior y toda la brigada baja en tromba gritando "¡Fuga en el 3ºA!".'
+                    };
+                  }
+                },
+                {
+                  label: '3. Entrar en pánico y vaciar garrafas por la ventana para "borrar pruebas".',
+                  run: () => {
+                    return {
+                      w: -24, s: +28,
+                      msg: '¡La lluvia artificial cae directamente sobre el coche patrulla de la Policía Hidro-Táctica aparcado en la acera!'
+                    };
+                  }
+                }
+              ],
+              evalFree: (txt) => this.evaluateFreeText(7, txt)
+            };
+        }
+      },
+
+      // Evaluador inteligente para la 4ª Opción Libre
+      evaluateFreeText(day, rawText) {
+        const t = rawText.toLowerCase();
+        const has = (words) => words.some((w) => t.includes(w));
+
+        let w = -3;
+        let s = +4;
+        const notes = [];
+
+        const isRepair = has(['cinta', 'silicona', 'masilla', 'teflón', 'teflon', 'goma', 'tapón', 'tapon', 'sellar', 'arreglar', 'reparar', 'cerrar', 'llave de paso', 'parche']);
+        const isRecycle = has(['recicl', 'recoger', 'cubo', 'olla', 'botella', 'garrafa', 'vaso', 'regar', 'planta', 'filtr', 'carbón', 'carbon', 'arena', 'trapo', 'condens', 'hielo', 'aire']);
+        const isStealth = has(['silencio', 'noche', 'esconder', 'disfraz', 'cactus', 'seco', 'polvo', 'talco', 'distraer', 'ruido', 'música', 'musica', 'visillos', 'soborn', 'engañ']);
+        const isWaste = has(['ducha', 'bañera', 'manguera', 'tirar', 'romper', 'reventar', 'abrir', 'inundar', 'dejar correr', 'lavar coche', 'piscina']);
+
+        if (isWaste) {
+          w -= 18;
+          s += 24;
+          notes.push('Tu plan provoca un derroche escandaloso que hace saltar todas las alarmas del edificio.');
+        } else {
+          if (isRepair) {
+            if (this.state.flags.grifoRoto) {
+              this.state.flags.grifoRoto = false;
+              this.state.flags.grifoSellado = true;
+              notes.push('¡Consigues reparar la fuga pendiente de días anteriores!');
+            } else {
+              this.state.flags.grifoSellado = true;
+              notes.push('Aseguras la fontanería con maña.');
+            }
+            w += 4;
+            s -= 6;
+          }
+          if (isRecycle) {
+            w += 10;
+            if (!this.state.flags.filtroCasero && t.length > 22) {
+              this.state.flags.filtroCasero = true;
+              notes.push('Creas un sistema de reutilización que reduce tu gasto futuro.');
+            } else {
+              notes.push('Aprovechas hasta la última gota con ingenio reciclador.');
+            }
+          }
+          if (isStealth) {
+            s -= 11;
+            this.state.flags.visillosConfundida = true;
+            notes.push('Despistas a los vecinos chismosos y a la Policía Hidro-Táctica.');
+          }
+          if (!isRepair && !isRecycle && !isStealth) {
+            if (t.length >= 25) {
+              w += 2;
+              s -= 4;
+              notes.push('Improvisas una maniobra tan absurda y elaborada que nadie en el edificio sabe cómo reaccionar, pero funciona.');
+            } else {
+              w -= 5;
+              s += 8;
+              notes.push('Una solución demasiado improvisada te hace perder algo de agua y levantar murmuraciones.');
+            }
+          }
+        }
+
+        if (day === 4 && isRecycle) w += 10; // Bonus lluvia día 4
+        if (day === 6 && isStealth) s -= 4;
+
+        return {
+          w,
+          s,
+          msg: `Plan ejecutado ("${rawText.trim()}"): ${notes.join(' ')}`
+        };
+      },
+
+      choose(index) {
+        if (this.state.over) return;
+        const scenario = this.getDayScenario(this.state.day);
+        const result = scenario.options[index].run();
+        this.applyTurn(result);
+      },
+
+      chooseFree() {
+        if (this.state.over) return;
+        const input = document.getElementById('free-input');
+        const txt = (input ? input.value : '').trim();
+        if (txt.length < 4) {
+          alert('Escribe una idea un poco más detallada para la 4ª opción libre.');
+          return;
+        }
+        const scenario = this.getDayScenario(this.state.day);
+        const result = scenario.evalFree(txt);
+        this.applyTurn(result);
+      },
+
+      applyTurn(res) {
+        const st = this.state;
+        const prevDay = st.day;
+
+        st.water += res.w;
+        st.suspicion = Math.max(0, st.suspicion + res.s);
+
+        if (res.w >= 0 && res.s <= 5) SFX.good();
+        else if (res.s >= 15 || res.w <= -15) SFX.bad();
+        else SFX.drip();
+
+        st.log.unshift(`Día ${prevDay}: ${res.msg} (${res.w >= 0 ? '+' : ''}${res.w}L, ${res.s >= 0 ? '+' : ''}${res.s}% sospecha)`);
+
+        // Comprobación inmediata antes de pasar la noche
+        if (st.water <= 0) {
+          st.water = 0;
+          st.over = true;
+          st.endReason = 'thirst';
+          st.lastResolution = { ...res, nightSummary: null };
+          this.render();
+          return;
+        }
+        if (st.suspicion >= 100) {
+          st.suspicion = 100;
+          st.over = true;
+          st.endReason = 'arrest';
+          SFX.siren();
+          st.lastResolution = { ...res, nightSummary: null };
+          this.render();
+          return;
+        }
+
+        // Si era el Día 7 y sobrevivió al turno, ¡victoria!
+        if (st.day >= 7) {
+          st.over = true;
+          st.victory = true;
+          st.lastResolution = { ...res, nightSummary: 'Sobreviviste al Juicio Final del Día 7.' };
+          SFX.good();
+          this.render();
+          return;
+        }
+
+        // Transición nocturna (supervivencia + consecuencias activas)
+        const drain = this.getDailyDrain();
+        let nightSusp = 0;
+        const alerts = [];
+
+        if (st.flags.grifoRoto) alerts.push(`🔧 Tu grifo reventado perdió ${drain.leak} L durante la noche.`);
+        if (st.flags.visillosFuriosa) { nightSusp += 6; alerts.push('👵 Doña Visillos envió un informe nocturno (+6% sospecha).'); }
+        if (st.flags.dronesAlerta) { nightSusp += 5; alerts.push('🛸 Los drones de la ventana captaron movimiento (+5% sospecha).'); }
+        if (st.flags.contadorTrucado) { nightSusp -= 5; alerts.push('⚡ El contador trucado engañó a la central (-5% sospecha).'); }
+        if (st.flags.hidratado) {
+          st.flags.hidratado = false;
+          alerts.push('💧 Al beber del grifo ayer, hoy consumiste menos agua de reserva.');
+        }
+
+        st.water -= drain.total;
+        st.suspicion = Math.max(0, st.suspicion + nightSusp);
+        st.overnightAlerts = alerts;
+
+        st.lastResolution = {
+          ...res,
+          nightSummary: `Noche del Día ${prevDay}: consumo de supervivencia -${drain.total}L${nightSusp !== 0 ? `, consecuencias nocturnas ${nightSusp > 0 ? '+' : ''}${nightSusp}% sospecha` : ''}.`
+        };
+
+        if (st.water <= 0) {
+          st.water = 0;
+          st.over = true;
+          st.endReason = 'thirst';
+        } else if (st.suspicion >= 100) {
+          st.suspicion = 100;
+          st.over = true;
+          st.endReason = 'arrest';
+          SFX.siren();
+        } else {
+          st.day += 1;
+        }
+
+        this.render();
+      },
+
+      render() {
+        const st = this.state;
+        const drain = this.getDailyDrain();
+
+        document.getElementById('hud-day').textContent = `Día ${st.day} / 7`;
+        document.getElementById('bar-day').style.width = `${(st.day / 7) * 100}%`;
+
+        document.getElementById('hud-water').textContent = `${st.water} L`;
+        document.getElementById('hud-water-sub').textContent = `Consumo noche: -${drain.total}L`;
+        document.getElementById('bar-water').style.width = `${Math.min(100, st.water)}%`;
+
+        document.getElementById('hud-susp').textContent = `${st.suspicion}%`;
+        document.getElementById('bar-susp').style.width = `${Math.min(100, st.suspicion)}%`;
+
+        // Badges de consecuencias
+        const flagsBox = document.getElementById('flags-box');
+        const badges = this.getActiveBadges();
+        flagsBox.innerHTML = '<span class="flags-title">📌 Estado y Consecuencias Activas:</span>' +
+          (badges.length
+            ? badges.map(b => `<span class="badge ${b.cls}">${b.text}</span>`).join('')
+            : '<span class="badge badge-info">Sin averías ni alertas activas</span>');
+
+        // Log
+        document.getElementById('log-list').innerHTML = st.log.map(l => `<li>${l}</li>`).join('');
+
+        const main = document.getElementById('main-card');
+        let html = '';
+
+        if (st.lastResolution) {
+          const r = st.lastResolution;
+          html += `
+            <div class="resolution-box">
+              <div><b>Resultado anterior:</b> ${r.msg}</div>
+              <div class="delta-row">
+                <span class="${r.w >= 0 ? 'delta-pos' : 'delta-neg'}">🚰 Agua: ${r.w >= 0 ? '+' : ''}${r.w} L</span>
+                <span class="${r.s <= 0 ? 'delta-pos' : 'delta-neg'}">🚨 Sospecha: ${r.s >= 0 ? '+' : ''}${r.s}%</span>
+                ${r.nightSummary ? `<span class="delta-neu">🌙 ${r.nightSummary}</span>` : ''}
+              </div>
+            </div>
+          `;
+        }
+
+        if (st.over) {
+          if (st.victory) {
+            let rank = 'Superviviente del Desierto Doméstico';
+            if (st.water >= 70 && st.suspicion <= 25) rank = '🏆 Leyenda Suprema de la Última Gota';
+            else if (st.water >= 40) rank = '💧 Maestro Reciclador Clandestino';
+
+            html += `
+              <div class="ending-banner">
+                <h2 style="color:#4ade80;">🎉 ¡SOBREVIVISTE LOS 7 DÍAS!</h2>
+                <p style="font-size:1.05rem;color:#e2e8f0;">
+                  Terminas la semana con <b>${st.water} L</b> de agua y <b>${st.suspicion}%</b> de sospecha.<br/>
+                  Rango obtenido: <b style="color:#facc15;">${rank}</b>
+                </p>
+                <button class="btn-restart-big" onclick="Game.reset()">Jugar otra semana</button>
+              </div>
+            `;
+          } else if (st.endReason === 'thirst') {
+            html += `
+              <div class="ending-banner">
+                <h2 style="color:#f87171;">🏜️ GAME OVER · TE QUEDASTE SIN AGUA</h2>
+                <p style="color:#cbd5e1;">
+                  Tu reserva llegó a <b>0 litros</b> en el Día ${st.day}. Intentaste exprimir hasta el cactus de plástico, pero acabaste pidiendo clemencia a Doña Visillos por un cubito de hielo.
+                </p>
+                <button class="btn-restart-big" onclick="Game.reset()">Reintentar desde el Día 1</button>
+              </div>
+            `;
+          } else {
+            html += `
+              <div class="ending-banner">
+                <h2 style="color:#ef4444;">🚓 GAME OVER · ARRESTADO POR LA POLICÍA HIDRO-TÁCTICA</h2>
+                <p style="color:#cbd5e1;">
+                  La sospecha alcanzó el <b>100%</b> en el Día ${st.day}. Dos helicópteros y Doña Visillos con un megáfono rodean tu edificio: "¡Suelte la regadera y salga con las manos secas!"
+                </p>
+                <button class="btn-restart-big" onclick="Game.reset()">Reintentar desde el Día 1</button>
+              </div>
+            `;
+          }
+          main.innerHTML = html;
+          return;
+        }
+
+        if (st.overnightAlerts.length) {
+          html += `<div class="consequence-alert"><b>Consecuencias de días anteriores:</b><br/>${st.overnightAlerts.join('<br/>')}</div>`;
+        }
+
+        const sc = this.getDayScenario(st.day);
+        html += `
+          <h2 class="event-title">${sc.title}</h2>
+          <p class="event-desc">${sc.desc}</p>
+          <div class="options">
+            ${sc.options.map((opt, idx) => `
+              <button class="opt-btn" onclick="Game.choose(${idx})">
+                <b>Opción ${idx + 1}:</b> ${opt.label.replace(/^\d+\.\s*/, '')}
+              </button>
+            `).join('')}
+            <div class="free-box">
+              <label for="free-input">💡 Opción 4 (Libre): Inventa tu propia jugada de supervivencia o reciclaje</label>
+              <div class="free-row">
+                <input id="free-input" type="text" placeholder="Ej: Sello el grifo con cinta aislante y recojo el agua en botellas..." onkeydown="if(event.key==='Enter') Game.chooseFree()" />
+                <button class="btn-send" onclick="Game.chooseFree()">Ejecutar idea</button>
+              </div>
+            </div>
+          </div>
+        `;
+
+        main.innerHTML = html;
+      }
+    };
+
+    Game.reset();
+  </script>
+</body>
+</html>
