@@ -1,1 +1,2311 @@
-xclip -o -selection clipboard > biodiversidad.html
+```html
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>EGIBIDE · Operación: Salvar la Biodiversidad (WebXR)</title>
+  <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
+  <script src="https://dani-mar-mar.github.io/egibide-vr/egibide-core.js"></script>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0b1215;
+      font-family: 'Segoe UI', Roboto, Arial, sans-serif;
+    }
+    #pc-hud {
+      position: fixed;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(10, 22, 28, 0.82);
+      color: #d8f3ec;
+      border: 1px solid rgba(72, 209, 165, 0.45);
+      border-radius: 999px;
+      padding: 7px 18px;
+      font-size: 13px;
+      letter-spacing: 0.3px;
+      pointer-events: none;
+      z-index: 10;
+      backdrop-filter: blur(4px);
+      white-space: nowrap;
+    }
+    #pc-hud strong { color: #5ef2b8; }
+  </style>
+</head>
+<body>
+
+  <div id="pc-hud">
+    <strong>PC:</strong> WASD moverse · Arrastrar ratón mirar · <strong>Clic / E</strong> coger, soltar o pulsar · <strong>Q/R</strong> girar objeto · <strong>VR:</strong> Joysticks + Gatillo/Grip
+  </div>
+
+  <a-scene
+    id="scene"
+    renderer="antialias: true; colorManagement: true; highRefreshRate: true"
+    background="color: #0d161a"
+    vr-mode-ui="enabled: true">
+
+    <!-- ==================== ILUMINACIÓN ==================== -->
+    <a-entity id="lighting-rig">
+      <a-light id="ambient-light" type="ambient" color="#9db8c4" intensity="0.62"></a-light>
+      <a-light id="hemi-light" type="hemisphere" color="#d4eef7" ground-color="#2c3538" intensity="0.55"></a-light>
+      <a-light id="main-dir-light" type="directional" color="#ffe6d5" intensity="0.72" position="1.2 3.0 1.4"></a-light>
+      <a-light id="alert-light" type="point" color="#ff4433" intensity="0.95" distance="8" position="0 2.7 -2.3"></a-light>
+      <a-light id="eco-light" type="point" color="#ffaa55" intensity="0.65" distance="3.5" position="0 1.25 -1.4"></a-light>
+    </a-entity>
+
+    <!-- ==================== RIG JUGADOR (PICO NEO 3 PRO + PC) ==================== -->
+    <a-entity id="rig" position="0 0 2.0">
+      <a-camera id="player-cam" position="0 1.6 0" look-controls="pointerLockEnabled: false" wasd-controls="enabled: false">
+        <a-entity id="pc-reticle" position="0 0 -0.95">
+          <a-ring id="reticle-ring" radius-inner="0.008" radius-outer="0.014" material="color: #7ef7d4; shader: flat; opacity: 0.85"></a-ring>
+          <a-circle radius="0.0025" material="color: #ffffff; shader: flat; opacity: 0.9"></a-circle>
+        </a-entity>
+        <a-entity id="pc-hold-anchor" position="0 -0.16 -0.72"></a-entity>
+      </a-camera>
+
+      <a-entity id="left-hand"
+        hand-controls="hand: left; handModelStyle: lowPoly; color: #a7d7e8"
+        raycaster="objects: .clickable; far: 2.3; showLine: true; lineColor: #4ce8c2; lineOpacity: 0.55">
+      </a-entity>
+
+      <a-entity id="right-hand"
+        hand-controls="hand: right; handModelStyle: lowPoly; color: #a7d7e8"
+        raycaster="objects: .clickable; far: 2.3; showLine: true; lineColor: #4ce8c2; lineOpacity: 0.55">
+      </a-entity>
+    </a-entity>
+
+    <!-- ==================== HABITACIÓN DE LABORATORIO 6m x 6m x 3.2m ==================== -->
+    <a-entity id="lab-room">
+      <a-plane id="floor" position="0 0 0" rotation="-90 0 0" width="6" height="6" material="roughness: 0.86; metalness: 0.08"></a-plane>
+      <a-plane id="ceiling" position="0 3.2 0" rotation="90 0 0" width="6" height="6" material="color: #202a2e; roughness: 0.9; metalness: 0.1"></a-plane>
+
+      <a-plane id="wall-north" position="0 1.6 -3" rotation="0 0 0" width="6" height="3.2" material="roughness: 0.78; metalness: 0.12"></a-plane>
+      <a-plane id="wall-south" position="0 1.6 3" rotation="0 180 0" width="6" height="3.2" material="roughness: 0.78; metalness: 0.12"></a-plane>
+      <a-plane id="wall-west" position="-3 1.6 0" rotation="0 90 0" width="6" height="3.2" material="roughness: 0.78; metalness: 0.12"></a-plane>
+      <a-plane id="wall-east" position="3 1.6 0" rotation="0 -90 0" width="6" height="3.2" material="roughness: 0.78; metalness: 0.12"></a-plane>
+
+      <!-- Zócalos industriales -->
+      <a-box position="0 0.14 -2.97" width="6" height="0.28" depth="0.06" material="color: #24343a; roughness: 0.6; metalness: 0.35"></a-box>
+      <a-box position="0 0.14 2.97" width="6" height="0.28" depth="0.06" material="color: #24343a; roughness: 0.6; metalness: 0.35"></a-box>
+      <a-box position="-2.97 0.14 0" width="0.06" height="0.28" depth="6" material="color: #24343a; roughness: 0.6; metalness: 0.35"></a-box>
+      <a-box position="2.97 0.14 0" width="0.06" height="0.28" depth="6" material="color: #24343a; roughness: 0.6; metalness: 0.35"></a-box>
+
+      <!-- Columnas esquineras metálicas -->
+      <a-box position="-2.93 1.6 -2.93" width="0.16" height="3.2" depth="0.16" material="color: #2c3b42; metalness: 0.55; roughness: 0.4"></a-box>
+      <a-box position="2.93 1.6 -2.93" width="0.16" height="3.2" depth="0.16" material="color: #2c3b42; metalness: 0.55; roughness: 0.4"></a-box>
+      <a-box position="-2.93 1.6 2.93" width="0.16" height="3.2" depth="0.16" material="color: #2c3b42; metalness: 0.55; roughness: 0.4"></a-box>
+      <a-box position="2.93 1.6 2.93" width="0.16" height="3.2" depth="0.16" material="color: #2c3b42; metalness: 0.55; roughness: 0.4"></a-box>
+
+      <!-- Tubos fluorescentes emisivos en techo -->
+      <a-entity id="ceiling-lights">
+        <a-entity position="-1.3 3.16 -1.3">
+          <a-box width="1.25" height="0.06" depth="0.22" material="color: #364347; metalness: 0.6; roughness: 0.3"></a-box>
+          <a-cylinder position="0 -0.04 0.05" rotation="0 0 90" radius="0.022" height="1.15" material="color: #eefaff; emissive: #cceeff; emissiveIntensity: 1.1"></a-cylinder>
+          <a-cylinder position="0 -0.04 -0.05" rotation="0 0 90" radius="0.022" height="1.15" material="color: #eefaff; emissive: #cceeff; emissiveIntensity: 1.1"></a-cylinder>
+        </a-entity>
+        <a-entity position="1.3 3.16 -1.3">
+          <a-box width="1.25" height="0.06" depth="0.22" material="color: #364347; metalness: 0.6; roughness: 0.3"></a-box>
+          <a-cylinder position="0 -0.04 0.05" rotation="0 0 90" radius="0.022" height="1.15" material="color: #eefaff; emissive: #cceeff; emissiveIntensity: 1.1"></a-cylinder>
+          <a-cylinder position="0 -0.04 -0.05" rotation="0 0 90" radius="0.022" height="1.15" material="color: #eefaff; emissive: #cceeff; emissiveIntensity: 1.1"></a-cylinder>
+        </a-entity>
+        <a-entity position="-1.3 3.16 1.3">
+          <a-box width="1.25" height="0.06" depth="0.22" material="color: #364347; metalness: 0.6; roughness: 0.3"></a-box>
+          <a-cylinder position="0 -0.04 0.05" rotation="0 0 90" radius="0.022" height="1.15" material="color: #eefaff; emissive: #cceeff; emissiveIntensity: 1.1"></a-cylinder>
+          <a-cylinder position="0 -0.04 -0.05" rotation="0 0 90" radius="0.022" height="1.15" material="color: #eefaff; emissive: #cceeff; emissiveIntensity: 1.1"></a-cylinder>
+        </a-entity>
+        <a-entity position="1.3 3.16 1.3">
+          <a-box width="1.25" height="0.06" depth="0.22" material="color: #364347; metalness: 0.6; roughness: 0.3"></a-box>
+          <a-cylinder position="0 -0.04 0.05" rotation="0 0 90" radius="0.022" height="1.15" material="color: #eefaff; emissive: #cceeff; emissiveIntensity: 1.1"></a-cylinder>
+          <a-cylinder position="0 -0.04 -0.05" rotation="0 0 90" radius="0.022" height="1.15" material="color: #eefaff; emissive: #cceeff; emissiveIntensity: 1.1"></a-cylinder>
+        </a-entity>
+      </a-entity>
+
+      <!-- Baliza de Alerta Ecológica -->
+      <a-entity id="alert-beacon" position="-0.35 2.48 -2.93">
+        <a-cylinder radius="0.075" height="0.05" rotation="90 0 0" material="color: #222; metalness: 0.7; roughness: 0.3"></a-cylinder>
+        <a-sphere id="beacon-bulb" position="0 0 0.04" radius="0.055" material="color: #ff4433; emissive: #ff3322; emissiveIntensity: 1.4; roughness: 0.2"></a-sphere>
+      </a-entity>
+    </a-entity>
+
+    <!-- ==================== CARTEL CORPORATIVO EGIBIDE ==================== -->
+    <a-entity id="egibide-sign" position="-0.35 2.79 -2.95">
+      <a-box width="2.55" height="0.44" depth="0.05" material="color: #122128; metalness: 0.45; roughness: 0.35"></a-box>
+      <a-box position="0 0 0.015" width="2.48" height="0.38" depth="0.03" material="color: #f3f7f9; roughness: 0.35; metalness: 0.05"></a-box>
+      <a-image
+        src="https://dani-mar-mar.github.io/egibide-vr/logo-egibide.png"
+        crossorigin="anonymous"
+        position="-0.88 0 0.036"
+        width="0.62"
+        height="0.28">
+      </a-image>
+      <a-plane id="egibide-title-plane" position="0.32 0 0.036" width="1.72" height="0.32" material="shader: flat"></a-plane>
+      <a-box position="0 0.21 0.035" width="2.48" height="0.018" depth="0.02" material="color: #36d99a; emissive: #26b87f; emissiveIntensity: 0.9"></a-box>
+    </a-entity>
+
+    <!-- ==================== PANTALLA PRINCIPAL DE PROGRESO ==================== -->
+    <a-entity id="main-screen-unit" position="-0.35 1.88 -2.93">
+      <a-box width="2.18" height="1.18" depth="0.06" material="color: #1c262b; metalness: 0.6; roughness: 0.35"></a-box>
+      <a-plane id="main-screen-face" position="0 0.04 0.035" width="2.04" height="0.98" material="shader: flat"></a-plane>
+      <a-entity id="btn-hint" class="clickable" position="0.72 -0.51 0.05">
+        <a-box width="0.54" height="0.11" depth="0.04" material="color: #e6a222; metalness: 0.2; roughness: 0.4"></a-box>
+        <a-plane id="btn-hint-face" position="0 0 0.022" width="0.50" height="0.09" material="shader: flat"></a-plane>
+      </a-entity>
+    </a-entity>
+
+    <!-- ==================== BOTÓN DE EMERGENCIA (REINICIAR OBJETOS) ==================== -->
+    <a-entity id="emergency-reset-unit" position="-2.32 1.25 -2.92">
+      <a-box width="0.46" height="0.54" depth="0.06" material="color: #e6b800; roughness: 0.45; metalness: 0.25"></a-box>
+      <a-box position="0 0 0.02" width="0.40" height="0.48" depth="0.03" material="color: #1f272b; roughness: 0.5; metalness: 0.4"></a-box>
+      <a-entity id="btn-reset" class="clickable" position="0 0.06 0.06">
+        <a-cylinder radius="0.095" height="0.06" rotation="90 0 0" material="color: #cc1111; emissive: #660000; emissiveIntensity: 0.5; roughness: 0.3; metalness: 0.2"></a-cylinder>
+        <a-cylinder position="0 0 -0.025" radius="0.115" height="0.02" rotation="90 0 0" material="color: #cccccc; metalness: 0.7; roughness: 0.3"></a-cylinder>
+      </a-entity>
+      <a-plane id="btn-reset-label" position="0 -0.14 0.038" width="0.36" height="0.11" material="shader: flat"></a-plane>
+    </a-entity>
+
+    <!-- ==================== PUERTA INDUSTRIAL DE SALIDA ==================== -->
+    <a-entity id="exit-door-unit" position="2.32 1.15 -2.95">
+      <a-box position="-0.56 0 0.03" width="0.08" height="2.30" depth="0.12" material="color: #2e3a40; metalness: 0.6; roughness: 0.4"></a-box>
+      <a-box position="0.56 0 0.03" width="0.08" height="2.30" depth="0.12" material="color: #2e3a40; metalness: 0.6; roughness: 0.4"></a-box>
+      <a-box position="0 1.14 0.03" width="1.20" height="0.12" depth="0.12" material="color: #2e3a40; metalness: 0.6; roughness: 0.4"></a-box>
+      <a-box id="door-status-bar" position="0 1.24 0.05" width="0.78" height="0.10" depth="0.06" material="color: #ff3322; emissive: #ff2211; emissiveIntensity: 0.8"></a-box>
+      <a-plane id="door-status-face" position="0 1.24 0.083" width="0.74" height="0.08" material="shader: flat"></a-plane>
+
+      <a-plane position="0 0 -0.02" width="1.05" height="2.18" material="color: #a8f5c8; emissive: #4de096; emissiveIntensity: 0.85; shader: flat"></a-plane>
+
+      <a-entity id="door-left" position="-0.26 0 0.02">
+        <a-box class="brushed-metal" width="0.52" height="2.18" depth="0.05" material="color: #4b5d66; metalness: 0.65; roughness: 0.35"></a-box>
+        <a-box position="0 0.35 0.03" width="0.34" height="0.45" depth="0.01" material="color: #1b2f38; opacity: 0.7; transparent: true"></a-box>
+        <a-box position="0 -0.65 0.028" width="0.48" height="0.12" depth="0.01" material="color: #d9a414; roughness: 0.5"></a-box>
+      </a-entity>
+      <a-entity id="door-right" position="0.26 0 0.02">
+        <a-box class="brushed-metal" width="0.52" height="2.18" depth="0.05" material="color: #4b5d66; metalness: 0.65; roughness: 0.35"></a-box>
+        <a-box position="0 0.35 0.03" width="0.34" height="0.45" depth="0.01" material="color: #1b2f38; opacity: 0.7; transparent: true"></a-box>
+        <a-box position="0 -0.65 0.028" width="0.48" height="0.12" depth="0.01" material="color: #d9a414; roughness: 0.5"></a-box>
+      </a-entity>
+    </a-entity>
+
+    <!-- ==================== ENIGMA 4: PANEL NUMÉRICO FÍSICO ==================== -->
+    <a-entity id="keypad-station" position="1.36 1.32 -2.91">
+      <a-box width="0.52" height="0.72" depth="0.08" material="color: #263238; metalness: 0.65; roughness: 0.35"></a-box>
+      <a-plane id="keypad-title-face" position="0 0.305 0.044" width="0.46" height="0.065" material="shader: flat"></a-plane>
+      <a-plane id="keypad-screen" position="0 0.20 0.046" width="0.42" height="0.11" material="shader: flat"></a-plane>
+      <a-entity id="keypad-buttons" position="0 -0.07 0.05"></a-entity>
+    </a-entity>
+
+    <!-- ==================== BIOSFERA / ECOSISTEMA CENTRAL ==================== -->
+    <a-entity id="biosphere" position="0 0 -1.42">
+      <a-cylinder position="0 0.34 0" radius="0.42" height="0.68" material="color: #29363b; metalness: 0.55; roughness: 0.4"></a-cylinder>
+      <a-cylinder position="0 0.69 0" radius="0.46" height="0.05" material="color: #3d5259; metalness: 0.65; roughness: 0.3"></a-cylinder>
+      <a-plane id="bio-label-face" position="0 0.45 0.425" width="0.46" height="0.09" material="shader: flat"></a-plane>
+
+      <a-cylinder id="bio-soil" position="0 0.725 0" radius="0.40" height="0.03" material="color: #4f4638; roughness: 0.9"></a-cylinder>
+      <a-cylinder id="bio-pond" position="-0.15 0.735 0.12" radius="0.16" height="0.02" material="color: #4b5c49; roughness: 0.2; metalness: 0.3"></a-cylinder>
+
+      <a-entity id="bio-tree" position="0.10 0.74 -0.06">
+        <a-cylinder position="0 0.14 0" radius="0.032" height="0.28" material="color: #5c4028; roughness: 0.85"></a-cylinder>
+        <a-sphere id="bio-foliage-1" position="0 0.30 0" radius="0.14" material="color: #6b6a48; roughness: 0.8"></a-sphere>
+        <a-sphere id="bio-foliage-2" position="0.08 0.25 0.06" radius="0.095" material="color: #636243; roughness: 0.8"></a-sphere>
+        <a-sphere id="bio-foliage-3" position="-0.08 0.26 -0.05" radius="0.09" material="color: #5d5c3f; roughness: 0.8"></a-sphere>
+      </a-entity>
+
+      <a-entity id="bio-butterfly" position="0.14 1.05 0.10">
+        <a-cylinder radius="0.008" height="0.04" rotation="90 0 0" material="color: #222"></a-cylinder>
+        <a-box position="-0.025 0 0" width="0.04" height="0.004" depth="0.03" rotation="0 0 22" material="color: #cc7733"></a-box>
+        <a-box position="0.025 0 0" width="0.04" height="0.004" depth="0.03" rotation="0 0 -22" material="color: #cc7733"></a-box>
+      </a-entity>
+
+      <a-entity id="bio-fish" position="-0.15 0.76 0.12">
+        <a-sphere scale="1.4 0.7 0.6" radius="0.022" material="color: #b8683a"></a-sphere>
+        <a-cone position="-0.035 0 0" rotation="0 0 90" radius-bottom="0.018" height="0.024" material="color: #b8683a"></a-cone>
+      </a-entity>
+
+      <a-entity id="bio-frog" position="0.02 0.76 0.22">
+        <a-sphere scale="1.1 0.8 1.2" radius="0.025" material="color: #4f6b3a"></a-sphere>
+        <a-sphere position="-0.014 0.022 0.018" radius="0.007" material="color: #ffd54f"></a-sphere>
+        <a-sphere position="0.014 0.022 0.018" radius="0.007" material="color: #ffd54f"></a-sphere>
+      </a-entity>
+
+      <a-cylinder position="0 0.94 0" radius="0.41" height="0.45" open-ended="true" material="color: #a8e4f5; opacity: 0.16; transparent: true; side: double; metalness: 0.2; roughness: 0.1"></a-cylinder>
+      <a-sphere position="0 1.165 0" radius="0.41" theta-length="90" material="color: #a8e4f5; opacity: 0.18; transparent: true; side: double; metalness: 0.2; roughness: 0.1"></a-sphere>
+    </a-entity>
+
+    <!-- ==================== MESA CENTRAL: ENIGMA 1 (EL ARCHIVO DE LAS ESPECIES) ==================== -->
+    <a-entity id="central-table" position="0 0 0.35">
+      <a-box id="central-table-top" position="0 0.83 0" width="1.80" height="0.06" depth="0.90" material="roughness: 0.45; metalness: 0.2"></a-box>
+      <a-box position="-0.82 0.40 -0.38" width="0.07" height="0.80" depth="0.07" material="color: #2b383e; metalness: 0.7; roughness: 0.35"></a-box>
+      <a-box position="0.82 0.40 -0.38" width="0.07" height="0.80" depth="0.07" material="color: #2b383e; metalness: 0.7; roughness: 0.35"></a-box>
+      <a-box position="-0.82 0.40 0.38" width="0.07" height="0.80" depth="0.07" material="color: #2b383e; metalness: 0.7; roughness: 0.35"></a-box>
+      <a-box position="0.82 0.40 0.38" width="0.07" height="0.80" depth="0.07" material="color: #2b383e; metalness: 0.7; roughness: 0.35"></a-box>
+      <a-plane id="e1-banner-face" position="0 0.862 -0.385" rotation="-90 0 0" width="1.65" height="0.09" material="shader: flat"></a-plane>
+      <a-entity id="e1-compartments"></a-entity>
+    </a-entity>
+
+    <!-- ==================== MESA OESTE: ENIGMA 2 (EL AGUA CONTAMINADA) ==================== -->
+    <a-entity id="west-station" position="-2.60 0 -0.30">
+      <a-box id="west-table-top" position="0 0.83 0" width="0.72" height="0.06" depth="1.65" material="roughness: 0.4; metalness: 0.3"></a-box>
+      <a-box position="-0.28 0.40 -0.74" width="0.06" height="0.80" depth="0.06" material="color: #2b383e; metalness: 0.7; roughness: 0.35"></a-box>
+      <a-box position="0.28 0.40 -0.74" width="0.06" height="0.80" depth="0.06" material="color: #2b383e; metalness: 0.7; roughness: 0.35"></a-box>
+      <a-box position="-0.28 0.40 0.74" width="0.06" height="0.80" depth="0.06" material="color: #2b383e; metalness: 0.7; roughness: 0.35"></a-box>
+      <a-box position="0.28 0.40 0.74" width="0.06" height="0.80" depth="0.06" material="color: #2b383e; metalness: 0.7; roughness: 0.35"></a-box>
+
+      <a-entity position="-0.33 1.48 0" rotation="0 90 0">
+        <a-box width="1.28" height="0.76" depth="0.05" material="color: #192429; metalness: 0.6; roughness: 0.35"></a-box>
+        <a-plane id="water-diag-screen" position="0 0 0.03" width="1.18" height="0.66" material="shader: flat"></a-plane>
+      </a-entity>
+
+      <a-entity id="tube-rack" position="0.06 0.86 -0.22">
+        <a-box position="0 0.02 0" width="0.18" height="0.04" depth="0.62" material="color: #2a3940; metalness: 0.55; roughness: 0.35"></a-box>
+        <a-box position="0 0.13 -0.27" width="0.16" height="0.02" depth="0.05" material="color: #364a52; metalness: 0.6; roughness: 0.3"></a-box>
+        <a-box position="0 0.13 0.27" width="0.16" height="0.02" depth="0.05" material="color: #364a52; metalness: 0.6; roughness: 0.3"></a-box>
+        <a-cylinder position="0 0.075 -0.27" radius="0.012" height="0.11" material="color: #5d7078; metalness: 0.7"></a-cylinder>
+        <a-cylinder position="0 0.075 0.27" radius="0.012" height="0.11" material="color: #5d7078; metalness: 0.7"></a-cylinder>
+      </a-entity>
+
+      <a-entity id="treatment-vessel" position="0.05 0.86 0.58">
+        <a-cylinder position="0 0.03 0" radius="0.15" height="0.06" material="color: #2a3a40; metalness: 0.65; roughness: 0.3"></a-cylinder>
+        <a-cylinder position="0 0.14 0" radius="0.11" height="0.18" open-ended="true" material="color: #3fe0c5; opacity: 0.28; transparent: true; side: double; metalness: 0.3; roughness: 0.1"></a-cylinder>
+        <a-torus position="0 0.23 0" rotation="90 0 0" radius="0.11" radius-tubular="0.014" material="color: #4bd1b8; emissive: #1e7060; emissiveIntensity: 0.4; metalness: 0.5"></a-torus>
+        <a-ring id="treatment-glow" position="0 0.065 0" rotation="-90 0 0" radius-inner="0.06" radius-outer="0.13" material="color: #2ce8b5; emissive: #2ce8b5; emissiveIntensity: 0.35; shader: flat"></a-ring>
+        <a-plane id="treatment-label-face" position="0.16 0.04 0" rotation="-25 90 0" width="0.26" height="0.06" material="shader: flat"></a-plane>
+      </a-entity>
+    </a-entity>
+
+    <!-- ==================== PARED ESTE: ENIGMA 3 (LAS GRANDES EXTINCIONES) ==================== -->
+    <a-entity id="east-station" position="2.88 0 0" rotation="0 -90 0">
+      <a-box id="east-ledge" position="0 0.85 0.16" width="2.10" height="0.06" depth="0.34" material="color: #2c3940; metalness: 0.55; roughness: 0.38"></a-box>
+      <a-box position="0 1.56 0.02" width="2.15" height="1.38" depth="0.08" material="color: #182328; metalness: 0.5; roughness: 0.4"></a-box>
+      <a-plane id="e3-header-screen" position="0 2.02 0.065" width="1.98" height="0.36" material="shader: flat"></a-plane>
+
+      <a-entity id="e3-slots" position="0 1.48 0.075"></a-entity>
+
+      <a-entity id="btn-check-e3" class="clickable" position="0 1.04 0.08">
+        <a-box width="0.62" height="0.13" depth="0.05" material="color: #24a878; metalness: 0.25; roughness: 0.35"></a-box>
+        <a-plane id="btn-check-e3-face" position="0 0 0.028" width="0.58" height="0.10" material="shader: flat"></a-plane>
+      </a-entity>
+
+      <a-entity id="e3-phase2" position="0 1.42 0.08" visible="false">
+        <a-plane id="e3-question-screen" position="0 0.28 0" width="1.92" height="0.34" material="shader: flat"></a-plane>
+        <a-entity id="e3-ans-0" class="clickable" position="0 0.01 0.02">
+          <a-box width="1.80" height="0.13" depth="0.05" material="color: #27414d; metalness: 0.25; roughness: 0.4"></a-box>
+          <a-plane id="e3-ans-0-face" position="0 0 0.028" width="1.74" height="0.105" material="shader: flat"></a-plane>
+        </a-entity>
+        <a-entity id="e3-ans-1" class="clickable" position="0 -0.15 0.02">
+          <a-box width="1.80" height="0.13" depth="0.05" material="color: #27414d; metalness: 0.25; roughness: 0.4"></a-box>
+          <a-plane id="e3-ans-1-face" position="0 0 0.028" width="1.74" height="0.105" material="shader: flat"></a-plane>
+        </a-entity>
+        <a-entity id="e3-ans-2" class="clickable" position="0 -0.31 0.02">
+          <a-box width="1.80" height="0.13" depth="0.05" material="color: #27414d; metalness: 0.25; roughness: 0.4"></a-box>
+          <a-plane id="e3-ans-2-face" position="0 0 0.028" width="1.74" height="0.105" material="shader: flat"></a-plane>
+        </a-entity>
+      </a-entity>
+    </a-entity>
+
+    <!-- ==================== ESTANTERÍAS Y DECORACIÓN DE LABORATORIO ==================== -->
+    <a-entity id="lab-decor">
+      <a-entity position="-2.05 0 2.66">
+        <a-box position="-0.55 0.95 0" width="0.05" height="1.90" depth="0.40" material="color: #2f3e46; metalness: 0.65; roughness: 0.35"></a-box>
+        <a-box position="0.55 0.95 0" width="0.05" height="1.90" depth="0.40" material="color: #2f3e46; metalness: 0.65; roughness: 0.35"></a-box>
+        <a-box position="0 0.35 0" width="1.15" height="0.04" depth="0.42" material="color: #43555e; metalness: 0.55; roughness: 0.4"></a-box>
+        <a-box position="0 0.95 0" width="1.15" height="0.04" depth="0.42" material="color: #43555e; metalness: 0.55; roughness: 0.4"></a-box>
+        <a-box position="0 1.55 0" width="1.15" height="0.04" depth="0.42" material="color: #43555e; metalness: 0.55; roughness: 0.4"></a-box>
+
+        <a-entity position="-0.32 0.97 0">
+          <a-box position="0 0.02 0" width="0.16" height="0.04" depth="0.20" material="color: #d8e2e6; metalness: 0.4; roughness: 0.3"></a-box>
+          <a-box position="0 0.14 0.06" width="0.04" height="0.22" depth="0.04" rotation="12 0 0" material="color: #d8e2e6; metalness: 0.4"></a-box>
+          <a-box position="0 0.11 -0.02" width="0.11" height="0.015" depth="0.11" material="color: #222; metalness: 0.7"></a-box>
+          <a-cylinder position="0 0.24 0.02" rotation="25 0 0" radius="0.018" height="0.12" material="color: #2b3438; metalness: 0.8"></a-cylinder>
+        </a-entity>
+
+        <a-entity position="0.12 0.97 0">
+          <a-cone position="0 0.07 0" radius-bottom="0.065" radius-top="0.018" height="0.14" material="color: #9be8ff; opacity: 0.45; transparent: true; roughness: 0.1"></a-cone>
+          <a-cylinder position="0 0.16 0" radius="0.018" height="0.06" material="color: #9be8ff; opacity: 0.45; transparent: true"></a-cylinder>
+          <a-cone position="0 0.04 0" radius-bottom="0.058" radius-top="0.032" height="0.07" material="color: #34d99b"></a-cone>
+        </a-entity>
+        <a-entity position="0.34 0.97 0.02">
+          <a-cylinder position="0 0.08 0" radius="0.05" height="0.16" material="color: #cceeff; opacity: 0.4; transparent: true"></a-cylinder>
+          <a-cylinder position="0 0.05 0" radius="0.044" height="0.09" material="color: #42b8e8"></a-cylinder>
+          <a-cylinder position="0 0.165 0" radius="0.053" height="0.02" material="color: #263238"></a-cylinder>
+        </a-entity>
+
+        <a-entity position="-0.25 1.57 0">
+          <a-cylinder position="0 0.06 0" radius-bottom="0.06" radius-top="0.08" height="0.12" material="color: #9c5a3c; roughness: 0.8"></a-cylinder>
+          <a-cone position="0 0.18 0" radius-bottom="0.14" radius-top="0.02" height="0.16" material="color: #2f854d; roughness: 0.7"></a-cone>
+          <a-cone position="0.06 0.16 0.04" rotation="0 0 -25" radius-bottom="0.09" radius-top="0.01" height="0.14" material="color: #3ca35f; roughness: 0.7"></a-cone>
+          <a-cone position="-0.06 0.16 -0.03" rotation="0 0 25" radius-bottom="0.09" radius-top="0.01" height="0.14" material="color: #25703f; roughness: 0.7"></a-cone>
+        </a-entity>
+        <a-entity position="0.25 1.57 0">
+          <a-cylinder position="0 0.06 0" radius="0.07" height="0.12" material="color: #3c545e; roughness: 0.6"></a-cylinder>
+          <a-sphere position="0 0.17 0" radius="0.11" material="color: #399658; roughness: 0.75"></a-sphere>
+          <a-sphere position="0.07 0.21 0.03" radius="0.06" material="color: #4bb56e; roughness: 0.75"></a-sphere>
+        </a-entity>
+      </a-entity>
+
+      <a-entity position="1.95 0 2.66">
+        <a-box position="-0.55 0.95 0" width="0.05" height="1.90" depth="0.40" material="color: #2f3e46; metalness: 0.65; roughness: 0.35"></a-box>
+        <a-box position="0.55 0.95 0" width="0.05" height="1.90" depth="0.40" material="color: #2f3e46; metalness: 0.65; roughness: 0.35"></a-box>
+        <a-box position="0 0.35 0" width="1.15" height="0.04" depth="0.42" material="color: #43555e; metalness: 0.55; roughness: 0.4"></a-box>
+        <a-box position="0 0.95 0" width="1.15" height="0.04" depth="0.42" material="color: #43555e; metalness: 0.55; roughness: 0.4"></a-box>
+        <a-box position="0 1.55 0" width="1.15" height="0.04" depth="0.42" material="color: #43555e; metalness: 0.55; roughness: 0.4"></a-box>
+        <a-box position="-0.28 0.50 0" width="0.32" height="0.24" depth="0.28" material="color: #2d5e4e; roughness: 0.6"></a-box>
+        <a-box position="0.18 0.50 0" width="0.32" height="0.24" depth="0.28" material="color: #325466; roughness: 0.6"></a-box>
+        <a-entity position="0 1.57 0">
+          <a-cylinder position="0 0.06 0" radius="0.08" height="0.12" material="color: #8f5338; roughness: 0.8"></a-cylinder>
+          <a-sphere position="0 0.19 0" scale="1.2 1.0 1.2" radius="0.11" material="color: #368f54; roughness: 0.75"></a-sphere>
+          <a-sphere position="-0.09 0.24 0" radius="0.065" material="color: #4bbd71; roughness: 0.75"></a-sphere>
+          <a-sphere position="0.09 0.23 0.04" radius="0.065" material="color: #4bbd71; roughness: 0.75"></a-sphere>
+        </a-entity>
+      </a-entity>
+
+      <a-entity position="0 1.72 2.94" rotation="0 180 0">
+        <a-box width="1.65" height="0.95" depth="0.04" material="color: #1c282e; metalness: 0.45"></a-box>
+        <a-plane id="south-poster" position="0 0 0.025" width="1.54" height="0.84" material="shader: flat"></a-plane>
+      </a-entity>
+    </a-entity>
+
+    <!-- ==================== CONTENEDOR DE OBJETOS AGARRABLES Y PARTÍCULAS ==================== -->
+    <a-entity id="grabbables-root"></a-entity>
+    <a-entity id="fx-container"></a-entity>
+
+    <!-- ==================== PANEL DE VICTORIA ==================== -->
+    <a-entity id="victory-panel" visible="false" position="0 -10 0">
+      <a-box width="1.75" height="1.05" depth="0.06" material="color: #0f2922; metalness: 0.35; roughness: 0.4"></a-box>
+      <a-plane id="victory-header-face" position="0 0.18 0.036" width="1.64" height="0.54" material="shader: flat"></a-plane>
+      <a-box position="0 0.48 0.03" width="1.70" height="0.04" depth="0.03" material="color: #45f5aa; emissive: #30d98e; emissiveIntensity: 0.9"></a-box>
+
+      <a-entity id="btn-victory-primary" class="clickable" position="0 -0.18 0.055">
+        <a-box width="1.22" height="0.16" depth="0.05" material="color: #1db96b; emissive: #0e6639; emissiveIntensity: 0.35; roughness: 0.3"></a-box>
+        <a-plane id="btn-victory-primary-face" position="0 0 0.028" width="1.18" height="0.13" material="shader: flat"></a-plane>
+      </a-entity>
+
+      <a-entity id="btn-victory-menu" class="clickable" position="0 -0.38 0.055">
+        <a-box width="0.78" height="0.11" depth="0.045" material="color: #1e73be; roughness: 0.35"></a-box>
+        <a-plane id="btn-victory-menu-face" position="0 0 0.026" width="0.74" height="0.09" material="shader: flat"></a-plane>
+      </a-entity>
+    </a-entity>
+
+  </a-scene>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const TIEMPO_LIMITE_SEGUNDOS = 240;
+      const SNAP_RADIUS_VR = 0.27;
+      const SNAP_RADIUS_PC = 0.38;
+      const ROOM_MIN = -2.55;
+      const ROOM_MAX = 2.55;
+
+      const sceneEl = document.getElementById('scene');
+      const rigEl = document.getElementById('rig');
+      const camEl = document.getElementById('player-cam');
+      const pcHoldAnchor = document.getElementById('pc-hold-anchor');
+      const leftHandEl = document.getElementById('left-hand');
+      const rightHandEl = document.getElementById('right-hand');
+      const grabbablesRoot = document.getElementById('grabbables-root');
+      const fxContainer = document.getElementById('fx-container');
+
+      const secretCode = [
+        Math.floor(Math.random() * 9) + 1,
+        Math.floor(Math.random() * 9) + 1,
+        Math.floor(Math.random() * 9) + 1
+      ];
+      const contaminatedIdx = Math.floor(Math.random() * 3);
+
+      const gameState = {
+        enigma1Solved: false,
+        enigma2Solved: false,
+        enigma3Phase1Solved: false,
+        enigma3Solved: false,
+        enigma4Solved: false,
+        e1Matched: 0,
+        e3ErrorCooldownUntil: 0,
+        keypadBuffer: '',
+        keypadMessage: 'ESPERANDO CÓDIGO',
+        keypadMsgColor: '#7ae3bc',
+        timeRemaining: TIEMPO_LIMITE_SEGUNDOS,
+        lastProgressAt: performance.now(),
+        hintActive: false,
+        victoryRegistered: false,
+        doorOpenProgress: 0,
+        inVR: false
+      };
+
+      let audioCtx = null;
+      function ensureAudio() {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+      }
+
+      function playTone(freq, type, duration, vol = 0.14, delay = 0, slideTo = null) {
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        const now = ctx.currentTime + delay;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(vol, now + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      }
+
+      function playGrab() { playTone(320, 'sine', 0.07, 0.08, 0, 440); }
+      function playDrop(speed) {
+        const vol = Math.min(0.14, Math.max(0.03, speed * 0.03));
+        playTone(130, 'triangle', 0.09, vol, 0, 75);
+      }
+      function playClick() { playTone(680, 'triangle', 0.05, 0.10, 0, 520); }
+      function playScan() {
+        playTone(880, 'sine', 0.09, 0.09, 0, 1320);
+        playTone(1180, 'sine', 0.10, 0.08, 0.08);
+      }
+      function playSnap() {
+        playTone(523.25, 'sine', 0.12, 0.13, 0);
+        playTone(783.99, 'sine', 0.18, 0.13, 0.07);
+      }
+      function playError() {
+        playTone(210, 'sawtooth', 0.14, 0.11, 0, 175);
+        playTone(165, 'sawtooth', 0.18, 0.11, 0.15, 130);
+      }
+      function playSuccess() {
+        playTone(523.25, 'triangle', 0.15, 0.14, 0);
+        playTone(659.25, 'triangle', 0.15, 0.14, 0.10);
+        playTone(783.99, 'triangle', 0.25, 0.15, 0.20);
+        playTone(1046.5, 'sine', 0.35, 0.14, 0.32);
+      }
+      function playVictory() {
+        const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+        notes.forEach((n, i) => playTone(n, 'triangle', 0.35, 0.14, i * 0.11));
+        playTone(1046.5, 'sine', 0.8, 0.12, 0.55);
+      }
+
+      function makeCanvasTexture(w, h, drawFn, repeatX = 1, repeatY = 1) {
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        drawFn(ctx, w, h);
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        if (repeatX > 1 || repeatY > 1) {
+          tex.wrapS = THREE.RepeatWrapping;
+          tex.wrapT = THREE.RepeatWrapping;
+          tex.repeat.set(repeatX, repeatY);
+        }
+        return { canvas, ctx, tex };
+      }
+
+      function applyTextureToEl(el, tex) {
+        const apply = () => {
+          const mesh = el.getObject3D('mesh');
+          if (mesh && mesh.material) {
+            mesh.material.map = tex;
+            mesh.material.needsUpdate = true;
+          }
+        };
+        if (el.getObject3D('mesh')) apply();
+        else el.addEventListener('object3dset', apply, { once: true });
+      }
+
+      function makeBadgeTexture(elId, bg, fg, text, fontSize = 26, subText = '', subColor = '#bcefdc') {
+        const el = document.getElementById(elId);
+        if (!el) return;
+        const { tex } = makeCanvasTexture(512, 128, (ctx, w, h) => {
+          ctx.fillStyle = bg;
+          ctx.fillRect(0, 0, w, h);
+          ctx.fillStyle = fg;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.font = `bold ${fontSize}px sans-serif`;
+          ctx.fillText(text, w / 2, subText ? h * 0.38 : h / 2);
+          if (subText) {
+            ctx.fillStyle = subColor;
+            ctx.font = '20px sans-serif';
+            ctx.fillText(subText, w / 2, h * 0.74);
+          }
+        });
+        applyTextureToEl(el, tex);
+      }
+
+      function initRoomProceduralTextures() {
+        const floorTex = makeCanvasTexture(512, 512, (ctx, w, h) => {
+          ctx.fillStyle = '#333d42';
+          ctx.fillRect(0, 0, w, h);
+          for (let i = 0; i < 4500; i++) {
+            const v = 42 + Math.floor(Math.random() * 28);
+            ctx.fillStyle = `rgb(${v},${v + 5},${v + 8})`;
+            ctx.fillRect(Math.random() * w, Math.random() * h, 2, 2);
+          }
+          ctx.strokeStyle = 'rgba(20,28,32,0.45)';
+          ctx.lineWidth = 2;
+          for (let g = 0; g <= w; g += 128) {
+            ctx.beginPath(); ctx.moveTo(g, 0); ctx.lineTo(g, h); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(0, g); ctx.lineTo(w, g); ctx.stroke();
+          }
+          ctx.strokeStyle = '#d9a41a';
+          ctx.lineWidth = 10;
+          ctx.strokeRect(18, 18, w - 36, h - 36);
+          ctx.strokeStyle = 'rgba(68, 205, 165, 0.35)';
+          ctx.lineWidth = 4;
+          ctx.strokeRect(32, 32, w - 64, h - 64);
+        });
+        applyTextureToEl(document.getElementById('floor'), floorTex.tex);
+
+        const wallTex = makeCanvasTexture(512, 256, (ctx, w, h) => {
+          ctx.fillStyle = '#cfd9dd';
+          ctx.fillRect(0, 0, w, h);
+          ctx.fillStyle = '#b9c8ce';
+          ctx.fillRect(0, h * 0.56, w, h * 0.44);
+          ctx.fillStyle = '#2d9375';
+          ctx.fillRect(0, h * 0.54, w, 6);
+          ctx.strokeStyle = 'rgba(0,0,0,0.08)';
+          ctx.lineWidth = 2;
+          for (let x = 0; x < w; x += 128) {
+            ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+          }
+        }, 2, 1);
+        ['wall-north', 'wall-south', 'wall-west', 'wall-east'].forEach(id => {
+          applyTextureToEl(document.getElementById(id), wallTex.tex);
+        });
+
+        const tableTex = makeCanvasTexture(256, 256, (ctx, w, h) => {
+          ctx.fillStyle = '#243036';
+          ctx.fillRect(0, 0, w, h);
+          for (let i = 0; i < 1200; i++) {
+            const v = 32 + Math.floor(Math.random() * 20);
+            ctx.fillStyle = `rgb(${v},${v + 8},${v + 12})`;
+            ctx.fillRect(Math.random() * w, Math.random() * h, 2, 2);
+          }
+          ctx.strokeStyle = '#405660';
+          ctx.lineWidth = 6;
+          ctx.strokeRect(4, 4, w - 8, h - 8);
+        });
+        applyTextureToEl(document.getElementById('central-table-top'), tableTex.tex);
+        applyTextureToEl(document.getElementById('west-table-top'), tableTex.tex);
+
+        const metalTex = makeCanvasTexture(256, 256, (ctx, w, h) => {
+          ctx.fillStyle = '#4f626b';
+          ctx.fillRect(0, 0, w, h);
+          for (let y = 0; y < h; y += 2) {
+            const v = 72 + Math.floor(Math.random() * 24);
+            ctx.fillStyle = `rgba(${v},${v + 12},${v + 18},0.35)`;
+            ctx.fillRect(0, y, w, 1);
+          }
+        });
+        document.querySelectorAll('.brushed-metal').forEach(el => applyTextureToEl(el, metalTex.tex));
+
+        const posterTex = makeCanvasTexture(640, 360, (ctx, w, h) => {
+          ctx.fillStyle = '#0e2229';
+          ctx.fillRect(0, 0, w, h);
+          ctx.strokeStyle = '#38c996';
+          ctx.lineWidth = 6;
+          ctx.strokeRect(10, 10, w - 20, h - 20);
+          ctx.fillStyle = '#5ef2b8';
+          ctx.font = 'bold 26px sans-serif';
+          ctx.fillText('GUÍA RÁPIDA DE BIODIVERSIDAD · EGIBIDE', 30, 56);
+          ctx.fillStyle = '#d4eef5';
+          ctx.font = '18px sans-serif';
+          const lines = [
+            '• Clasificación: Insectos (mariposa), Anfibios (rana), Peces y Plantas.',
+            '• Calidad del agua: pH neutro (6.5-8.0), baja turbidez y sin metales pesados.',
+            '• Las 5 grandes extinciones pasadas se debieron a glaciaciones, anoxia,',
+            '  vulcanismo masivo o impactos de asteroides.',
+            '• Hoy nos enfrentamos a la 6ª extinción, impulsada por la actividad humana.'
+          ];
+          lines.forEach((l, i) => ctx.fillText(l, 32, 118 + i * 44));
+        });
+        applyTextureToEl(document.getElementById('south-poster'), posterTex.tex);
+
+        makeBadgeTexture('egibide-title-plane', '#f3f7f9', '#0e3b43', 'EGIBIDE · LABORATORIO DE BIODIVERSIDAD', 26, 'SISTEMA DE CONSERVACIÓN AMBIENTAL · FORMACIÓN PROFESIONAL', '#2a6e59');
+        makeBadgeTexture('btn-hint-face', '#e6a222', '#111111', 'SOLICITAR PISTA', 36);
+        makeBadgeTexture('btn-reset-label', '#1f272b', '#ffffff', 'REINICIAR', 34, 'OBJETOS', '#ff9988');
+        makeBadgeTexture('door-status-face', '#cc2211', '#ffffff', 'SALIDA BLOQUEADA', 36);
+        makeBadgeTexture('keypad-title-face', '#263238', '#8be8cf', 'CÓDIGO CONSERVACIÓN', 30);
+        makeBadgeTexture('bio-label-face', '#29363b', '#7ae3bc', 'ECOSISTEMA CENTRAL', 34);
+        makeBadgeTexture('e1-banner-face', '#16262c', '#6ef2c4', 'ENIGMA 1 · EL ARCHIVO DE LAS ESPECIES (Clasifica las 4 muestras)', 19);
+        makeBadgeTexture('treatment-label-face', '#192a30', '#7ef7d4', 'TRATAMIENTO', 40);
+        makeBadgeTexture('btn-check-e3-face', '#24a878', '#ffffff', 'COMPROBAR ORDEN', 38);
+        makeBadgeTexture('e3-ans-0-face', '#27414d', '#eef7fa', 'A) Está causada exclusivamente por fenómenos volcánicos.', 17);
+        makeBadgeTexture('e3-ans-1-face', '#27414d', '#eef7fa', 'B) Está relacionada principalmente con la actividad humana.', 17);
+        makeBadgeTexture('e3-ans-2-face', '#27414d', '#eef7fa', 'C) Es un proceso natural sin influencia humana.', 17);
+      }
+
+      const mainScreen = makeCanvasTexture(1024, 512, () => {});
+      applyTextureToEl(document.getElementById('main-screen-face'), mainScreen.tex);
+
+      const waterScreen = makeCanvasTexture(640, 360, () => {});
+      applyTextureToEl(document.getElementById('water-diag-screen'), waterScreen.tex);
+
+      const keypadScreen = makeCanvasTexture(320, 96, () => {});
+      applyTextureToEl(document.getElementById('keypad-screen'), keypadScreen.tex);
+
+      const e3HeaderScreen = makeCanvasTexture(1024, 200, () => {});
+      applyTextureToEl(document.getElementById('e3-header-screen'), e3HeaderScreen.tex);
+
+      const e3QuestionScreen = makeCanvasTexture(960, 180, () => {});
+      applyTextureToEl(document.getElementById('e3-question-screen'), e3QuestionScreen.tex);
+
+      function wrapText(ctx, text, x, y, maxWidth, lineHeight) {
+        const words = text.split(' ');
+        let line = '';
+        let cy = y;
+        for (let i = 0; i < words.length; i++) {
+          const test = line + words[i] + ' ';
+          if (ctx.measureText(test).width > maxWidth && i > 0) {
+            ctx.fillText(line, x, cy);
+            line = words[i] + ' ';
+            cy += lineHeight;
+          } else {
+            line = test;
+          }
+        }
+        ctx.fillText(line, x, cy);
+        return cy;
+      }
+
+      function getCurrentHintText() {
+        if (!gameState.enigma1Solved) {
+          return 'PISTA 1: Coge las 4 muestras de la mesa central y colócalas en su compartimento correcto.';
+        }
+        if (!gameState.enigma2Solved) {
+          return 'PISTA 2: En la mesa izquierda, acerca el analizador a los 3 tubos y mete el contaminado en TRATAMIENTO.';
+        }
+        if (!gameState.enigma3Solved) {
+          if (!gameState.enigma3Phase1Solved) {
+            return 'PISTA 3: En la pared derecha, ordena las extinciones de más antigua (444 Ma) a más reciente (66 Ma).';
+          }
+          return 'PISTA 3: Responde en la pared derecha qué causa principalmente la sexta extinción actual.';
+        }
+        if (!gameState.enigma4Solved) {
+          return `PISTA 4: Introduce el código ${secretCode.join(' - ')} en el panel numérico junto a la puerta y pulsa OK.`;
+        }
+        return '¡Misión completada! La puerta de salida está abierta.';
+      }
+
+      function renderMainScreen() {
+        const { ctx, canvas, tex } = mainScreen;
+        const w = canvas.width, h = canvas.height;
+
+        ctx.fillStyle = gameState.enigma4Solved ? '#0c291e' : '#0b181f';
+        ctx.fillRect(0, 0, w, h);
+
+        ctx.fillStyle = gameState.enigma4Solved ? '#165e41' : '#132d38';
+        ctx.fillRect(0, 0, w, 74);
+
+        ctx.fillStyle = gameState.enigma4Solved ? '#6cffbe' : '#ff6b52';
+        ctx.font = 'bold 30px sans-serif';
+        ctx.fillText(
+          gameState.enigma4Solved ? '¡BIODIVERSIDAD RESTAURADA!' : 'OPERACIÓN: SALVAR LA BIODIVERSIDAD',
+          26, 48
+        );
+
+        const secs = Math.max(0, Math.ceil(gameState.timeRemaining));
+        const mm = String(Math.floor(secs / 60)).padStart(2, '0');
+        const ss = String(secs % 60).padStart(2, '0');
+        ctx.fillStyle = secs <= 30 ? '#ff6b52' : '#7ef7d4';
+        ctx.font = 'bold 34px monospace';
+        ctx.fillText(`⏱ ${mm}:${ss}`, w - 185, 49);
+
+        ctx.fillStyle = '#d8eef2';
+        ctx.font = '20px sans-serif';
+        const msg = gameState.enigma4Solved
+          ? 'Sistema de conservación restaurado. La puerta del laboratorio ha sido desbloqueada. ¡Enhorabuena!'
+          : 'ALERTA ECOLÓGICA. El sistema de biodiversidad ha sido comprometido. Varias especies están en peligro. Resuelve los enigmas del laboratorio, recupera el código de conservación y restaura el ecosistema para desbloquear la salida.';
+        wrapText(ctx, msg, 26, 108, w - 52, 26);
+
+        const steps = [
+          { num: '1', label: 'ESPECIES', done: gameState.enigma1Solved, active: !gameState.enigma1Solved },
+          { num: '2', label: 'AGUA', done: gameState.enigma2Solved, active: gameState.enigma1Solved && !gameState.enigma2Solved },
+          { num: '3', label: 'EXTINCIONES', done: gameState.enigma3Solved, active: gameState.enigma2Solved && !gameState.enigma3Solved },
+          { num: '4', label: 'CÓDIGO', done: gameState.enigma4Solved, active: gameState.enigma3Solved && !gameState.enigma4Solved }
+        ];
+        const cardW = 222, gap = 22, startX = 28, cardY = 206;
+        steps.forEach((s, idx) => {
+          const x = startX + idx * (cardW + gap);
+          ctx.fillStyle = s.done ? '#18593c' : (s.active ? '#4d3a12' : '#18242b');
+          ctx.fillRect(x, cardY, cardW, 92);
+          ctx.strokeStyle = s.done ? '#4ef5a8' : (s.active ? '#f5b942' : '#334852');
+          ctx.lineWidth = 4;
+          ctx.strokeRect(x, cardY, cardW, 92);
+
+          ctx.fillStyle = s.done ? '#6cffbe' : (s.active ? '#ffd670' : '#7b949e');
+          ctx.font = 'bold 21px sans-serif';
+          ctx.fillText(`ENIGMA ${s.num} · ${s.label}`, x + 14, cardY + 34);
+          ctx.font = '18px sans-serif';
+          ctx.fillStyle = '#e6f5f2';
+          ctx.fillText(s.done ? '✔ COMPLETADO' : (s.active ? '▶ EN CURSO' : '🔒 BLOQUEADO'), x + 14, cardY + 68);
+        });
+
+        ctx.fillStyle = '#12242c';
+        ctx.fillRect(28, 322, w - 56, 74);
+        ctx.strokeStyle = '#2d6870';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(28, 322, w - 56, 74);
+
+        const d1 = gameState.enigma1Solved ? secretCode[0] : '_';
+        const d2 = gameState.enigma2Solved ? secretCode[1] : '_';
+        const d3 = gameState.enigma3Solved ? secretCode[2] : '_';
+        ctx.fillStyle = '#9fe8d4';
+        ctx.font = 'bold 26px sans-serif';
+        ctx.fillText('CÓDIGO DE CONSERVACIÓN:', 48, 368);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 38px monospace';
+        ctx.fillText(`[ ${d1} ]  [ ${d2} ]  [ ${d3} ]`, 430, 372);
+
+        const solvedCount = [gameState.enigma1Solved, gameState.enigma2Solved, gameState.enigma3Solved, gameState.enigma4Solved].filter(Boolean).length;
+        ctx.fillStyle = '#73f0be';
+        ctx.font = 'bold 24px sans-serif';
+        ctx.fillText(`Progreso: ${solvedCount}/4`, w - 210, 368);
+
+        ctx.fillStyle = gameState.hintActive ? '#362b0f' : '#101d24';
+        ctx.fillRect(28, 412, w - 270, 78);
+        ctx.strokeStyle = gameState.hintActive ? '#f2b838' : '#243a44';
+        ctx.strokeRect(28, 412, w - 270, 78);
+        ctx.fillStyle = gameState.hintActive ? '#ffe08a' : '#85a7b3';
+        ctx.font = '18px sans-serif';
+        const hintMsg = gameState.hintActive
+          ? getCurrentHintText()
+          : '¿Necesitas ayuda? Pulsa "SOLICITAR PISTA" aquí abajo si te atascas.';
+        wrapText(ctx, hintMsg, 42, 442, w - 300, 24);
+
+        tex.needsUpdate = true;
+      }
+
+      function renderKeypadScreen() {
+        const { ctx, canvas, tex } = keypadScreen;
+        ctx.fillStyle = '#071418';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.strokeStyle = gameState.enigma4Solved ? '#4ef5a8' : '#2f7a6c';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(2, 2, canvas.width - 4, canvas.height - 4);
+
+        const disp = (gameState.keypadBuffer + '___').slice(0, 3).split('').join(' ');
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 36px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(disp, canvas.width / 2, 46);
+
+        ctx.fillStyle = gameState.keypadMsgColor;
+        ctx.font = 'bold 17px sans-serif';
+        ctx.fillText(gameState.keypadMessage, canvas.width / 2, 78);
+        ctx.textAlign = 'left';
+        tex.needsUpdate = true;
+      }
+
+      function renderWaterScreen(statusTitle, lines, accent = '#4be3c1') {
+        const { ctx, canvas, tex } = waterScreen;
+        const w = canvas.width, h = canvas.height;
+        ctx.fillStyle = '#09181f';
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = '#102b36';
+        ctx.fillRect(0, 0, w, 60);
+        ctx.fillStyle = accent;
+        ctx.font = 'bold 26px sans-serif';
+        ctx.fillText('ENIGMA 2 · ANÁLISIS DE AGUAS', 22, 40);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 24px sans-serif';
+        ctx.fillText(statusTitle, 24, 108);
+
+        ctx.fillStyle = '#cfe8ee';
+        ctx.font = '20px sans-serif';
+        lines.forEach((line, i) => {
+          wrapText(ctx, line, 24, 152 + i * 44, w - 48, 26);
+        });
+        tex.needsUpdate = true;
+      }
+
+      function renderE3Header(title, subtitle, accent = '#5ef2b8') {
+        const { ctx, canvas, tex } = e3HeaderScreen;
+        ctx.fillStyle = '#0b1b22';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 5;
+        ctx.strokeRect(4, 4, canvas.width - 8, canvas.height - 8);
+        ctx.fillStyle = accent;
+        ctx.font = 'bold 32px sans-serif';
+        ctx.fillText(title, 28, 58);
+        ctx.fillStyle = '#dff3f7';
+        ctx.font = '24px sans-serif';
+        wrapText(ctx, subtitle, 28, 108, canvas.width - 56, 32);
+        tex.needsUpdate = true;
+      }
+
+      function renderE3Question(extraMsg = '') {
+        const { ctx, canvas, tex } = e3QuestionScreen;
+        ctx.fillStyle = '#112a33';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.strokeStyle = '#f2c14e';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(4, 4, canvas.width - 8, canvas.height - 8);
+        ctx.fillStyle = '#ffe082';
+        ctx.font = 'bold 28px sans-serif';
+        ctx.fillText('¿Qué diferencia a la sexta extinción de las anteriores?', 28, 64);
+        ctx.fillStyle = extraMsg ? '#ff8b73' : '#bfe9f0';
+        ctx.font = '22px sans-serif';
+        ctx.fillText(extraMsg || 'Pulsa físicamente la respuesta correcta abajo:', 28, 122);
+        tex.needsUpdate = true;
+      }
+
+      const activeSparks = [];
+      function spawnSparks(worldPos, color = '#5ef2b8', count = 12) {
+        for (let i = 0; i < count; i++) {
+          const sp = document.createElement('a-sphere');
+          sp.setAttribute('radius', '0.014');
+          sp.setAttribute('material', `color: ${color}; emissive: ${color}; emissiveIntensity: 1.4; shader: flat`);
+          sp.setAttribute('position', `${worldPos.x} ${worldPos.y} ${worldPos.z}`);
+          fxContainer.appendChild(sp);
+          activeSparks.push({
+            el: sp,
+            pos: worldPos.clone(),
+            vel: new THREE.Vector3(
+              (Math.random() - 0.5) * 2.2,
+              Math.random() * 2.0 + 0.5,
+              (Math.random() - 0.5) * 2.2
+            ),
+            life: 0.55 + Math.random() * 0.25
+          });
+        }
+      }
+
+      const grabbables = [];
+      const snapZones = [];
+
+      const supportSurfaces = [
+        { minX: -0.92, maxX: 0.92, minZ: -0.12, maxZ: 0.82, topY: 0.86 },
+        { minX: -2.96, maxX: -2.22, minZ: -1.14, maxZ: 0.54, topY: 0.86 },
+        { minX: 2.50, maxX: 2.98, minZ: -1.08, maxZ: 1.08, topY: 0.88 }
+      ];
+
+      function registerGrabbable(el, halfHeight, meta = {}) {
+        el.classList.add('grabbable');
+        const p = el.getAttribute('position');
+        const r = el.getAttribute('rotation') || { x: 0, y: 0, z: 0 };
+        const item = {
+          el,
+          halfHeight,
+          vel: new THREE.Vector3(),
+          state: 'free',
+          heldBy: null,
+          snappedZone: null,
+          homePos: new THREE.Vector3(p.x, p.y, p.z),
+          homeRot: { x: r.x || 0, y: r.y || 0, z: r.z || 0 },
+          meta
+        };
+        el._grabData = item;
+        grabbables.push(item);
+        return item;
+      }
+
+      function registerSnapZone(config) {
+        snapZones.push(config);
+      }
+
+      const handTracking = {
+        left: { el: leftHandEl, prevPos: new THREE.Vector3(), vel: new THREE.Vector3(), holding: null, init: false },
+        right: { el: rightHandEl, prevPos: new THREE.Vector3(), vel: new THREE.Vector3(), holding: null, init: false }
+      };
+      let pcHeldItem = null;
+
+      function getHandWorldPos(handEl, out) {
+        return handEl.object3D.getWorldPosition(out);
+      }
+
+      function grabItem(item, holderType, handEl) {
+        if (!item || item.meta.locked) return;
+        if (item.snappedZone) {
+          item.snappedZone.occupiedBy = null;
+          if (item.snappedZone.onUnsnap) item.snappedZone.onUnsnap(item);
+          item.snappedZone = null;
+        }
+        item.state = 'held';
+        item.heldBy = holderType;
+        item.vel.set(0, 0, 0);
+
+        if (holderType === 'pc') {
+          pcHeldItem = item;
+          pcHoldAnchor.object3D.attach(item.el.object3D);
+          item.el.object3D.position.set(0, 0, 0);
+        } else {
+          handTracking[holderType].holding = item;
+          handEl.object3D.attach(item.el.object3D);
+        }
+        playGrab();
+      }
+
+      function releaseItem(item, releaseVel) {
+        if (!item) return;
+        const worldPos = new THREE.Vector3();
+        item.el.object3D.getWorldPosition(worldPos);
+        grabbablesRoot.object3D.attach(item.el.object3D);
+
+        if (item.heldBy === 'pc') pcHeldItem = null;
+        else if (item.heldBy && handTracking[item.heldBy]) handTracking[item.heldBy].holding = null;
+
+        item.heldBy = null;
+
+        const radius = gameState.inVR ? SNAP_RADIUS_VR : SNAP_RADIUS_PC;
+        let bestZone = null;
+        let bestDist = Infinity;
+        for (const z of snapZones) {
+          const zPos = new THREE.Vector3();
+          z.el.object3D.getWorldPosition(zPos);
+          const d = worldPos.distanceTo(zPos);
+          if (d < (z.radius || radius) && z.acceptsFn(item) && d < bestDist) {
+            bestDist = d;
+            bestZone = z;
+          }
+        }
+
+        if (bestZone) {
+          snapItemToZone(item, bestZone);
+          return;
+        }
+
+        item.state = 'free';
+        if (releaseVel) {
+          item.vel.copy(releaseVel);
+          if (item.vel.length() > 7.5) item.vel.setLength(7.5);
+        } else {
+          item.vel.set(0, -0.2, 0);
+        }
+      }
+
+      function snapItemToZone(item, zone) {
+        const targetPos = new THREE.Vector3();
+        zone.el.object3D.getWorldPosition(targetPos);
+        const targetQuat = new THREE.Quaternion();
+        zone.el.object3D.getWorldQuaternion(targetQuat);
+
+        item.state = 'snapped';
+        item.vel.set(0, 0, 0);
+        item.snappedZone = zone;
+
+        if (zone.snapOffset) targetPos.add(zone.snapOffset);
+        item.el.object3D.position.copy(targetPos);
+        if (zone.matchRotation) item.el.object3D.quaternion.copy(targetQuat);
+        else item.el.object3D.rotation.set(0, 0, 0);
+
+        if (zone.onSnap) zone.onSnap(item, zone);
+      }
+
+      function resetItemHome(item, extraVel = null) {
+        if (item.snappedZone) {
+          item.snappedZone.occupiedBy = null;
+          item.snappedZone = null;
+        }
+        grabbablesRoot.object3D.attach(item.el.object3D);
+        item.state = 'free';
+        item.heldBy = null;
+        item.el.object3D.position.copy(item.homePos);
+        item.el.object3D.rotation.set(
+          THREE.MathUtils.degToRad(item.homeRot.x),
+          THREE.MathUtils.degToRad(item.homeRot.y),
+          THREE.MathUtils.degToRad(item.homeRot.z)
+        );
+        item.vel.copy(extraVel || new THREE.Vector3(0, 0, 0));
+      }
+
+      function buildEnigma1() {
+        const compContainer = document.getElementById('e1-compartments');
+        const speciesDefs = [
+          { kind: 'mariposa', label: 'MARIPOSA', color: '#ff8a2b', startX: -0.60, startZ: 0.56, slotX: -0.57, slotZ: 0.18 },
+          { kind: 'rana',     label: 'RANA',     color: '#4cd964', startX: -0.20, startZ: 0.56, slotX: -0.19, slotZ: 0.18 },
+          { kind: 'pez',      label: 'PEZ',      color: '#34b4ff', startX:  0.20, startZ: 0.56, slotX:  0.19, slotZ: 0.18 },
+          { kind: 'planta',   label: 'PLANTA',   color: '#63e685', startX:  0.60, startZ: 0.56, slotX:  0.57, slotZ: 0.18 }
+        ];
+
+        speciesDefs.forEach(def => {
+          const slotWrap = document.createElement('a-entity');
+          slotWrap.setAttribute('position', `${def.slotX} 0.865 ${def.slotZ - 0.35}`);
+
+          const basePlate = document.createElement('a-box');
+          basePlate.setAttribute('width', '0.32');
+          basePlate.setAttribute('height', '0.015');
+          basePlate.setAttribute('depth', '0.30');
+          basePlate.setAttribute('material', 'color: #162830; metalness: 0.5; roughness: 0.4');
+          slotWrap.appendChild(basePlate);
+
+          const ring = document.createElement('a-ring');
+          ring.setAttribute('position', '0 0.012 0.02');
+          ring.setAttribute('rotation', '-90 0 0');
+          ring.setAttribute('radius-inner', '0.095');
+          ring.setAttribute('radius-outer', '0.125');
+          ring.setAttribute('material', `color: ${def.color}; emissive: ${def.color}; emissiveIntensity: 0.25; shader: flat`);
+          slotWrap.appendChild(ring);
+
+          const placard = document.createElement('a-box');
+          placard.setAttribute('position', '0 0.07 -0.125');
+          placard.setAttribute('rotation', '-22 0 0');
+          placard.setAttribute('width', '0.28');
+          placard.setAttribute('height', '0.12');
+          placard.setAttribute('depth', '0.02');
+          placard.setAttribute('material', 'color: #132128; metalness: 0.4');
+          slotWrap.appendChild(placard);
+
+          const iconPlane = document.createElement('a-plane');
+          iconPlane.setAttribute('position', '0 0.072 -0.112');
+          iconPlane.setAttribute('rotation', '-22 0 0');
+          iconPlane.setAttribute('width', '0.26');
+          iconPlane.setAttribute('height', '0.105');
+          iconPlane.setAttribute('material', 'shader: flat');
+          const iconTex = makeCanvasTexture(256, 100, (ctx, w, h) => {
+            ctx.fillStyle = '#0d1c22';
+            ctx.fillRect(0, 0, w, h);
+            ctx.strokeStyle = def.color;
+            ctx.lineWidth = 4;
+            ctx.strokeRect(3, 3, w - 6, h - 6);
+            ctx.fillStyle = def.color;
+            if (def.kind === 'mariposa') {
+              ctx.beginPath(); ctx.ellipse(42, 42, 16, 12, -0.4, 0, Math.PI * 2); ctx.fill();
+              ctx.beginPath(); ctx.ellipse(70, 42, 16, 12, 0.4, 0, Math.PI * 2); ctx.fill();
+              ctx.fillStyle = '#fff'; ctx.fillRect(54, 30, 4, 36);
+            } else if (def.kind === 'rana') {
+              ctx.beginPath(); ctx.arc(54, 54, 18, 0, Math.PI * 2); ctx.fill();
+              ctx.beginPath(); ctx.arc(43, 36, 7, 0, Math.PI * 2); ctx.fill();
+              ctx.beginPath(); ctx.arc(65, 36, 7, 0, Math.PI * 2); ctx.fill();
+            } else if (def.kind === 'pez') {
+              ctx.beginPath(); ctx.ellipse(58, 50, 22, 13, 0, 0, Math.PI * 2); ctx.fill();
+              ctx.beginPath(); ctx.moveTo(35, 50); ctx.lineTo(20, 36); ctx.lineTo(20, 64); ctx.closePath(); ctx.fill();
+            } else {
+              ctx.fillStyle = '#b86842'; ctx.fillRect(42, 58, 24, 22);
+              ctx.fillStyle = def.color;
+              ctx.beginPath(); ctx.ellipse(42, 42, 14, 7, -0.5, 0, Math.PI * 2); ctx.fill();
+              ctx.beginPath(); ctx.ellipse(66, 42, 14, 7, 0.5, 0, Math.PI * 2); ctx.fill();
+              ctx.beginPath(); ctx.arc(54, 30, 9, 0, Math.PI * 2); ctx.fill();
+            }
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 24px sans-serif';
+            ctx.fillText(def.label, 98, 58);
+          });
+          applyTextureToEl(iconPlane, iconTex.tex);
+          slotWrap.appendChild(iconPlane);
+          compContainer.appendChild(slotWrap);
+
+          const snapTarget = document.createElement('a-entity');
+          snapTarget.setAttribute('position', '0 0.075 0.02');
+          slotWrap.appendChild(snapTarget);
+
+          registerSnapZone({
+            id: `slot-${def.kind}`,
+            el: snapTarget,
+            ringEl: ring,
+            baseColor: def.color,
+            radius: 0.24,
+            occupiedBy: null,
+            acceptsFn: (item) => item.meta.group === 'species' && !item.meta.locked,
+            onSnap: (item, zone) => {
+              if (item.meta.kind === def.kind) {
+                item.meta.locked = true;
+                zone.occupiedBy = item;
+                ring.setAttribute('material', 'color: #45ff9e; emissive: #45ff9e; emissiveIntensity: 1.0; shader: flat');
+                const wp = new THREE.Vector3();
+                snapTarget.object3D.getWorldPosition(wp);
+                spawnSparks(wp, '#45ff9e', 14);
+                playSnap();
+                gameState.e1Matched++;
+                gameState.lastProgressAt = performance.now();
+                if (gameState.e1Matched === 4 && !gameState.enigma1Solved) {
+                  solveEnigma1();
+                }
+              } else {
+                playError();
+                ring.setAttribute('material', 'color: #ff3b30; emissive: #ff3b30; emissiveIntensity: 1.1; shader: flat');
+                setTimeout(() => {
+                  if (!zone.occupiedBy) {
+                    ring.setAttribute('material', `color: ${def.color}; emissive: ${def.color}; emissiveIntensity: 0.25; shader: flat`);
+                  }
+                }, 600);
+                resetItemHome(item, new THREE.Vector3((Math.random() - 0.5) * 0.2, 0.7, 0.25));
+              }
+            }
+          });
+
+          const sp = document.createElement('a-entity');
+          sp.setAttribute('position', `${def.startX} 0.93 ${def.startZ}`);
+          const baseDisk = document.createElement('a-cylinder');
+          baseDisk.setAttribute('position', '0 -0.055 0');
+          baseDisk.setAttribute('radius', '0.075');
+          baseDisk.setAttribute('height', '0.018');
+          baseDisk.setAttribute('material', 'color: #1f2e35; metalness: 0.5; roughness: 0.35');
+          sp.appendChild(baseDisk);
+
+          if (def.kind === 'mariposa') {
+            sp.innerHTML += `
+              <a-cylinder position="0 0.01 0" rotation="90 0 0" radius="0.012" height="0.09" material="color: #262220"></a-cylinder>
+              <a-sphere position="0 0.015 0.05" radius="0.014" material="color: #262220"></a-sphere>
+              <a-cylinder position="-0.012 0.04 0.075" rotation="-35 0 22" radius="0.0025" height="0.04" material="color: #222"></a-cylinder>
+              <a-cylinder position="0.012 0.04 0.075" rotation="-35 0 -22" radius="0.0025" height="0.04" material="color: #222"></a-cylinder>
+              <a-box position="-0.05 0.028 0.015" rotation="0 8 24" width="0.09" height="0.006" depth="0.065" material="color: #ff7b1c; roughness: 0.4"></a-box>
+              <a-box position="0.05 0.028 0.015" rotation="0 -8 -24" width="0.09" height="0.006" depth="0.065" material="color: #ff7b1c; roughness: 0.4"></a-box>
+              <a-box position="-0.04 0.015 -0.03" rotation="0 -10 18" width="0.068" height="0.006" depth="0.05" material="color: #ffa834; roughness: 0.4"></a-box>
+              <a-box position="0.04 0.015 -0.03" rotation="0 10 -18" width="0.068" height="0.006" depth="0.05" material="color: #ffa834; roughness: 0.4"></a-box>
+              <a-sphere position="-0.055 0.033 0.02" radius="0.009" material="color: #1f1a18"></a-sphere>
+              <a-sphere position="0.055 0.033 0.02" radius="0.009" material="color: #1f1a18"></a-sphere>
+            `;
+          } else if (def.kind === 'rana') {
+            sp.innerHTML += `
+              <a-sphere position="0 -0.01 -0.01" scale="1.15 0.78 1.35" radius="0.045" material="color: #3cc95b; roughness: 0.45"></a-sphere>
+              <a-sphere position="0 -0.024 0.005" scale="0.95 0.5 1.1" radius="0.038" material="color: #a9f09e"></a-sphere>
+              <a-sphere position="-0.022 0.028 0.038" radius="0.013" material="color: #ffd93b"></a-sphere>
+              <a-sphere position="0.022 0.028 0.038" radius="0.013" material="color: #ffd93b"></a-sphere>
+              <a-sphere position="-0.022 0.030 0.048" radius="0.006" material="color: #111"></a-sphere>
+              <a-sphere position="0.022 0.030 0.048" radius="0.006" material="color: #111"></a-sphere>
+              <a-cylinder position="-0.045 -0.032 -0.025" rotation="0 25 35" radius="0.013" height="0.06" material="color: #2ea648"></a-cylinder>
+              <a-cylinder position="0.045 -0.032 -0.025" rotation="0 -25 -35" radius="0.013" height="0.06" material="color: #2ea648"></a-cylinder>
+              <a-cylinder position="-0.036 -0.034 0.035" rotation="20 0 15" radius="0.009" height="0.04" material="color: #3cc95b"></a-cylinder>
+              <a-cylinder position="0.036 -0.034 0.035" rotation="20 0 -15" radius="0.009" height="0.04" material="color: #3cc95b"></a-cylinder>
+            `;
+          } else if (def.kind === 'pez') {
+            sp.innerHTML += `
+              <a-sphere position="0.01 0 0" scale="1.55 0.92 0.62" radius="0.045" material="color: #29a3ff; roughness: 0.25; metalness: 0.15"></a-sphere>
+              <a-cylinder position="0.01 0 0" rotation="0 0 90" radius="0.033" height="0.024" material="color: #ffffff"></a-cylinder>
+              <a-cone position="-0.068 0 0" rotation="0 0 90" scale="1 1 0.35" radius-bottom="0.036" height="0.045" material="color: #ff8f2b"></a-cone>
+              <a-cone position="0.005 0.048 0" rotation="0 0 15" scale="1.2 1 0.28" radius-bottom="0.022" height="0.035" material="color: #ff8f2b"></a-cone>
+              <a-sphere position="0.055 0.012 0.022" radius="0.008" material="color: #fff"></a-sphere>
+              <a-sphere position="0.055 0.012 -0.022" radius="0.008" material="color: #fff"></a-sphere>
+              <a-sphere position="0.058 0.012 0.027" radius="0.004" material="color: #111"></a-sphere>
+              <a-sphere position="0.058 0.012 -0.027" radius="0.004" material="color: #111"></a-sphere>
+            `;
+          } else {
+            sp.innerHTML += `
+              <a-cylinder position="0 -0.022 0" radius-bottom="0.036" radius-top="0.048" height="0.052" material="color: #b5653b; roughness: 0.78"></a-cylinder>
+              <a-cylinder position="0 0.005 0" radius="0.045" height="0.01" material="color: #3d2c1e"></a-cylinder>
+              <a-cylinder position="0 0.045 0" radius="0.008" height="0.08" material="color: #2e8a48"></a-cylinder>
+              <a-sphere position="-0.03 0.04 0" rotation="0 0 32" scale="1.6 0.25 0.85" radius="0.024" material="color: #3eb860"></a-sphere>
+              <a-sphere position="0.03 0.045 0.01" rotation="0 0 -32" scale="1.6 0.25 0.85" radius="0.024" material="color: #4dd172"></a-sphere>
+              <a-sphere position="0 0.05 -0.028" rotation="-32 0 0" scale="0.85 0.25 1.6" radius="0.022" material="color: #33a353"></a-sphere>
+              <a-sphere position="0 0.092 0" radius="0.014" material="color: #ffcf40"></a-sphere>
+              <a-sphere position="-0.018 0.092 0" radius="0.011" material="color: #ff6b8b"></a-sphere>
+              <a-sphere position="0.018 0.092 0" radius="0.011" material="color: #ff6b8b"></a-sphere>
+              <a-sphere position="0 0.092 0.018" radius="0.011" material="color: #ff6b8b"></a-sphere>
+              <a-sphere position="0 0.092 -0.018" radius="0.011" material="color: #ff6b8b"></a-sphere>
+            `;
+          }
+
+          grabbablesRoot.appendChild(sp);
+          registerGrabbable(sp, 0.068, { group: 'species', kind: def.kind, locked: false });
+        });
+      }
+
+      const tubes = [];
+      let analyzerItem = null;
+      let analyzerTipEl = null;
+      let analyzerLedEl = null;
+      let lastScannedTubeId = null;
+      let lastScanTime = 0;
+
+      function buildEnigma2() {
+        const tubeConfigs = [
+          { letter: 'A', zOffset: -0.40 },
+          { letter: 'B', zOffset: -0.22 },
+          { letter: 'C', zOffset: -0.04 }
+        ];
+
+        tubeConfigs.forEach((cfg, idx) => {
+          const isContaminated = idx === contaminatedIdx;
+          const liquidColor = isContaminated
+            ? '#7c8f2b'
+            : (idx === 0 ? '#27a8f5' : '#9be8ff');
+          const telemetry = isContaminated
+            ? {
+                title: `MUESTRA ${cfg.letter}: ¡AGUA CONTAMINADA!`,
+                lines: [
+                  '• pH: 3.6 (Ácido peligroso)',
+                  '• Turbidez: 86 NTU (Muy turbia)',
+                  '• Metales pesados: 4.8 mg/L (CRÍTICO)',
+                  'ACCIÓN: Deposita este tubo en TRATAMIENTO.'
+                ],
+                accent: '#ff5247'
+              }
+            : {
+                title: `MUESTRA ${cfg.letter}: AGUA LIMPIA Y APTA`,
+                lines: [
+                  `• pH: ${(6.9 + idx * 0.2).toFixed(1)} (Neutro saludable)`,
+                  `• Turbidez: ${2 + idx * 2} NTU (Cristalina)`,
+                  '• Metales pesados: 0.00 mg/L (Óptimo)',
+                  'No requiere tratamiento.'
+                ],
+                accent: '#4ef5a8'
+              };
+
+          const tube = document.createElement('a-entity');
+          const startPos = { x: -2.54, y: 0.99, z: -0.30 + cfg.zOffset };
+          tube.setAttribute('position', `${startPos.x} ${startPos.y} ${startPos.z}`);
+
+          tube.innerHTML = `
+            <a-cylinder position="0 0 0" radius="0.028" height="0.20" material="color: #d8f4ff; opacity: 0.42; transparent: true; roughness: 0.1; metalness: 0.2"></a-cylinder>
+            <a-sphere position="0 -0.10 0" radius="0.028" material="color: #d8f4ff; opacity: 0.42; transparent: true"></a-sphere>
+            <a-cylinder class="tube-liquid" position="0 -0.025 0" radius="0.022" height="0.12" material="color: ${liquidColor}; opacity: 0.88; transparent: true"></a-cylinder>
+            <a-cylinder position="0 0.105 0" radius="0.030" height="0.025" material="color: #27373d; roughness: 0.4"></a-cylinder>
+            <a-cylinder position="0 0.065 0" radius="0.031" height="0.032" material="color: #eef5f7; roughness: 0.5"></a-cylinder>
+            <a-text value="${cfg.letter}" position="0.034 0.065 0" rotation="0 90 0" align="center" width="0.55" color="#111"></a-text>
+          `;
+
+          grabbablesRoot.appendChild(tube);
+          const item = registerGrabbable(tube, 0.11, {
+            group: 'tube',
+            id: `tube-${cfg.letter}`,
+            letter: cfg.letter,
+            isContaminated,
+            scanned: false,
+            telemetry,
+            locked: false
+          });
+          tubes.push(item);
+        });
+
+        const analyzer = document.createElement('a-entity');
+        analyzer.setAttribute('position', '-2.46 0.93 -0.08');
+        analyzer.innerHTML = `
+          <a-box position="0 -0.02 0.04" width="0.055" height="0.035" depth="0.12" material="color: #223036; roughness: 0.4; metalness: 0.4"></a-box>
+          <a-box position="0 0.025 -0.02" rotation="16 0 0" width="0.085" height="0.045" depth="0.11" material="color: #f0b429; roughness: 0.35; metalness: 0.25"></a-box>
+          <a-plane position="0 0.051 -0.02" rotation="-74 0 0" width="0.065" height="0.065" material="color: #10323b; emissive: #1e7080; emissiveIntensity: 0.6; shader: flat"></a-plane>
+          <a-cylinder position="0 0.02 -0.11" rotation="90 0 0" radius="0.011" height="0.11" material="color: #9cb0b8; metalness: 0.85; roughness: 0.2"></a-cylinder>
+          <a-sphere id="analyzer-tip" position="0 0.02 -0.17" radius="0.015" material="color: #4ef5c4; emissive: #4ef5c4; emissiveIntensity: 0.9; shader: flat"></a-sphere>
+          <a-sphere id="analyzer-led" position="0 0.055 0.02" radius="0.009" material="color: #5ef2b8; emissive: #5ef2b8; emissiveIntensity: 0.8"></a-sphere>
+        `;
+        grabbablesRoot.appendChild(analyzer);
+        analyzerItem = registerGrabbable(analyzer, 0.06, { group: 'analyzer', locked: false });
+        analyzerTipEl = analyzer.querySelector('#analyzer-tip');
+        analyzerLedEl = analyzer.querySelector('#analyzer-led');
+
+        const vessel = document.getElementById('treatment-vessel');
+        const vesselGlow = document.getElementById('treatment-glow');
+        const treatSnap = document.createElement('a-entity');
+        treatSnap.setAttribute('position', '0 0.16 0');
+        vessel.appendChild(treatSnap);
+
+        registerSnapZone({
+          id: 'treatment-zone',
+          el: treatSnap,
+          ringEl: vesselGlow,
+          baseColor: '#2ce8b5',
+          radius: 0.28,
+          occupiedBy: null,
+          acceptsFn: (item) => item.meta.group === 'tube' && !item.meta.locked,
+          onSnap: (item) => {
+            if (!gameState.enigma1Solved) {
+              playError();
+              renderWaterScreen('SISTEMA EN ESPERA', ['Primero debes completar el Enigma 1 en la mesa central.'], '#ffaa33');
+              resetItemHome(item);
+              return;
+            }
+            if (!item.meta.scanned) {
+              playError();
+              renderWaterScreen('ANÁLISIS REQUERIDO', ['Usa primero la herramienta analizadora amarilla sobre los tubos para comprobar cuál está contaminado.'], '#ffaa33');
+              resetItemHome(item);
+              return;
+            }
+            if (!item.meta.isContaminated) {
+              playError();
+              renderWaterScreen(`MUESTRA ${item.meta.letter} LIMPIA`, ['Esta muestra ya está limpia. Introduce únicamente la muestra contaminada.'], '#ff5247');
+              resetItemHome(item);
+              return;
+            }
+
+            item.meta.locked = true;
+            const liq = item.el.querySelector('.tube-liquid');
+            if (liq) liq.setAttribute('material', 'color: #36d9ff; opacity: 0.9; transparent: true');
+            vesselGlow.setAttribute('material', 'color: #45ff9e; emissive: #45ff9e; emissiveIntensity: 1.2; shader: flat');
+            const wp = new THREE.Vector3();
+            treatSnap.object3D.getWorldPosition(wp);
+            spawnSparks(wp, '#36f5d5', 18);
+            solveEnigma2(item.meta.letter);
+          }
+        });
+
+        renderWaterScreen('BLOQUEADO', ['Completa primero el Enigma 1 (Archivo de las Especies) para activar el analizador de aguas.'], '#8fa8b2');
+      }
+
+      const e3Slots = [];
+      const e3Cards = [];
+
+      function buildEnigma3() {
+        const extinctions = [
+          { order: 0, title: 'ORDOVÍCICO-SILÚRICO', age: '~444 Ma', desc: 'Glaciación y caída del nivel del mar', color: '#45b7e8' },
+          { order: 1, title: 'DEVÓNICO TARDÍO',    age: '~372 Ma', desc: 'Anoxia oceánica en arrecifes marinos', color: '#38c996' },
+          { order: 2, title: 'PÉRMICO-TRIÁSICO',    age: '~252 Ma', desc: 'Gran Mortandad por vulcanismo masivo', color: '#e67e22' },
+          { order: 3, title: 'TRIÁSICO-JURÁSICO',   age: '~201 Ma', desc: 'Ruptura de Pangea y erupciones', color: '#e8b931' },
+          { order: 4, title: 'CRETÁCICO-PALEÓGENO', age: '~66 Ma',  desc: 'Asteroide Chicxulub y fin de dinosaurios', color: '#e85845' }
+        ];
+
+        const shuffled = [...extinctions].sort(() => Math.random() - 0.5);
+        if (shuffled.every((e, i) => e.order === i)) {
+          [shuffled[0], shuffled[4]] = [shuffled[4], shuffled[0]];
+        }
+
+        const slotsContainer = document.getElementById('e3-slots');
+        const xPositions = [-0.78, -0.39, 0.0, 0.39, 0.78];
+
+        xPositions.forEach((lx, slotIdx) => {
+          const slotWrap = document.createElement('a-entity');
+          slotWrap.setAttribute('position', `${lx} 0 0`);
+
+          const frame = document.createElement('a-box');
+          frame.setAttribute('width', '0.35');
+          frame.setAttribute('height', '0.42');
+          frame.setAttribute('depth', '0.02');
+          frame.setAttribute('material', 'color: #132229; metalness: 0.45; roughness: 0.4');
+          slotWrap.appendChild(frame);
+
+          const ring = document.createElement('a-box');
+          ring.setAttribute('position', '0 0 0.012');
+          ring.setAttribute('width', '0.33');
+          ring.setAttribute('height', '0.40');
+          ring.setAttribute('depth', '0.005');
+          ring.setAttribute('material', 'color: #274854; emissive: #142a33; emissiveIntensity: 0.4; shader: flat');
+          slotWrap.appendChild(ring);
+
+          const labelTxt = document.createElement('a-text');
+          labelTxt.setAttribute('value', slotIdx === 0 ? '1. ANTIGUA' : (slotIdx === 4 ? '5. RECIENTE' : `${slotIdx + 1}.`));
+          labelTxt.setAttribute('position', '0 0.165 0.018');
+          labelTxt.setAttribute('align', 'center');
+          labelTxt.setAttribute('width', '0.85');
+          labelTxt.setAttribute('color', '#8ce8d0');
+          slotWrap.appendChild(labelTxt);
+
+          slotsContainer.appendChild(slotWrap);
+
+          const snapEl = document.createElement('a-entity');
+          snapEl.setAttribute('position', '0 -0.02 0.035');
+          slotWrap.appendChild(snapEl);
+
+          const zoneObj = {
+            id: `e3-slot-${slotIdx}`,
+            slotIdx,
+            el: snapEl,
+            ringEl: ring,
+            baseColor: '#274854',
+            radius: 0.25,
+            matchRotation: true,
+            occupiedBy: null,
+            acceptsFn: (item) => item.meta.group === 'ext-card' && !item.meta.locked && gameState.enigma2Solved && !gameState.enigma3Phase1Solved,
+            onUnsnap: () => {
+              ring.setAttribute('material', 'color: #274854; emissive: #142a33; emissiveIntensity: 0.4; shader: flat');
+            },
+            onSnap: (item, zone) => {
+              if (zone.occupiedBy && zone.occupiedBy !== item) {
+                const prev = zone.occupiedBy;
+                zone.occupiedBy = null;
+                resetItemHome(prev);
+              }
+              zone.occupiedBy = item;
+              ring.setAttribute('material', 'color: #2b7a68; emissive: #2b7a68; emissiveIntensity: 0.7; shader: flat');
+              playSnap();
+              gameState.lastProgressAt = performance.now();
+            }
+          };
+          e3Slots.push(zoneObj);
+          registerSnapZone(zoneObj);
+        });
+
+        shuffled.forEach((ext, i) => {
+          const zWorld = xPositions[i];
+          const card = document.createElement('a-entity');
+          card.setAttribute('position', `2.70 1.03 ${zWorld}`);
+          card.setAttribute('rotation', '0 -90 0');
+
+          const backing = document.createElement('a-box');
+          backing.setAttribute('width', '0.32');
+          backing.setAttribute('height', '0.30');
+          backing.setAttribute('depth', '0.026');
+          backing.setAttribute('material', 'color: #203138; metalness: 0.4; roughness: 0.35');
+          card.appendChild(backing);
+
+          const face = document.createElement('a-plane');
+          face.setAttribute('position', '0 0 0.015');
+          face.setAttribute('width', '0.30');
+          face.setAttribute('height', '0.28');
+          face.setAttribute('material', 'shader: flat');
+
+          const cardTex = makeCanvasTexture(256, 240, (ctx, w, h) => {
+            ctx.fillStyle = '#0e1d24';
+            ctx.fillRect(0, 0, w, h);
+            ctx.fillStyle = ext.color;
+            ctx.fillRect(0, 0, w, 46);
+            ctx.fillStyle = '#0a1418';
+            ctx.font = 'bold 20px sans-serif';
+            ctx.fillText(ext.age, 12, 31);
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 20px sans-serif';
+            wrapText(ctx, ext.title, 12, 82, w - 24, 24);
+            ctx.fillStyle = '#cbe7ee';
+            ctx.font = '18px sans-serif';
+            wrapText(ctx, ext.desc, 12, 146, w - 24, 24);
+          });
+          applyTextureToEl(face, cardTex.tex);
+          card.appendChild(face);
+
+          grabbablesRoot.appendChild(card);
+          const item = registerGrabbable(card, 0.15, {
+            group: 'ext-card',
+            order: ext.order,
+            title: ext.title,
+            locked: false
+          });
+          e3Cards.push(item);
+        });
+
+        renderE3Header(
+          'ENIGMA 3 · LAS GRANDES EXTINCIONES (BLOQUEADO)',
+          'Completa primero el Enigma 2 (Agua Contaminada) para activar esta consola.',
+          '#8fa8b2'
+        );
+      }
+
+      function buildKeypad() {
+        const container = document.getElementById('keypad-buttons');
+        const layout = [
+          ['1', '2', '3'],
+          ['4', '5', '6'],
+          ['7', '8', '9'],
+          ['C', '0', 'OK']
+        ];
+
+        layout.forEach((row, rIdx) => {
+          row.forEach((key, cIdx) => {
+            const x = (cIdx - 1) * 0.135;
+            const y = (1.5 - rIdx) * 0.105;
+
+            const btn = document.createElement('a-entity');
+            btn.classList.add('clickable');
+            btn.setAttribute('position', `${x} ${y} 0`);
+
+            const color = key === 'OK' ? '#1ea866' : (key === 'C' ? '#c94132' : '#354952');
+            const box = document.createElement('a-box');
+            box.setAttribute('width', '0.11');
+            box.setAttribute('height', '0.085');
+            box.setAttribute('depth', '0.04');
+            box.setAttribute('material', `color: ${color}; metalness: 0.3; roughness: 0.35`);
+            btn.appendChild(box);
+
+            const txt = document.createElement('a-text');
+            txt.setAttribute('value', key);
+            txt.setAttribute('position', '0 0 0.023');
+            txt.setAttribute('align', 'center');
+            txt.setAttribute('width', key === 'OK' ? '1.1' : '1.4');
+            txt.setAttribute('color', '#ffffff');
+            btn.appendChild(txt);
+
+            btn.addEventListener('click', () => handleKeypadPress(key, btn));
+            container.appendChild(btn);
+          });
+        });
+
+        renderKeypadScreen();
+      }
+
+      function animateButtonPress(btnEl) {
+        const origZ = btnEl.object3D.position.z;
+        btnEl.object3D.position.z = origZ - 0.015;
+        setTimeout(() => { btnEl.object3D.position.z = origZ; }, 110);
+      }
+
+      function handleKeypadPress(key, btnEl) {
+        animateButtonPress(btnEl);
+        if (gameState.enigma4Solved) return;
+
+        if (!gameState.enigma1Solved || !gameState.enigma2Solved || !gameState.enigma3Solved) {
+          playError();
+          gameState.keypadMessage = 'FALTAN CIFRAS';
+          gameState.keypadMsgColor = '#ffaa44';
+          renderKeypadScreen();
+          return;
+        }
+
+        playClick();
+        if (key === 'C') {
+          gameState.keypadBuffer = '';
+          gameState.keypadMessage = 'INTRODUCE 3 CIFRAS';
+          gameState.keypadMsgColor = '#7ae3bc';
+        } else if (key === 'OK') {
+          if (gameState.keypadBuffer === secretCode.join('')) {
+            solveEnigma4();
+          } else {
+            playError();
+            gameState.keypadBuffer = '';
+            gameState.keypadMessage = 'CÓDIGO INCORRECTO';
+            gameState.keypadMsgColor = '#ff5544';
+          }
+        } else if (gameState.keypadBuffer.length < 3) {
+          gameState.keypadBuffer += key;
+          gameState.keypadMessage = gameState.keypadBuffer.length === 3 ? 'PULSA OK' : 'INTRODUCE CÓDIGO';
+          gameState.keypadMsgColor = '#7ae3bc';
+        }
+        renderKeypadScreen();
+      }
+
+      function updateLabLighting(stage) {
+        const ambient = document.getElementById('ambient-light');
+        const dir = document.getElementById('main-dir-light');
+        const alertL = document.getElementById('alert-light');
+        const beacon = document.getElementById('beacon-bulb');
+        const ecoL = document.getElementById('eco-light');
+
+        if (stage === 1) {
+          ambient.setAttribute('color', '#adc7cf');
+          ambient.setAttribute('intensity', '0.70');
+          alertL.setAttribute('color', '#ff8833');
+          beacon.setAttribute('material', 'color: #ff9933; emissive: #ff8822; emissiveIntensity: 1.2');
+        } else if (stage === 2) {
+          ambient.setAttribute('color', '#bde0e0');
+          ambient.setAttribute('intensity', '0.78');
+          alertL.setAttribute('color', '#ffcf40');
+          beacon.setAttribute('material', 'color: #ffd040; emissive: #ffbe22; emissiveIntensity: 1.1');
+        } else if (stage === 3) {
+          ambient.setAttribute('color', '#cde8dc');
+          ambient.setAttribute('intensity', '0.86');
+          alertL.setAttribute('color', '#4fe3b5');
+          beacon.setAttribute('material', 'color: #4fe3b5; emissive: #33cfa0; emissiveIntensity: 1.1');
+        } else if (stage === 4) {
+          ambient.setAttribute('color', '#e8fff2');
+          ambient.setAttribute('intensity', '1.05');
+          dir.setAttribute('color', '#fff9e8');
+          dir.setAttribute('intensity', '0.95');
+          alertL.setAttribute('color', '#36ff88');
+          alertL.setAttribute('intensity', '1.25');
+          beacon.setAttribute('material', 'color: #36ff88; emissive: #22ee77; emissiveIntensity: 1.5');
+          ecoL.setAttribute('color', '#66ffb2');
+          ecoL.setAttribute('intensity', '1.3');
+        }
+      }
+
+      function solveEnigma1() {
+        gameState.enigma1Solved = true;
+        gameState.hintActive = false;
+        gameState.lastProgressAt = performance.now();
+        playSuccess();
+        updateLabLighting(1);
+
+        renderWaterScreen(
+          `ENIGMA 2 ACTIVO (1ª CIFRA OBTENIDA: ${secretCode[0]})`,
+          [
+            '1. Coge la herramienta analizadora amarilla.',
+            '2. Acércala a los 3 tubos (A, B, C) para analizarlos.',
+            '3. Coloca el tubo contaminado en el recipiente de TRATAMIENTO.'
+          ],
+          '#4ef5a8'
+        );
+        renderMainScreen();
+      }
+
+      function solveEnigma2(letter) {
+        gameState.enigma2Solved = true;
+        gameState.hintActive = false;
+        gameState.lastProgressAt = performance.now();
+        playSuccess();
+        updateLabLighting(2);
+
+        renderWaterScreen(
+          `¡AGUA DEPURADA! · 2ª CIFRA: ${secretCode[1]}`,
+          [
+            `La muestra ${letter} contaminada ha sido tratada con éxito.`,
+            'Dirígete ahora a la pared derecha (Enigma 3: Las Grandes Extinciones).'
+          ],
+          '#45ff9e'
+        );
+
+        renderE3Header(
+          'ENIGMA 3 · ORDENA LAS 5 GRANDES EXTINCIONES',
+          'Coloca las 5 tarjetas de 1º (MÁS ANTIGUA) a 5º (MÁS RECIENTE) y pulsa COMPROBAR.',
+          '#5ef2b8'
+        );
+        renderMainScreen();
+      }
+
+      function solveEnigma3() {
+        gameState.enigma3Solved = true;
+        gameState.hintActive = false;
+        gameState.lastProgressAt = performance.now();
+        playSuccess();
+        updateLabLighting(3);
+
+        renderE3Header(
+          `¡ENIGMA 3 COMPLETADO! · 3ª CIFRA: ${secretCode[2]}`,
+          `Ya tienes las 3 cifras: ${secretCode.join(' - ')}. Introdúcelas en el panel numérico junto a la puerta.`,
+          '#45ff9e'
+        );
+        gameState.keypadMessage = 'INTRODUCE 3 CIFRAS';
+        renderKeypadScreen();
+        renderMainScreen();
+      }
+
+      function restoreCentralEcosystem() {
+        document.getElementById('bio-soil').setAttribute('material', 'color: #2f6e38; roughness: 0.85');
+        document.getElementById('bio-pond').setAttribute('material', 'color: #2eb8f5; roughness: 0.12; metalness: 0.25');
+        document.getElementById('bio-foliage-1').setAttribute('material', 'color: #36c95d; roughness: 0.65');
+        document.getElementById('bio-foliage-2').setAttribute('material', 'color: #4be374; roughness: 0.65');
+        document.getElementById('bio-foliage-3').setAttribute('material', 'color: #2eb350; roughness: 0.65');
+        spawnSparks(new THREE.Vector3(0, 1.0, -1.42), '#5effa8', 22);
+      }
+
+      function solveEnigma4() {
+        if (gameState.enigma4Solved) return;
+        gameState.enigma4Solved = true;
+        gameState.hintActive = false;
+        gameState.lastProgressAt = performance.now();
+
+        gameState.keypadMessage = '¡ACCESO CONCEDIDO!';
+        gameState.keypadMsgColor = '#45ff9e';
+        renderKeypadScreen();
+
+        document.getElementById('door-status-bar').setAttribute('material', 'color: #28e87b; emissive: #22d46c; emissiveIntensity: 1.0');
+        makeBadgeTexture('door-status-face', '#1ea859', '#ffffff', 'SALIDA DESBLOQUEADA', 34);
+
+        updateLabLighting(4);
+        restoreCentralEcosystem();
+        playVictory();
+        renderMainScreen();
+
+        let info = { haySiguiente: false };
+        if (!gameState.victoryRegistered) {
+          gameState.victoryRegistered = true;
+          try {
+            if (window.EgibideVR && typeof window.EgibideVR.registrarVictoria === 'function') {
+              info = window.EgibideVR.registrarVictoria() || { haySiguiente: false };
+            }
+          } catch (e) {
+            console.warn('EgibideVR.registrarVictoria error:', e);
+          }
+        }
+
+        const { tex: vHeaderTex } = makeCanvasTexture(768, 256, (ctx, w, h) => {
+          ctx.fillStyle = '#153b30';
+          ctx.fillRect(0, 0, w, h);
+          ctx.fillStyle = '#68ffbe';
+          ctx.font = 'bold 54px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('¡SALA TERMINADA!', w / 2, 82);
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 34px sans-serif';
+          ctx.fillText('¡BIODIVERSIDAD RESTAURADA!', w / 2, 148);
+          ctx.fillStyle = '#bcefdc';
+          ctx.font = '24px sans-serif';
+          ctx.fillText('El ecosistema de EGIBIDE ha sido recuperado con éxito.', w / 2, 208);
+        });
+        applyTextureToEl(document.getElementById('victory-header-face'), vHeaderTex);
+
+        const panel = document.getElementById('victory-panel');
+        const primaryBtn = document.getElementById('btn-victory-primary');
+        const menuBtn = document.getElementById('btn-victory-menu');
+
+        if (info.haySiguiente) {
+          makeBadgeTexture('btn-victory-primary-face', '#1db96b', '#ffffff', 'SIGUIENTE SALA', 42);
+          primaryBtn.addEventListener('click', () => {
+            playClick();
+            if (window.EgibideVR && window.EgibideVR.irSiguiente) window.EgibideVR.irSiguiente();
+          });
+        } else {
+          makeBadgeTexture('btn-victory-primary-face', '#1db96b', '#ffffff', 'TALLER COMPLETADO · MENU', 32);
+          primaryBtn.addEventListener('click', () => {
+            playClick();
+            if (window.EgibideVR && window.EgibideVR.volverMenu) window.EgibideVR.volverMenu();
+          });
+        }
+
+        makeBadgeTexture('btn-victory-menu-face', '#1e73be', '#ffffff', 'VOLVER AL MENU', 36);
+        menuBtn.addEventListener('click', () => {
+          playClick();
+          if (window.EgibideVR && window.EgibideVR.volverMenu) window.EgibideVR.volverMenu();
+        });
+
+        const camPos = new THREE.Vector3();
+        const camDir = new THREE.Vector3();
+        camEl.object3D.getWorldPosition(camPos);
+        camEl.object3D.getWorldDirection(camDir);
+        const forward = camDir.multiplyScalar(-1);
+        forward.y = 0;
+        if (forward.lengthSq() < 0.001) forward.set(0, 0, -1);
+        forward.normalize();
+
+        const targetPos = camPos.clone().addScaledVector(forward, 1.55);
+        targetPos.x = THREE.MathUtils.clamp(targetPos.x, -2.0, 2.0);
+        targetPos.z = THREE.MathUtils.clamp(targetPos.z, -2.0, 2.0);
+        targetPos.y = 1.52;
+
+        panel.object3D.position.copy(targetPos);
+        panel.object3D.lookAt(camPos.x, targetPos.y, camPos.z);
+        panel.setAttribute('visible', 'true');
+      }
+
+      function setupUIButtons() {
+        document.getElementById('btn-reset').addEventListener('click', () => {
+          playClick();
+          location.reload();
+        });
+
+        document.getElementById('btn-hint').addEventListener('click', () => {
+          playClick();
+          gameState.hintActive = true;
+          renderMainScreen();
+        });
+
+        document.getElementById('btn-check-e3').addEventListener('click', (ev) => {
+          animateButtonPress(ev.currentTarget);
+          if (gameState.enigma3Phase1Solved) return;
+          if (!gameState.enigma2Solved) {
+            playError();
+            renderE3Header(
+              'ENIGMA 3 · BLOQUEADO',
+              'Primero completa el Enigma 2 (Agua Contaminada) en la mesa izquierda.',
+              '#ffaa33'
+            );
+            return;
+          }
+
+          let filled = 0;
+          let correct = 0;
+          e3Slots.forEach((slot, idx) => {
+            if (slot.occupiedBy) {
+              filled++;
+              if (slot.occupiedBy.meta.order === idx) correct++;
+            }
+          });
+
+          if (filled < 5) {
+            playError();
+            renderE3Header(
+              `FALTAN TARJETAS (${filled}/5 COLOCADAS)`,
+              'Coloca las 5 tarjetas en las ranuras de 1º (más antigua) a 5º (más reciente).',
+              '#ffaa33'
+            );
+            return;
+          }
+
+          if (correct < 5) {
+            playError();
+            renderE3Header(
+              `ORDEN INCORRECTO: ${correct}/5 EN SU POSICIÓN`,
+              'Revisa las edades (Ma) y reordena las tarjetas cronológicamente.',
+              '#ff5c4d'
+            );
+            return;
+          }
+
+          gameState.enigma3Phase1Solved = true;
+          gameState.lastProgressAt = performance.now();
+          e3Cards.forEach(c => { c.meta.locked = true; });
+          playSuccess();
+          renderE3Header(
+            '¡ORDEN CRONOLÓGICO CORRECTO! (FASE 2/2)',
+            'Responde ahora a la pregunta sobre la sexta extinción actual.',
+            '#45ff9e'
+          );
+
+          document.getElementById('e3-slots').setAttribute('visible', 'false');
+          document.getElementById('btn-check-e3').setAttribute('visible', 'false');
+          e3Cards.forEach(c => c.el.setAttribute('visible', 'false'));
+          document.getElementById('e3-phase2').setAttribute('visible', 'true');
+          renderE3Question();
+        });
+
+        const ansTexts = [
+          'A) Está causada exclusivamente por fenómenos volcánicos.',
+          'B) Está relacionada principalmente con la actividad humana.',
+          'C) Es un proceso natural sin influencia humana.'
+        ];
+
+        [0, 1, 2].forEach(idx => {
+          const btn = document.getElementById(`e3-ans-${idx}`);
+          btn.addEventListener('click', () => {
+            if (!gameState.enigma3Phase1Solved || gameState.enigma3Solved) return;
+            const now = performance.now();
+            if (now < gameState.e3ErrorCooldownUntil) {
+              playError();
+              return;
+            }
+            animateButtonPress(btn);
+            if (idx === 1) {
+              btn.querySelector('a-box').setAttribute('material', 'color: #1fb86c');
+              makeBadgeTexture(`e3-ans-${idx}-face`, '#1fb86c', '#ffffff', ansTexts[idx], 17);
+              solveEnigma3();
+            } else {
+              playError();
+              gameState.e3ErrorCooldownUntil = now + 2200;
+              btn.querySelector('a-box').setAttribute('material', 'color: #a82c24');
+              makeBadgeTexture(`e3-ans-${idx}-face`, '#a82c24', '#ffffff', ansTexts[idx], 17);
+              renderE3Question('Respuesta incorrecta. Piensa en la causa actual y reinténtalo en 2s.');
+              setTimeout(() => {
+                if (!gameState.enigma3Solved) {
+                  btn.querySelector('a-box').setAttribute('material', 'color: #27414d');
+                  makeBadgeTexture(`e3-ans-${idx}-face`, '#27414d', '#eef7fa', ansTexts[idx], 17);
+                  renderE3Question();
+                }
+              }, 2200);
+            }
+          });
+        });
+      }
+
+      const vrInput = { moveX: 0, moveY: 0, snapCooldown: 0 };
+
+      function setupVRControls() {
+        leftHandEl.addEventListener('thumbstickmoved', (e) => {
+          vrInput.moveX = Math.abs(e.detail.x) > 0.15 ? e.detail.x : 0;
+          vrInput.moveY = Math.abs(e.detail.y) > 0.15 ? e.detail.y : 0;
+        });
+
+        rightHandEl.addEventListener('thumbstickmoved', (e) => {
+          if (vrInput.snapCooldown > 0) return;
+          if (Math.abs(e.detail.x) > 0.65) {
+            const angle = e.detail.x > 0 ? -30 : 30;
+            rigEl.object3D.rotation.y += THREE.MathUtils.degToRad(angle);
+            vrInput.snapCooldown = 0.28;
+          }
+        });
+
+        ['left', 'right'].forEach(side => {
+          const handEl = side === 'left' ? leftHandEl : rightHandEl;
+          const tryGrabOrClick = (isTrigger) => {
+            ensureAudio();
+            const ht = handTracking[side];
+            if (ht.holding) return;
+
+            const handPos = new THREE.Vector3();
+            getHandWorldPos(handEl, handPos);
+
+            let closest = null;
+            let closestDist = 0.27;
+            const objPos = new THREE.Vector3();
+            for (const item of grabbables) {
+              if (item.meta.locked || item.state === 'held') continue;
+              item.el.object3D.getWorldPosition(objPos);
+              const d = handPos.distanceTo(objPos);
+              if (d < closestDist) {
+                closestDist = d;
+                closest = item;
+              }
+            }
+
+            if (closest) {
+              grabItem(closest, side, handEl);
+              return;
+            }
+
+            if (isTrigger) {
+              const ray = handEl.components.raycaster;
+              if (ray && ray.intersectedEls && ray.intersectedEls.length > 0) {
+                const target = ray.intersectedEls[0].closest('.clickable');
+                if (target) {
+                  target.emit('click');
+                  return;
+                }
+              }
+              const bPos = new THREE.Vector3();
+              for (const el of document.querySelectorAll('.clickable')) {
+                if (!el.object3D.visible) continue;
+                el.object3D.getWorldPosition(bPos);
+                if (handPos.distanceTo(bPos) < 0.14) {
+                  el.emit('click');
+                  return;
+                }
+              }
+            }
+          };
+
+          const tryRelease = () => {
+            const ht = handTracking[side];
+            if (ht.holding) releaseItem(ht.holding, ht.vel);
+          };
+
+          handEl.addEventListener('gripdown', () => tryGrabOrClick(false));
+          handEl.addEventListener('triggerdown', () => tryGrabOrClick(true));
+          handEl.addEventListener('gripup', tryRelease);
+          handEl.addEventListener('triggerup', tryRelease);
+        });
+
+        sceneEl.addEventListener('enter-vr', () => {
+          gameState.inVR = true;
+          document.getElementById('pc-reticle').setAttribute('visible', 'false');
+          document.getElementById('pc-hud').style.display = 'none';
+          ensureAudio();
+        });
+        sceneEl.addEventListener('exit-vr', () => {
+          gameState.inVR = false;
+          document.getElementById('pc-reticle').setAttribute('visible', 'true');
+          document.getElementById('pc-hud').style.display = 'block';
+        });
+      }
+
+      const keysPressed = {};
+      const pcRaycaster = new THREE.Raycaster();
+      const centerNDC = new THREE.Vector2(0, 0);
+      let pointerDownPos = null;
+
+      function getReticleTarget() {
+        const cam = camEl.getObject3D('camera');
+        if (!cam) return null;
+        pcRaycaster.setFromCamera(centerNDC, cam);
+        pcRaycaster.far = 3.8;
+
+        const targets = [];
+        document.querySelectorAll('.clickable, .grabbable').forEach(el => {
+          let curr = el;
+          while (curr && curr !== sceneEl) {
+            if (curr.object3D && !curr.object3D.visible) return;
+            curr = curr.parentElement;
+          }
+          if (el.object3D) targets.push(el.object3D);
+        });
+
+        const hits = pcRaycaster.intersectObjects(targets, true);
+        if (!hits.length) return null;
+
+        for (const h of hits) {
+          let obj = h.object;
+          while (obj && !obj.el) obj = obj.parent;
+          let el = obj ? obj.el : null;
+          while (el && el !== sceneEl) {
+            if (el.classList.contains('grabbable') || el.classList.contains('clickable')) {
+              return { el, dist: h.distance };
+            }
+            el = el.parentElement;
+          }
+        }
+        return null;
+      }
+
+      function handlePCInteract() {
+        ensureAudio();
+        if (gameState.inVR) return;
+
+        if (pcHeldItem) {
+          releaseItem(pcHeldItem, new THREE.Vector3(0, -0.1, 0));
+          return;
+        }
+
+        const hit = getReticleTarget();
+        if (!hit) return;
+
+        if (hit.el.classList.contains('grabbable') && hit.el._grabData) {
+          grabItem(hit.el._grabData, 'pc', null);
+        } else if (hit.el.classList.contains('clickable')) {
+          hit.el.emit('click');
+        }
+      }
+
+      function setupPCControls() {
+        window.addEventListener('keydown', (e) => {
+          ensureAudio();
+          keysPressed[e.code] = true;
+          if (e.code === 'KeyE' || e.code === 'Space') handlePCInteract();
+        });
+        window.addEventListener('keyup', (e) => {
+          keysPressed[e.code] = false;
+        });
+
+        window.addEventListener('mousedown', (e) => {
+          ensureAudio();
+          if (e.button === 0) pointerDownPos = { x: e.clientX, y: e.clientY };
+        });
+
+        window.addEventListener('mouseup', (e) => {
+          if (e.button !== 0 || !pointerDownPos) return;
+          const dx = e.clientX - pointerDownPos.x;
+          const dy = e.clientY - pointerDownPos.y;
+          pointerDownPos = null;
+          if (Math.hypot(dx, dy) <= 6) handlePCInteract();
+        });
+      }
+
+      function clampPlayerPosition() {
+        const p = rigEl.object3D.position;
+        p.x = THREE.MathUtils.clamp(p.x, ROOM_MIN, ROOM_MAX);
+        p.z = THREE.MathUtils.clamp(p.z, ROOM_MIN, ROOM_MAX);
+
+        const txMin = -1.08, txMax = 1.08, tzMin = -0.26, tzMax = 0.96;
+        if (p.x > txMin && p.x < txMax && p.z > tzMin && p.z < tzMax) {
+          const dl = Math.abs(p.x - txMin);
+          const dr = Math.abs(txMax - p.x);
+          const df = Math.abs(p.z - tzMax);
+          const db = Math.abs(p.z - tzMin);
+          const m = Math.min(dl, dr, df, db);
+          if (m === dl) p.x = txMin;
+          else if (m === dr) p.x = txMax;
+          else if (m === df) p.z = tzMax;
+          else p.z = tzMin;
+        }
+
+        const bx = p.x;
+        const bz = p.z - (-1.42);
+        const bDist = Math.hypot(bx, bz);
+        if (bDist < 0.62 && bDist > 0.001) {
+          p.x = (bx / bDist) * 0.62;
+          p.z = -1.42 + (bz / bDist) * 0.62;
+        }
+
+        if (p.x < -2.02 && p.z > -1.25 && p.z < 0.65) {
+          p.x = -2.02;
+        }
+      }
+
+      let lastTick = performance.now();
+      let lastTimerSec = -1;
+
+      function mainLoop(now) {
+        requestAnimationFrame(mainLoop);
+        const dt = Math.min((now - lastTick) / 1000, 0.05);
+        lastTick = now;
+
+        const forward = new THREE.Vector3();
+        camEl.object3D.getWorldDirection(forward);
+        forward.multiplyScalar(-1);
+        forward.y = 0;
+        if (forward.lengthSq() > 0.0001) forward.normalize();
+        const right = new THREE.Vector3().crossVectors(forward, new THREE.Vector3(0, 1, 0)).normalize();
+
+        let moveFwd = 0, moveRight = 0;
+        if (keysPressed['KeyW'] || keysPressed['ArrowUp']) moveFwd += 1;
+        if (keysPressed['KeyS'] || keysPressed['ArrowDown']) moveFwd -= 1;
+        if (keysPressed['KeyD'] || keysPressed['ArrowRight']) moveRight += 1;
+        if (keysPressed['KeyA'] || keysPressed['ArrowLeft']) moveRight -= 1;
+
+        if (gameState.inVR) {
+          moveFwd -= vrInput.moveY;
+          moveRight += vrInput.moveX;
+          if (vrInput.snapCooldown > 0) vrInput.snapCooldown -= dt;
+        }
+
+        if (Math.abs(moveFwd) > 0.01 || Math.abs(moveRight) > 0.01) {
+          const speed = 2.15;
+          const moveVec = new THREE.Vector3()
+            .addScaledVector(forward, moveFwd)
+            .addScaledVector(right, moveRight);
+          if (moveVec.length() > 1) moveVec.normalize();
+          rigEl.object3D.position.addScaledVector(moveVec, speed * dt);
+          clampPlayerPosition();
+        }
+
+        if (pcHeldItem) {
+          if (keysPressed['KeyQ']) pcHeldItem.el.object3D.rotation.y += 2.2 * dt;
+          if (keysPressed['KeyR']) pcHeldItem.el.object3D.rotation.y -= 2.2 * dt;
+        }
+
+        ['left', 'right'].forEach(side => {
+          const ht = handTracking[side];
+          const curr = new THREE.Vector3();
+          getHandWorldPos(ht.el, curr);
+          if (ht.init && dt > 0.001) {
+            const instVel = curr.clone().sub(ht.prevPos).divideScalar(dt);
+            ht.vel.lerp(instVel, 0.42);
+          }
+          ht.prevPos.copy(curr);
+          ht.init = true;
+        });
+
+        for (const item of grabbables) {
+          if (item.state !== 'free') continue;
+          const pos = item.el.object3D.position;
+          const prevBottom = pos.y - item.halfHeight;
+
+          item.vel.y -= 9.8 * dt;
+          pos.addScaledVector(item.vel, dt);
+
+          let landedOnSurface = false;
+          for (const surf of supportSurfaces) {
+            if (pos.x >= surf.minX && pos.x <= surf.maxX && pos.z >= surf.minZ && pos.z <= surf.maxZ) {
+              const newBottom = pos.y - item.halfHeight;
+              if (prevBottom >= surf.topY - 0.08 && newBottom <= surf.topY && item.vel.y <= 0) {
+                pos.y = surf.topY + item.halfHeight;
+                if (item.vel.y < -0.55) {
+                  playDrop(Math.abs(item.vel.y));
+                  item.vel.y = -item.vel.y * 0.25;
+                  item.vel.x *= 0.62;
+                  item.vel.z *= 0.62;
+                } else {
+                  item.vel.set(0, 0, 0);
+                }
+                landedOnSurface = true;
+                break;
+              }
+            }
+          }
+
+          if (!landedOnSurface && pos.y - item.halfHeight <= 0) {
+            pos.y = item.halfHeight;
+            if (item.vel.y < -0.55) {
+              playDrop(Math.abs(item.vel.y));
+              item.vel.y = -item.vel.y * 0.28;
+              item.vel.x *= 0.68;
+              item.vel.z *= 0.68;
+            } else {
+              item.vel.set(0, 0, 0);
+            }
+          }
+
+          if (pos.x < -2.84 || pos.x > 2.84) {
+            pos.x = THREE.MathUtils.clamp(pos.x, -2.84, 2.84);
+            item.vel.x *= -0.4;
+          }
+          if (pos.z < -2.84 || pos.z > 2.84) {
+            pos.z = THREE.MathUtils.clamp(pos.z, -2.84, 2.84);
+            item.vel.z *= -0.4;
+          }
+        }
+
+        const activeSnapRadius = gameState.inVR ? SNAP_RADIUS_VR : SNAP_RADIUS_PC;
+        const heldList = [];
+        if (pcHeldItem) heldList.push(pcHeldItem);
+        if (handTracking.left.holding) heldList.push(handTracking.left.holding);
+        if (handTracking.right.holding) heldList.push(handTracking.right.holding);
+
+        const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3();
+        for (const z of snapZones) {
+          if (z.occupiedBy && z.occupiedBy.meta.locked) continue;
+          let highlighted = false;
+          z.el.object3D.getWorldPosition(tmpA);
+          for (const hItem of heldList) {
+            if (!z.acceptsFn(hItem)) continue;
+            hItem.el.object3D.getWorldPosition(tmpB);
+            if (tmpA.distanceTo(tmpB) < (z.radius || activeSnapRadius)) {
+              highlighted = true;
+              break;
+            }
+          }
+          if (z.ringEl && !z.occupiedBy) {
+            z.ringEl.setAttribute(
+              'material',
+              highlighted
+                ? 'color: #ffffff; emissive: #6bffd0; emissiveIntensity: 1.25; shader: flat'
+                : `color: ${z.baseColor || '#2ce8b5'}; emissive: ${z.baseColor || '#2ce8b5'}; emissiveIntensity: 0.3; shader: flat`
+            );
+          }
+        }
+
+        if (analyzerTipEl && analyzerItem) {
+          const tipPos = new THREE.Vector3();
+          analyzerTipEl.object3D.getWorldPosition(tipPos);
+          const tubePos = new THREE.Vector3();
+          let nearTube = null;
+          for (const t of tubes) {
+            t.el.object3D.getWorldPosition(tubePos);
+            if (tipPos.distanceTo(tubePos) < 0.30) {
+              nearTube = t;
+              break;
+            }
+          }
+          if (nearTube && (nearTube.meta.id !== lastScannedTubeId || now - lastScanTime > 2200)) {
+            lastScannedTubeId = nearTube.meta.id;
+            lastScanTime = now;
+            if (!gameState.enigma1Solved) {
+              playError();
+              renderWaterScreen('ENIGMA 2 BLOQUEADO', ['Resuelve primero el Archivo de Especies (Mesa Central).'], '#ffaa33');
+            } else if (!gameState.enigma2Solved) {
+              nearTube.meta.scanned = true;
+              gameState.lastProgressAt = now;
+              playScan();
+              const tel = nearTube.meta.telemetry;
+              renderWaterScreen(tel.title, tel.lines, tel.accent);
+              if (analyzerLedEl) {
+                analyzerLedEl.setAttribute('material', `color: ${tel.accent}; emissive: ${tel.accent}; emissiveIntensity: 1.4`);
+              }
+            }
+          } else if (!nearTube && now - lastScanTime > 1200) {
+            lastScannedTubeId = null;
+          }
+        }
+
+        if (!gameState.inVR) {
+          const ring = document.getElementById('reticle-ring');
+          const hit = !pcHeldItem ? getReticleTarget() : null;
+          if (pcHeldItem) {
+            ring.setAttribute('material', 'color: #ffd54f; shader: flat; opacity: 0.95');
+          } else if (hit) {
+            ring.setAttribute('material', 'color: #45ff9e; shader: flat; opacity: 1.0');
+            ring.setAttribute('radius-outer', '0.019');
+          } else {
+            ring.setAttribute('material', 'color: #7ef7d4; shader: flat; opacity: 0.75');
+            ring.setAttribute('radius-outer', '0.014');
+          }
+        }
+
+        for (let i = activeSparks.length - 1; i >= 0; i--) {
+          const sp = activeSparks[i];
+          sp.life -= dt;
+          if (sp.life <= 0) {
+            sp.el.remove();
+            activeSparks.splice(i, 1);
+            continue;
+          }
+          sp.vel.y -= 4.5 * dt;
+          sp.pos.addScaledVector(sp.vel, dt);
+          sp.el.object3D.position.copy(sp.pos);
+          const s = Math.max(0.1, sp.life * 1.4);
+          sp.el.object3D.scale.set(s, s, s);
+        }
+
+        if (gameState.enigma4Solved) {
+          if (gameState.doorOpenProgress < 1) {
+            gameState.doorOpenProgress = Math.min(1, gameState.doorOpenProgress + dt * 0.75);
+            const offset = gameState.doorOpenProgress * 0.56;
+            document.getElementById('door-left').object3D.position.x = -0.26 - offset;
+            document.getElementById('door-right').object3D.position.x = 0.26 + offset;
+          }
+
+          const t = now * 0.0025;
+          const bfly = document.getElementById('bio-butterfly').object3D;
+          bfly.position.set(Math.cos(t) * 0.16, 1.06 + Math.sin(t * 2.5) * 0.05, Math.sin(t) * 0.16);
+          bfly.rotation.y = -t;
+
+          const fish = document.getElementById('bio-fish').object3D;
+          fish.position.set(-0.15 + Math.cos(t * 1.3) * 0.07, 0.76, 0.12 + Math.sin(t * 1.3) * 0.07);
+          fish.rotation.y = -t * 1.3 + Math.PI / 2;
+
+          const frog = document.getElementById('bio-frog').object3D;
+          frog.position.y = 0.76 + Math.max(0, Math.sin(t * 2.1)) * 0.04;
+        }
+
+        if (!gameState.enigma4Solved) {
+          if (gameState.timeRemaining > 0) {
+            gameState.timeRemaining = Math.max(0, gameState.timeRemaining - dt);
+          }
+          if (!gameState.hintActive && (now - gameState.lastProgressAt) > 38000) {
+            gameState.hintActive = true;
+            renderMainScreen();
+          }
+          const secNow = Math.ceil(gameState.timeRemaining);
+          if (secNow !== lastTimerSec) {
+            lastTimerSec = secNow;
+            renderMainScreen();
+          }
+        }
+      }
+
+      function init() {
+        initRoomProceduralTextures();
+        buildEnigma1();
+        buildEnigma2();
+        buildEnigma3();
+        buildKeypad();
+        setupUIButtons();
+        setupVRControls();
+        setupPCControls();
+        renderMainScreen();
+        requestAnimationFrame(mainLoop);
+      }
+
+      if (sceneEl.hasLoaded) init();
+      else sceneEl.addEventListener('loaded', init, { once: true });
+    })();
+  </script>
+</body>
+</html>
+```
