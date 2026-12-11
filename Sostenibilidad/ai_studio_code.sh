@@ -1,1 +1,0 @@
-xclip -o -selection clipboard > biodiversidad.html
