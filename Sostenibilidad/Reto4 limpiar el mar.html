@@ -1,0 +1,1309 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Galápagos ODS 14 · Buceo en Mar Abierto · Rescate de Tortugas (EGIBIDE VR)</title>
+  <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
+  <script src="https://dani-mar-mar.github.io/egibide-vr/egibide-core.js"></script>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #02182b;
+      font-family: "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+    #pc-hud {
+      position: fixed;
+      left: 14px;
+      bottom: 14px;
+      z-index: 20;
+      background: rgba(3, 30, 52, 0.86);
+      color: #e0f7ff;
+      border: 1px solid rgba(46, 196, 182, 0.6);
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 12.5px;
+      line-height: 1.45;
+      pointer-events: none;
+      max-width: 410px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+    }
+    #pc-hud strong {
+      color: #2ec4b6;
+    }
+  </style>
+  <script>
+    (function () {
+      "use strict";
+
+      /* ============================================================
+         1. AUDIO SUBMARINO SINTÉTICO (WEB AUDIO API)
+         ============================================================ */
+      let audioCtx = null;
+      let diveAmbienceStarted = false;
+
+      function getAudio() {
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) audioCtx = new Ctx();
+        }
+        if (audioCtx && audioCtx.state === "suspended") {
+          audioCtx.resume().catch(() => {});
+        }
+        if (audioCtx && !diveAmbienceStarted) {
+          startUnderwaterAmbience(audioCtx);
+        }
+        return audioCtx;
+      }
+
+      // Murmullo profundo submarino + corriente oceánica
+      function startUnderwaterAmbience(ctx) {
+        diveAmbienceStarted = true;
+        try {
+          const bufferSize = ctx.sampleRate * 3;
+          const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+          const output = noiseBuffer.getChannelData(0);
+          let lastOut = 0;
+          for (let i = 0; i < bufferSize; i++) {
+            const white = Math.random() * 2 - 1;
+            output[i] = (lastOut + 0.015 * white) / 1.015;
+            lastOut = output[i];
+            output[i] *= 2.8;
+          }
+          const src = ctx.createBufferSource();
+          src.buffer = noiseBuffer;
+          src.loop = true;
+
+          const filter = ctx.createBiquadFilter();
+          filter.type = "lowpass";
+          filter.frequency.value = 210;
+
+          const gain = ctx.createGain();
+          gain.gain.value = 0.055;
+
+          const lfo = ctx.createOscillator();
+          const lfoGain = ctx.createGain();
+          lfo.frequency.value = 0.16;
+          lfoGain.gain.value = 95;
+          lfo.connect(lfoGain);
+          lfoGain.connect(filter.frequency);
+
+          src.connect(filter);
+          filter.connect(gain);
+          gain.connect(ctx.destination);
+
+          src.start();
+          lfo.start();
+        } catch (e) {
+          /* Ignorar si el navegador restringe Web Audio */
+        }
+      }
+
+      function playTone(freq, duration, type, volume, delay = 0) {
+        const ctx = getAudio();
+        if (!ctx) return;
+        const start = ctx.currentTime + delay;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type || "sine";
+        osc.frequency.setValueAtTime(freq, start);
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.exponentialRampToValueAtTime(volume || 0.13, start + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + duration + 0.02);
+      }
+
+      function playGrabSound() {
+        playTone(290, 0.09, "sine", 0.09);
+      }
+
+      function playBubbleBurst() {
+        [340, 460, 610, 790].forEach((f, i) => {
+          playTone(f, 0.11, "sine", 0.11, i * 0.055);
+        });
+      }
+
+      function playBounceSound(speed) {
+        const vol = Math.min(0.11, Math.max(0.02, speed * 0.018));
+        playTone(110, 0.08, "sine", vol);
+      }
+
+      function playSnapSound() {
+        playTone(523.25, 0.14, "triangle", 0.14, 0);
+        playTone(659.25, 0.16, "triangle", 0.14, 0.09);
+        playTone(783.99, 0.24, "sine", 0.16, 0.18);
+      }
+
+      function playVictorySound() {
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+          playTone(f, 0.36, "triangle", 0.17, idx * 0.11);
+        });
+      }
+
+      /* ============================================================
+         2. TEXTURAS PROCEDURALES SUBMARINAS (<canvas>)
+         ============================================================ */
+      function createProceduralTextures() {
+        const assets = document.querySelector("a-assets");
+        const registerImg = (id, canvas) => {
+          const img = document.createElement("img");
+          img.id = id;
+          img.src = canvas.toDataURL("image/png");
+          assets.appendChild(img);
+        };
+
+        // 1) Columna de agua 360° (cielo submarino con ventana solar en la superficie)
+        const skyCanvas = document.createElement("canvas");
+        skyCanvas.width = 1024;
+        skyCanvas.height = 512;
+        const sctx = skyCanvas.getContext("2d");
+        const grad = sctx.createLinearGradient(0, 0, 0, 512);
+        grad.addColorStop(0.0, "#7dd3fc");   // Superficie iluminada arriba
+        grad.addColorStop(0.14, "#0ea5e9");
+        grad.addColorStop(0.42, "#075985");  // Horizonte submarino azul profundo
+        grad.addColorStop(0.65, "#063b59");
+        grad.addColorStop(1.0, "#02182b");   // Abismo inferior
+        sctx.fillStyle = grad;
+        sctx.fillRect(0, 0, 1024, 512);
+
+        // Reflejos solares en la bóveda superior
+        const sunW = sctx.createRadialGradient(512, 24, 10, 512, 48, 320);
+        sunW.addColorStop(0, "rgba(255, 255, 240, 0.92)");
+        sunW.addColorStop(0.35, "rgba(186, 242, 255, 0.45)");
+        sunW.addColorStop(1, "rgba(14, 165, 233, 0)");
+        sctx.fillStyle = sunW;
+        sctx.fillRect(150, 0, 724, 220);
+        registerImg("tex-uw-sky", skyCanvas);
+
+        // 2) Superficie del océano vista desde abajo (y = +6.5m)
+        const surfCanvas = document.createElement("canvas");
+        surfCanvas.width = 512;
+        surfCanvas.height = 512;
+        const wctx = surfCanvas.getContext("2d");
+        wctx.fillStyle = "#0ea5e9";
+        wctx.fillRect(0, 0, 512, 512);
+        for (let i = 0; i < 1400; i++) {
+          const x = Math.random() * 512;
+          const y = Math.random() * 512;
+          const rx = 8 + Math.random() * 32;
+          const ry = 4 + Math.random() * 14;
+          wctx.fillStyle = Math.random() > 0.45 ? "rgba(224,249,255,0.28)" : "rgba(3,54,82,0.25)";
+          wctx.beginPath();
+          wctx.ellipse(x, y, rx, ry, Math.random() * Math.PI, 0, Math.PI * 2);
+          wctx.fill();
+        }
+        registerImg("tex-surface", surfCanvas);
+
+        // 3) Lecho marino de Galápagos (arena clara + basalto volcánico + cáusticas)
+        const bedCanvas = document.createElement("canvas");
+        bedCanvas.width = 512;
+        bedCanvas.height = 512;
+        const bctx = bedCanvas.getContext("2d");
+        bctx.fillStyle = "#8d846c";
+        bctx.fillRect(0, 0, 512, 512);
+        for (let i = 0; i < 3200; i++) {
+          const x = Math.random() * 512;
+          const y = Math.random() * 512;
+          const dark = Math.random() > 0.65;
+          bctx.fillStyle = dark ? "rgba(42, 46, 52, 0.35)" : "rgba(218, 206, 174, 0.3)";
+          bctx.fillRect(x, y, 3, 3);
+        }
+        // Cáusticas de luz solar en el fondo
+        for (let c = 0; c < 180; c++) {
+          const cx = Math.random() * 512;
+          const cy = Math.random() * 512;
+          bctx.strokeStyle = "rgba(125, 226, 255, 0.22)";
+          bctx.lineWidth = 2.5;
+          bctx.beginPath();
+          bctx.ellipse(cx, cy, 14 + Math.random() * 26, 7 + Math.random() * 14, Math.random(), 0, Math.PI * 2);
+          bctx.stroke();
+        }
+        registerImg("tex-seabed", bedCanvas);
+
+        // 4) Roca volcánica basáltica (Islas Galápagos)
+        const rockCanvas = document.createElement("canvas");
+        rockCanvas.width = 256;
+        rockCanvas.height = 256;
+        const rctx = rockCanvas.getContext("2d");
+        rctx.fillStyle = "#2b303a";
+        rctx.fillRect(0, 0, 256, 256);
+        for (let i = 0; i < 2400; i++) {
+          const v = 26 + Math.floor(Math.random() * 38);
+          rctx.fillStyle = `rgb(${v}, ${v + 3}, ${v + 7})`;
+          rctx.fillRect(Math.random() * 256, Math.random() * 256, 3, 3);
+        }
+        registerImg("tex-basalt", rockCanvas);
+
+        // 5) Metal marino anodizado
+        const metalCanvas = document.createElement("canvas");
+        metalCanvas.width = 256;
+        metalCanvas.height = 256;
+        const mctx = metalCanvas.getContext("2d");
+        mctx.fillStyle = "#8ca0b3";
+        mctx.fillRect(0, 0, 256, 256);
+        for (let y = 0; y < 256; y += 2) {
+          const v = 132 + Math.floor(Math.random() * 24);
+          mctx.fillStyle = `rgb(${v}, ${v + 6}, ${v + 12})`;
+          mctx.fillRect(0, y, 256, 1);
+        }
+        registerImg("tex-metal", metalCanvas);
+      }
+
+      /* ============================================================
+         3. TABLET / CONSOLA DE BUCEO ODS 14 (MONITOR DINÁMICO)
+         ============================================================ */
+      let monitorCanvas = null;
+      let monitorCtx = null;
+      let monitorTexture = null;
+
+      function updateMonitorDisplay(doneCount, statusLine) {
+        if (!monitorCanvas) {
+          monitorCanvas = document.createElement("canvas");
+          monitorCanvas.width = 1024;
+          monitorCanvas.height = 512;
+          monitorCtx = monitorCanvas.getContext("2d");
+        }
+        const ctx = monitorCtx;
+        const grad = ctx.createLinearGradient(0, 0, 1024, 512);
+        grad.addColorStop(0, "#02182b");
+        grad.addColorStop(1, "#0a2540");
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 1024, 512);
+
+        ctx.strokeStyle = doneCount >= 3 ? "#2ec4b6" : "#00b4d8";
+        ctx.lineWidth = 10;
+        ctx.strokeRect(14, 14, 996, 484);
+
+        ctx.fillStyle = "#00b4d8";
+        ctx.font = "bold 32px Segoe UI, sans-serif";
+        ctx.fillText("RESERVA MARINA GALÁPAGOS · ODS 14 VIDA SUBMARINA", 48, 76);
+
+        ctx.fillStyle = "rgba(255,255,255,0.14)";
+        ctx.fillRect(48, 98, 928, 3);
+
+        // Instrucciones breves (2 líneas)
+        ctx.fillStyle = "#f1f5f9";
+        ctx.font = "bold 28px Segoe UI, sans-serif";
+        ctx.fillText("1) Retira las 3 redes de pesca que atrapan a las tortugas.", 48, 156);
+        ctx.fillText("2) Deposita cada red en la jaula azul de recuperación.", 48, 204);
+
+        ctx.fillStyle = doneCount >= 3 ? "#5eead4" : "#93c5fd";
+        ctx.font = "600 25px Segoe UI, sans-serif";
+        ctx.fillText(statusLine || "3 tortugas de Galápagos esperan tu ayuda en el arrecife.", 48, 268);
+
+        ctx.fillStyle = "rgba(255,255,255,0.12)";
+        ctx.fillRect(48, 305, 928, 44);
+        const pct = Math.min(1, doneCount / 3);
+        ctx.fillStyle = doneCount >= 3 ? "#2ec4b6" : "#00b4d8";
+        ctx.fillRect(48, 305, Math.round(928 * pct), 44);
+
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 56px Segoe UI, sans-serif";
+        ctx.fillText(`Progreso: ${doneCount}/3`, 48, 430);
+
+        ctx.fillStyle = "#2ec4b6";
+        ctx.font = "bold 24px Segoe UI, sans-serif";
+        ctx.fillText(
+          doneCount >= 3 ? "¡TORTUGAS LIBRES Y MAR LIMPIO!" : "TORTUGAS ENREDADAS EN REDES FANTASMA",
+          395,
+          422
+        );
+
+        const screenEl = document.getElementById("dive-monitor-screen");
+        if (screenEl && screenEl.object3D) {
+          const mesh = screenEl.getObject3D("mesh");
+          if (mesh) {
+            if (!monitorTexture) {
+              monitorTexture = new THREE.CanvasTexture(monitorCanvas);
+              monitorTexture.colorSpace = THREE.SRGBColorSpace;
+              mesh.material.map = monitorTexture;
+              mesh.material.emissiveMap = monitorTexture;
+              mesh.material.emissive = new THREE.Color("#ffffff");
+              mesh.material.emissiveIntensity = 0.72;
+              mesh.material.needsUpdate = true;
+            } else {
+              monitorTexture.needsUpdate = true;
+            }
+          }
+        }
+      }
+
+      /* ============================================================
+         4. ESTADO DE RESCATE Y SUPERFICIES SUBMARINAS
+         ============================================================ */
+      const GAME = {
+        snappedCount: 0,
+        freedTurtles: new Set(),
+        victoryTriggered: false,
+        grabbedBy: { left: null, right: null, pc: null },
+        surfaces: [
+          // Consola submarina de equipo (y = 0.85m)
+          { name: "dive-console", minX: -0.92, maxX: 0.92, minZ: -2.02, maxZ: -1.32, topY: 0.85 },
+          // Roca volcánica Tortuga 1 (Oeste, topY = 0.58m)
+          { name: "rock-1", minX: -2.55, maxX: -1.55, minZ: -0.85, maxZ: 0.15, topY: 0.58 },
+          // Roca volcánica Tortuga 2 (Noroeste, topY = 0.65m)
+          { name: "rock-2", minX: -2.05, maxX: -1.05, minZ: -2.55, maxZ: -1.55, topY: 0.65 },
+          // Roca volcánica Tortuga 3 (Este, topY = 0.62m)
+          { name: "rock-3", minX: 1.55, maxX: 2.55, minZ: -1.15, maxZ: -0.15, topY: 0.62 }
+        ]
+      };
+
+      function spawnBubbles(worldPos, count = 10, colorHex = "#bae6fd") {
+        const scene = document.querySelector("a-scene");
+        if (!scene) return;
+        for (let i = 0; i < count; i++) {
+          const b = document.createElement("a-sphere");
+          const r = 0.016 + Math.random() * 0.022;
+          b.setAttribute("radius", String(r));
+          b.setAttribute("material", `color: ${colorHex}; transparent: true; opacity: 0.78; emissive: #7dd3fc; emissiveIntensity: 0.5`);
+          const sx = worldPos.x + (Math.random() - 0.5) * 0.35;
+          const sy = worldPos.y + Math.random() * 0.15;
+          const sz = worldPos.z + (Math.random() - 0.5) * 0.35;
+          b.setAttribute("position", `${sx} ${sy} ${sz}`);
+          b.setAttribute(
+            "animation",
+            `property: position; to: ${sx + (Math.random() - 0.5) * 0.25} ${sy + 0.9 + Math.random() * 0.6} ${sz + (Math.random() - 0.5) * 0.25}; dur: 950; easing: easeOutQuad`
+          );
+          b.setAttribute("animation__fade", "property: scale; to: 0.05 0.05 0.05; dur: 950");
+          scene.appendChild(b);
+          setTimeout(() => {
+            if (b.parentNode) b.parentNode.removeChild(b);
+          }, 980);
+        }
+      }
+
+      // Liberar tortuga en el instante en que el buzo le quita la red de encima
+      function freeTurtle(turtleNum) {
+        if (!turtleNum || GAME.freedTurtles.has(turtleNum)) return;
+        GAME.freedTurtles.add(turtleNum);
+
+        const turtleEl = document.getElementById(`turtle-${turtleNum}`);
+        if (turtleEl) {
+          const wPos = new THREE.Vector3();
+          turtleEl.object3D.getWorldPosition(wPos);
+          spawnBubbles(wPos, 14, "#5eead4");
+          playBubbleBurst();
+
+          // Activar componente de nado libre sobre el arrecife
+          turtleEl.setAttribute("turtle-swim", `freed: true; orbitRadius: ${1.5 + turtleNum * 0.35}; speed: ${0.32 + turtleNum * 0.06}`);
+        }
+
+        if (GAME.snappedCount < 3) {
+          updateMonitorDisplay(
+            GAME.snappedCount,
+            `¡Tortuga ${turtleNum} liberada! Deposita la red en la jaula azul.`
+          );
+        }
+      }
+
+      function registerRecoveredNet() {
+        if (GAME.victoryTriggered) return;
+        GAME.snappedCount += 1;
+        updateMonitorDisplay(
+          GAME.snappedCount,
+          GAME.snappedCount < 3
+            ? `Red ${GAME.snappedCount} recuperada. ¡Salva a las tortugas restantes!`
+            : "¡Las 3 tortugas de Galápagos nadan libres!"
+        );
+
+        if (GAME.snappedCount >= 3 && !GAME.victoryTriggered) {
+          GAME.victoryTriggered = true;
+          triggerVictorySequence();
+        }
+      }
+
+      function triggerVictorySequence() {
+        playVictorySound();
+
+        const ambient = document.getElementById("uw-ambient-light");
+        const sun = document.getElementById("uw-sun-light");
+        const celebration = document.getElementById("uw-victory-light");
+
+        if (ambient) ambient.setAttribute("light", "color: #99f6e4; intensity: 0.85");
+        if (sun) sun.setAttribute("light", "color: #d1fae5; intensity: 1.25");
+        if (celebration) celebration.setAttribute("light", "color: #2ec4b6; intensity: 2.6; distance: 10");
+
+        updateMonitorDisplay(3, "¡MISIÓN COMPLETADA! Tortugas de Galápagos a salvo.");
+
+        const info = window.EgibideVR ? window.EgibideVR.registrarVictoria() : { haySiguiente: false };
+
+        const cam = document.getElementById("camera");
+        const panel = document.getElementById("victory-panel");
+        if (panel && cam) {
+          const camWorldPos = new THREE.Vector3();
+          cam.object3D.getWorldPosition(camWorldPos);
+          const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(
+            cam.object3D.getWorldQuaternion(new THREE.Quaternion())
+          );
+          forward.y = 0;
+          if (forward.lengthSq() < 0.001) forward.set(0, 0, -1);
+          forward.normalize();
+
+          const targetPos = camWorldPos.clone().add(forward.multiplyScalar(1.65));
+          targetPos.x = Math.max(-2.2, Math.min(2.2, targetPos.x));
+          targetPos.z = Math.max(-2.2, Math.min(2.2, targetPos.z));
+          targetPos.y = 1.55;
+
+          panel.object3D.position.copy(targetPos);
+          panel.object3D.lookAt(camWorldPos.x, 1.55, camWorldPos.z);
+          panel.setAttribute("visible", "true");
+        }
+
+        const primaryBtn = document.getElementById("victory-primary-btn");
+        const primaryText = document.getElementById("victory-primary-text");
+        const menuBtn = document.getElementById("victory-menu-btn");
+
+        if (primaryBtn && primaryText) {
+          if (info && info.haySiguiente) {
+            primaryText.setAttribute("value", "SIGUIENTE SALA");
+            primaryBtn.addEventListener("click", () => {
+              if (window.EgibideVR) window.EgibideVR.irSiguiente();
+            });
+          } else {
+            primaryText.setAttribute("value", "TALLER COMPLETADO · MENU");
+            primaryBtn.addEventListener("click", () => {
+              if (window.EgibideVR) window.EgibideVR.volverMenu();
+            });
+          }
+        }
+
+        if (menuBtn) {
+          menuBtn.addEventListener("click", () => {
+            if (window.EgibideVR) window.EgibideVR.volverMenu();
+          });
+        }
+      }
+
+      /* ============================================================
+         5. ANIMACIÓN DE TORTUGAS DE GALÁPAGOS Y CORRIENTE MARINA
+         ============================================================ */
+      AFRAME.registerComponent("turtle-swim", {
+        schema: {
+          freed: { type: "boolean", default: false },
+          orbitRadius: { type: "number", default: 1.8 },
+          speed: { type: "number", default: 0.35 },
+          baseY: { type: "number", default: 1.95 }
+        },
+        init: function () {
+          this.angle = Math.random() * Math.PI * 2;
+          this.flapPhase = Math.random() * Math.PI * 2;
+          this.leftFlipper = this.el.querySelector(".flipper-left");
+          this.rightFlipper = this.el.querySelector(".flipper-right");
+        },
+        tick: function (time, delta) {
+          const dt = Math.min(delta / 1000, 0.05);
+          // Aleteo: rápido y nervioso si está atrapada, suave y majestuoso si está libre
+          const flapSpeed = this.data.freed ? 3.8 : 7.5;
+          const flapAmp = this.data.freed ? 22 : 12;
+          this.flapPhase += dt * flapSpeed;
+          const deg = Math.sin(this.flapPhase) * flapAmp;
+
+          if (this.leftFlipper) this.leftFlipper.object3D.rotation.z = THREE.MathUtils.degToRad(deg);
+          if (this.rightFlipper) this.rightFlipper.object3D.rotation.z = THREE.MathUtils.degToRad(-deg);
+
+          if (!this.data.freed) return;
+
+          // Nado orbital suave sobre el arrecife
+          this.angle += dt * this.data.speed;
+          const r = this.data.orbitRadius;
+          const nx = Math.cos(this.angle) * r;
+          const nz = Math.sin(this.angle) * r - 0.5;
+          const ny = this.data.baseY + Math.sin(this.angle * 2) * 0.24;
+
+          this.el.object3D.position.lerp(new THREE.Vector3(nx, ny, nz), 0.045);
+          // Orientar cabeza hacia la dirección tangente del movimiento
+          const lookX = Math.cos(this.angle + 0.12) * r;
+          const lookZ = Math.sin(this.angle + 0.12) * r - 0.5;
+          this.el.object3D.lookAt(lookX, ny, lookZ);
+        }
+      });
+
+      AFRAME.registerComponent("ocean-surface-motion", {
+        tick: function (time) {
+          const mesh = this.el.getObject3D("mesh");
+          if (mesh && mesh.material && mesh.material.map) {
+            mesh.material.map.offset.x = (time * 0.00003) % 1;
+            mesh.material.map.offset.y = (time * 0.00002) % 1;
+          }
+        }
+      });
+
+      /* ============================================================
+         6. FÍSICAS PROPIAS SUBMARINAS (GRAVEDAD -9.8, ARRASTRE Y SNAP)
+         ============================================================ */
+      AFRAME.registerComponent("custom-physics", {
+        schema: {
+          halfHeight: { type: "number", default: 0.09 },
+          turtleId: { type: "number", default: 0 }
+        },
+        init: function () {
+          this.isHeld = false;
+          this.isSnapped = false;
+          this.velocity = new THREE.Vector3(0, 0, 0);
+          this.angularVel = new THREE.Vector3(0, 0, 0);
+          this.sleeping = true;
+          this.tmpWorld = new THREE.Vector3();
+          this.tmpZone = new THREE.Vector3();
+        },
+        onGrabbed: function () {
+          this.isHeld = true;
+          this.sleeping = false;
+          if (this.data.turtleId > 0) {
+            freeTurtle(this.data.turtleId);
+          }
+        },
+        throwWithVelocity: function (velVec) {
+          this.isHeld = false;
+          this.velocity.copy(velVec);
+          this.angularVel.set(
+            (Math.random() - 0.5) * 1.8,
+            (Math.random() - 0.5) * 1.8,
+            (Math.random() - 0.5) * 1.8
+          );
+          this.sleeping = false;
+        },
+        checkSnapHighlight: function (showHighlight) {
+          if (this.data.turtleId === 0 || this.isSnapped) return false;
+          const zoneEl = document.getElementById("snap-jaula");
+          if (!zoneEl) return false;
+
+          this.el.object3D.getWorldPosition(this.tmpWorld);
+          zoneEl.object3D.getWorldPosition(this.tmpZone);
+          const dist = this.tmpWorld.distanceTo(this.tmpZone);
+          const ring = zoneEl.querySelector(".snap-ring");
+
+          if (showHighlight && dist < 0.72) {
+            if (ring) {
+              ring.setAttribute("material", "color: #2ec4b6; emissive: #2ec4b6; emissiveIntensity: 1.8; opacity: 0.98");
+              ring.setAttribute("scale", "1.18 1.18 1.18");
+            }
+            return dist < 0.50;
+          } else {
+            if (ring) {
+              ring.setAttribute("material", "color: #00b4d8; emissive: #00b4d8; emissiveIntensity: 0.65; opacity: 0.72");
+              ring.setAttribute("scale", "1 1 1");
+            }
+            return false;
+          }
+        },
+        trySnapOnRelease: function () {
+          if (this.data.turtleId === 0 || this.isSnapped) return false;
+          const zoneEl = document.getElementById("snap-jaula");
+          if (!zoneEl) return false;
+
+          this.el.object3D.getWorldPosition(this.tmpWorld);
+          zoneEl.object3D.getWorldPosition(this.tmpZone);
+
+          if (this.tmpWorld.distanceTo(this.tmpZone) < 0.52) {
+            this.isSnapped = true;
+            this.isHeld = false;
+            this.sleeping = true;
+            this.velocity.set(0, 0, 0);
+
+            const slotIdx = GAME.snappedCount;
+            const offsetX = (slotIdx - 1) * 0.18;
+            this.el.sceneEl.object3D.attach(this.el.object3D);
+            this.el.object3D.position.set(this.tmpZone.x + offsetX, 0.28, this.tmpZone.z);
+            this.el.object3D.rotation.set(0, slotIdx * 0.5, 0);
+            this.el.classList.remove("grabbable");
+
+            playSnapSound();
+            spawnBubbles(this.tmpZone, 12, "#2EC4B6");
+            registerRecoveredNet();
+            return true;
+          }
+          return false;
+        },
+        tick: function (time, delta) {
+          if (this.isHeld) {
+            this.checkSnapHighlight(true);
+            return;
+          }
+          if (this.isSnapped || this.sleeping) return;
+
+          const dt = Math.min(delta / 1000, 0.04);
+          const pos = this.el.object3D.position;
+          const prevY = pos.y;
+          const hh = this.data.halfHeight;
+
+          // Gravedad (-9.8 m/s²) con amortiguación realista de agua (resistencia hidrodinámica)
+          this.velocity.y -= 9.8 * dt;
+          this.velocity.multiplyScalar(1 - 2.3 * dt);
+
+          pos.x += this.velocity.x * dt;
+          pos.y += this.velocity.y * dt;
+          pos.z += this.velocity.z * dt;
+
+          this.el.object3D.rotation.x += this.angularVel.x * dt;
+          this.el.object3D.rotation.y += this.angularVel.y * dt;
+          this.el.object3D.rotation.z += this.angularVel.z * dt;
+
+          // Límites del área de arrecife (6m x 6m)
+          const limit = 2.8;
+          if (pos.x < -limit) { pos.x = -limit; this.velocity.x = Math.abs(this.velocity.x) * 0.4; }
+          if (pos.x > limit) { pos.x = limit; this.velocity.x = -Math.abs(this.velocity.x) * 0.4; }
+          if (pos.z < -limit) { pos.z = -limit; this.velocity.z = Math.abs(this.velocity.z) * 0.4; }
+          if (pos.z > limit) { pos.z = limit; this.velocity.z = -Math.abs(this.velocity.z) * 0.4; }
+
+          // Colisión con rocas volcánicas, consola de buceo y lecho marino (y = 0)
+          let supportY = 0;
+          for (let i = 0; i < GAME.surfaces.length; i++) {
+            const s = GAME.surfaces[i];
+            if (pos.x >= s.minX && pos.x <= s.maxX && pos.z >= s.minZ && pos.z <= s.maxZ) {
+              if (prevY - hh >= s.topY - 0.16 && s.topY > supportY) {
+                supportY = s.topY;
+              }
+            }
+          }
+
+          const minY = supportY + hh;
+          if (pos.y <= minY) {
+            pos.y = minY;
+            const impactSpeed = Math.abs(this.velocity.y);
+            if (impactSpeed > 0.65) {
+              this.velocity.y = impactSpeed * 0.34;
+              this.velocity.x *= 0.68;
+              this.velocity.z *= 0.68;
+              this.angularVel.multiplyScalar(0.45);
+              playBounceSound(impactSpeed);
+            } else {
+              this.velocity.y = 0;
+              this.velocity.x *= 0.72;
+              this.velocity.z *= 0.72;
+              this.angularVel.multiplyScalar(0.3);
+              if (this.velocity.lengthSq() < 0.004) {
+                this.velocity.set(0, 0, 0);
+                this.angularVel.set(0, 0, 0);
+                this.sleeping = true;
+              }
+            }
+          }
+
+          this.trySnapOnRelease();
+        }
+      });
+
+      /* ============================================================
+         7. LOCOMOCIÓN PICO NEO 3 PRO (JOYSTICK IZQ + SNAP TURN 30°)
+         ============================================================ */
+      AFRAME.registerComponent("pico-locomotion", {
+        init: function () {
+          this.leftAxis = { x: 0, y: 0 };
+          this.turnReady = true;
+          this.speed = 2.05;
+          this.tmpForward = new THREE.Vector3();
+          this.tmpRight = new THREE.Vector3();
+          this.camQuat = new THREE.Quaternion();
+
+          const left = document.getElementById("leftHand");
+          const right = document.getElementById("rightHand");
+
+          if (left) {
+            left.addEventListener("thumbstickmoved", (e) => {
+              this.leftAxis.x = e.detail.x || 0;
+              this.leftAxis.y = e.detail.y || 0;
+            });
+          }
+
+          if (right) {
+            right.addEventListener("thumbstickmoved", (e) => {
+              const rx = e.detail.x || 0;
+              if (Math.abs(rx) > 0.65 && this.turnReady) {
+                const deg = rx > 0 ? -30 : 30;
+                this.el.object3D.rotation.y += THREE.MathUtils.degToRad(deg);
+                this.turnReady = false;
+              } else if (Math.abs(rx) < 0.25) {
+                this.turnReady = true;
+              }
+            });
+          }
+        },
+        tick: function (time, delta) {
+          const dt = Math.min(delta / 1000, 0.05);
+          if (Math.abs(this.leftAxis.x) < 0.14 && Math.abs(this.leftAxis.y) < 0.14) return;
+
+          const cam = document.getElementById("camera");
+          if (!cam) return;
+          cam.object3D.getWorldQuaternion(this.camQuat);
+
+          this.tmpForward.set(0, 0, -1).applyQuaternion(this.camQuat);
+          this.tmpForward.y = 0;
+          this.tmpForward.normalize();
+
+          this.tmpRight.set(1, 0, 0).applyQuaternion(this.camQuat);
+          this.tmpRight.y = 0;
+          this.tmpRight.normalize();
+
+          const rigPos = this.el.object3D.position;
+          const nextX = rigPos.x + (this.tmpRight.x * this.leftAxis.x - this.tmpForward.x * this.leftAxis.y) * this.speed * dt;
+          const nextZ = rigPos.z + (this.tmpRight.z * this.leftAxis.x - this.tmpForward.z * this.leftAxis.y) * this.speed * dt;
+
+          // Respetar límites del arrecife jugable (6m x 6m)
+          const clampedX = Math.max(-2.65, Math.min(2.65, nextX));
+          const clampedZ = Math.max(-2.65, Math.min(2.65, nextZ));
+          const hitsConsole = clampedX > -1.05 && clampedX < 1.05 && clampedZ > -2.15 && clampedZ < -1.15;
+          if (!hitsConsole) {
+            rigPos.x = clampedX;
+            rigPos.z = clampedZ;
+          }
+        }
+      });
+
+      /* ============================================================
+         8. AGARRE VR EN MANDOS PICO + DISPARO CLICKABLE
+         ============================================================ */
+      AFRAME.registerComponent("vr-hand-grabber", {
+        schema: { side: { type: "string", default: "right" } },
+        init: function () {
+          this.heldEl = null;
+          this.posHistory = [];
+          this.tmpHandPos = new THREE.Vector3();
+          this.tmpObjPos = new THREE.Vector3();
+          this.lastClickTime = 0;
+
+          const tryGrab = () => {
+            if (this.heldEl) return;
+            this.el.object3D.updateMatrixWorld(true);
+            this.el.object3D.getWorldPosition(this.tmpHandPos);
+
+            const grabbables = document.querySelectorAll(".grabbable");
+            let bestEl = null;
+            let bestDist = 0.36;
+
+            grabbables.forEach((item) => {
+              const phys = item.components["custom-physics"];
+              if (!phys || phys.isHeld || phys.isSnapped) return;
+              item.object3D.getWorldPosition(this.tmpObjPos);
+              const d = this.tmpHandPos.distanceTo(this.tmpObjPos);
+              if (d < bestDist) {
+                bestDist = d;
+                bestEl = item;
+              }
+            });
+
+            if (bestEl) {
+              this.heldEl = bestEl;
+              GAME.grabbedBy[this.data.side] = bestEl;
+              const phys = bestEl.components["custom-physics"];
+              phys.onGrabbed();
+              bestEl.object3D.updateMatrixWorld(true);
+              this.el.object3D.attach(bestEl.object3D);
+              this.posHistory = [];
+              playGrabSound();
+            }
+          };
+
+          const tryRelease = () => {
+            if (!this.heldEl) return;
+            const item = this.heldEl;
+            const phys = item.components["custom-physics"];
+            this.heldEl = null;
+            GAME.grabbedBy[this.data.side] = null;
+
+            const vel = new THREE.Vector3(0, 0, 0);
+            if (this.posHistory.length >= 2) {
+              const first = this.posHistory[0];
+              const last = this.posHistory[this.posHistory.length - 1];
+              const dt = Math.max(0.016, (last.t - first.t) / 1000);
+              vel.subVectors(last.pos, first.pos).divideScalar(dt);
+              if (vel.length() > 6.5) vel.setLength(6.5);
+            }
+
+            item.object3D.updateMatrixWorld(true);
+            this.el.sceneEl.object3D.attach(item.object3D);
+            phys.checkSnapHighlight(false);
+
+            if (!phys.trySnapOnRelease()) {
+              phys.throwWithVelocity(vel);
+            }
+          };
+
+          const triggerClickable = () => {
+            if (this.heldEl) return;
+            const now = performance.now();
+            if (now - this.lastClickTime < 250) return;
+            const rc = this.el.components.raycaster;
+            if (rc && rc.intersectedEls && rc.intersectedEls.length > 0) {
+              const target = rc.intersectedEls.find((el) => el.classList.contains("clickable"));
+              if (target) {
+                this.lastClickTime = now;
+                target.emit("click");
+              }
+            }
+          };
+
+          this.el.addEventListener("gripdown", tryGrab);
+          this.el.addEventListener("gripup", tryRelease);
+          this.el.addEventListener("triggerdown", () => {
+            triggerClickable();
+            tryGrab();
+          });
+          this.el.addEventListener("triggerup", tryRelease);
+        },
+        tick: function () {
+          if (!this.heldEl) return;
+          const p = new THREE.Vector3();
+          this.el.object3D.getWorldPosition(p);
+          const now = performance.now();
+          this.posHistory.push({ pos: p, t: now });
+          while (this.posHistory.length > 6) this.posHistory.shift();
+        }
+      });
+
+      /* ============================================================
+         9. MODO DE PRUEBA EN ORDENADOR (WASD + RATÓN + RETÍCULA)
+         ============================================================ */
+      AFRAME.registerComponent("pc-desktop-controls", {
+        init: function () {
+          this.keys = {};
+          this.heldEl = null;
+          this.speed = 2.4;
+          this.tmpForward = new THREE.Vector3();
+          this.tmpRight = new THREE.Vector3();
+          this.camQuat = new THREE.Quaternion();
+
+          window.addEventListener("keydown", (e) => {
+            this.keys[e.code] = true;
+          });
+          window.addEventListener("keyup", (e) => {
+            this.keys[e.code] = false;
+          });
+
+          const scene = this.el.sceneEl;
+          const cursorEl = document.getElementById("pc-cursor");
+
+          scene.addEventListener("enter-vr", () => {
+            if (cursorEl) cursorEl.setAttribute("visible", "false");
+            const hud = document.getElementById("pc-hud");
+            if (hud) hud.style.display = "none";
+          });
+
+          scene.addEventListener("exit-vr", () => {
+            if (cursorEl) cursorEl.setAttribute("visible", "true");
+            const hud = document.getElementById("pc-hud");
+            if (hud) hud.style.display = "block";
+          });
+
+          window.addEventListener("mousedown", (e) => {
+            if (e.button !== 0 || scene.is("vr-mode")) return;
+            getAudio();
+
+            const cam = document.getElementById("camera");
+            if (!cam) return;
+
+            if (this.heldEl) {
+              const item = this.heldEl;
+              const phys = item.components["custom-physics"];
+              this.heldEl = null;
+              GAME.grabbedBy.pc = null;
+
+              item.object3D.updateMatrixWorld(true);
+              scene.object3D.attach(item.object3D);
+              phys.checkSnapHighlight(false);
+
+              if (!phys.trySnapOnRelease()) {
+                const throwDir = new THREE.Vector3(0, 0, -1).applyQuaternion(
+                  cam.object3D.getWorldQuaternion(new THREE.Quaternion())
+                );
+                throwDir.multiplyScalar(1.35);
+                throwDir.y += 0.45;
+                phys.throwWithVelocity(throwDir);
+              }
+              return;
+            }
+
+            if (!cursorEl || !cursorEl.components.raycaster) return;
+            const hits = cursorEl.components.raycaster.intersectedEls;
+            if (!hits || hits.length === 0) return;
+
+            const target = hits[0];
+            if (target.classList.contains("clickable")) {
+              target.emit("click");
+              return;
+            }
+
+            let grabTarget = target;
+            while (grabTarget && grabTarget !== scene && !grabTarget.classList.contains("grabbable")) {
+              grabTarget = grabTarget.parentElement;
+            }
+            if (grabTarget && grabTarget.classList && grabTarget.classList.contains("grabbable")) {
+              const phys = grabTarget.components["custom-physics"];
+              if (!phys || phys.isHeld || phys.isSnapped) return;
+              this.heldEl = grabTarget;
+              GAME.grabbedBy.pc = grabTarget;
+              phys.onGrabbed();
+              grabTarget.object3D.updateMatrixWorld(true);
+              cam.object3D.attach(grabTarget.object3D);
+              grabTarget.object3D.position.set(0, -0.18, -0.68);
+              playGrabSound();
+            }
+          });
+        },
+        tick: function (time, delta) {
+          if (this.el.sceneEl.is("vr-mode")) return;
+          const dt = Math.min(delta / 1000, 0.05);
+
+          let moveF = 0;
+          let moveR = 0;
+          if (this.keys["KeyW"] || this.keys["ArrowUp"]) moveF += 1;
+          if (this.keys["KeyS"] || this.keys["ArrowDown"]) moveF -= 1;
+          if (this.keys["KeyD"] || this.keys["ArrowRight"]) moveR += 1;
+          if (this.keys["KeyA"] || this.keys["ArrowLeft"]) moveR -= 1;
+
+          if (moveF === 0 && moveR === 0) return;
+
+          const cam = document.getElementById("camera");
+          if (!cam) return;
+          cam.object3D.getWorldQuaternion(this.camQuat);
+
+          this.tmpForward.set(0, 0, -1).applyQuaternion(this.camQuat);
+          this.tmpForward.y = 0;
+          this.tmpForward.normalize();
+
+          this.tmpRight.set(1, 0, 0).applyQuaternion(this.camQuat);
+          this.tmpRight.y = 0;
+          this.tmpRight.normalize();
+
+          const rigPos = this.el.object3D.position;
+          const nextX = rigPos.x + (this.tmpForward.x * moveF + this.tmpRight.x * moveR) * this.speed * dt;
+          const nextZ = rigPos.z + (this.tmpForward.z * moveF + this.tmpRight.z * moveR) * this.speed * dt;
+
+          const clampedX = Math.max(-2.65, Math.min(2.65, nextX));
+          const clampedZ = Math.max(-2.65, Math.min(2.65, nextZ));
+          const hitsConsole = clampedX > -1.05 && clampedX < 1.05 && clampedZ > -2.15 && clampedZ < -1.15;
+          if (!hitsConsole) {
+            rigPos.x = clampedX;
+            rigPos.z = clampedZ;
+          }
+        }
+      });
+
+      /* ============================================================
+         10. INICIALIZACIÓN DE ESCENA Y BOTÓN REINICIAR
+         ============================================================ */
+      window.addEventListener("DOMContentLoaded", () => {
+        createProceduralTextures();
+
+        const scene = document.querySelector("a-scene");
+        const initLogic = () => {
+          updateMonitorDisplay(0, "Quita las redes a las 3 tortugas de Galápagos.");
+          const resetBtn = document.getElementById("btn-reset-objects");
+          if (resetBtn) {
+            resetBtn.addEventListener("click", () => {
+              playTone(220, 0.14, "sawtooth", 0.12);
+              setTimeout(() => window.location.reload(), 160);
+            });
+          }
+        };
+
+        if (scene.hasLoaded) {
+          initLogic();
+        } else {
+          scene.addEventListener("loaded", initLogic);
+        }
+      });
+    })();
+  </script>
+</head>
+<body>
+  <div id="pc-hud">
+    <strong>Buceo Galápagos · ODS 14 Rescate de Tortugas</strong><br />
+    WASD: Bucear por el fondo · Ratón: Mirar · Clic izq: Coger / Soltar red o Pulsar
+  </div>
+
+  <a-scene
+    renderer="antialias: true; colorManagement: true"
+    fog="type: exponential; color: #094d6b; density: 0.048">
+    <a-assets timeout="8000">
+      <img id="logo-egibide" src="https://dani-mar-mar.github.io/egibide-vr/logo-egibide.png" crossorigin="anonymous" />
+    </a-assets>
+
+    <!-- ILUMINACIÓN SUBMARINA REALISTA -->
+    <a-entity id="uw-ambient-light" light="type: ambient; color: #5ec8e5; intensity: 0.65"></a-entity>
+    <a-entity id="uw-sun-light" light="type: directional; color: #cbf3ff; intensity: 1.05" position="1 10 2"></a-entity>
+    <a-entity light="type: hemisphere; color: #7dd3fc; groundColor: #06283d; intensity: 0.5"></a-entity>
+    <a-entity id="uw-victory-light" light="type: point; color: #2ec4b6; intensity: 0.3; distance: 8" position="0 1.8 0"></a-entity>
+
+    <!-- COLUMNA DE AGUA 360° Y SUPERFICIE DEL MAR ARRIBA (y = +6.5m) -->
+    <a-sky src="#tex-uw-sky" radius="65"></a-sky>
+    <a-plane ocean-surface-motion position="0 6.5 0" rotation="90 0 0" width="90" height="90"
+      material="src: #tex-surface; repeat: 12 12; transparent: true; opacity: 0.85; emissive: #38bdf8; emissiveIntensity: 0.35">
+    </a-plane>
+
+    <!-- RAYOS DE LUZ SOLARES SUBMARINOS -->
+    <a-cone position="-1.8 3.3 -2.2" rotation="0 0 -10" radius-bottom="1.3" radius-top="0.25" height="6.8"
+      material="color: #bae6fd; transparent: true; opacity: 0.09; shader: flat; side: double"></a-cone>
+    <a-cone position="1.4 3.4 -1.2" rotation="6 0 8" radius-bottom="1.1" radius-top="0.22" height="6.8"
+      material="color: #bae6fd; transparent: true; opacity: 0.08; shader: flat; side: double"></a-cone>
+    <a-cone position="0.2 3.4 1.6" rotation="-8 0 4" radius-bottom="1.2" radius-top="0.2" height="6.8"
+      material="color: #bae6fd; transparent: true; opacity: 0.07; shader: flat; side: double"></a-cone>
+
+    <!-- LECHO MARINO VOLCÁNICO Y ARENOSO DE GALÁPAGOS (y = 0) -->
+    <a-plane rotation="-90 0 0" width="60" height="60"
+      material="src: #tex-seabed; repeat: 14 14; roughness: 0.92; metalness: 0.04">
+    </a-plane>
+
+    <!-- ARRECIFE DE ROCA BASÁLTICA, CORALES Y ALGAS BALANCEÁNDOSE -->
+    <!-- Roca 1 (Oeste, soporte Tortuga 1: top y = 0.58m) -->
+    <a-entity position="-2.05 0 -0.35">
+      <a-cylinder position="0 0.29 0" radius="0.62" height="0.58" segments-radial="9"
+        material="src: #tex-basalt; roughness: 0.92"></a-cylinder>
+      <a-dodecahedron position="-0.45 0.22 0.35" radius="0.32" material="src: #tex-basalt; roughness: 0.92"></a-dodecahedron>
+      <a-cone position="-0.45 0.55 0.35" radius-bottom="0.09" radius-top="0.02" height="0.28" color="#f472b6"></a-cone>
+    </a-entity>
+
+    <!-- Roca 2 (Noroeste, soporte Tortuga 2: top y = 0.65m) -->
+    <a-entity position="-1.55 0 -2.05">
+      <a-cylinder position="0 0.325 0" radius="0.58" height="0.65" segments-radial="8"
+        material="src: #tex-basalt; roughness: 0.92"></a-cylinder>
+      <a-cone position="0.44 0.35 0.28" radius-bottom="0.11" radius-top="0.02" height="0.34" color="#2ec4b6"></a-cone>
+    </a-entity>
+
+    <!-- Roca 3 (Este, soporte Tortuga 3: top y = 0.62m) -->
+    <a-entity position="2.05 0 -0.65">
+      <a-cylinder position="0 0.31 0" radius="0.60" height="0.62" segments-radial="9"
+        material="src: #tex-basalt; roughness: 0.92"></a-cylinder>
+      <a-dodecahedron position="0.48 0.24 -0.32" radius="0.34" material="src: #tex-basalt; roughness: 0.92"></a-dodecahedron>
+      <a-cone position="0.46 0.60 -0.30" radius-bottom="0.10" radius-top="0.02" height="0.32" color="#fb923c"></a-cone>
+    </a-entity>
+
+    <!-- Rocas volcánicas y corales decorativos periféricos (abren paisaje en mar abierto) -->
+    <a-entity position="0 0 -4.8">
+      <a-dodecahedron position="-2.8 0.6 0" radius="1.2" scale="1.4 0.9 1.1" material="src: #tex-basalt; roughness: 0.92"></a-dodecahedron>
+      <a-dodecahedron position="2.9 0.7 -0.6" radius="1.4" scale="1.5 1.1 1.2" material="src: #tex-basalt; roughness: 0.92"></a-dodecahedron>
+      <a-cone position="-1.5 0.55 0.6" radius-bottom="0.18" radius-top="0.03" height="0.65" color="#14b8a6"></a-cone>
+      <a-cone position="1.8 0.65 0.4" radius-bottom="0.20" radius-top="0.03" height="0.72" color="#f472b6"></a-cone>
+    </a-entity>
+
+    <!-- Algas marinas animadas por la corriente -->
+    <a-entity position="-2.7 0 1.4" animation="property: rotation; to: 0 0 8; dir: alternate; loop: true; dur: 2600; easing: easeInOutSine">
+      <a-box position="0 0.55 0" width="0.08" height="1.1" depth="0.02" color="#15803d"></a-box>
+      <a-box position="0.12 0.45 0.08" width="0.07" height="0.9" depth="0.02" color="#16a34a"></a-box>
+    </a-entity>
+    <a-entity position="2.7 0 1.2" animation="property: rotation; to: 0 0 -9; dir: alternate; loop: true; dur: 2900; easing: easeInOutSine">
+      <a-box position="0 0.60 0" width="0.08" height="1.2" depth="0.02" color="#0f766e"></a-box>
+      <a-box position="-0.12 0.48 -0.06" width="0.07" height="0.95" depth="0.02" color="#14b8a6"></a-box>
+    </a-entity>
+
+    <!-- PECES TROPICALES Y MANTARRAYA EN EL ARRECIFE -->
+    <a-entity position="0 2.3 -1.2" animation="property: rotation; to: 0 360 0; loop: true; dur: 24000; easing: linear">
+      <a-entity position="3.2 0 0">
+        <a-sphere radius="0.085" scale="1.7 0.9 0.5" color="#facc15"></a-sphere>
+        <a-cone position="0 0 0.16" rotation="90 0 0" radius-bottom="0.06" radius-top="0.005" height="0.09" color="#fef08a"></a-cone>
+      </a-entity>
+      <a-entity position="3.5 0.25 -0.45">
+        <a-sphere radius="0.08" scale="1.7 0.9 0.5" color="#38bdf8"></a-sphere>
+        <a-cone position="0 0 0.15" rotation="90 0 0" radius-bottom="0.055" radius-top="0.005" height="0.08" color="#7dd3fc"></a-cone>
+      </a-entity>
+      <!-- Mantarraya planeando suavemente en el horizonte -->
+      <a-entity position="-4.8 1.2 0.4" rotation="0 180 0">
+        <a-box width="1.1" height="0.04" depth="0.55" rotation="0 45 0" color="#1e293b"></a-box>
+        <a-cylinder position="0 0 0.58" rotation="90 0 0" radius="0.015" height="0.7" color="#334155"></a-cylinder>
+      </a-entity>
+    </a-entity>
+
+    <!-- BURBUJAS SUBMARINAS ASCENDENTES -->
+    <a-entity position="-1.2 0.2 -0.8" animation="property: position; to: -1.1 4.8 -0.7; loop: true; dur: 6500; easing: linear">
+      <a-sphere radius="0.025" material="color: #e0f2fe; transparent: true; opacity: 0.7"></a-sphere>
+      <a-sphere position="0.15 -0.4 0.1" radius="0.018" material="color: #e0f2fe; transparent: true; opacity: 0.65"></a-sphere>
+    </a-entity>
+    <a-entity position="1.4 0.3 0.6" animation="property: position; to: 1.5 4.9 0.5; loop: true; dur: 7400; easing: linear">
+      <a-sphere radius="0.024" material="color: #e0f2fe; transparent: true; opacity: 0.7"></a-sphere>
+      <a-sphere position="-0.12 -0.5 -0.08" radius="0.017" material="color: #e0f2fe; transparent: true; opacity: 0.65"></a-sphere>
+    </a-entity>
+
+    <!-- ESTACIÓN SUBMARINA DE MONITOREO ODS 14 (CON LOGO EGIBIDE Y BOTÓN REINICIAR) -->
+    <a-entity position="0 0 -1.65">
+      <!-- Mesa/consola sumergida (top y = 0.85m) -->
+      <a-box position="0 0.82 0" width="1.80" height="0.06" depth="0.68" color="#0a2540" metalness="0.55" roughness="0.35"></a-box>
+      <a-cylinder position="-0.80 0.41 -0.26" radius="0.04" height="0.82" material="src: #tex-metal; metalness: 0.85"></a-cylinder>
+      <a-cylinder position="0.80 0.41 -0.26" radius="0.04" height="0.82" material="src: #tex-metal; metalness: 0.85"></a-cylinder>
+      <a-cylinder position="-0.80 0.41 0.26" radius="0.04" height="0.82" material="src: #tex-metal; metalness: 0.85"></a-cylinder>
+      <a-cylinder position="0.80 0.41 0.26" radius="0.04" height="0.82" material="src: #tex-metal; metalness: 0.85"></a-cylinder>
+
+      <!-- Soportes y cartel corporativo EGIBIDE sumergido -->
+      <a-cylinder position="-0.82 1.48 -0.26" radius="0.032" height="1.35" material="src: #tex-metal; metalness: 0.85"></a-cylinder>
+      <a-cylinder position="0.82 1.48 -0.26" radius="0.032" height="1.35" material="src: #tex-metal; metalness: 0.85"></a-cylinder>
+
+      <a-entity position="0 2.15 -0.24">
+        <a-box width="2.25" height="0.48" depth="0.05" material="color: #0a2540; roughness: 0.35; metalness: 0.4"></a-box>
+        <a-box position="0 0 -0.008" width="2.31" height="0.54" depth="0.02" material="color: #00b4d8; emissive: #00b4d8; emissiveIntensity: 0.6"></a-box>
+        <a-image src="https://dani-mar-mar.github.io/egibide-vr/logo-egibide.png" crossorigin="anonymous"
+          position="-0.74 0 0.035" width="0.56" height="0.36"></a-image>
+        <a-text value="EGIBIDE · EXPEDICIÓN GALÁPAGOS" position="0.24 0.08 0.035" align="center" width="2.35" color="#ffffff"></a-text>
+        <a-text value="ODS 14 · RESCATE DE TORTUGAS MARINAS" position="0.24 -0.11 0.035" align="center" width="1.9" color="#2ec4b6"></a-text>
+      </a-entity>
+
+      <!-- Monitor estanco submarino -->
+      <a-entity position="-0.16 1.38 -0.22">
+        <a-box width="1.36" height="0.72" depth="0.05" material="color: #0f172a; metalness: 0.7; roughness: 0.3"></a-box>
+        <a-plane id="dive-monitor-screen" position="0 0 0.03" width="1.28" height="0.64" material="color: #ffffff"></a-plane>
+      </a-entity>
+
+      <!-- Botón rojo 3D de emergencia REINICIAR OBJETOS -->
+      <a-entity position="0.74 1.28 -0.18">
+        <a-box width="0.34" height="0.30" depth="0.05" color="#eab308" roughness="0.45"></a-box>
+        <a-box id="btn-reset-objects" class="clickable" position="0 0.04 0.045" width="0.18" height="0.10" depth="0.05"
+          material="color: #dc2626; emissive: #991b1b; emissiveIntensity: 0.45">
+          <a-text value="REINICIAR" position="0 0 0.03" align="center" width="1.0" color="#ffffff"></a-text>
+        </a-box>
+        <a-text value="REINICIAR OBJETOS" position="0 -0.095 0.035" align="center" width="1.05" color="#0f172a"></a-text>
+      </a-entity>
+    </a-entity>
+
+    <!-- JAULA AZUL DE RECUPERACIÓN DE REDES EN EL CENTRO (SNAP ZONE COMPARTIDA) -->
+    <a-entity position="0 0 0.15">
+      <a-box position="0 0.03 0" width="0.72" height="0.06" depth="0.56" color="#0a2540" metalness="0.6"></a-box>
+      <a-cylinder position="-0.32 0.36 -0.24" radius="0.02" height="0.66" material="src: #tex-metal; metalness: 0.85"></a-cylinder>
+      <a-cylinder position="0.32 0.36 -0.24" radius="0.02" height="0.66" material="src: #tex-metal; metalness: 0.85"></a-cylinder>
+      <a-cylinder position="-0.32 0.36 0.24" radius="0.02" height="0.66" material="src: #tex-metal; metalness: 0.85"></a-cylinder>
+      <a-cylinder position="0.32 0.36 0.24" radius="0.02" height="0.66" material="src: #tex-metal; metalness: 0.85"></a-cylinder>
+      <a-box position="0 0.22 0.24" width="0.66" height="0.36" depth="0.02" material="color: #0284c7; transparent: true; opacity: 0.45"></a-box>
+      <a-box position="0 0.22 -0.24" width="0.66" height="0.36" depth="0.02" material="color: #0284c7; transparent: true; opacity: 0.45"></a-box>
+      <a-text value="JAULA DE REDES\nFANTASMA" position="0 0.24 0.26" align="center" width="1.35" color="#ffffff"></a-text>
+    </a-entity>
+
+    <a-entity id="snap-jaula" position="0 0.72 0.15">
+      <a-torus class="snap-ring" rotation="90 0 0" radius="0.28" radius-tubular="0.018"
+        material="color: #00b4d8; emissive: #00b4d8; emissiveIntensity: 0.65; transparent: true; opacity: 0.72"></a-torus>
+    </a-entity>
+
+    <!-- LAS 3 TORTUGAS DE GALÁPAGOS ATRAPADAS (MULTI-PRIMITIVA REALISTA) -->
+    <!-- Tortuga 1 (Oeste, sobre roca y = 0.58m) -->
+    <a-entity id="turtle-1" turtle-swim="freed: false; baseY: 1.85" position="-2.05 0.67 -0.35" rotation="0 42 0">
+      <!-- Caparazón -->
+      <a-sphere radius="0.24" scale="1.0 0.42 1.25" color="#3f4d36" roughness="0.72"></a-sphere>
+      <a-torus rotation="90 0 0" radius="0.23" radius-tubular="0.028" scale="1.0 1.25 0.7" color="#786b43"></a-torus>
+      <a-cylinder position="0 0.08 0" radius="0.12" height="0.05" segments-radial="6" color="#5c6b48"></a-cylinder>
+      <!-- Cabeza y pico -->
+      <a-sphere position="0 0.02 0.34" radius="0.07" scale="0.9 0.8 1.25" color="#6b7b53"></a-sphere>
+      <a-sphere position="-0.04 0.04 0.39" radius="0.012" color="#0f172a"></a-sphere>
+      <a-sphere position="0.04 0.04 0.39" radius="0.012" color="#0f172a"></a-sphere>
+      <!-- Aletas delanteras animadas -->
+      <a-box class="flipper-left" position="-0.27 0 0.12" rotation="0 28 0" width="0.26" height="0.025" depth="0.10" color="#5c6b48"></a-box>
+      <a-box class="flipper-right" position="0.27 0 0.12" rotation="0 -28 0" width="0.26" height="0.025" depth="0.10" color="#5c6b48"></a-box>
+      <!-- Aletas traseras -->
+      <a-box position="-0.16 -0.01 -0.28" rotation="0 -32 0" width="0.14" height="0.02" depth="0.08" color="#4d5c3b"></a-box>
+      <a-box position="0.16 -0.01 -0.28" rotation="0 32 0" width="0.14" height="0.02" depth="0.08" color="#4d5c3b"></a-box>
+    </a-entity>
+
+    <!-- Tortuga 2 (Noroeste, sobre roca y = 0.65m) -->
+    <a-entity id="turtle-2" turtle-swim="freed: false; baseY: 2.15" position="-1.55 0.74 -2.05" rotation="0 25 0">
+      <a-sphere radius="0.24" scale="1.0 0.42 1.25" color="#3b4932" roughness="0.72"></a-sphere>
+      <a-torus rotation="90 0 0" radius="0.23" radius-tubular="0.028" scale="1.0 1.25 0.7" color="#786b43"></a-torus>
+      <a-cylinder position="0 0.08 0" radius="0.12" height="0.05" segments-radial="6" color="#5c6b48"></a-cylinder>
+      <a-sphere position="0 0.02 0.34" radius="0.07" scale="0.9 0.8 1.25" color="#6b7b53"></a-sphere>
+      <a-sphere position="-0.04 0.04 0.39" radius="0.012" color="#0f172a"></a-sphere>
+      <a-sphere position="0.04 0.04 0.39" radius="0.012" color="#0f172a"></a-sphere>
+      <a-box class="flipper-left" position="-0.27 0 0.12" rotation="0 28 0" width="0.26" height="0.025" depth="0.10" color="#5c6b48"></a-box>
+      <a-box class="flipper-right" position="0.27 0 0.12" rotation="0 -28 0" width="0.26" height="0.025" depth="0.10" color="#5c6b48"></a-box>
+      <a-box position="-0.16 -0.01 -0.28" rotation="0 -32 0" width="0.14" height="0.02" depth="0.08" color="#4d5c3b"></a-box>
+      <a-box position="0.16 -0.01 -0.28" rotation="0 32 0" width="0.14" height="0.02" depth="0.08" color="#4d5c3b"></a-box>
+    </a-entity>
+
+    <!-- Tortuga 3 (Este, sobre roca y = 0.62m) -->
+    <a-entity id="turtle-3" turtle-swim="freed: false; baseY: 2.35" position="2.05 0.71 -0.65" rotation="0 -48 0">
+      <a-sphere radius="0.24" scale="1.0 0.42 1.25" color="#44523a" roughness="0.72"></a-sphere>
+      <a-torus rotation="90 0 0" radius="0.23" radius-tubular="0.028" scale="1.0 1.25 0.7" color="#786b43"></a-torus>
+      <a-cylinder position="0 0.08 0" radius="0.12" height="0.05" segments-radial="6" color="#5c6b48"></a-cylinder>
+      <a-sphere position="0 0.02 0.34" radius="0.07" scale="0.9 0.8 1.25" color="#6b7b53"></a-sphere>
+      <a-sphere position="-0.04 0.04 0.39" radius="0.012" color="#0f172a"></a-sphere>
+      <a-sphere position="0.04 0.04 0.39" radius="0.012" color="#0f172a"></a-sphere>
+      <a-box class="flipper-left" position="-0.27 0 0.12" rotation="0 28 0" width="0.26" height="0.025" depth="0.10" color="#5c6b48"></a-box>
+      <a-box class="flipper-right" position="0.27 0 0.12" rotation="0 -28 0" width="0.26" height="0.025" depth="0.10" color="#5c6b48"></a-box>
+      <a-box position="-0.16 -0.01 -0.28" rotation="0 -32 0" width="0.14" height="0.02" depth="0.08" color="#4d5c3b"></a-box>
+      <a-box position="0.16 -0.01 -0.28" rotation="0 32 0" width="0.14" height="0.02" depth="0.08" color="#4d5c3b"></a-box>
+    </a-entity>
+
+    <!-- LAS 3 REDES DE PESCA FANTASMA QUE ATRAPAN A LAS TORTUGAS (class="grabbable") -->
+    <!-- Red 1 sobre Tortuga 1 -->
+    <a-entity id="obj-red-1" class="grabbable" custom-physics="halfHeight: 0.09; turtleId: 1" position="-2.05 0.83 -0.35">
+      <a-torus rotation="82 15 0" radius="0.18" radius-tubular="0.014" color="#eab308"></a-torus>
+      <a-torus rotation="48 -35 0" radius="0.16" radius-tubular="0.012" color="#f97316"></a-torus>
+      <a-torus rotation="20 65 0" radius="0.15" radius-tubular="0.011" color="#cbd5e1"></a-torus>
+      <a-cylinder position="0.14 0.05 0" radius="0.032" height="0.08" color="#ef4444"></a-cylinder>
+    </a-entity>
+
+    <!-- Red 2 sobre Tortuga 2 -->
+    <a-entity id="obj-red-2" class="grabbable" custom-physics="halfHeight: 0.09; turtleId: 2" position="-1.55 0.90 -2.05">
+      <a-torus rotation="78 -20 0" radius="0.18" radius-tubular="0.014" color="#eab308"></a-torus>
+      <a-torus rotation="40 42 0" radius="0.16" radius-tubular="0.012" color="#f97316"></a-torus>
+      <a-torus rotation="15 -60 0" radius="0.15" radius-tubular="0.011" color="#cbd5e1"></a-torus>
+      <a-cylinder position="-0.14 0.05 0" radius="0.032" height="0.08" color="#ef4444"></a-cylinder>
+    </a-entity>
+
+    <!-- Red 3 sobre Tortuga 3 -->
+    <a-entity id="obj-red-3" class="grabbable" custom-physics="halfHeight: 0.09; turtleId: 3" position="2.05 0.87 -0.65">
+      <a-torus rotation="80 30 0" radius="0.18" radius-tubular="0.014" color="#eab308"></a-torus>
+      <a-torus rotation="50 -40 0" radius="0.16" radius-tubular="0.012" color="#f97316"></a-torus>
+      <a-torus rotation="25 70 0" radius="0.15" radius-tubular="0.011" color="#cbd5e1"></a-torus>
+      <a-cylinder position="0 0.06 0.14" radius="0.032" height="0.08" color="#ef4444"></a-cylinder>
+    </a-entity>
+
+    <!-- HERRAMIENTAS DE BUCEO MANIPULABLES SOBRE LA CONSOLA (y = 0.85m) -->
+    <!-- Linterna submarina con foco activo -->
+    <a-entity id="obj-linterna" class="grabbable" custom-physics="halfHeight: 0.04; turtleId: 0" position="-0.52 0.89 -1.55" rotation="0 15 0">
+      <a-cylinder rotation="90 0 0" radius="0.032" height="0.18" color="#facc15" roughness="0.35"></a-cylinder>
+      <a-cylinder position="0 0 -0.10" rotation="90 0 0" radius="0.042" height="0.05" color="#0f172a" metalness="0.6"></a-cylinder>
+      <a-circle position="0 0 -0.126" rotation="0 180 0" radius="0.034" material="color: #ffffff; emissive: #bae6fd; emissiveIntensity: 1.6"></a-circle>
+    </a-entity>
+
+    <!-- Cuchillo / cortador de rescate submarino multiprimitiva -->
+    <a-entity id="obj-cortador" class="grabbable" custom-physics="halfHeight: 0.025; turtleId: 0" position="0.28 0.875 -1.55" rotation="0 -25 0">
+      <a-cylinder rotation="90 0 0" radius="0.022" height="0.13" color="#ef4444" roughness="0.5"></a-cylinder>
+      <a-box position="0 0 -0.07" width="0.07" height="0.016" depth="0.015" color="#0f172a" metalness="0.7"></a-box>
+      <a-box position="0 0 -0.15" width="0.028" height="0.006" depth="0.15" material="src: #tex-metal; metalness: 0.9; roughness: 0.2"></a-box>
+    </a-entity>
+
+    <!-- PANEL DE VICTORIA 3D (OCULTO HASTA COMPLETAR 3/3) -->
+    <a-entity id="victory-panel" visible="false" position="0 1.55 -0.4">
+      <a-box width="1.68" height="0.96" depth="0.05" material="color: #0a2540; roughness: 0.35; metalness: 0.3"></a-box>
+      <a-box position="0 0 -0.008" width="1.74" height="1.02" depth="0.02" material="color: #2ec4b6; emissive: #2ec4b6; emissiveIntensity: 0.85"></a-box>
+      <a-text value="¡SALA TERMINADA!" position="0 0.28 0.035" align="center" width="2.4" color="#5eead4"></a-text>
+      <a-text value="Tortugas de Galápagos salvadas · ODS 14" position="0 0.12 0.035" align="center" width="1.55" color="#e2e8f0"></a-text>
+
+      <a-box id="victory-primary-btn" class="clickable" position="0 -0.08 0.04" width="1.24" height="0.18" depth="0.05"
+        material="color: #10b981; emissive: #059669; emissiveIntensity: 0.45">
+        <a-text id="victory-primary-text" value="SIGUIENTE SALA" position="0 0 0.03" align="center" width="1.85" color="#ffffff"></a-text>
+      </a-box>
+
+      <a-box id="victory-menu-btn" class="clickable" position="0 -0.31 0.04" width="0.88" height="0.13" depth="0.05"
+        material="color: #0284c7; emissive: #0369a1; emissiveIntensity: 0.35">
+        <a-text value="VOLVER AL MENU" position="0 0 0.03" align="center" width="1.45" color="#ffffff"></a-text>
+      </a-box>
+    </a-entity>
+
+    <!-- RIG DE BUZO (CÁMARA 1.6m + MANDOS PICO NEO 3 PRO + MODO PC) -->
+    <a-entity id="rig" position="0 0 1.65" pico-locomotion pc-desktop-controls>
+      <a-entity id="camera" camera look-controls="pointerLockEnabled: false" wasd-controls="enabled: false" position="0 1.6 0">
+        <a-cursor id="pc-cursor"
+          raycaster="objects: .clickable, .grabbable; far: 4.5"
+          material="color: #2ec4b6; shader: flat"
+          geometry="primitive: ring; radiusInner: 0.008; radiusOuter: 0.014">
+        </a-cursor>
+      </a-entity>
+
+      <a-entity id="leftHand"
+        hand-controls="hand: left; handModelStyle: lowPoly; color: #00b4d8"
+        raycaster="objects: .clickable; far: 3.4; showLine: true"
+        line="color: #00b4d8; opacity: 0.65"
+        vr-hand-grabber="side: left">
+      </a-entity>
+
+      <a-entity id="rightHand"
+        hand-controls="hand: right; handModelStyle: lowPoly; color: #2ec4b6"
+        raycaster="objects: .clickable; far: 3.4; showLine: true"
+        line="color: #2ec4b6; opacity: 0.65"
+        vr-hand-grabber="side: right">
+      </a-entity>
+    </a-entity>
+  </a-scene>
+</body>
+</html>
