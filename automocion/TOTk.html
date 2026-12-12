@@ -3,262 +3,128 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>Isla Celeste de los Albores - WebXR</title>
+  <title>La Última Chispa de los Albores - WebXR</title>
   <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
   <style>
     html, body {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background: #7ec8f2;
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: #7ec8f2;
       font-family: system-ui, -apple-system, sans-serif;
-      touch-action: none;
+      touch-action: none; user-select: none; -webkit-user-select: none;
     }
-    #pc-hint {
-      position: fixed;
-      top: 10px;
-      left: 10px;
-      z-index: 999;
-      background: rgba(12, 24, 36, 0.76);
-      color: #e9fff8;
-      border: 1px solid rgba(90, 245, 200, 0.45);
-      border-radius: 8px;
-      padding: 8px 12px;
-      font-size: 12px;
-      line-height: 1.45;
-      pointer-events: none;
-      backdrop-filter: blur(4px);
+    #hud-top {
+      position: fixed; top: 10px; left: 10px; z-index: 900;
+      background: rgba(10, 22, 32, 0.78); color: #ecfff8;
+      border: 1px solid rgba(90, 245, 200, 0.5); border-radius: 10px;
+      padding: 8px 12px; font-size: 12px; line-height: 1.45;
+      pointer-events: none; max-width: 92vw;
     }
-    #pc-hint strong {
-      color: #5af5c8;
+    #hud-top strong { color: #5af5c8; }
+    #mobile-hud {
+      display: none; position: fixed; inset: 0; z-index: 950; pointer-events: none;
     }
+    #joy-zone {
+      position: absolute; left: 16px; bottom: 22px; width: 120px; height: 120px;
+      border-radius: 50%; background: rgba(15, 34, 46, 0.44);
+      border: 2px solid rgba(90, 245, 200, 0.6); pointer-events: auto; touch-action: none;
+    }
+    #joy-knob {
+      position: absolute; left: 50%; top: 50%; width: 46px; height: 46px;
+      margin: -23px 0 0 -23px; border-radius: 50%;
+      background: rgba(90, 245, 200, 0.88);
+    }
+    #touch-btns {
+      position: absolute; right: 16px; bottom: 22px;
+      display: flex; flex-direction: column; gap: 8px; pointer-events: auto;
+    }
+    .t-btn {
+      padding: 11px 14px; border-radius: 10px;
+      border: 2px solid rgba(90, 245, 200, 0.75);
+      background: rgba(12, 28, 38, 0.76); color: #fff;
+      font-weight: 700; font-size: 12px; text-align: center; touch-action: none;
+    }
+    .t-btn:active { background: rgba(45, 212, 165, 0.78); }
   </style>
 </head>
-<body>
-  <div id="pc-hint">
-    <strong>PC:</strong> WASD mover · Arrastrar ratón mirar · Clic izq. agarrar/pulsar · <strong>R</strong> rotar 45° · <strong>Espacio</strong> saltar/planear<br />
-    <strong>VR + Switch / Joy-Con:</strong> Stick mover · Stick Der./L/R/SL/SR girar 30° · B/Botón inf. saltar/planear · ZR/Botón der./Botón visor agarrar · X/Y/Botón sup. rotar 45°
+<body tabindex="0">
+  <div id="hud-top">
+    <strong>PC:</strong> WASD/Flechas mover · Arrastrar ratón mirar · Clic izq. o <strong>E</strong> agarrar/hablar · <strong>R</strong> rotar 45° · <strong>Espacio</strong> saltar/planear<br />
+    <strong>VR + Switch / Heromask:</strong> Stick mover · Der./L/R girar 30° · B saltar/planear · ZR/A/Botón visor interactuar · X/Y rotar 45°
+  </div>
+
+  <div id="mobile-hud">
+    <div id="joy-zone"><div id="joy-knob"></div></div>
+    <div id="touch-btns">
+      <div id="t-act" class="t-btn">AGARRAR / HABLAR</div>
+      <div id="t-rot" class="t-btn">ROTAR 45°</div>
+      <div id="t-jump" class="t-btn">SALTAR / PLANEAR</div>
+    </div>
   </div>
 
   <a-scene
     renderer="antialias: true; colorManagement: true; physicallyCorrectLights: false; maxCanvasWidth: 1920; maxCanvasHeight: 1920"
     vr-mode-ui="enabled: true"
     background="color: #8ad4ff"
-    fog="type: linear; color: #b9e8ff; near: 38; far: 135"
+    fog="type: linear; color: #b9e8ff; near: 44; far: 160"
   >
-    <!-- Iluminación diurna luminosa optimizada -->
-    <a-light id="light-hemi" type="hemisphere" color="#e8f9ff" ground-color="#9b8a5c" intensity="0.88"></a-light>
-    <a-light id="light-sun" type="directional" color="#fff6dc" intensity="1.05" position="24 38 18"></a-light>
-    <a-light id="light-ambient" type="ambient" color="#b7dcff" intensity="0.36"></a-light>
+    <a-light id="light-hemi" type="hemisphere" color="#e8f9ff" ground-color="#9b8a5c" intensity="0.92"></a-light>
+    <a-light id="light-sun" type="directional" color="#fff6dc" intensity="1.05" position="26 44 22"></a-light>
+    <a-light id="light-ambient" type="ambient" color="#b7dcff" intensity="0.38"></a-light>
 
-    <!-- Cielo procedural -->
-    <a-sky id="sky-dome" radius="140" proc-tex="type: sky; repeatX: 1; repeatY: 1" material="shader: flat; side: back"></a-sky>
-
-    <!-- Sol estilizado -->
-    <a-entity position="42 56 -38">
-      <a-sphere radius="5.5" segments-width="12" segments-height="8" material="shader: flat; color: #fff7c2"></a-sphere>
-      <a-sphere radius="8.2" segments-width="12" segments-height="8" material="shader: flat; color: #ffe785; transparent: true; opacity: 0.28"></a-sphere>
+    <a-sky radius="155" proc-tex="type: sky; repeatX: 1; repeatY: 1" material="shader: flat; side: back"></a-sky>
+    <a-entity position="46 62 -44">
+      <a-sphere radius="6" segments-width="10" segments-height="8" material="shader: flat; color: #fff8c9"></a-sphere>
+      <a-sphere radius="9.2" segments-width="10" segments-height="8" material="shader: flat; color: #ffe785; transparent: true; opacity: 0.25"></a-sphere>
     </a-entity>
 
-    <!-- Nubes bajas e islotes lejanos -->
-    <a-entity id="sky-decor"></a-entity>
-
-    <!-- ================= NIVEL 1: EXPLANADA INICIAL ================= -->
-    <a-entity id="island-1">
-      <a-box position="0 -2 1" width="20" height="4" depth="18" proc-tex="type: stone; repeatX: 5; repeatY: 2"></a-box>
-      <a-box position="0 0.01 1" width="19.6" height="0.06" depth="17.6" proc-tex="type: grass; repeatX: 6; repeatY: 6"></a-box>
-      <a-cone position="0 -7.5 1" radius-bottom="1.8" radius-top="11.5" height="7.5" segments-radial="7" rotation="180 15 0" proc-tex="type: stone; repeatX: 4; repeatY: 2" material="flatShading: true"></a-cone>
-      <a-cone position="-4.5 -5.8 4" radius-bottom="0.8" radius-top="4.2" height="4.5" segments-radial="6" rotation="180 40 0" color="#8c8370" material="flatShading: true"></a-cone>
-      <a-cone position="5.2 -5.5 -2" radius-bottom="0.9" radius-top="4.6" height="4.2" segments-radial="6" rotation="180 -20 0" color="#827a68" material="flatShading: true"></a-cone>
-
-      <!-- Tramo roto inicial del puente -->
-      <a-box position="0 -0.35 -8.5" width="3.8" height="0.7" depth="1.0" proc-tex="type: stone; repeatX: 2; repeatY: 1"></a-box>
-      <a-box position="-1.7 0.35 -8.5" width="0.45" height="0.7" depth="0.9" proc-tex="type: stone; repeatX: 1; repeatY: 1"></a-box>
-      <a-box position="1.7 0.35 -8.5" width="0.45" height="0.7" depth="0.9" proc-tex="type: stone; repeatX: 1; repeatY: 1"></a-box>
-
-      <!-- Pedestales de vigas iniciales -->
-      <a-entity position="4.6 0 2.0">
-        <a-box position="0 0.14 0" width="2.8" height="0.28" depth="5.0" proc-tex="type: stone; repeatX: 2; repeatY: 2"></a-box>
-        <a-box position="0 0.29 0" width="2.2" height="0.04" depth="4.4" material="shader: flat; color: #3de8c7; transparent: true; opacity: 0.35"></a-box>
-      </a-entity>
-      <a-entity position="-5.2 0 -3.2">
-        <a-box position="0 0.14 0" width="2.8" height="0.28" depth="5.0" proc-tex="type: stone; repeatX: 2; repeatY: 2"></a-box>
-        <a-box position="0 0.29 0" width="2.2" height="0.04" depth="4.4" material="shader: flat; color: #3de8c7; transparent: true; opacity: 0.35"></a-box>
-      </a-entity>
-
-      <!-- Estela de piedra luminosa (máx 2 líneas + Progreso en tiempo real) -->
-      <a-entity id="stele" position="-3.8 0 2.6" rotation="0 28 0">
-        <a-box position="0 0.2 0" width="3.6" height="0.4" depth="1.1" proc-tex="type: stone; repeatX: 2; repeatY: 1"></a-box>
-        <a-box position="0 1.45 0" width="3.1" height="2.2" depth="0.42" proc-tex="type: stone; repeatX: 2; repeatY: 2"></a-box>
-        <a-box position="-1.55 1.45 0" width="0.25" height="2.35" depth="0.52" color="#687478"></a-box>
-        <a-box position="1.55 1.45 0" width="0.25" height="2.35" depth="0.52" color="#687478"></a-box>
-        <a-box position="0 2.65 0" width="3.45" height="0.24" depth="0.56" color="#7d8a8e"></a-box>
-        <a-plane id="stele-screen" position="0 1.5 0.22" width="2.85" height="1.65" material="shader: flat"></a-plane>
-      </a-entity>
-
-      <!-- Cristal/botón rojo 3D clickable REINICIAR -->
-      <a-entity id="btn-reset-group" position="-1.35 0 2.9" rotation="0 12 0">
-        <a-cylinder position="0 0.45 0" radius="0.48" height="0.9" segments-radial="6" proc-tex="type: stone; repeatX: 2; repeatY: 1"></a-cylinder>
-        <a-cylinder position="0 0.93 0" radius="0.55" height="0.08" segments-radial="6" color="#526066"></a-cylinder>
-        <a-entity id="btn-reset" class="clickable" position="0 1.35 0">
-          <a-octahedron radius="0.38" scale="1.1 1.25 0.8" material="color: #ff3850; emissive: #b31228; emissiveIntensity: 0.7; flatShading: true"></a-octahedron>
-          <a-box position="0 0.2 0" width="1.35" height="1.1" depth="0.7" material="opacity: 0; transparent: true"></a-box>
-          <a-plane id="btn-reset-label" position="0 0.68 0" width="1.4" height="0.42" material="shader: flat; transparent: true"></a-plane>
-        </a-entity>
-      </a-entity>
-    </a-entity>
-
-    <!-- ================= SNAP ZONES DEL PUENTE SOBRE EL ABISMO ================= -->
-    <a-entity id="snap-bridge-1" position="0 -0.22 -11.25">
-      <a-box width="2.6" height="0.46" depth="4.5" material="shader: flat; color: #39ffd6; transparent: true; opacity: 0.28"></a-box>
-      <a-box width="2.64" height="0.48" depth="4.54" material="shader: flat; color: #9effeb; wireframe: true; transparent: true; opacity: 0.75"></a-box>
-    </a-entity>
-    <a-entity id="snap-bridge-2" position="0 -0.22 -15.75">
-      <a-box width="2.6" height="0.46" depth="4.5" material="shader: flat; color: #39ffd6; transparent: true; opacity: 0.28"></a-box>
-      <a-box width="2.64" height="0.48" depth="4.54" material="shader: flat; color: #9effeb; wireframe: true; transparent: true; opacity: 0.75"></a-box>
-    </a-entity>
-
-    <!-- ================= NIVEL 2: MESETA Y TORRE ESCALABLE ================= -->
-    <a-entity id="island-2">
-      <a-box position="0 -0.35 -18.5" width="3.8" height="0.7" depth="1.0" proc-tex="type: stone; repeatX: 2; repeatY: 1"></a-box>
-      <a-box position="-1.7 0.35 -18.5" width="0.45" height="0.7" depth="0.9" proc-tex="type: stone; repeatX: 1; repeatY: 1"></a-box>
-      <a-box position="1.7 0.35 -18.5" width="0.45" height="0.7" depth="0.9" proc-tex="type: stone; repeatX: 1; repeatY: 1"></a-box>
-      <a-box position="0 0.12 -19.25" width="3.8" height="0.25" depth="0.6" proc-tex="type: stone; repeatX: 2; repeatY: 1"></a-box>
-
-      <!-- Plataforma Nivel 2 -->
-      <a-box position="0 -1.5 -26" width="18" height="4" depth="14" proc-tex="type: stone; repeatX: 5; repeatY: 2"></a-box>
-      <a-box position="0 0.51 -26" width="17.6" height="0.06" depth="13.6" proc-tex="type: grass; repeatX: 5; repeatY: 5"></a-box>
-      <a-cone position="0 -7.2 -26" radius-bottom="1.6" radius-top="10.2" height="7.5" segments-radial="7" rotation="180 35 0" proc-tex="type: stone; repeatX: 4; repeatY: 2" material="flatShading: true"></a-cone>
-
-      <!-- Torre escalable -->
-      <a-entity id="tower">
-        <a-box position="0 3.5 -27.5" width="6.4" height="6.0" depth="6.0" proc-tex="type: stone; repeatX: 3; repeatY: 3"></a-box>
-        <a-box position="0 6.52 -27.5" width="6.8" height="0.18" depth="6.4" proc-tex="type: grass; repeatX: 3; repeatY: 3"></a-box>
-        <a-box position="-3.1 3.6 -24.5" width="0.55" height="6.3" depth="0.55" color="#6c7a7c"></a-box>
-        <a-box position="3.1 3.6 -24.5" width="0.55" height="6.3" depth="0.55" color="#6c7a7c"></a-box>
-        <a-box position="-3.1 3.6 -30.5" width="0.55" height="6.3" depth="0.55" color="#6c7a7c"></a-box>
-        <a-box position="3.1 3.6 -30.5" width="0.55" height="6.3" depth="0.55" color="#6c7a7c"></a-box>
-        <a-box position="-3.1 6.95 -27.5" width="0.45" height="0.7" depth="6.2" proc-tex="type: stone; repeatX: 3; repeatY: 1"></a-box>
-        <a-box position="3.1 6.95 -27.5" width="0.45" height="0.7" depth="6.2" proc-tex="type: stone; repeatX: 3; repeatY: 1"></a-box>
-
-        <!-- Flecha rúnica de planeo apuntando hacia el Santuario -->
-        <a-triangle position="0 6.63 -29.8" rotation="-90 0 0" vertex-a="0 0.7 0" vertex-b="-0.6 -0.4 0" vertex-c="0.6 -0.4 0" material="shader: flat; color: #3dffcc; transparent: true; opacity: 0.82"></a-triangle>
-
-        <!-- Pared de enredaderas y runas luminosas escalables -->
-        <a-plane position="0 3.55 -24.46" width="4.2" height="5.9" proc-tex="type: vines; repeatX: 2; repeatY: 3"></a-plane>
-        <a-box position="-1.2 2.0 -24.42" width="0.22" height="2.6" depth="0.16" material="color: #2fb858; emissive: #14632b; emissiveIntensity: 0.55"></a-box>
-        <a-box position="0.1 3.6 -24.42" width="0.25" height="4.8" depth="0.16" material="color: #36d668; emissive: #187a38; emissiveIntensity: 0.65"></a-box>
-        <a-box position="1.3 4.4 -24.42" width="0.22" height="3.2" depth="0.16" material="color: #2fb858; emissive: #14632b; emissiveIntensity: 0.55"></a-box>
-        <a-box position="-1.95 3.5 -24.43" width="0.1" height="5.6" depth="0.1" material="shader: flat; color: #54ffbf"></a-box>
-        <a-box position="1.95 3.5 -24.43" width="0.1" height="5.6" depth="0.1" material="shader: flat; color: #54ffbf"></a-box>
-
-        <!-- Pedestal del Orbe Energético en la cima -->
-        <a-cylinder position="0 6.8 -27.0" radius="0.7" height="0.5" segments-radial="8" proc-tex="type: stone; repeatX: 2; repeatY: 1"></a-cylinder>
-        <a-cylinder position="0 7.06 -27.0" radius="0.52" height="0.04" segments-radial="8" material="shader: flat; color: #45ffd6"></a-cylinder>
-      </a-entity>
-
-      <!-- Pasarela inferior de respaldo hacia la base del Santuario -->
-      <a-box position="0 0.15 -34.75" width="4.2" height="0.7" depth="3.6" proc-tex="type: stone; repeatX: 2; repeatY: 2"></a-box>
-    </a-entity>
-
-    <!-- ================= NIVEL 3: SANTUARIO ELEVADO ================= -->
-    <a-entity id="island-3">
-      <a-box position="0 1.25 -43.0" width="17" height="4.5" depth="13" proc-tex="type: stone; repeatX: 5; repeatY: 2"></a-box>
-      <a-box position="0 3.51 -43.0" width="16.6" height="0.06" depth="12.6" proc-tex="type: grass; repeatX: 5; repeatY: 4"></a-box>
-      <a-cone position="0 -5.2 -43.0" radius-bottom="1.6" radius-top="9.8" height="8.5" segments-radial="7" rotation="180 -15 0" proc-tex="type: stone; repeatX: 4; repeatY: 2" material="flatShading: true"></a-cone>
-
-      <!-- Enredaderas/runas de respaldo en cara frontal del Santuario -->
-      <a-plane position="0 2.0 -36.46" width="3.8" height="3.0" proc-tex="type: vines; repeatX: 2; repeatY: 2"></a-plane>
-      <a-box position="-0.8 2.0 -36.42" width="0.2" height="2.7" depth="0.14" material="color: #36d668; emissive: #187a38; emissiveIntensity: 0.65"></a-box>
-      <a-box position="0.9 2.0 -36.42" width="0.2" height="2.7" depth="0.14" material="color: #36d668; emissive: #187a38; emissiveIntensity: 0.65"></a-box>
-      <a-box position="-1.75 2.0 -36.43" width="0.1" height="2.8" depth="0.1" material="shader: flat; color: #54ffbf"></a-box>
-      <a-box position="1.75 2.0 -36.43" width="0.1" height="2.8" depth="0.1" material="shader: flat; color: #54ffbf"></a-box>
-
-      <!-- Arquitectura del Santuario Zonai -->
-      <a-entity id="sanctuary-shrine" position="0 3.5 -44.2">
-        <a-cylinder position="0 0.15 0" radius="4.6" height="0.3" segments-radial="12" proc-tex="type: stone; repeatX: 4; repeatY: 1"></a-cylinder>
-        <a-cylinder position="0 0.35 0" radius="3.4" height="0.25" segments-radial="12" proc-tex="type: stone; repeatX: 3; repeatY: 1"></a-cylinder>
-
-        <a-entity position="-2.8 0 -1.5" rotation="0 0 -10">
-          <a-box position="0 3.0 0" width="1.1" height="6.0" depth="1.2" proc-tex="type: stone; repeatX: 1; repeatY: 3"></a-box>
-          <a-box position="0.55 6.4 0" width="0.85" height="2.6" depth="0.95" rotation="0 0 -22" proc-tex="type: stone; repeatX: 1; repeatY: 2"></a-box>
-          <a-torus position="0.2 3.2 0" radius="0.72" radius-tubular="0.06" segments-radial="6" segments-tubular="14" rotation="90 0 0" material="shader: flat; color: #3dffcc"></a-torus>
-        </a-entity>
-        <a-entity position="2.8 0 -1.5" rotation="0 0 10">
-          <a-box position="0 3.0 0" width="1.1" height="6.0" depth="1.2" proc-tex="type: stone; repeatX: 1; repeatY: 3"></a-box>
-          <a-box position="-0.55 6.4 0" width="0.85" height="2.6" depth="0.95" rotation="0 0 22" proc-tex="type: stone; repeatX: 1; repeatY: 2"></a-box>
-          <a-torus position="-0.2 3.2 0" radius="0.72" radius-tubular="0.06" segments-radial="6" segments-tubular="14" rotation="90 0 0" material="shader: flat; color: #3dffcc"></a-torus>
-        </a-entity>
-        <a-torus position="0 6.8 -1.5" radius="1.45" radius-tubular="0.14" segments-radial="8" segments-tubular="18" material="color: #7c8b8f; emissive: #1e6e5c; emissiveIntensity: 0.45"></a-torus>
-
-        <!-- Pedestal del Altar Final -->
-        <a-cylinder position="0 0.72 0.7" radius="0.85" height="0.7" segments-radial="8" proc-tex="type: stone; repeatX: 2; repeatY: 1"></a-cylinder>
-        <a-cylinder position="0 1.09 0.7" radius="0.65" height="0.05" segments-radial="8" material="shader: flat; color: #3dffcc"></a-cylinder>
-      </a-entity>
-    </a-entity>
-
-    <!-- Snap Zone del Altar Final -->
-    <a-entity id="snap-altar" position="0 5.15 -43.5">
-      <a-box width="1.15" height="1.15" depth="1.15" material="shader: flat; color: #47ffd0; transparent: true; opacity: 0.32"></a-box>
-      <a-box width="1.2" height="1.2" depth="1.2" material="shader: flat; color: #b5ffea; wireframe: true; transparent: true; opacity: 0.85"></a-box>
-    </a-entity>
-
-    <!-- Rayo de luz verde del santuario -->
-    <a-entity id="sanctuary-beam" position="0 5.15 -43.5" visible="false">
-      <a-cylinder position="0 22 0" radius="0.48" height="44" segments-radial="10" material="shader: flat; color: #7dffba; transparent: true; opacity: 0.85"></a-cylinder>
-      <a-cylinder position="0 22 0" radius="1.15" height="44" segments-radial="10" material="shader: flat; color: #26ff8f; transparent: true; opacity: 0.35"></a-cylinder>
-      <a-torus position="0 1.2 0" radius="1.8" radius-tubular="0.08" segments-radial="6" segments-tubular="16" rotation="90 0 0" material="shader: flat; color: #a8ffd6"></a-torus>
-    </a-entity>
-
-    <!-- ================= OBJETOS FÍSICOS AGARRABLES (ULTRAMANO) ================= -->
-    <a-entity id="beam-1" class="grabbable" position="4.6 0.54 2.0" rotation="0 14 0">
-      <a-box width="2.15" height="0.42" depth="4.3" proc-tex="type: wood; repeatX: 1; repeatY: 2"></a-box>
-      <a-box position="0 0 2.15" width="2.45" height="0.46" depth="0.32" proc-tex="type: stone; repeatX: 1; repeatY: 1"></a-box>
-      <a-box position="0 0 -2.15" width="2.45" height="0.46" depth="0.32" proc-tex="type: stone; repeatX: 1; repeatY: 1"></a-box>
-      <a-box position="0 0.22 0" width="0.28" height="0.03" depth="3.95" material="shader: flat; color: #3dffcc"></a-box>
-      <a-box position="-0.85 0.22 0" width="0.12" height="0.03" depth="3.85" material="shader: flat; color: #28cca2"></a-box>
-      <a-box position="0.85 0.22 0" width="0.12" height="0.03" depth="3.85" material="shader: flat; color: #28cca2"></a-box>
-    </a-entity>
-
-    <a-entity id="beam-2" class="grabbable" position="-5.2 0.54 -3.2" rotation="0 -28 0">
-      <a-box width="2.15" height="0.42" depth="4.3" proc-tex="type: wood; repeatX: 1; repeatY: 2"></a-box>
-      <a-box position="0 0 2.15" width="2.45" height="0.46" depth="0.32" proc-tex="type: stone; repeatX: 1; repeatY: 1"></a-box>
-      <a-box position="0 0 -2.15" width="2.45" height="0.46" depth="0.32" proc-tex="type: stone; repeatX: 1; repeatY: 1"></a-box>
-      <a-box position="0 0.22 0" width="0.28" height="0.03" depth="3.95" material="shader: flat; color: #3dffcc"></a-box>
-      <a-box position="-0.85 0.22 0" width="0.12" height="0.03" depth="3.85" material="shader: flat; color: #28cca2"></a-box>
-      <a-box position="0.85 0.22 0" width="0.12" height="0.03" depth="3.85" material="shader: flat; color: #28cca2"></a-box>
-    </a-entity>
-
-    <a-entity id="energy-orb" class="grabbable" position="0 7.65 -27.0" rotation="0 0 0">
-      <a-box width="0.86" height="0.16" depth="0.86" position="0 0.36 0" proc-tex="type: stone; repeatX: 1; repeatY: 1"></a-box>
-      <a-box width="0.86" height="0.16" depth="0.86" position="0 -0.36 0" proc-tex="type: stone; repeatX: 1; repeatY: 1"></a-box>
-      <a-box width="0.16" height="0.6" depth="0.16" position="-0.34 0 -0.34" color="#68787a"></a-box>
-      <a-box width="0.16" height="0.6" depth="0.16" position="0.34 0 -0.34" color="#68787a"></a-box>
-      <a-box width="0.16" height="0.6" depth="0.16" position="-0.34 0 0.34" color="#68787a"></a-box>
-      <a-box width="0.16" height="0.6" depth="0.16" position="0.34 0 0.34" color="#68787a"></a-box>
-      <a-octahedron radius="0.34" material="color: #42ffd2; emissive: #14d69c; emissiveIntensity: 0.9; flatShading: true"></a-octahedron>
-      <a-torus radius="0.46" radius-tubular="0.035" segments-radial="6" segments-tubular="14" rotation="45 45 0" material="shader: flat; color: #b5fff0"></a-torus>
-    </a-entity>
-
-    <a-entity id="world-props"></a-entity>
+    <a-entity id="world-root"></a-entity>
     <a-entity id="fx-layer"></a-entity>
 
-    <!-- ================= PANEL DE VICTORIA 3D ================= -->
-    <a-entity id="victory-panel" visible="false" position="0 -50 0">
-      <a-box position="0 0 -0.08" width="3.4" height="2.0" depth="0.12" color="#132924" material="emissive: #0a2e22; emissiveIntensity: 0.6"></a-box>
-      <a-box position="0 0 -0.06" width="3.52" height="2.12" depth="0.06" material="shader: flat; color: #54ffd0; wireframe: true"></a-box>
-      <a-plane id="victory-screen" position="0 0.28 0.01" width="3.1" height="1.15" material="shader: flat; transparent: true"></a-plane>
-      <a-entity id="btn-replay" class="clickable" position="0 -0.52 0.12">
-        <a-box width="1.95" height="0.54" depth="0.26" material="color: #24d978; emissive: #117a40; emissiveIntensity: 0.7"></a-box>
-        <a-plane id="btn-replay-label" position="0 0 0.14" width="1.8" height="0.42" material="shader: flat; transparent: true"></a-plane>
-      </a-entity>
-    </a-entity>
-
-    <!-- ================= RIG DEL JUGADOR (3DoF MOBILE VR + PARAVELA) ================= -->
-    <a-entity id="rig" position="0 0 6.5">
+    <!-- RIG DEL JUGADOR -->
+    <a-entity id="rig" position="0 0 8.5">
       <a-camera id="cam" position="0 1.6 0" look-controls="magicWindowTrackingEnabled: true; touchEnabled: true; mouseEnabled: true" wasd-controls="enabled: false">
         <a-cursor
           id="reticle"
-          fuse
+          fuse="false"
+          raycaster="objects: .interactive; far: 22"
+          geometry="primitive: ring; radiusInner: 0.012; radiusOuter: 0.022"
+          material="shader: flat; color: #ffffff; opacity: 0.92"
+        ></a-cursor>
+        <a-plane id="gaze-badge" position="0 -0.15 -1.4" width="0.68" height="0.12" visible="false" material="shader: flat; transparent: true"></a-plane>
+      </a-camera>
+
+      <!-- Paravela sobre el jugador -->
+      <a-entity id="paraglider" position="0 2.28 -0.25" visible="false">
+        <a-cylinder position="0 -0.30 0" radius="0.03" height="0.64" segments-radial="6" color="#6b4423"></a-cylinder>
+        <a-cylinder position="0 -0.54 0" radius="0.028" height="0.95" segments-radial="6" rotation="0 0 90" color="#8a5a30"></a-cylinder>
+        <a-cylinder position="0 0.02 0" radius="0.035" height="2.4" segments-radial="6" rotation="0 0 90" color="#5c381c"></a-cylinder>
+        <a-cylinder position="0 0.02 0.2" radius="0.025" height="0.9" segments-radial="6" rotation="90 0 0" color="#5c381c"></a-cylinder>
+        <a-box position="-0.62 0.05 0.05" width="1.22" height="0.03" depth="0.95" rotation="0 -10 10" material="color: #e8f4f0; emissive: #2a7866; emissiveIntensity: 0.25"></a-box>
+        <a-box position="0.62 0.05 0.05" width="1.22" height="0.03" depth="0.95" rotation="0 10 -10" material="color: #e8f4f0; emissive: #2a7866; emissiveIntensity: 0.25"></a-box>
+        <a-box position="0 0.08 0.05" width="0.44" height="0.04" depth="0.88" material="color: #2ce8b5; emissive: #118060; emissiveIntensity: 0.45"></a-box>
+      </a-entity>
+    </a-entity>
+  </a-scene>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* =====================================================================
+         1. TEXTURAS PROCEDURALES Y UTILIDADES
+         ===================================================================== */
+      const TexCache = {};
+      function makeCanvas(w, h) {
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        return c;
+      }
+
+      function getProcTexture(type, rx, ry) {
+        const key = `${type}_${rx}_${ry}`;
+        if (TexCache[key]) return TexCache[key];
+        const c = makeCanvas(256, 256);
+        const ctx = c.getContext('2d');
+
+        if (type === 'grass') {
+          ctx.fillStyle = '#
