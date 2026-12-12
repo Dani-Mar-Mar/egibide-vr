@@ -24,16 +24,9 @@
       display: flex; justify-content: space-between; align-items: center;
       font-weight: 800; font-size: 13px; color: #facc15; margin-bottom: 4px;
     }
-    .hp-wrap {
-      width: 100%; height: 8px; background: #1e293b;
-      border-radius: 6px; overflow: hidden; margin: 3px 0 6px 0;
-    }
-    #hp-bar {
-      width: 100%; height: 100%; background: #22c55e;
-      transition: width 0.2s, background 0.2s;
-    }
     .stats-row {
-      display: flex; flex-wrap: wrap; gap: 10px; font-size: 12px; margin-bottom: 4px;
+      display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+      font-size: 13px; margin: 4px 0;
     }
     .stats-row strong { color: #5af5c8; }
     .hint {
@@ -329,11 +322,10 @@
       <span>🏔️ ISLA DE LOS ALBORES</span>
       <span id="time-txt">☀️ DÍA</span>
     </div>
-    <div class="hp-wrap"><div id="hp-bar"></div></div>
     <div class="stats-row">
-      <span>❤️ <strong id="hp-txt">100</strong>%</span>
-      <span>☀️ Sol: <strong id="key-sun">❌</strong></span>
-      <span>🌙 Luna: <strong id="key-moon">❌</strong></span>
+      <span id="hearts-txt" style="font-size:15px;letter-spacing:1px">❤️❤️❤️❤️❤️</span>
+      <span>☀️ <strong id="key-sun">❌</strong></span>
+      <span>🌙 <strong id="key-moon">❌</strong></span>
       <span>⚔️ <strong id="kills-txt">0</strong></span>
     </div>
     <div class="hint">
@@ -388,31 +380,10 @@
       <a-camera id="cam" position="0 1.62 0" look-controls="magicWindowTrackingEnabled: true; touchEnabled: true; mouseEnabled: true" wasd-controls="enabled: false">
         <!-- Retícula 3D central siempre visible -->
         <a-entity id="reticle-3d" position="0 0 -1.0">
-          <a-ring id="reticle-ring" radius-inner="0.012" radius-outer="0.021" segments-theta="24"
+          <a-ring id="reticle-ring" radius-inner="0.011" radius-outer="0.019" segments-theta="24"
             material="shader: flat; color: #5af5c8; opacity: 0.95; transparent: true; depthTest: false"></a-ring>
-          <a-circle id="reticle-dot" radius="0.0045" segments-theta="12"
+          <a-circle id="reticle-dot" radius="0.004" segments-theta="12"
             material="shader: flat; color: #ffffff; opacity: 0.95; transparent: true; depthTest: false"></a-circle>
-        </a-entity>
-
-        <!-- Etiqueta 3D nativa justo debajo de la mira (dentro del ángulo seguro de la lente) -->
-        <a-entity id="gaze-badge" position="0 -0.11 -1.0" visible="false">
-          <a-plane id="gaze-bg" width="0.54" height="0.068"
-            material="shader: flat; color: #08101c; opacity: 0.88; transparent: true; depthTest: false"></a-plane>
-          <a-text id="gaze-text" value="PULSA PARA TELETRANSPORTARTE" align="center" position="0 0 0.004"
-            width="0.95" color="#5af5c8" material="shader: flat; depthTest: false"></a-text>
-        </a-entity>
-
-        <!-- HUD 3D nativo de estado (Vida, Día/Noche, Llaves, Enemigos) centrado arriba dentro de la lente VR -->
-        <a-entity id="vr-hud" position="0 0.14 -1.0" visible="false">
-          <a-plane id="vr-hud-bg" width="0.54" height="0.072"
-            material="shader: flat; color: #08101c; opacity: 0.86; transparent: true; depthTest: false"></a-plane>
-          <a-text id="vr-hud-text" value="VIDA 100% | DIA | SOL: NO | LUNA: NO | 0" align="center" position="0 0.012 0.004"
-            width="0.92" color="#f8fafc" material="shader: flat; depthTest: false"></a-text>
-          <!-- Barra de vida gráfica 3D dentro del visor -->
-          <a-plane position="0 -0.02 0.004" width="0.46" height="0.012"
-            material="shader: flat; color: #1e293b; depthTest: false"></a-plane>
-          <a-plane id="vr-hp-bar" position="0 -0.02 0.006" width="0.46" height="0.012"
-            material="shader: flat; color: #22c55e; depthTest: false"></a-plane>
         </a-entity>
 
         <!-- Destello de daño / curación visible dentro de las gafas VR -->
@@ -439,26 +410,11 @@
         const rigEl = document.getElementById('rig');
         const camEl = document.getElementById('cam');
         const reticleRingEl = document.getElementById('reticle-ring');
-        const gazeBadgeEl = document.getElementById('gaze-badge');
-        const gazeTextEl = document.getElementById('gaze-text');
-        const vrHudEl = document.getElementById('vr-hud');
-        const vrHudTextEl = document.getElementById('vr-hud-text');
-        const vrHpBarEl = document.getElementById('vr-hp-bar');
         const vrFlashEl = document.getElementById('vr-flash');
         const hudTopEl = document.getElementById('hud-top');
         const tpVisualEl = document.getElementById('teleport-visual');
 
-        // Asegurar renderOrder alto en retícula y HUDs 3D
-        [
-          reticleRingEl,
-          document.getElementById('reticle-dot'),
-          document.getElementById('gaze-bg'),
-          gazeTextEl,
-          document.getElementById('vr-hud-bg'),
-          vrHudTextEl,
-          vrHpBarEl,
-          vrFlashEl
-        ].forEach((el, idx) => {
+        [reticleRingEl, document.getElementById('reticle-dot'), vrFlashEl].forEach((el, idx) => {
           if (!el) return;
           const setOrder = () => {
             const m = el.getObject3D('mesh');
@@ -467,6 +423,62 @@
           setOrder();
           el.addEventListener('object3dset', setOrder);
         });
+
+        /* ===================================================================
+           HUD DE ESQUINA SUPERIOR IZQUIERDA (CORAZONES) + AVISO INFERIOR EN VR
+           =================================================================== */
+        function roundRectPath(ctx, x, y, w, h, r) {
+          ctx.beginPath();
+          ctx.moveTo(x + r, y);
+          ctx.lineTo(x + w - r, y);
+          ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+          ctx.lineTo(x + w, y + h - r);
+          ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+          ctx.lineTo(x + r, y + h);
+          ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+          ctx.lineTo(x, y + r);
+          ctx.quadraticCurveTo(x, y, x + r, y);
+          ctx.closePath();
+        }
+
+        function createCameraOverlay(width, height, cw, ch, x, y, z) {
+          const canvas = document.createElement('canvas');
+          canvas.width = cw;
+          canvas.height = ch;
+          const ctx = canvas.getContext('2d');
+          const tex = new THREE.CanvasTexture(canvas);
+          if ('SRGBColorSpace' in THREE) tex.colorSpace = THREE.SRGBColorSpace;
+          tex.minFilter = THREE.LinearFilter;
+
+          const geo = new THREE.PlaneGeometry(width, height);
+          const mat = new THREE.MeshBasicMaterial({
+            map: tex,
+            transparent: true,
+            depthTest: false,
+            depthWrite: false
+          });
+          const mesh = new THREE.Mesh(geo, mat);
+          mesh.position.set(x, y, z);
+          mesh.renderOrder = 999;
+          camEl.object3D.add(mesh);
+
+          return {
+            mesh,
+            draw(fn) {
+              ctx.clearRect(0, 0, cw, ch);
+              fn(ctx, cw, ch);
+              tex.needsUpdate = true;
+            }
+          };
+        }
+
+        // Esquina superior izquierda del visor VR (x = -0.17, y = 0.23, z = -1.0)
+        const vrCornerHud = createCameraOverlay(0.38, 0.115, 520, 156, -0.17, 0.23, -1.0);
+        vrCornerHud.mesh.visible = false;
+
+        // Aviso discreto debajo de la mira (x = 0, y = -0.22, z = -1.0)
+        const vrHintHud = createCameraOverlay(0.52, 0.068, 640, 84, 0, -0.22, -1.0);
+        vrHintHud.mesh.visible = false;
 
         const STATE = {
           hp: 100,
@@ -490,34 +502,56 @@
           return e;
         }
 
+        function getHeartsString(hp) {
+          const clamped = Math.max(0, Math.min(100, hp));
+          let str = '';
+          for (let i = 0; i < 5; i++) {
+            const threshold = (i + 1) * 20;
+            if (clamped >= threshold - 5) str += '❤️';
+            else if (clamped >= threshold - 15) str += '💔';
+            else str += '🖤';
+          }
+          return str;
+        }
+
         let lastBadgeText = '';
         let lastBadgeColor = '';
         function showGazeLabel(text, accent = '#5af5c8') {
-          if (!text) {
-            if (lastBadgeText !== '') {
-              gazeBadgeEl.setAttribute('visible', 'false');
-              lastBadgeText = '';
-            }
-            reticleRingEl.setAttribute('material', 'color', '#5af5c8');
+          reticleRingEl.setAttribute('material', 'color', accent);
+          if (!STATE.inVR) {
+            vrHintHud.mesh.visible = false;
             return;
           }
-          reticleRingEl.setAttribute('material', 'color', accent);
+          if (!text) {
+            vrHintHud.mesh.visible = false;
+            lastBadgeText = '';
+            return;
+          }
+          vrHintHud.mesh.visible = true;
           if (text === lastBadgeText && accent === lastBadgeColor) return;
           lastBadgeText = text;
           lastBadgeColor = accent;
 
-          gazeTextEl.setAttribute('value', text);
-          gazeTextEl.setAttribute('color', accent);
-          gazeBadgeEl.setAttribute('visible', 'true');
+          vrHintHud.draw((ctx, w, h) => {
+            roundRectPath(ctx, 6, 6, w - 12, h - 12, 18);
+            ctx.fillStyle = 'rgba(8, 16, 28, 0.78)';
+            ctx.fill();
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = accent;
+            ctx.stroke();
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 26px system-ui, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(text, w / 2, h / 2 + 1);
+          });
         }
 
         function updateHUD() {
           const hp = Math.max(0, Math.round(STATE.hp));
-          document.getElementById('hp-txt').textContent = hp;
-          const bar = document.getElementById('hp-bar');
-          bar.style.width = hp + '%';
-          const hpColor = hp > 50 ? '#22c55e' : (hp > 25 ? '#f59e0b' : '#ef4444');
-          bar.style.background = hpColor;
+          const hearts = getHeartsString(hp);
+          document.getElementById('hearts-txt').textContent = hearts;
           document.getElementById('key-sun').textContent = STATE.keySun ? '✅' : '❌';
           document.getElementById('key-moon').textContent = STATE.keyMoon ? '✅' : '❌';
           document.getElementById('kills-txt').textContent = STATE.kills;
@@ -525,16 +559,28 @@
           const timeLabel = STATE.isNight ? '🌙 NOCHE' : '☀️ DÍA';
           document.getElementById('time-txt').textContent = timeLabel;
 
-          // Actualizar HUD 3D nativo dentro de las lentes VR
-          const timeVR = STATE.isNight ? 'NOCHE' : 'DIA';
-          const sunVR = STATE.keySun ? 'SOL: SI' : 'SOL: NO';
-          const moonVR = STATE.keyMoon ? 'LUNA: SI' : 'LUNA: NO';
-          vrHudTextEl.setAttribute('value', `VIDA ${hp}% | ${timeVR} | ${sunVR} | ${moonVR} | ${STATE.kills}`);
+          vrCornerHud.draw((ctx, w, h) => {
+            roundRectPath(ctx, 6, 6, w - 12, h - 12, 22);
+            ctx.fillStyle = 'rgba(8, 16, 28, 0.78)';
+            ctx.fill();
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = STATE.isNight ? '#818cf8' : '#5af5c8';
+            ctx.stroke();
 
-          const ratio = Math.max(0.01, hp / 100);
-          vrHpBarEl.setAttribute('width', (0.46 * ratio).toFixed(3));
-          vrHpBarEl.setAttribute('position', `${(-0.23 * (1 - ratio)).toFixed(3)} -0.02 0.006`);
-          vrHpBarEl.setAttribute('material', 'color', hpColor);
+            // Fila 1: Corazones de vida
+            ctx.font = 'bold 38px system-ui, sans-serif';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = '#ffffff';
+            ctx.fillText(hearts, 24, 48);
+
+            // Fila 2: Día/Noche, Llaves y Enemigos
+            const sTxt = STATE.keySun ? '☀️✅' : '☀️❌';
+            const mTxt = STATE.keyMoon ? '🌙✅' : '🌙❌';
+            ctx.font = 'bold 26px system-ui, sans-serif';
+            ctx.fillStyle = '#e2e8f0';
+            ctx.fillText(`${timeLabel}   ${sTxt} ${mTxt}   ⚔️${STATE.kills}`, 24, 108);
+          });
         }
 
         /* ===================================================================
@@ -616,7 +662,7 @@
             class: 'interactive',
             position: `${pPos.x} ${pPos.y + 1.7} ${pPos.z - 3.2}`,
             'data-kind': 'portal',
-            'data-label': nextLabel.toUpperCase()
+            'data-label': `🚪 ${nextLabel.toUpperCase()}`
           }, `
             <a-torus radius="1.35" radius-tubular="0.14" material="color: #2ce8b5; emissive: #10b981; emissiveIntensity: 0.9"></a-torus>
             <a-circle radius="1.22" material="color: #fef08a; opacity: 0.68; transparent: true; side: double; shader: flat"></a-circle>
@@ -865,7 +911,7 @@
               class: 'interactive',
               position: `${px} 0.9 -1.5`,
               'data-kind': 'puzzle',
-              'data-label': `ACTIVAR ${r.name}`
+              'data-label': `⚙️ ACTIVAR ${r.name}`
             }, `
               <a-box position="0 -0.35 0" width="1.1" height="1.1" depth="1.1" proc-tex="type: stone; repeatX: 1; repeatY: 1"></a-box>
               <a-octahedron class="rune-gem" position="0 0.65 0" radius="0.46" material="color: ${r.color}; emissive: ${r.color}; emissiveIntensity: 0.35"></a-octahedron>
@@ -889,7 +935,7 @@
                     class: 'interactive',
                     position: '0 1.45 1.2',
                     'data-kind': 'grab',
-                    'data-label': 'COGER LLAVE SOLAR'
+                    'data-label': '✋ COGER LLAVE SOLAR'
                   }, `
                     <a-torus position="0 0.25 0" radius="0.28" radius-tubular="0.07" material="color: #facc15; emissive: #f59e0b; emissiveIntensity: 0.9"></a-torus>
                     <a-box position="0 -0.22 0" width="0.12" height="0.55" depth="0.08" material="color: #facc15; emissive: #f59e0b; emissiveIntensity: 0.9"></a-box>
@@ -952,7 +998,7 @@
                 class: 'interactive',
                 position: '0 1.45 1.8',
                 'data-kind': 'grab',
-                'data-label': 'COGER LLAVE LUNAR'
+                'data-label': '✋ COGER LLAVE LUNAR'
               }, `
                 <a-torus position="0 0.25 0" radius="0.28" radius-tubular="0.07" material="color: #38bdf8; emissive: #0ea5e9; emissiveIntensity: 0.9"></a-torus>
                 <a-box position="0 -0.22 0" width="0.12" height="0.55" depth="0.08" material="color: #38bdf8; emissive: #0ea5e9; emissiveIntensity: 0.9"></a-box>
@@ -975,7 +1021,7 @@
               class: 'interactive',
               position: `${cfg.x} 1.2 ${cfg.z}`,
               'data-kind': 'puzzle',
-              'data-label': 'GIRAR MONOLITO LUNAR'
+              'data-label': '⚙️ GIRAR MONOLITO LUNAR'
             }, `
               <a-box width="0.95" height="2.2" depth="0.95" proc-tex="type: stone; repeatX: 1; repeatY: 2"></a-box>
               <a-cone class="beam-cone" position="0.85 0.35 0" rotation="0 0 -90" radius-bottom="0.24" height="0.8"
@@ -1017,7 +1063,7 @@
             class: 'interactive',
             position: '0 2.0 0.5',
             'data-kind': 'puzzle',
-            'data-label': 'ABRIR PUERTA (REQUIERE SOL Y LUNA)'
+            'data-label': '🔒 ABRIR PUERTA (REQUIERE SOL Y LUNA)'
           }, `
             <a-box width="5.2" height="3.8" depth="0.6" proc-tex="type: stone; repeatX: 2; repeatY: 2"></a-box>
             <a-sphere position="-1.1 0.2 0.35" radius="0.35" material="color: #facc15; emissive: #f59e0b; emissiveIntensity: 0.8"></a-sphere>
@@ -1029,7 +1075,7 @@
             position: '0 1.65 -3.0',
             visible: 'false',
             'data-kind': 'grab',
-            'data-label': 'TOCAR CHISPA ETERNA DEL ALBA'
+            'data-label': '✨ TOCAR CHISPA ETERNA DEL ALBA'
           }, `
             <a-octahedron radius="0.8" material="color: #5af5c8; emissive: #10b981; emissiveIntensity: 1"></a-octahedron>
             <a-torus radius="1.25" radius-tubular="0.06" rotation="90 0 0" material="color: #fef08a; emissive: #facc15; emissiveIntensity: 0.9"></a-torus>
@@ -1051,7 +1097,7 @@
               const faltan = [];
               if (!STATE.keySun) faltan.push('Llave Solar');
               if (!STATE.keyMoon) faltan.push('Llave Lunar');
-              showGazeLabel(`FALTAN: ${faltan.join(' y ')}`, '#f87171');
+              showGazeLabel(`🔒 FALTAN: ${faltan.join(' y ')}`, '#f87171');
             }
           };
         })();
@@ -1071,7 +1117,7 @@
               class: 'interactive',
               position: `${cx} ${cy + 0.55} ${cz}`,
               'data-kind': 'smash',
-              'data-label': 'ROMPER CAJA'
+              'data-label': '💥 ROMPER CAJA'
             }, `
               <a-box width="1.1" height="1.1" depth="1.1" proc-tex="type: wood; repeatX: 1; repeatY: 1"></a-box>
             `);
@@ -1088,13 +1134,13 @@
                 class: 'interactive',
                 position: `${cx} ${cy + 0.45} ${cz}`,
                 'data-kind': 'grab',
-                'data-label': 'COGER MANZANA (+25 VIDA)'
+                'data-label': '🍎 COGER MANZANA (+1 CORAZÓN)'
               }, `
                 <a-sphere radius="0.28" material="color: #ef4444; emissive: #991b1b; emissiveIntensity: 0.4"></a-sphere>
                 <a-box position="0 0.3 0" width="0.06" height="0.16" depth="0.06" color="#451a03"></a-box>
               `);
               apple._onAction = () => {
-                healPlayer(25);
+                healPlayer(20);
                 spawnBurst(cx, cy + 0.5, cz, '#22c55e', 10);
                 apple.setAttribute('visible', 'false');
                 apple.classList.remove('interactive');
@@ -1148,7 +1194,7 @@
         }
 
         function spawnEnemy(ex, ez, nightOnly) {
-          const title = nightOnly ? 'ACECHADOR NOCTURNO' : 'JABALI SALVAJE';
+          const title = nightOnly ? 'ACECHADOR NOCTURNO' : 'JABALÍ SALVAJE';
           const bodyColor = nightOnly ? '#1e1b4b' : '#5c3a21';
           const eyeColor = nightOnly ? '#ef4444' : '#f97316';
           const maxHp = nightOnly ? 3 : 2;
@@ -1158,7 +1204,7 @@
             visible: nightOnly ? 'false' : 'true',
             position: `${ex} ${window.getWalkableHeight(ex, ez)} ${ez}`,
             'data-kind': 'enemy',
-            'data-label': `GOLPEAR ${title} (${maxHp} HP)`
+            'data-label': `⚔️ GOLPEAR ${title} (${maxHp} HP)`
           }, nightOnly
             ? `<a-box class="body-hit" position="0 1.15 0" width="1.15" height="1.45" depth="0.9" color="${bodyColor}"></a-box>
                <a-box position="0 2.15 0" width="0.72" height="0.62" depth="0.68" color="#0f172a"></a-box>
@@ -1223,12 +1269,12 @@
                 el.object3D.position.set(nx, window.getWalkableHeight(nx, nz), nz);
                 enemy.hp = enemy.maxHp;
                 enemy.alive = true;
-                el.setAttribute('data-label', `GOLPEAR ${enemy.title} (${enemy.hp} HP)`);
+                el.setAttribute('data-label', `⚔️ GOLPEAR ${enemy.title} (${enemy.hp} HP)`);
                 el.setAttribute('visible', 'true');
                 el.classList.add('interactive');
               }, 14000);
             } else {
-              el.setAttribute('data-label', `GOLPEAR ${enemy.title} (${enemy.hp} HP)`);
+              el.setAttribute('data-label', `⚔️ GOLPEAR ${enemy.title} (${enemy.hp} HP)`);
             }
           };
 
@@ -1436,7 +1482,6 @@
           }
         }
 
-        // 1. Entrada táctil y ratón (funciona en pantalla normal y también como respaldo en VR)
         window.addEventListener('pointerdown', (e) => {
           if (e.target.closest && (e.target.closest('#victory-panel') || e.target.closest('.a-enter-vr'))) return;
           onInputStart();
@@ -1446,7 +1491,6 @@
           onInputEnd();
         });
 
-        // 2. Entrada WebXR nativa (botón físico del visor o toque en pantalla dentro de modo VR estéreo)
         let boundSession = null;
         function attachXRInput(session) {
           if (!session || boundSession === session) return;
@@ -1473,7 +1517,8 @@
         sceneEl.addEventListener('enter-vr', () => {
           STATE.inVR = true;
           hudTopEl.style.display = 'none';
-          vrHudEl.setAttribute('visible', 'true');
+          vrCornerHud.mesh.visible = true;
+          vrHintHud.mesh.visible = true;
           updateHUD();
           const sess = sceneEl.xrSession || (sceneEl.renderer && sceneEl.renderer.xr && sceneEl.renderer.xr.getSession());
           attachXRInput(sess);
@@ -1483,10 +1528,10 @@
           STATE.inVR = false;
           boundSession = null;
           hudTopEl.style.display = 'block';
-          vrHudEl.setAttribute('visible', 'false');
+          vrCornerHud.mesh.visible = false;
+          vrHintHud.mesh.visible = false;
         });
 
-        // 3. Teclado opcional en PC (WASD + Espacio)
         const keys = {};
         window.addEventListener('keydown', (e) => {
           keys[e.code] = true;
@@ -1561,7 +1606,7 @@
                   en.el.object3D.position.set(nx, window.getWalkableHeight(nx, nz), nz);
                   en.hp = en.maxHp;
                   en.alive = true;
-                  en.el.setAttribute('data-label', `GOLPEAR ${en.title} (${en.hp} HP)`);
+                  en.el.setAttribute('data-label', `⚔️ GOLPEAR ${en.title} (${en.hp} HP)`);
                   en.el.setAttribute('visible', 'true');
                   en.el.classList.add('interactive');
                 }
@@ -1619,9 +1664,9 @@
           } else {
             computeGroundDestination();
             if (tpState.valid) {
-              showGazeLabel('PULSA PARA TELETRANSPORTARTE', '#5af5c8');
+              showGazeLabel('🌀 PULSA PARA TELETRANSPORTARTE', '#5af5c8');
             } else {
-              showGazeLabel('ZONA NO ACCESIBLE', '#ef4444');
+              showGazeLabel('⛔ ZONA NO ACCESIBLE', '#ef4444');
             }
           }
 
