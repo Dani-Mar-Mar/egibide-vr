@@ -15,7 +15,7 @@
     }
     #hud-top {
       position: fixed; top: 10px; left: 10px; z-index: 900;
-      background: rgba(10, 20, 32, 0.8); color: #ecfff8;
+      background: rgba(10, 20, 32, 0.82); color: #ecfff8;
       border: 1px solid rgba(90, 245, 200, 0.45); border-radius: 12px;
       padding: 8px 12px; font-size: 12px; line-height: 1.4;
       pointer-events: none; max-width: 310px;
@@ -323,6 +323,7 @@
   <div id="dmg-flash"></div>
   <div id="heal-flash"></div>
 
+  <!-- HUD 2D para pantalla normal -->
   <div id="hud-top">
     <div class="hud-header">
       <span>🏔️ ISLA DE LOS ALBORES</span>
@@ -385,96 +386,1347 @@
     <!-- RIG DEL JUGADOR -->
     <a-entity id="rig" position="0 0.5 16">
       <a-camera id="cam" position="0 1.62 0" look-controls="magicWindowTrackingEnabled: true; touchEnabled: true; mouseEnabled: true" wasd-controls="enabled: false">
-        <!-- Retícula 3D propia (siempre visible en estéreo VR, sin ocultarse por árboles ni lentes) -->
-        <a-entity id="reticle-3d" position="0 0 -1.05">
-          <a-ring id="reticle-ring" radius-inner="0.013" radius-outer="0.022" segments-theta="24"
+        <!-- Retícula 3D central siempre visible -->
+        <a-entity id="reticle-3d" position="0 0 -1.0">
+          <a-ring id="reticle-ring" radius-inner="0.012" radius-outer="0.021" segments-theta="24"
             material="shader: flat; color: #5af5c8; opacity: 0.95; transparent: true; depthTest: false"></a-ring>
           <a-circle id="reticle-dot" radius="0.0045" segments-theta="12"
             material="shader: flat; color: #ffffff; opacity: 0.95; transparent: true; depthTest: false"></a-circle>
         </a-entity>
 
-        <!-- Etiqueta de acción justo debajo de la mira (dentro del ángulo seguro de la lente) -->
-        <a-plane id="gaze-badge" position="0 -0.12 -1.1" width="0.58" height="0.085" visible="false"
-          material="shader: flat; transparent: true; depthTest: false"></a-plane>
+        <!-- Etiqueta 3D nativa justo debajo de la mira (dentro del ángulo seguro de la lente) -->
+        <a-entity id="gaze-badge" position="0 -0.11 -1.0" visible="false">
+          <a-plane id="gaze-bg" width="0.54" height="0.068"
+            material="shader: flat; color: #08101c; opacity: 0.88; transparent: true; depthTest: false"></a-plane>
+          <a-text id="gaze-text" value="PULSA PARA TELETRANSPORTARTE" align="center" position="0 0 0.004"
+            width="0.95" color="#5af5c8" material="shader: flat; depthTest: false"></a-text>
+        </a-entity>
 
-        <!-- HUD de estado (Vida, Día/Noche, Llaves, Enemigos) centrado arriba dentro de la lente -->
-        <a-plane id="vr-hud" position="0 0.19 -1.1" width="0.58" height="0.082" visible="false"
-          material="shader: flat; transparent: true; depthTest: false"></a-plane>
+        <!-- HUD 3D nativo de estado (Vida, Día/Noche, Llaves, Enemigos) centrado arriba dentro de la lente VR -->
+        <a-entity id="vr-hud" position="0 0.14 -1.0" visible="false">
+          <a-plane id="vr-hud-bg" width="0.54" height="0.072"
+            material="shader: flat; color: #08101c; opacity: 0.86; transparent: true; depthTest: false"></a-plane>
+          <a-text id="vr-hud-text" value="VIDA 100% | DIA | SOL: NO | LUNA: NO | 0" align="center" position="0 0.012 0.004"
+            width="0.92" color="#f8fafc" material="shader: flat; depthTest: false"></a-text>
+          <!-- Barra de vida gráfica 3D dentro del visor -->
+          <a-plane position="0 -0.02 0.004" width="0.46" height="0.012"
+            material="shader: flat; color: #1e293b; depthTest: false"></a-plane>
+          <a-plane id="vr-hp-bar" position="0 -0.02 0.006" width="0.46" height="0.012"
+            material="shader: flat; color: #22c55e; depthTest: false"></a-plane>
+        </a-entity>
 
         <!-- Destello de daño / curación visible dentro de las gafas VR -->
-        <a-plane id="vr-flash" position="0 0 -0.95" width="1.6" height="1.2" visible="false"
+        <a-plane id="vr-flash" position="0 0 -0.9" width="1.5" height="1.1" visible="false"
           material="shader: flat; color: #ef4444; opacity: 0.0; transparent: true; depthTest: false"></a-plane>
       </a-camera>
     </a-entity>
   </a-scene>
 
   <script>
-    window.addEventListener('DOMContentLoaded', () => {
+    (function () {
       'use strict';
 
       const sceneEl = document.querySelector('a-scene');
-      const worldEl = document.getElementById('world-root');
-      const creaturesEl = document.getElementById('creatures-root');
-      const fxLayerEl = document.getElementById('fx-layer');
-      const rigEl = document.getElementById('rig');
-      const camEl = document.getElementById('cam');
-      const reticleRingEl = document.getElementById('reticle-ring');
-      const reticleDotEl = document.getElementById('reticle-dot');
-      const gazeBadgeEl = document.getElementById('gaze-badge');
-      const vrHudEl = document.getElementById('vr-hud');
-      const vrFlashEl = document.getElementById('vr-flash');
-      const hudTopEl = document.getElementById('hud-top');
-      const tpVisualEl = document.getElementById('teleport-visual');
+      let started = false;
 
-      // Asegurar renderOrder alto en HUDs 3D para que nunca los tape nada
-      [reticleRingEl, reticleDotEl, gazeBadgeEl, vrHudEl, vrFlashEl].forEach((el, idx) => {
-        el.addEventListener('object3dset', () => {
-          const m = el.getObject3D('mesh');
-          if (m) m.renderOrder = 950 + idx;
+      function startGame() {
+        if (started) return;
+        started = true;
+
+        const worldEl = document.getElementById('world-root');
+        const creaturesEl = document.getElementById('creatures-root');
+        const fxLayerEl = document.getElementById('fx-layer');
+        const rigEl = document.getElementById('rig');
+        const camEl = document.getElementById('cam');
+        const reticleRingEl = document.getElementById('reticle-ring');
+        const gazeBadgeEl = document.getElementById('gaze-badge');
+        const gazeTextEl = document.getElementById('gaze-text');
+        const vrHudEl = document.getElementById('vr-hud');
+        const vrHudTextEl = document.getElementById('vr-hud-text');
+        const vrHpBarEl = document.getElementById('vr-hp-bar');
+        const vrFlashEl = document.getElementById('vr-flash');
+        const hudTopEl = document.getElementById('hud-top');
+        const tpVisualEl = document.getElementById('teleport-visual');
+
+        // Asegurar renderOrder alto en retícula y HUDs 3D
+        [
+          reticleRingEl,
+          document.getElementById('reticle-dot'),
+          document.getElementById('gaze-bg'),
+          gazeTextEl,
+          document.getElementById('vr-hud-bg'),
+          vrHudTextEl,
+          vrHpBarEl,
+          vrFlashEl
+        ].forEach((el, idx) => {
+          if (!el) return;
+          const setOrder = () => {
+            const m = el.getObject3D('mesh');
+            if (m) m.renderOrder = 950 + idx;
+          };
+          setOrder();
+          el.addEventListener('object3dset', setOrder);
         });
-      });
 
-      const STATE = {
-        hp: 100,
-        keySun: false,
-        keyMoon: false,
-        sunSolved: false,
-        moonSolved: false,
-        sanctuaryOpen: false,
-        kills: 0,
-        won: false,
-        inVR: false,
-        dayPhase: 0.14,
-        isNight: false
-      };
+        const STATE = {
+          hp: 100,
+          keySun: false,
+          keyMoon: false,
+          sunSolved: false,
+          moonSolved: false,
+          sanctuaryOpen: false,
+          kills: 0,
+          won: false,
+          inVR: false,
+          dayPhase: 0.14,
+          isNight: false
+        };
 
-      function elAdd(parent, tag, attrs, html) {
-        const e = document.createElement(tag);
-        if (attrs) Object.keys(attrs).forEach((k) => e.setAttribute(k, attrs[k]));
-        if (html) e.innerHTML = html;
-        parent.appendChild(e);
-        return e;
+        function elAdd(parent, tag, attrs, html) {
+          const e = document.createElement(tag);
+          if (attrs) Object.keys(attrs).forEach((k) => e.setAttribute(k, attrs[k]));
+          if (html) e.innerHTML = html;
+          parent.appendChild(e);
+          return e;
+        }
+
+        let lastBadgeText = '';
+        let lastBadgeColor = '';
+        function showGazeLabel(text, accent = '#5af5c8') {
+          if (!text) {
+            if (lastBadgeText !== '') {
+              gazeBadgeEl.setAttribute('visible', 'false');
+              lastBadgeText = '';
+            }
+            reticleRingEl.setAttribute('material', 'color', '#5af5c8');
+            return;
+          }
+          reticleRingEl.setAttribute('material', 'color', accent);
+          if (text === lastBadgeText && accent === lastBadgeColor) return;
+          lastBadgeText = text;
+          lastBadgeColor = accent;
+
+          gazeTextEl.setAttribute('value', text);
+          gazeTextEl.setAttribute('color', accent);
+          gazeBadgeEl.setAttribute('visible', 'true');
+        }
+
+        function updateHUD() {
+          const hp = Math.max(0, Math.round(STATE.hp));
+          document.getElementById('hp-txt').textContent = hp;
+          const bar = document.getElementById('hp-bar');
+          bar.style.width = hp + '%';
+          const hpColor = hp > 50 ? '#22c55e' : (hp > 25 ? '#f59e0b' : '#ef4444');
+          bar.style.background = hpColor;
+          document.getElementById('key-sun').textContent = STATE.keySun ? '✅' : '❌';
+          document.getElementById('key-moon').textContent = STATE.keyMoon ? '✅' : '❌';
+          document.getElementById('kills-txt').textContent = STATE.kills;
+
+          const timeLabel = STATE.isNight ? '🌙 NOCHE' : '☀️ DÍA';
+          document.getElementById('time-txt').textContent = timeLabel;
+
+          // Actualizar HUD 3D nativo dentro de las lentes VR
+          const timeVR = STATE.isNight ? 'NOCHE' : 'DIA';
+          const sunVR = STATE.keySun ? 'SOL: SI' : 'SOL: NO';
+          const moonVR = STATE.keyMoon ? 'LUNA: SI' : 'LUNA: NO';
+          vrHudTextEl.setAttribute('value', `VIDA ${hp}% | ${timeVR} | ${sunVR} | ${moonVR} | ${STATE.kills}`);
+
+          const ratio = Math.max(0.01, hp / 100);
+          vrHpBarEl.setAttribute('width', (0.46 * ratio).toFixed(3));
+          vrHpBarEl.setAttribute('position', `${(-0.23 * (1 - ratio)).toFixed(3)} -0.02 0.006`);
+          vrHpBarEl.setAttribute('material', 'color', hpColor);
+        }
+
+        /* ===================================================================
+           PARTÍCULAS 3D Y ESTADOS DEL JUGADOR
+           =================================================================== */
+        const activeFx = [];
+        function spawnBurst(x, y, z, color = '#5af5c8', count = 12) {
+          const geo = new THREE.OctahedronGeometry(0.18, 0);
+          const mat = new THREE.MeshBasicMaterial({ color });
+          for (let i = 0; i < count; i++) {
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.position.set(x, y, z);
+            fxLayerEl.object3D.add(mesh);
+            activeFx.push({
+              mesh,
+              vx: (Math.random() - 0.5) * 7.5,
+              vy: 2 + Math.random() * 5,
+              vz: (Math.random() - 0.5) * 7.5,
+              life: 0.65 + Math.random() * 0.25,
+              maxLife: 0.8
+            });
+          }
+        }
+
+        function flashScreen(colorHex) {
+          const el = document.getElementById(colorHex === '#22c55e' ? 'heal-flash' : 'dmg-flash');
+          el.style.opacity = '1';
+          setTimeout(() => { el.style.opacity = '0'; }, 220);
+
+          vrFlashEl.setAttribute('material', 'color', colorHex);
+          vrFlashEl.setAttribute('material', 'opacity', '0.32');
+          vrFlashEl.setAttribute('visible', 'true');
+          setTimeout(() => { vrFlashEl.setAttribute('visible', 'false'); }, 220);
+        }
+
+        function healPlayer(amount) {
+          STATE.hp = Math.min(100, STATE.hp + amount);
+          window.SFX.heal();
+          flashScreen('#22c55e');
+          updateHUD();
+        }
+
+        function damagePlayer(amount) {
+          STATE.hp -= amount;
+          window.SFX.hurt();
+          flashScreen('#ef4444');
+
+          if (STATE.hp <= 0) {
+            STATE.hp = 100;
+            rigEl.object3D.position.set(0, window.getWalkableHeight(0, 16), 16);
+          }
+          updateHUD();
+        }
+
+        function completeLevel() {
+          if (STATE.won) return;
+          STATE.won = true;
+          window.SFX.victory();
+
+          let nextLabel = 'Reiniciar isla';
+          let goNext = () => window.location.reload();
+
+          if (window.EgibideVR && typeof window.EgibideVR.registrarVictoria === 'function') {
+            const info = window.EgibideVR.registrarVictoria();
+            nextLabel = info.haySiguiente ? `Ir a: ${info.etiqueta}` : 'Volver al menú';
+            goNext = () => window.EgibideVR.irSiguiente();
+          }
+
+          if (!STATE.inVR) {
+            const btnNext = document.getElementById('btn-next');
+            btnNext.textContent = nextLabel;
+            btnNext.onclick = goNext;
+            document.getElementById('victory-panel').style.display = 'flex';
+          }
+
+          const pPos = rigEl.object3D.position;
+          spawnBurst(pPos.x, pPos.y + 2, pPos.z - 3, '#facc15', 24);
+          const portal = elAdd(worldEl, 'a-entity', {
+            class: 'interactive',
+            position: `${pPos.x} ${pPos.y + 1.7} ${pPos.z - 3.2}`,
+            'data-kind': 'portal',
+            'data-label': nextLabel.toUpperCase()
+          }, `
+            <a-torus radius="1.35" radius-tubular="0.14" material="color: #2ce8b5; emissive: #10b981; emissiveIntensity: 0.9"></a-torus>
+            <a-circle radius="1.22" material="color: #fef08a; opacity: 0.68; transparent: true; side: double; shader: flat"></a-circle>
+            <a-text value="${nextLabel}" align="center" position="0 1.9 0" width="6" color="#fef08a"></a-text>
+          `);
+          portal._onAction = goNext;
+        }
+
+        /* ===================================================================
+           A) TERRENO MONTAÑOSO, ESTRELLAS Y BOSQUE (INSTANCED MESH)
+           =================================================================== */
+        const terrainMesh = (function buildTerrain() {
+          const geo = new THREE.PlaneGeometry(132, 132, 66, 66);
+          geo.rotateX(-Math.PI / 2);
+          geo.translate(0, 0, -10);
+
+          const pos = geo.attributes.position;
+          const colors = new Float32Array(pos.count * 3);
+          const cMeadow = new THREE.Color('#6fb33b');
+          const cGold = new THREE.Color('#b8cc49');
+          const cRock = new THREE.Color('#7f7d75');
+          const cSnow = new THREE.Color('#eef6ff');
+          const cAbyss = new THREE.Color('#475569');
+          const tmp = new THREE.Color();
+
+          for (let i = 0; i < pos.count; i++) {
+            const x = pos.getX(i);
+            const z = pos.getZ(i);
+            const y = window.rawTerrainHeight(x, z);
+            pos.setY(i, y);
+
+            const sx = Math.abs(window.rawTerrainHeight(x + 1.5, z) - y);
+            const sz = Math.abs(window.rawTerrainHeight(x, z + 1.5) - y);
+            const slope = Math.max(sx, sz);
+
+            if (y < -4.5) tmp.copy(cAbyss);
+            else if (y > 11.2) tmp.copy(cRock).lerp(cSnow, Math.min(1, (y - 11.2) / 3.0));
+            else if (slope > 1.25 || y > 8.4) tmp.copy(cRock);
+            else tmp.copy(cMeadow).lerp(cGold, Math.min(1, Math.max(0, y / 7.5)));
+
+            colors[i * 3] = tmp.r;
+            colors[i * 3 + 1] = tmp.g;
+            colors[i * 3 + 2] = tmp.b;
+          }
+
+          geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+          geo.computeVertexNormals();
+
+          const mat = new THREE.MeshStandardMaterial({
+            vertexColors: true,
+            flatShading: true,
+            roughness: 0.92,
+            metalness: 0.03,
+            map: window.getProcTexture('detail', 20, 20)
+          });
+          const mesh = new THREE.Mesh(geo, mat);
+          document.getElementById('terrain-el').setObject3D('mesh', mesh);
+
+          elAdd(worldEl, 'a-cone', {
+            position: '0 -24 -10', 'radius-bottom': '7', 'radius-top': '56',
+            height: '35', 'segments-radial': '10', rotation: '180 12 0',
+            color: '#6b655a', material: 'flatShading: true'
+          });
+
+          return mesh;
+        })();
+
+        const starsMesh = (function buildStars() {
+          const geo = new THREE.BufferGeometry();
+          const verts = [];
+          for (let i = 0; i < 240; i++) {
+            const u = Math.random();
+            const v = Math.random();
+            const theta = u * 2.0 * Math.PI;
+            const phi = Math.acos(2.0 * v - 1.0);
+            const r = 148;
+            const y = Math.abs(r * Math.cos(phi)) + 10;
+            verts.push(r * Math.sin(phi) * Math.cos(theta), y, r * Math.sin(phi) * Math.sin(theta));
+          }
+          geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+          const mat = new THREE.PointsMaterial({ color: '#ffffff', size: 1.4, transparent: true, opacity: 0 });
+          const pts = new THREE.Points(geo, mat);
+          document.getElementById('stars-el').setObject3D('mesh', pts);
+          return pts;
+        })();
+
+        (function buildForest() {
+          const group = new THREE.Group();
+          const dummy = new THREE.Object3D();
+          const numPines = 70, numGolden = 50, numRocks = 45;
+
+          const matTrunk = new THREE.MeshStandardMaterial({ color: '#6b4728', flatShading: true });
+          const instPineTrunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.2, 0.34, 2.0, 6), matTrunk, numPines);
+          const instPineTop1 = new THREE.InstancedMesh(new THREE.ConeGeometry(1.55, 3.3, 7), new THREE.MeshStandardMaterial({ color: '#1f6f3b', flatShading: true }), numPines);
+          const instPineTop2 = new THREE.InstancedMesh(new THREE.ConeGeometry(1.1, 2.5, 7), new THREE.MeshStandardMaterial({ color: '#2e8b57', flatShading: true }), numPines);
+
+          const instGoldTrunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.22, 0.32, 2.1, 6), matTrunk, numGolden);
+          const instGoldCrown = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1.45, 0), new THREE.MeshStandardMaterial({ color: '#e6b83c', flatShading: true }), numGolden);
+          const instRocks = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.9, 0), new THREE.MeshStandardMaterial({ color: '#787b75', flatShading: true }), numRocks);
+
+          const isBlockedByTemple = (x, z) => {
+            if (Math.hypot(x, z - 16) < 7) return true;
+            for (const t of window.TEMPLES) {
+              if (Math.abs(x - t.x) < t.halfW + 3.2 && Math.abs(z - t.z) < t.halfD + 4.2) return true;
+            }
+            return false;
+          };
+
+          let pCount = 0, gCount = 0;
+          for (let i = 0; i < 650 && (pCount < numPines || gCount < numGolden); i++) {
+            const ang = Math.random() * Math.PI * 2;
+            const rad = 8 + Math.random() * 42;
+            const x = Math.cos(ang) * rad;
+            const z = Math.sin(ang) * rad - 10;
+            if (isBlockedByTemple(x, z)) continue;
+
+            const y = window.rawTerrainHeight(x, z);
+            if (y < -1.5 || y > 10.2) continue;
+            const s = 0.8 + Math.random() * 0.75;
+            const ry = Math.random() * Math.PI * 2;
+
+            if (pCount < numPines && (i % 2 === 0 || gCount >= numGolden)) {
+              dummy.position.set(x, y + 0.9 * s, z);
+              dummy.rotation.set(0, ry, 0);
+              dummy.scale.set(s, s, s);
+              dummy.updateMatrix();
+              instPineTrunk.setMatrixAt(pCount, dummy.matrix);
+              dummy.position.set(x, y + 2.8 * s, z);
+              dummy.updateMatrix();
+              instPineTop1.setMatrixAt(pCount, dummy.matrix);
+              dummy.position.set(x, y + 4.4 * s, z);
+              dummy.updateMatrix();
+              instPineTop2.setMatrixAt(pCount, dummy.matrix);
+              pCount++;
+            } else if (gCount < numGolden) {
+              dummy.position.set(x, y + 0.95 * s, z);
+              dummy.rotation.set(0, ry, 0);
+              dummy.scale.set(s, s, s);
+              dummy.updateMatrix();
+              instGoldTrunk.setMatrixAt(gCount, dummy.matrix);
+              dummy.position.set(x, y + 2.85 * s, z);
+              dummy.updateMatrix();
+              instGoldCrown.setMatrixAt(gCount, dummy.matrix);
+              gCount++;
+            }
+          }
+
+          instPineTrunk.count = instPineTop1.count = instPineTop2.count = pCount;
+          instGoldTrunk.count = instGoldCrown.count = gCount;
+
+          let rCount = 0;
+          for (let i = 0; i < 200 && rCount < numRocks; i++) {
+            const ang = Math.random() * Math.PI * 2;
+            const rad = 7 + Math.random() * 44;
+            const x = Math.cos(ang) * rad;
+            const z = Math.sin(ang) * rad - 10;
+            if (isBlockedByTemple(x, z)) continue;
+            const y = window.rawTerrainHeight(x, z);
+            dummy.position.set(x, y + 0.3, z);
+            dummy.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+            dummy.scale.set(0.6 + Math.random() * 1.3, 0.45 + Math.random() * 0.85, 0.6 + Math.random() * 1.3);
+            dummy.updateMatrix();
+            instRocks.setMatrixAt(rCount++, dummy.matrix);
+          }
+          instRocks.count = rCount;
+
+          [instPineTrunk, instPineTop1, instPineTop2, instGoldTrunk, instGoldCrown, instRocks]
+            .forEach((m) => { m.instanceMatrix.needsUpdate = true; group.add(m); });
+
+          document.getElementById('forest-el').setObject3D('mesh', group);
+        })();
+
+        /* ===================================================================
+           B) CONSTRUCCIÓN DE LOS 3 TEMPLOS Y SUS PUZLES INTERACTIVOS
+           =================================================================== */
+        const templeFloorMeshes = [];
+
+        function buildTempleStructure(t) {
+          const root = elAdd(worldEl, 'a-entity', { position: `${t.x} ${t.floorY} ${t.z}` });
+          const w = t.halfW * 2;
+          const d = t.halfD * 2;
+
+          const floor = elAdd(root, 'a-box', {
+            position: '0 -2.0 0', width: w + 1.2, height: '4.0', depth: d + 1.6,
+            'proc-tex': 'type: stone; repeatX: 3; repeatY: 3'
+          });
+          floor.addEventListener('object3dset', () => {
+            const m = floor.getObject3D('mesh');
+            if (m) templeFloorMeshes.push(m);
+          });
+
+          elAdd(root, 'a-box', {
+            position: `0 -1.6 ${t.halfD + 1.2}`, width: '4.4', height: '2.8', depth: '2.0',
+            'proc-tex': 'type: stone; repeatX: 2; repeatY: 1'
+          });
+
+          elAdd(root, 'a-box', { position: `${-t.halfW} 2.2 0`, width: '0.7', height: '4.4', depth: d, 'proc-tex': 'type: stone; repeatX: 3; repeatY: 2' });
+          elAdd(root, 'a-box', { position: `${t.halfW} 2.2 0`, width: '0.7', height: '4.4', depth: d, 'proc-tex': 'type: stone; repeatX: 3; repeatY: 2' });
+          elAdd(root, 'a-box', { position: `0 2.2 ${-t.halfD}`, width: w + 0.7, height: '4.4', depth: '0.7', 'proc-tex': 'type: stone; repeatX: 3; repeatY: 2' });
+
+          elAdd(root, 'a-box', { position: `${-t.halfW + 1.4} 2.2 ${t.halfD}`, width: '1.8', height: '4.4', depth: '0.8', 'proc-tex': 'type: stone; repeatX: 1; repeatY: 2' });
+          elAdd(root, 'a-box', { position: `${t.halfW - 1.4} 2.2 ${t.halfD}`, width: '1.8', height: '4.4', depth: '0.8', 'proc-tex': 'type: stone; repeatX: 1; repeatY: 2' });
+          elAdd(root, 'a-box', { position: `0 4.6 ${t.halfD}`, width: w + 1.0, height: '0.85', depth: '1.2', 'proc-tex': 'type: stone; repeatX: 4; repeatY: 1' });
+          elAdd(root, 'a-box', {
+            position: `0 4.6 ${t.halfD + 0.62}`, width: '4.2', height: '0.25', depth: '0.1',
+            material: `color: ${t.accent}; emissive: ${t.accent}; emissiveIntensity: 0.9`
+          });
+
+          [[-t.halfW + 0.8, t.halfD - 1.5], [t.halfW - 0.8, t.halfD - 1.5], [-t.halfW + 0.8, -t.halfD + 1.5], [t.halfW - 0.8, -t.halfD + 1.5]]
+            .forEach(([tx, tz]) => {
+              elAdd(root, 'a-entity', { position: `${tx} 1.8 ${tz}` }, `
+                <a-cylinder radius="0.12" height="1.1" color="#451a03"></a-cylinder>
+                <a-octahedron position="0 0.75 0" radius="0.24" material="color: #fde047; emissive: #f97316; emissiveIntensity: 1"></a-octahedron>
+              `);
+            });
+
+          elAdd(root, 'a-light', { type: 'point', color: t.accent, intensity: '1.1', distance: '16', position: '0 3.2 0' });
+          return root;
+        }
+
+        // 1) TEMPLO DEL SOL (OESTE)
+        (function setupSunTemple() {
+          const t = window.TEMPLES[0];
+          const root = buildTempleStructure(t);
+
+          elAdd(root, 'a-plane', {
+            position: `0 2.9 ${-t.halfD + 0.42}`, width: '5.4', height: '1.1',
+            material: 'color: #1c1917; shader: flat'
+          }, `
+            <a-text value="ENIGMA DEL SOL: ACTIVA EN ORDEN\n1. FUEGO (Rojo)   ->   2. BOSQUE (Verde)   ->   3. AGUA (Azul)"
+              align="center" width="5.2" color="#fde047" position="0 0 0.02"></a-text>
+          `);
+
+          const runes = [
+            { order: 1, name: 'RUNA DEL FUEGO', color: '#ef4444' },
+            { order: 2, name: 'RUNA DEL BOSQUE', color: '#22c55e' },
+            { order: 3, name: 'RUNA DEL AGUA', color: '#3b82f6' }
+          ];
+          const positionsX = [2.8, -2.8, 0];
+          let currentStep = 1;
+          const runeMeshes = [];
+
+          runes.forEach((r, idx) => {
+            const px = positionsX[idx];
+            const ped = elAdd(root, 'a-entity', {
+              class: 'interactive',
+              position: `${px} 0.9 -1.5`,
+              'data-kind': 'puzzle',
+              'data-label': `ACTIVAR ${r.name}`
+            }, `
+              <a-box position="0 -0.35 0" width="1.1" height="1.1" depth="1.1" proc-tex="type: stone; repeatX: 1; repeatY: 1"></a-box>
+              <a-octahedron class="rune-gem" position="0 0.65 0" radius="0.46" material="color: ${r.color}; emissive: ${r.color}; emissiveIntensity: 0.35"></a-octahedron>
+            `);
+            const gem = ped.querySelector('.rune-gem');
+            runeMeshes.push(gem);
+
+            ped._onAction = () => {
+              if (STATE.sunSolved) return;
+              if (r.order === currentStep) {
+                window.SFX.puzzleStep(currentStep);
+                gem.setAttribute('material', 'emissiveIntensity', '1.0');
+                gem.setAttribute('scale', '1.25 1.25 1.25');
+                spawnBurst(t.x + px, t.floorY + 1.8, t.z - 1.5, r.color, 10);
+                currentStep++;
+
+                if (currentStep > 3) {
+                  STATE.sunSolved = true;
+                  window.SFX.puzzleSolved();
+                  const keyEl = elAdd(root, 'a-entity', {
+                    class: 'interactive',
+                    position: '0 1.45 1.2',
+                    'data-kind': 'grab',
+                    'data-label': 'COGER LLAVE SOLAR'
+                  }, `
+                    <a-torus position="0 0.25 0" radius="0.28" radius-tubular="0.07" material="color: #facc15; emissive: #f59e0b; emissiveIntensity: 0.9"></a-torus>
+                    <a-box position="0 -0.22 0" width="0.12" height="0.55" depth="0.08" material="color: #facc15; emissive: #f59e0b; emissiveIntensity: 0.9"></a-box>
+                    <a-box position="0.14 -0.36 0" width="0.2" height="0.1" depth="0.08" material="color: #facc15; emissive: #f59e0b; emissiveIntensity: 0.9"></a-box>
+                  `);
+                  keyEl._onAction = () => {
+                    if (STATE.keySun) return;
+                    STATE.keySun = true;
+                    window.SFX.collect();
+                    spawnBurst(t.x, t.floorY + 1.5, t.z + 1.2, '#facc15', 16);
+                    keyEl.setAttribute('visible', 'false');
+                    keyEl.classList.remove('interactive');
+                    updateHUD();
+                  };
+                }
+              } else {
+                window.SFX.puzzleFail();
+                currentStep = 1;
+                runeMeshes.forEach((g) => {
+                  g.setAttribute('material', 'emissiveIntensity', '0.35');
+                  g.setAttribute('scale', '1 1 1');
+                });
+              }
+            };
+          });
+        })();
+
+        // 2) TEMPLO DE LA LUNA (ESTE)
+        (function setupMoonTemple() {
+          const t = window.TEMPLES[1];
+          const root = buildTempleStructure(t);
+
+          elAdd(root, 'a-plane', {
+            position: `0 2.9 ${-t.halfD + 0.42}`, width: '5.4', height: '1.1',
+            material: 'color: #0f172a; shader: flat'
+          }, `
+            <a-text value="ENIGMA DE LA LUNA:\nGIRA LOS 3 MONOLITOS HASTA QUE APUNTEN AL CRISTAL CENTRAL"
+              align="center" width="5.0" color="#7dd3fc" position="0 0 0.02"></a-text>
+          `);
+
+          const centerCrystal = elAdd(root, 'a-octahedron', {
+            position: '0 1.4 -0.5', radius: '0.55',
+            material: 'color: #38bdf8; emissive: #0284c7; emissiveIntensity: 0.45'
+          });
+
+          const monolithConfigs = [
+            { x: -2.8, z: -0.5, targetRot: 0, rotStep: 1 },
+            { x: 2.8, z: -0.5, targetRot: 2, rotStep: 3 },
+            { x: 0, z: -3.3, targetRot: 1, rotStep: 2 }
+          ];
+
+          const checkMoonSolved = () => {
+            if (STATE.moonSolved) return;
+            if (monolithConfigs.every((m) => m.rotStep === m.targetRot)) {
+              STATE.moonSolved = true;
+              window.SFX.puzzleSolved();
+              centerCrystal.setAttribute('material', 'color: #5af5c8; emissive: #10b981; emissiveIntensity: 1.0');
+
+              const keyEl = elAdd(root, 'a-entity', {
+                class: 'interactive',
+                position: '0 1.45 1.8',
+                'data-kind': 'grab',
+                'data-label': 'COGER LLAVE LUNAR'
+              }, `
+                <a-torus position="0 0.25 0" radius="0.28" radius-tubular="0.07" material="color: #38bdf8; emissive: #0ea5e9; emissiveIntensity: 0.9"></a-torus>
+                <a-box position="0 -0.22 0" width="0.12" height="0.55" depth="0.08" material="color: #38bdf8; emissive: #0ea5e9; emissiveIntensity: 0.9"></a-box>
+                <a-box position="0.14 -0.36 0" width="0.2" height="0.1" depth="0.08" material="color: #38bdf8; emissive: #0ea5e9; emissiveIntensity: 0.9"></a-box>
+              `);
+              keyEl._onAction = () => {
+                if (STATE.keyMoon) return;
+                STATE.keyMoon = true;
+                window.SFX.collect();
+                spawnBurst(t.x, t.floorY + 1.5, t.z + 1.8, '#38bdf8', 16);
+                keyEl.setAttribute('visible', 'false');
+                keyEl.classList.remove('interactive');
+                updateHUD();
+              };
+            }
+          };
+
+          monolithConfigs.forEach((cfg) => {
+            const mono = elAdd(root, 'a-entity', {
+              class: 'interactive',
+              position: `${cfg.x} 1.2 ${cfg.z}`,
+              'data-kind': 'puzzle',
+              'data-label': 'GIRAR MONOLITO LUNAR'
+            }, `
+              <a-box width="0.95" height="2.2" depth="0.95" proc-tex="type: stone; repeatX: 1; repeatY: 2"></a-box>
+              <a-cone class="beam-cone" position="0.85 0.35 0" rotation="0 0 -90" radius-bottom="0.24" height="0.8"
+                material="color: #94a3b8; emissive: #475569; emissiveIntensity: 0.5"></a-cone>
+            `);
+            const cone = mono.querySelector('.beam-cone');
+
+            const syncVisual = () => {
+              const deg = [0, -90, 180, 90][cfg.rotStep];
+              mono.object3D.rotation.y = (deg * Math.PI) / 180;
+              const aligned = cfg.rotStep === cfg.targetRot;
+              cone.setAttribute('material', 'color', aligned ? '#5af5c8' : '#94a3b8');
+              cone.setAttribute('material', 'emissive', aligned ? '#10b981' : '#475569');
+              cone.setAttribute('material', 'emissiveIntensity', aligned ? '1.0' : '0.4');
+            };
+            syncVisual();
+
+            mono._onAction = () => {
+              if (STATE.moonSolved) return;
+              cfg.rotStep = (cfg.rotStep + 1) % 4;
+              syncVisual();
+              if (cfg.rotStep === cfg.targetRot) {
+                window.SFX.puzzleStep(3);
+                spawnBurst(t.x + cfg.x, t.floorY + 1.8, t.z + cfg.z, '#5af5c8', 8);
+              } else {
+                window.SFX.puzzleStep(1);
+              }
+              checkMoonSolved();
+            };
+          });
+        })();
+
+        // 3) SANTUARIO DEL ALBA (NORTE)
+        (function setupNorthSanctuary() {
+          const t = window.TEMPLES[2];
+          const root = buildTempleStructure(t);
+
+          const gate = elAdd(root, 'a-entity', {
+            class: 'interactive',
+            position: '0 2.0 0.5',
+            'data-kind': 'puzzle',
+            'data-label': 'ABRIR PUERTA (REQUIERE SOL Y LUNA)'
+          }, `
+            <a-box width="5.2" height="3.8" depth="0.6" proc-tex="type: stone; repeatX: 2; repeatY: 2"></a-box>
+            <a-sphere position="-1.1 0.2 0.35" radius="0.35" material="color: #facc15; emissive: #f59e0b; emissiveIntensity: 0.8"></a-sphere>
+            <a-sphere position="1.1 0.2 0.35" radius="0.35" material="color: #38bdf8; emissive: #0ea5e9; emissiveIntensity: 0.8"></a-sphere>
+            <a-text value="PUERTA DEL ALBA\nReune la Llave Solar y la Llave Lunar" align="center" position="0 1.2 0.36" width="4.8" color="#ffffff"></a-text>
+          `);
+
+          const finalSpark = elAdd(root, 'a-entity', {
+            position: '0 1.65 -3.0',
+            visible: 'false',
+            'data-kind': 'grab',
+            'data-label': 'TOCAR CHISPA ETERNA DEL ALBA'
+          }, `
+            <a-octahedron radius="0.8" material="color: #5af5c8; emissive: #10b981; emissiveIntensity: 1"></a-octahedron>
+            <a-torus radius="1.25" radius-tubular="0.06" rotation="90 0 0" material="color: #fef08a; emissive: #facc15; emissiveIntensity: 0.9"></a-torus>
+          `);
+          finalSpark._onAction = () => completeLevel();
+
+          gate._onAction = () => {
+            if (STATE.sanctuaryOpen) return;
+            if (STATE.keySun && STATE.keyMoon) {
+              STATE.sanctuaryOpen = true;
+              window.SFX.puzzleSolved();
+              spawnBurst(t.x, t.floorY + 2.0, t.z + 0.5, '#5af5c8', 22);
+              gate.setAttribute('visible', 'false');
+              gate.classList.remove('interactive');
+              finalSpark.setAttribute('visible', 'true');
+              finalSpark.classList.add('interactive');
+            } else {
+              window.SFX.puzzleFail();
+              const faltan = [];
+              if (!STATE.keySun) faltan.push('Llave Solar');
+              if (!STATE.keyMoon) faltan.push('Llave Lunar');
+              showGazeLabel(`FALTAN: ${faltan.join(' y ')}`, '#f87171');
+            }
+          };
+        })();
+
+        /* ===================================================================
+           C) CAJAS ROMPIBLES, ANIMALES, BICHOS Y ENEMIGOS DIURNOS / NOCTURNOS
+           =================================================================== */
+        const animals = [];
+        const birds = [];
+        const bugs = [];
+        const enemies = [];
+
+        [[-10, 8], [12, 10], [-14, -18], [15, -24], [0, -16], [-28, 12], [28, 4]]
+          .forEach(([cx, cz]) => {
+            const cy = window.getWalkableHeight(cx, cz);
+            const crate = elAdd(worldEl, 'a-entity', {
+              class: 'interactive',
+              position: `${cx} ${cy + 0.55} ${cz}`,
+              'data-kind': 'smash',
+              'data-label': 'ROMPER CAJA'
+            }, `
+              <a-box width="1.1" height="1.1" depth="1.1" proc-tex="type: wood; repeatX: 1; repeatY: 1"></a-box>
+            `);
+            let broken = false;
+            crate._onAction = () => {
+              if (broken) return;
+              broken = true;
+              window.SFX.smash();
+              spawnBurst(cx, cy + 0.6, cz, '#d97706', 14);
+              crate.setAttribute('visible', 'false');
+              crate.classList.remove('interactive');
+
+              const apple = elAdd(worldEl, 'a-entity', {
+                class: 'interactive',
+                position: `${cx} ${cy + 0.45} ${cz}`,
+                'data-kind': 'grab',
+                'data-label': 'COGER MANZANA (+25 VIDA)'
+              }, `
+                <a-sphere radius="0.28" material="color: #ef4444; emissive: #991b1b; emissiveIntensity: 0.4"></a-sphere>
+                <a-box position="0 0.3 0" width="0.06" height="0.16" depth="0.06" color="#451a03"></a-box>
+              `);
+              apple._onAction = () => {
+                healPlayer(25);
+                spawnBurst(cx, cy + 0.5, cz, '#22c55e', 10);
+                apple.setAttribute('visible', 'false');
+                apple.classList.remove('interactive');
+              };
+            };
+          });
+
+        for (let i = 0; i < 7; i++) {
+          const ang = (i / 7) * Math.PI * 2;
+          const r = 10 + Math.random() * 20;
+          const x = Math.cos(ang) * r;
+          const z = Math.sin(ang) * r;
+          const el = elAdd(creaturesEl, 'a-entity', { position: `${x} ${window.getWalkableHeight(x, z)} ${z}` }, `
+            <a-box position="0 0.72 0" width="0.52" height="0.48" depth="1.1" color="#c26d2d"></a-box>
+            <a-box position="0 1.12 0.56" width="0.36" height="0.36" depth="0.44" color="#c26d2d"></a-box>
+            <a-cone position="-0.13 1.42 0.5" radius-bottom="0.08" height="0.26" color="#a15826"></a-cone>
+            <a-cone position="0.13 1.42 0.5" radius-bottom="0.08" height="0.26" color="#a15826"></a-cone>
+            <a-box position="-0.17 0.3 0.36" width="0.13" height="0.62" depth="0.13" color="#451a03"></a-box>
+            <a-box position="0.17 0.3 0.36" width="0.13" height="0.62" depth="0.13" color="#451a03"></a-box>
+            <a-box position="-0.17 0.3 -0.36" width="0.13" height="0.62" depth="0.13" color="#451a03"></a-box>
+            <a-box position="0.17 0.3 -0.36" width="0.13" height="0.62" depth="0.13" color="#451a03"></a-box>
+          `);
+          animals.push({ el, speed: 1.8 + Math.random() * 1.2, phase: Math.random() * 6, dx: x, dz: z, pickNew: true });
+        }
+
+        for (let i = 0; i < 6; i++) {
+          const el = elAdd(creaturesEl, 'a-entity', {}, `
+            <a-cone rotation="90 0 0" radius-bottom="0.15" height="0.68" color="#f8fafc"></a-cone>
+            <a-box class="ala-l" position="-0.44 0 0" width="0.82" height="0.05" depth="0.28" color="#e2e8f0"></a-box>
+            <a-box class="ala-r" position="0.44 0 0" width="0.82" height="0.05" depth="0.28" color="#e2e8f0"></a-box>
+          `);
+          birds.push({
+            el, alaL: el.querySelector('.ala-l'), alaR: el.querySelector('.ala-r'),
+            ang: Math.random() * Math.PI * 2, rad: 16 + Math.random() * 22,
+            h: 15 + Math.random() * 9, speed: 0.32 + Math.random() * 0.25,
+            cx: (Math.random() - 0.5) * 20, cz: -10 + (Math.random() - 0.5) * 20
+          });
+        }
+
+        for (let i = 0; i < 18; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const r = 6 + Math.random() * 32;
+          const ox = Math.cos(ang) * r;
+          const oz = Math.sin(ang) * r - 8;
+          const flying = i % 2 === 0;
+          const el = elAdd(creaturesEl, 'a-entity', { position: `${ox} ${window.getWalkableHeight(ox, oz)} ${oz}` }, flying
+            ? `<a-sphere radius="0.11" material="color: #facc15; emissive: #facc15; emissiveIntensity: 1"></a-sphere>`
+            : `<a-sphere scale="1 0.65 1.45" radius="0.2" color="#7c3aed"></a-sphere>`
+          );
+          bugs.push({ el, ox, oz, flying, t: Math.random() * 100, speed: 0.8 + Math.random(), amp: 2.2 + Math.random() * 3.8 });
+        }
+
+        function spawnEnemy(ex, ez, nightOnly) {
+          const title = nightOnly ? 'ACECHADOR NOCTURNO' : 'JABALI SALVAJE';
+          const bodyColor = nightOnly ? '#1e1b4b' : '#5c3a21';
+          const eyeColor = nightOnly ? '#ef4444' : '#f97316';
+          const maxHp = nightOnly ? 3 : 2;
+
+          const el = elAdd(creaturesEl, 'a-entity', {
+            class: nightOnly ? '' : 'interactive',
+            visible: nightOnly ? 'false' : 'true',
+            position: `${ex} ${window.getWalkableHeight(ex, ez)} ${ez}`,
+            'data-kind': 'enemy',
+            'data-label': `GOLPEAR ${title} (${maxHp} HP)`
+          }, nightOnly
+            ? `<a-box class="body-hit" position="0 1.15 0" width="1.15" height="1.45" depth="0.9" color="${bodyColor}"></a-box>
+               <a-box position="0 2.15 0" width="0.72" height="0.62" depth="0.68" color="#0f172a"></a-box>
+               <a-cone position="-0.3 2.64 0" radius-bottom="0.13" height="0.46" rotation="0 0 20" color="#dc2626"></a-cone>
+               <a-cone position="0.3 2.64 0" radius-bottom="0.13" height="0.46" rotation="0 0 -20" color="#dc2626"></a-cone>
+               <a-sphere position="-0.17 2.22 0.35" radius="0.09" material="color: ${eyeColor}; emissive: ${eyeColor}; emissiveIntensity: 1"></a-sphere>
+               <a-sphere position="0.17 2.22 0.35" radius="0.09" material="color: ${eyeColor}; emissive: ${eyeColor}; emissiveIntensity: 1"></a-sphere>`
+            : `<a-box class="body-hit" position="0 0.65 0" width="0.75" height="0.65" depth="1.25" color="${bodyColor}"></a-box>
+               <a-box position="0 0.8 0.72" width="0.52" height="0.48" depth="0.5" color="#3f2716"></a-box>
+               <a-cone position="-0.22 0.72 1.02" radius-bottom="0.06" height="0.26" rotation="80 0 15" color="#fef08a"></a-cone>
+               <a-cone position="0.22 0.72 1.02" radius-bottom="0.06" height="0.26" rotation="80 0 -15" color="#fef08a"></a-cone>
+               <a-sphere position="-0.15 0.9 0.96" radius="0.07" material="color: ${eyeColor}; emissive: ${eyeColor}; emissiveIntensity: 1"></a-sphere>
+               <a-sphere position="0.15 0.9 0.96" radius="0.07" material="color: ${eyeColor}; emissive: ${eyeColor}; emissiveIntensity: 1"></a-sphere>`
+          );
+
+          const enemy = {
+            el,
+            bodyEl: el.querySelector('.body-hit'),
+            nightOnly,
+            title,
+            maxHp,
+            hp: maxHp,
+            alive: !nightOnly,
+            lastHitPlayer: 0,
+            destX: ex,
+            destZ: ez
+          };
+
+          el._onAction = () => {
+            if (!enemy.alive) return;
+            enemy.hp -= 1;
+            window.SFX.slash();
+
+            enemy.bodyEl.setAttribute('color', '#ffffff');
+            setTimeout(() => { if (enemy.alive) enemy.bodyEl.setAttribute('color', bodyColor); }, 120);
+
+            const pos = el.object3D.position;
+            const pPos = rigEl.object3D.position;
+            const dx = pos.x - pPos.x;
+            const dz = pos.z - pPos.z;
+            const d = Math.hypot(dx, dz) || 1;
+            pos.x += (dx / d) * 2.2;
+            pos.z += (dz / d) * 2.2;
+            spawnBurst(pos.x, pos.y + 1.1, pos.z, '#f87171', 8);
+
+            if (enemy.hp <= 0) {
+              enemy.alive = false;
+              STATE.kills += 1;
+              window.SFX.boom();
+              spawnBurst(pos.x, pos.y + 1.1, pos.z, '#facc15', 16);
+              el.setAttribute('visible', 'false');
+              el.classList.remove('interactive');
+              updateHUD();
+
+              setTimeout(() => {
+                if (enemy.nightOnly && !STATE.isNight) return;
+                const ang = Math.random() * Math.PI * 2;
+                const rad = 18 + Math.random() * 20;
+                const nx = Math.cos(ang) * rad;
+                const nz = Math.sin(ang) * rad - 8;
+                if (window.getCurrentTemple(nx, nz)) return;
+                el.object3D.position.set(nx, window.getWalkableHeight(nx, nz), nz);
+                enemy.hp = enemy.maxHp;
+                enemy.alive = true;
+                el.setAttribute('data-label', `GOLPEAR ${enemy.title} (${enemy.hp} HP)`);
+                el.setAttribute('visible', 'true');
+                el.classList.add('interactive');
+              }, 14000);
+            } else {
+              el.setAttribute('data-label', `GOLPEAR ${enemy.title} (${enemy.hp} HP)`);
+            }
+          };
+
+          enemies.push(enemy);
+        }
+
+        [[-12, 2], [13, 0], [0, -24]].forEach(([x, z]) => spawnEnemy(x, z, false));
+        [[-18, 12], [18, 10], [-20, -18], [20, -22], [-8, -28], [9, -26]].forEach(([x, z]) => spawnEnemy(x, z, true));
+
+        /* ===================================================================
+           D) TELETRANSPORTE ESTILO ALYX + INTERACCIÓN POR MIRADA (2D Y WEBXR)
+           =================================================================== */
+        const tpVisuals = (function createTeleportVisual() {
+          const group = new THREE.Group();
+
+          const arcGeo = new THREE.BufferGeometry();
+          const arcPts = new Float32Array(24 * 3);
+          arcGeo.setAttribute('position', new THREE.BufferAttribute(arcPts, 3));
+          const arcMat = new THREE.LineBasicMaterial({ color: '#5af5c8', transparent: true, opacity: 0.9 });
+          const line = new THREE.Line(arcGeo, arcMat);
+          line.visible = false;
+          group.add(line);
+
+          const ringGeo = new THREE.RingGeometry(0.45, 0.72, 28);
+          ringGeo.rotateX(-Math.PI / 2);
+          const ringMat = new THREE.MeshBasicMaterial({ color: '#5af5c8', side: THREE.DoubleSide, transparent: true, opacity: 0.9 });
+          const ring = new THREE.Mesh(ringGeo, ringMat);
+          group.add(ring);
+
+          tpVisualEl.setObject3D('mesh', group);
+          return { line, ring };
+        })();
+
+        const tpState = {
+          aiming: false,
+          valid: false,
+          targetPos: new THREE.Vector3(),
+          dashActive: false,
+          dashFrom: new THREE.Vector3(),
+          dashTo: new THREE.Vector3(),
+          dashProgress: 0,
+          lastTriggerTime: 0
+        };
+
+        const raycaster = new THREE.Raycaster();
+        const camWorldPos = new THREE.Vector3();
+        const camWorldDir = new THREE.Vector3();
+        const tmpObjPos = new THREE.Vector3();
+
+        function getActiveCameraVectors() {
+          const xrCam = sceneEl.camera || camEl.getObject3D('camera');
+          if (!xrCam) return false;
+          xrCam.updateMatrixWorld(true);
+          xrCam.getWorldPosition(camWorldPos);
+          xrCam.getWorldDirection(camWorldDir);
+          camWorldDir.normalize();
+          return true;
+        }
+
+        function findContextTarget() {
+          if (!getActiveCameraVectors()) return null;
+
+          raycaster.set(camWorldPos, camWorldDir);
+          raycaster.far = 14;
+          const interactiveEls = Array.from(document.querySelectorAll('.interactive')).filter((e) => e.object3D.visible);
+          if (interactiveEls.length > 0) {
+            const hits = raycaster.intersectObjects(interactiveEls.map((e) => e.object3D), true);
+            if (hits.length > 0) {
+              let obj = hits[0].object;
+              while (obj && (!obj.el || !obj.el.classList || !obj.el.classList.contains('interactive'))) {
+                obj = obj.parent;
+              }
+              if (obj && obj.el && obj.el.object3D.visible) return obj.el;
+            }
+          }
+
+          const pPos = rigEl.object3D.position;
+          const fLen = Math.hypot(camWorldDir.x, camWorldDir.z) || 1;
+          const fx = camWorldDir.x / fLen;
+          const fz = camWorldDir.z / fLen;
+
+          let best = null;
+          let bestDist = 3.8;
+          for (const el of interactiveEls) {
+            el.object3D.getWorldPosition(tmpObjPos);
+            const dx = tmpObjPos.x - pPos.x;
+            const dz = tmpObjPos.z - pPos.z;
+            const dist = Math.hypot(dx, dz);
+            if (dist < bestDist && Math.abs(tmpObjPos.y - pPos.y) < 2.6) {
+              const dot = (dx * fx + dz * fz) / (dist || 1);
+              if (dot > 0.45) {
+                bestDist = dist;
+                best = el;
+              }
+            }
+          }
+          return best;
+        }
+
+        function computeGroundDestination() {
+          if (!getActiveCameraVectors()) return;
+          raycaster.set(camWorldPos, camWorldDir);
+          raycaster.far = 22;
+
+          const groundTargets = [terrainMesh, ...templeFloorMeshes];
+          const hits = raycaster.intersectObjects(groundTargets, false);
+
+          let destX = null, destZ = null;
+          if (hits.length > 0) {
+            destX = hits[0].point.x;
+            destZ = hits[0].point.z;
+          } else {
+            const flatLen = Math.hypot(camWorldDir.x, camWorldDir.z);
+            if (flatLen > 0.08) {
+              destX = camWorldPos.x + (camWorldDir.x / flatLen) * 8.0;
+              destZ = camWorldPos.z + (camWorldDir.z / flatLen) * 8.0;
+            }
+          }
+
+          if (destX !== null) {
+            const rDist = Math.hypot(destX, destZ + 10);
+            const slope = Math.abs(window.rawTerrainHeight(destX + 1.0, destZ) - window.rawTerrainHeight(destX, destZ));
+            const inTemple = !!window.getCurrentTemple(destX, destZ);
+            const h = window.getWalkableHeight(destX, destZ);
+
+            if (rDist <= 52 && (inTemple || (h > -4 && slope < 1.4))) {
+              tpState.valid = true;
+              tpState.targetPos.set(destX, h, destZ);
+            } else {
+              tpState.valid = false;
+            }
+          } else {
+            tpState.valid = false;
+          }
+
+          if (tpState.valid) {
+            tpVisuals.ring.visible = true;
+            tpVisuals.ring.position.set(tpState.targetPos.x, tpState.targetPos.y + 0.08, tpState.targetPos.z);
+            tpVisuals.ring.material.color.set('#5af5c8');
+          } else {
+            tpVisuals.ring.visible = false;
+          }
+
+          if (tpState.aiming) {
+            tpVisuals.line.visible = true;
+            const start = new THREE.Vector3(camWorldPos.x, camWorldPos.y - 0.35, camWorldPos.z);
+            const end = tpState.valid
+              ? tpState.targetPos
+              : new THREE.Vector3(camWorldPos.x + camWorldDir.x * 8, camWorldPos.y - 1.2, camWorldPos.z + camWorldDir.z * 8);
+
+            const posAttr = tpVisuals.line.geometry.attributes.position;
+            for (let i = 0; i < 24; i++) {
+              const t = i / 23;
+              const x = start.x + (end.x - start.x) * t;
+              const z = start.z + (end.z - start.z) * t;
+              const y = start.y + (end.y - start.y) * t + Math.sin(t * Math.PI) * 1.5;
+              posAttr.setXYZ(i, x, y, z);
+            }
+            posAttr.needsUpdate = true;
+            tpVisuals.line.material.color.set(tpState.valid ? '#5af5c8' : '#ef4444');
+          } else {
+            tpVisuals.line.visible = false;
+          }
+        }
+
+        function executePrimaryAction() {
+          const now = performance.now();
+          if (now - tpState.lastTriggerTime < 200) return;
+          tpState.lastTriggerTime = now;
+
+          window.SFX.ensure();
+          const target = findContextTarget();
+          if (target && typeof target._onAction === 'function') {
+            target._onAction();
+            return;
+          }
+
+          computeGroundDestination();
+          if (tpState.valid) {
+            tpState.dashActive = true;
+            tpState.dashFrom.copy(rigEl.object3D.position);
+            tpState.dashTo.copy(tpState.targetPos);
+            tpState.dashProgress = 0;
+            window.SFX.teleport();
+          }
+        }
+
+        function onInputStart() {
+          window.SFX.ensure();
+          const target = findContextTarget();
+          if (target) {
+            tpState.aiming = false;
+            executePrimaryAction();
+          } else {
+            tpState.aiming = true;
+            window.SFX.aim();
+            computeGroundDestination();
+          }
+        }
+
+        function onInputEnd() {
+          if (tpState.aiming) {
+            tpState.aiming = false;
+            executePrimaryAction();
+          }
+        }
+
+        // 1. Entrada táctil y ratón (funciona en pantalla normal y también como respaldo en VR)
+        window.addEventListener('pointerdown', (e) => {
+          if (e.target.closest && (e.target.closest('#victory-panel') || e.target.closest('.a-enter-vr'))) return;
+          onInputStart();
+        });
+        window.addEventListener('pointerup', (e) => {
+          if (e.target.closest && (e.target.closest('#victory-panel') || e.target.closest('.a-enter-vr'))) return;
+          onInputEnd();
+        });
+
+        // 2. Entrada WebXR nativa (botón físico del visor o toque en pantalla dentro de modo VR estéreo)
+        let boundSession = null;
+        function attachXRInput(session) {
+          if (!session || boundSession === session) return;
+          boundSession = session;
+          session.addEventListener('selectstart', onInputStart);
+          session.addEventListener('selectend', onInputEnd);
+          session.addEventListener('select', () => {
+            tpState.aiming = false;
+            executePrimaryAction();
+          });
+        }
+
+        if (sceneEl.renderer && sceneEl.renderer.xr) {
+          const ctrl0 = sceneEl.renderer.xr.getController(0);
+          if (ctrl0) {
+            ctrl0.addEventListener('selectstart', onInputStart);
+            ctrl0.addEventListener('selectend', onInputEnd);
+          }
+          sceneEl.renderer.xr.addEventListener('sessionstart', () => {
+            attachXRInput(sceneEl.renderer.xr.getSession());
+          });
+        }
+
+        sceneEl.addEventListener('enter-vr', () => {
+          STATE.inVR = true;
+          hudTopEl.style.display = 'none';
+          vrHudEl.setAttribute('visible', 'true');
+          updateHUD();
+          const sess = sceneEl.xrSession || (sceneEl.renderer && sceneEl.renderer.xr && sceneEl.renderer.xr.getSession());
+          attachXRInput(sess);
+        });
+
+        sceneEl.addEventListener('exit-vr', () => {
+          STATE.inVR = false;
+          boundSession = null;
+          hudTopEl.style.display = 'block';
+          vrHudEl.setAttribute('visible', 'false');
+        });
+
+        // 3. Teclado opcional en PC (WASD + Espacio)
+        const keys = {};
+        window.addEventListener('keydown', (e) => {
+          keys[e.code] = true;
+          if (e.code === 'Space' && !e.repeat) onInputStart();
+        });
+        window.addEventListener('keyup', (e) => {
+          keys[e.code] = false;
+          if (e.code === 'Space') onInputEnd();
+        });
+
+        /* ===================================================================
+           E) BUCLE PRINCIPAL: CICLO DÍA/NOCHE, TELETRANSPORTE, IA Y AUDIO
+           =================================================================== */
+        rigEl.object3D.position.set(0, window.getWalkableHeight(0, 16), 16);
+        updateHUD();
+
+        const skyEl = document.getElementById('sky-el');
+        const sunLight = document.getElementById('light-sun');
+        const hemiLight = document.getElementById('light-hemi');
+        const celestialPivot = document.getElementById('celestial-pivot');
+
+        const cSkyDay = new THREE.Color('#7cc9f9');
+        const cSkySunset = new THREE.Color('#fb923c');
+        const cSkyNight = new THREE.Color('#070d1f');
+        const cFogDay = new THREE.Color('#bdeaff');
+        const cFogNight = new THREE.Color('#0f172a');
+        const tmpSky = new THREE.Color();
+        const tmpFog = new THREE.Color();
+
+        let lastTime = performance.now();
+        function tick(now) {
+          requestAnimationFrame(tick);
+          const dt = Math.min((now - lastTime) / 1000, 0.05);
+          lastTime = now;
+
+          // 1. Ciclo Día / Noche
+          STATE.dayPhase = (STATE.dayPhase + dt / 100) % 1;
+          const angle = STATE.dayPhase * Math.PI * 2;
+          celestialPivot.object3D.rotation.z = angle;
+
+          const sunHeight = Math.sin(angle);
+          const dayFactor = Math.max(0, Math.min(1, (sunHeight + 0.25) / 0.5));
+          const sunsetFactor = Math.max(0, 1 - Math.abs(sunHeight) * 4.2);
+
+          tmpSky.copy(cSkyNight).lerp(cSkyDay, dayFactor).lerp(cSkySunset, sunsetFactor * 0.55);
+          tmpFog.copy(cFogNight).lerp(cFogDay, dayFactor);
+          const skyHex = '#' + tmpSky.getHexString();
+          const fogHex = '#' + tmpFog.getHexString();
+
+          skyEl.setAttribute('color', skyHex);
+          sceneEl.setAttribute('background', 'color', skyHex);
+          sceneEl.setAttribute('fog', 'color', fogHex);
+
+          sunLight.setAttribute('intensity', (0.15 + dayFactor * 0.95).toFixed(2));
+          hemiLight.setAttribute('intensity', (0.32 + dayFactor * 0.65).toFixed(2));
+          starsMesh.material.opacity = Math.max(0, 1 - dayFactor * 1.4);
+
+          const nowNight = sunHeight < -0.08;
+          if (nowNight !== STATE.isNight) {
+            STATE.isNight = nowNight;
+            updateHUD();
+
+            if (nowNight) {
+              window.SFX.nightFall();
+              enemies.forEach((en) => {
+                if (!en.nightOnly) return;
+                const ang = Math.random() * Math.PI * 2;
+                const rad = 16 + Math.random() * 20;
+                const nx = Math.cos(ang) * rad;
+                const nz = Math.sin(ang) * rad - 8;
+                if (!window.getCurrentTemple(nx, nz)) {
+                  en.el.object3D.position.set(nx, window.getWalkableHeight(nx, nz), nz);
+                  en.hp = en.maxHp;
+                  en.alive = true;
+                  en.el.setAttribute('data-label', `GOLPEAR ${en.title} (${en.hp} HP)`);
+                  en.el.setAttribute('visible', 'true');
+                  en.el.classList.add('interactive');
+                }
+              });
+            } else {
+              enemies.forEach((en) => {
+                if (en.nightOnly && en.alive) {
+                  en.alive = false;
+                  en.el.setAttribute('visible', 'false');
+                  en.el.classList.remove('interactive');
+                }
+              });
+            }
+          }
+
+          const pPos = rigEl.object3D.position;
+          const inTemple = window.getCurrentTemple(pPos.x, pPos.z);
+          window.SFX.envMode = inTemple ? 'temple' : (STATE.isNight ? 'night' : 'day');
+
+          // 2. Movimiento WASD opcional en PC
+          let mf = 0, mr = 0;
+          if (keys['KeyW'] || keys['ArrowUp']) mf += 1;
+          if (keys['KeyS'] || keys['ArrowDown']) mf -= 1;
+          if (keys['KeyD'] || keys['ArrowRight']) mr += 1;
+          if (keys['KeyA'] || keys['ArrowLeft']) mr -= 1;
+          if (mf !== 0 || mr !== 0) {
+            getActiveCameraVectors();
+            const flatLen = Math.hypot(camWorldDir.x, camWorldDir.z) || 1;
+            const fx = camWorldDir.x / flatLen;
+            const fz = camWorldDir.z / flatLen;
+            pPos.x += (fx * mf - fz * mr) * 7.5 * dt;
+            pPos.z += (fz * mf + fx * mr) * 7.5 * dt;
+            pPos.y = window.getWalkableHeight(pPos.x, pPos.z);
+          }
+
+          // 3. Ejecución del teletransporte suave
+          if (tpState.dashActive) {
+            tpState.dashProgress = Math.min(1, tpState.dashProgress + dt / 0.14);
+            const ease = 1 - Math.pow(1 - tpState.dashProgress, 3);
+            pPos.lerpVectors(tpState.dashFrom, tpState.dashTo, ease);
+            if (tpState.dashProgress >= 1) {
+              tpState.dashActive = false;
+              pPos.copy(tpState.dashTo);
+            }
+          }
+
+          // 4. Actualizar destino en el suelo y etiqueta de acción
+          const ctxTarget = findContextTarget();
+          if (ctxTarget) {
+            tpVisuals.ring.visible = false;
+            tpVisuals.line.visible = false;
+            const kind = ctxTarget.getAttribute('data-kind');
+            const color = kind === 'enemy' ? '#f87171' : (kind === 'smash' ? '#fbbf24' : '#5af5c8');
+            showGazeLabel(ctxTarget.getAttribute('data-label'), color);
+          } else {
+            computeGroundDestination();
+            if (tpState.valid) {
+              showGazeLabel('PULSA PARA TELETRANSPORTARTE', '#5af5c8');
+            } else {
+              showGazeLabel('ZONA NO ACCESIBLE', '#ef4444');
+            }
+          }
+
+          // 5. IA de Animales, Pájaros y Bichos
+          for (const a of animals) {
+            const pos = a.el.object3D.position;
+            if (a.pickNew || Math.hypot(a.dx - pos.x, a.dz - pos.z) < 1.5) {
+              const ang = Math.random() * Math.PI * 2;
+              const rad = 8 + Math.random() * 30;
+              a.dx = Math.cos(ang) * rad;
+              a.dz = Math.sin(ang) * rad - 8;
+              a.pickNew = false;
+            }
+            const dx = a.dx - pos.x, dz = a.dz - pos.z;
+            const d = Math.hypot(dx, dz) || 1;
+            pos.x += (dx / d) * a.speed * dt;
+            pos.z += (dz / d) * a.speed * dt;
+            a.phase += dt * 8.5;
+            pos.y = window.rawTerrainHeight(pos.x, pos.z) + Math.abs(Math.sin(a.phase)) * 0.14;
+            a.el.object3D.rotation.y = Math.atan2(dx, dz);
+          }
+
+          for (const b of birds) {
+            b.ang += b.speed * dt;
+            b.el.object3D.position.set(
+              b.cx + Math.cos(b.ang) * b.rad,
+              b.h + Math.sin(now * 0.002 + b.ang) * 1.5,
+              b.cz + Math.sin(b.ang) * b.rad
+            );
+            b.el.object3D.rotation.y = -b.ang;
+            const flap = Math.sin(now * 0.015) * 0.58;
+            b.alaL.object3D.rotation.z = flap;
+            b.alaR.object3D.rotation.z = -flap;
+          }
+
+          for (const bg of bugs) {
+            bg.t += dt * bg.speed;
+            const x = bg.ox + Math.sin(bg.t) * bg.amp;
+            const z = bg.oz + Math.cos(bg.t * 1.3) * bg.amp;
+            const sy = window.rawTerrainHeight(x, z);
+            bg.el.object3D.position.set(x, sy + (bg.flying ? 0.95 + Math.sin(bg.t * 4) * 0.45 : 0.14), z);
+          }
+
+          // 6. IA de Enemigos
+          for (const en of enemies) {
+            if (!en.alive) continue;
+            const pos = en.el.object3D.position;
+            const dxJ = pPos.x - pos.x;
+            const dzJ = pPos.z - pos.z;
+            const distJ = Math.hypot(dxJ, dzJ);
+
+            let tx = en.destX, tz = en.destZ, vel = en.nightOnly ? 2.5 : 1.9;
+            if (!inTemple && distJ < (en.nightOnly ? 20 : 15)) {
+              tx = pPos.x; tz = pPos.z; vel = en.nightOnly ? 4.3 : 3.6;
+            } else if (Math.hypot(tx - pos.x, tz - pos.z) < 2) {
+              const ang = Math.random() * Math.PI * 2;
+              const rad = 10 + Math.random() * 30;
+              en.destX = Math.cos(ang) * rad;
+              en.destZ = Math.sin(ang) * rad - 8;
+            }
+
+            const dx = tx - pos.x, dz = tz - pos.z;
+            const d = Math.hypot(dx, dz) || 1;
+            const nx = pos.x + (dx / d) * vel * dt;
+            const nz = pos.z + (dz / d) * vel * dt;
+
+            if (!window.getCurrentTemple(nx, nz) && distJ > 1.8) {
+              pos.x = nx;
+              pos.z = nz;
+            } else if (!inTemple && distJ <= 1.8 && Math.abs(pPos.y - pos.y) < 2.2 && now - en.lastHitPlayer > 1300) {
+              en.lastHitPlayer = now;
+              damagePlayer(en.nightOnly ? 20 : 14);
+            }
+
+            pos.y = window.rawTerrainHeight(pos.x, pos.z) + (en.nightOnly ? Math.sin(now * 0.006) * 0.14 : 0);
+            en.el.object3D.rotation.y = Math.atan2(dx, dz);
+          }
+
+          // 7. Partículas FX
+          for (let i = activeFx.length - 1; i >= 0; i--) {
+            const f = activeFx[i];
+            f.life -= dt;
+            if (f.life <= 0) {
+              fxLayerEl.object3D.remove(f.mesh);
+              activeFx.splice(i, 1);
+              continue;
+            }
+            f.vy -= 12 * dt;
+            f.mesh.position.x += f.vx * dt;
+            f.mesh.position.y += f.vy * dt;
+            f.mesh.position.z += f.vz * dt;
+            const s = Math.max(0.01, f.life / f.maxLife);
+            f.mesh.scale.set(s, s, s);
+          }
+        }
+
+        requestAnimationFrame(tick);
       }
 
-      /* =====================================================================
-         CANVAS DINÁMICOS PARA EL VISOR VR
-         ===================================================================== */
-      function createDynamicPlane(el, w, h) {
-        const c = document.createElement('canvas');
-        c.width = w; c.height = h;
-        const ctx = c.getContext('2d');
-        const tex = new THREE.CanvasTexture(c);
-        if ('SRGBColorSpace' in THREE) tex.colorSpace = THREE.SRGBColorSpace;
-        const apply = () => {
-          const m = el.getObject3D('mesh');
-          if (!m || !m.material) return;
-          m.material.map = tex;
-          m.material.transparent = true;
-          m.material.depthTest = false;
-          m.material.needsUpdate = true;
-        };
-        apply();
-        el.addEventListener('object3dset', apply);
-        return {
-          draw(fn) {
-            ctx.clear
+      if (sceneEl.hasLoaded) {
+        startGame();
+      } else {
+        sceneEl.addEventListener('loaded', startGame);
+      }
+    })();
+  </script>
+</body>
+</html>
