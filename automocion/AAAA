@@ -1,0 +1,1425 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Isla Celeste de los Albores - WebXR</title>
+  <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #7ec8f2;
+      font-family: system-ui, -apple-system, sans-serif;
+      touch-action: none;
+    }
+    #pc-hint {
+      position: fixed;
+      top: 10px;
+      left: 10px;
+      z-index: 999;
+      background: rgba(12, 24, 36, 0.76);
+      color: #e9fff8;
+      border: 1px solid rgba(90, 245, 200, 0.45);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 12px;
+      line-height: 1.45;
+      pointer-events: none;
+      backdrop-filter: blur(4px);
+    }
+    #pc-hint strong {
+      color: #5af5c8;
+    }
+  </style>
+</head>
+<body>
+  <div id="pc-hint">
+    <strong>PC:</strong> WASD mover · Arrastrar ratón mirar · Clic izq. agarrar/pulsar · <strong>R</strong> rotar 45° · <strong>Espacio</strong> saltar/planear<br />
+    <strong>VR + Switch / Joy-Con:</strong> Stick mover · Stick Der./L/R/SL/SR girar 30° · B/Botón inf. saltar/planear · ZR/Botón der./Botón visor agarrar · X/Y/Botón sup. rotar 45°
+  </div>
+
+  <a-scene
+    renderer="antialias: true; colorManagement: true; physicallyCorrectLights: false; maxCanvasWidth: 1920; maxCanvasHeight: 1920"
+    vr-mode-ui="enabled: true"
+    background="color: #8ad4ff"
+    fog="type: linear; color: #b9e8ff; near: 38; far: 135"
+  >
+    <!-- Iluminación diurna luminosa optimizada -->
+    <a-light id="light-hemi" type="hemisphere" color="#e8f9ff" ground-color="#9b8a5c" intensity="0.88"></a-light>
+    <a-light id="light-sun" type="directional" color="#fff6dc" intensity="1.05" position="24 38 18"></a-light>
+    <a-light id="light-ambient" type="ambient" color="#b7dcff" intensity="0.36"></a-light>
+
+    <!-- Cielo procedural -->
+    <a-sky id="sky-dome" radius="140" proc-tex="type: sky; repeatX: 1; repeatY: 1" material="shader: flat; side: back"></a-sky>
+
+    <!-- Sol estilizado -->
+    <a-entity position="42 56 -38">
+      <a-sphere radius="5.5" segments-width="12" segments-height="8" material="shader: flat; color: #fff7c2"></a-sphere>
+      <a-sphere radius="8.2" segments-width="12" segments-height="8" material="shader: flat; color: #ffe785; transparent: true; opacity: 0.28"></a-sphere>
+    </a-entity>
+
+    <!-- Nubes bajas e islotes lejanos -->
+    <a-entity id="sky-decor"></a-entity>
+
+    <!-- ================= NIVEL 1: EXPLANADA INICIAL ================= -->
+    <a-entity id="island-1">
+      <a-box position="0 -2 1" width="20" height="4" depth="18" proc-tex="type: stone; repeatX: 5; repeatY: 2"></a-box>
+      <a-box position="0 0.01 1" width="19.6" height="0.06" depth="17.6" proc-tex="type: grass; repeatX: 6; repeatY: 6"></a-box>
+      <a-cone position="0 -7.5 1" radius-bottom="1.8" radius-top="11.5" height="7.5" segments-radial="7" rotation="180 15 0" proc-tex="type: stone; repeatX: 4; repeatY: 2" material="flatShading: true"></a-cone>
+      <a-cone position="-4.5 -5.8 4" radius-bottom="0.8" radius-top="4.2" height="4.5" segments-radial="6" rotation="180 40 0" color="#8c8370" material="flatShading: true"></a-cone>
+      <a-cone position="5.2 -5.5 -2" radius-bottom="0.9" radius-top="4.6" height="4.2" segments-radial="6" rotation="180 -20 0" color="#827a68" material="flatShading: true"></a-cone>
+
+      <!-- Tramo roto inicial del puente -->
+      <a-box position="0 -0.35 -8.5" width="3.8" height="0.7" depth="1.0" proc-tex="type: stone; repeatX: 2; repeatY: 1"></a-box>
+      <a-box position="-1.7 0.35 -8.5" width="0.45" height="0.7" depth="0.9" proc-tex="type: stone; repeatX: 1; repeatY: 1"></a-box>
+      <a-box position="1.7 0.35 -8.5" width="0.45" height="0.7" depth="0.9" proc-tex="type: stone; repeatX: 1; repeatY: 1"></a-box>
+
+      <!-- Pedestales de vigas iniciales -->
+      <a-entity position="4.6 0 2.0">
+        <a-box position="0 0.14 0" width="2.8" height="0.28" depth="5.0" proc-tex="type: stone; repeatX: 2; repeatY: 2"></a-box>
+        <a-box position="0 0.29 0" width="2.2" height="0.04" depth="4.4" material="shader: flat; color: #3de8c7; transparent: true; opacity: 0.35"></a-box>
+      </a-entity>
+      <a-entity position="-5.2 0 -3.2">
+        <a-box position="0 0.14 0" width="2.8" height="0.28" depth="5.0" proc-tex="type: stone; repeatX: 2; repeatY: 2"></a-box>
+        <a-box position="0 0.29 0" width="2.2" height="0.04" depth="4.4" material="shader: flat; color: #3de8c7; transparent: true; opacity: 0.35"></a-box>
+      </a-entity>
+
+      <!-- Estela de piedra luminosa (máx 2 líneas + Progreso en tiempo real) -->
+      <a-entity id="stele" position="-3.8 0 2.6" rotation="0 28 0">
+        <a-box position="0 0.2 0" width="3.6" height="0.4" depth="1.1" proc-tex="type: stone; repeatX: 2; repeatY: 1"></a-box>
+        <a-box position="0 1.45 0" width="3.1" height="2.2" depth="0.42" proc-tex="type: stone; repeatX: 2; repeatY: 2"></a-box>
+        <a-box position="-1.55 1.45 0" width="0.25" height="2.35" depth="0.52" color="#687478"></a-box>
+        <a-box position="1.55 1.45 0" width="0.25" height="2.35" depth="0.52" color="#687478"></a-box>
+        <a-box position="0 2.65 0" width="3.45" height="0.24" depth="0.56" color="#7d8a8e"></a-box>
+        <a-plane id="stele-screen" position="0 1.5 0.22" width="2.85" height="1.65" material="shader: flat"></a-plane>
+      </a-entity>
+
+      <!-- Cristal/botón rojo 3D clickable REINICIAR -->
+      <a-entity id="btn-reset-group" position="-1.35 0 2.9" rotation="0 12 0">
+        <a-cylinder position="0 0.45 0" radius="0.48" height="0.9" segments-radial="6" proc-tex="type: stone; repeatX: 2; repeatY: 1"></a-cylinder>
+        <a-cylinder position="0 0.93 0" radius="0.55" height="0.08" segments-radial="6" color="#526066"></a-cylinder>
+        <a-entity id="btn-reset" class="clickable" position="0 1.35 0">
+          <a-octahedron radius="0.38" scale="1.1 1.25 0.8" material="color: #ff3850; emissive: #b31228; emissiveIntensity: 0.7; flatShading: true"></a-octahedron>
+          <a-box position="0 0.2 0" width="1.35" height="1.1" depth="0.7" material="opacity: 0; transparent: true"></a-box>
+          <a-plane id="btn-reset-label" position="0 0.68 0" width="1.4" height="0.42" material="shader: flat; transparent: true"></a-plane>
+        </a-entity>
+      </a-entity>
+    </a-entity>
+
+    <!-- ================= SNAP ZONES DEL PUENTE SOBRE EL ABISMO ================= -->
+    <a-entity id="snap-bridge-1" position="0 -0.22 -11.25">
+      <a-box width="2.6" height="0.46" depth="4.5" material="shader: flat; color: #39ffd6; transparent: true; opacity: 0.28"></a-box>
+      <a-box width="2.64" height="0.48" depth="4.54" material="shader: flat; color: #9effeb; wireframe: true; transparent: true; opacity: 0.75"></a-box>
+    </a-entity>
+    <a-entity id="snap-bridge-2" position="0 -0.22 -15.75">
+      <a-box width="2.6" height="0.46" depth="4.5" material="shader: flat; color: #39ffd6; transparent: true; opacity: 0.28"></a-box>
+      <a-box width="2.64" height="0.48" depth="4.54" material="shader: flat; color: #9effeb; wireframe: true; transparent: true; opacity: 0.75"></a-box>
+    </a-entity>
+
+    <!-- ================= NIVEL 2: MESETA Y TORRE ESCALABLE ================= -->
+    <a-entity id="island-2">
+      <a-box position="0 -0.35 -18.5" width="3.8" height="0.7" depth="1.0" proc-tex="type: stone; repeatX: 2; repeatY: 1"></a-box>
+      <a-box position="-1.7 0.35 -18.5" width="0.45" height="0.7" depth="0.9" proc-tex="type: stone; repeatX: 1; repeatY: 1"></a-box>
+      <a-box position="1.7 0.35 -18.5" width="0.45" height="0.7" depth="0.9" proc-tex="type: stone; repeatX: 1; repeatY: 1"></a-box>
+      <a-box position="0 0.12 -19.25" width="3.8" height="0.25" depth="0.6" proc-tex="type: stone; repeatX: 2; repeatY: 1"></a-box>
+
+      <!-- Plataforma Nivel 2 -->
+      <a-box position="0 -1.5 -26" width="18" height="4" depth="14" proc-tex="type: stone; repeatX: 5; repeatY: 2"></a-box>
+      <a-box position="0 0.51 -26" width="17.6" height="0.06" depth="13.6" proc-tex="type: grass; repeatX: 5; repeatY: 5"></a-box>
+      <a-cone position="0 -7.2 -26" radius-bottom="1.6" radius-top="10.2" height="7.5" segments-radial="7" rotation="180 35 0" proc-tex="type: stone; repeatX: 4; repeatY: 2" material="flatShading: true"></a-cone>
+
+      <!-- Torre escalable -->
+      <a-entity id="tower">
+        <a-box position="0 3.5 -27.5" width="6.4" height="6.0" depth="6.0" proc-tex="type: stone; repeatX: 3; repeatY: 3"></a-box>
+        <a-box position="0 6.52 -27.5" width="6.8" height="0.18" depth="6.4" proc-tex="type: grass; repeatX: 3; repeatY: 3"></a-box>
+        <a-box position="-3.1 3.6 -24.5" width="0.55" height="6.3" depth="0.55" color="#6c7a7c"></a-box>
+        <a-box position="3.1 3.6 -24.5" width="0.55" height="6.3" depth="0.55" color="#6c7a7c"></a-box>
+        <a-box position="-3.1 3.6 -30.5" width="0.55" height="6.3" depth="0.55" color="#6c7a7c"></a-box>
+        <a-box position="3.1 3.6 -30.5" width="0.55" height="6.3" depth="0.55" color="#6c7a7c"></a-box>
+        <a-box position="-3.1 6.95 -27.5" width="0.45" height="0.7" depth="6.2" proc-tex="type: stone; repeatX: 3; repeatY: 1"></a-box>
+        <a-box position="3.1 6.95 -27.5" width="0.45" height="0.7" depth="6.2" proc-tex="type: stone; repeatX: 3; repeatY: 1"></a-box>
+
+        <!-- Flecha rúnica de planeo apuntando hacia el Santuario -->
+        <a-triangle position="0 6.63 -29.8" rotation="-90 0 0" vertex-a="0 0.7 0" vertex-b="-0.6 -0.4 0" vertex-c="0.6 -0.4 0" material="shader: flat; color: #3dffcc; transparent: true; opacity: 0.82"></a-triangle>
+
+        <!-- Pared de enredaderas y runas luminosas escalables -->
+        <a-plane position="0 3.55 -24.46" width="4.2" height="5.9" proc-tex="type: vines; repeatX: 2; repeatY: 3"></a-plane>
+        <a-box position="-1.2 2.0 -24.42" width="0.22" height="2.6" depth="0.16" material="color: #2fb858; emissive: #14632b; emissiveIntensity: 0.55"></a-box>
+        <a-box position="0.1 3.6 -24.42" width="0.25" height="4.8" depth="0.16" material="color: #36d668; emissive: #187a38; emissiveIntensity: 0.65"></a-box>
+        <a-box position="1.3 4.4 -24.42" width="0.22" height="3.2" depth="0.16" material="color: #2fb858; emissive: #14632b; emissiveIntensity: 0.55"></a-box>
+        <a-box position="-1.95 3.5 -24.43" width="0.1" height="5.6" depth="0.1" material="shader: flat; color: #54ffbf"></a-box>
+        <a-box position="1.95 3.5 -24.43" width="0.1" height="5.6" depth="0.1" material="shader: flat; color: #54ffbf"></a-box>
+
+        <!-- Pedestal del Orbe Energético en la cima -->
+        <a-cylinder position="0 6.8 -27.0" radius="0.7" height="0.5" segments-radial="8" proc-tex="type: stone; repeatX: 2; repeatY: 1"></a-cylinder>
+        <a-cylinder position="0 7.06 -27.0" radius="0.52" height="0.04" segments-radial="8" material="shader: flat; color: #45ffd6"></a-cylinder>
+      </a-entity>
+
+      <!-- Pasarela inferior de respaldo hacia la base del Santuario -->
+      <a-box position="0 0.15 -34.75" width="4.2" height="0.7" depth="3.6" proc-tex="type: stone; repeatX: 2; repeatY: 2"></a-box>
+    </a-entity>
+
+    <!-- ================= NIVEL 3: SANTUARIO ELEVADO ================= -->
+    <a-entity id="island-3">
+      <a-box position="0 1.25 -43.0" width="17" height="4.5" depth="13" proc-tex="type: stone; repeatX: 5; repeatY: 2"></a-box>
+      <a-box position="0 3.51 -43.0" width="16.6" height="0.06" depth="12.6" proc-tex="type: grass; repeatX: 5; repeatY: 4"></a-box>
+      <a-cone position="0 -5.2 -43.0" radius-bottom="1.6" radius-top="9.8" height="8.5" segments-radial="7" rotation="180 -15 0" proc-tex="type: stone; repeatX: 4; repeatY: 2" material="flatShading: true"></a-cone>
+
+      <!-- Enredaderas/runas de respaldo en cara frontal del Santuario -->
+      <a-plane position="0 2.0 -36.46" width="3.8" height="3.0" proc-tex="type: vines; repeatX: 2; repeatY: 2"></a-plane>
+      <a-box position="-0.8 2.0 -36.42" width="0.2" height="2.7" depth="0.14" material="color: #36d668; emissive: #187a38; emissiveIntensity: 0.65"></a-box>
+      <a-box position="0.9 2.0 -36.42" width="0.2" height="2.7" depth="0.14" material="color: #36d668; emissive: #187a38; emissiveIntensity: 0.65"></a-box>
+      <a-box position="-1.75 2.0 -36.43" width="0.1" height="2.8" depth="0.1" material="shader: flat; color: #54ffbf"></a-box>
+      <a-box position="1.75 2.0 -36.43" width="0.1" height="2.8" depth="0.1" material="shader: flat; color: #54ffbf"></a-box>
+
+      <!-- Arquitectura del Santuario Zonai -->
+      <a-entity id="sanctuary-shrine" position="0 3.5 -44.2">
+        <a-cylinder position="0 0.15 0" radius="4.6" height="0.3" segments-radial="12" proc-tex="type: stone; repeatX: 4; repeatY: 1"></a-cylinder>
+        <a-cylinder position="0 0.35 0" radius="3.4" height="0.25" segments-radial="12" proc-tex="type: stone; repeatX: 3; repeatY: 1"></a-cylinder>
+
+        <a-entity position="-2.8 0 -1.5" rotation="0 0 -10">
+          <a-box position="0 3.0 0" width="1.1" height="6.0" depth="1.2" proc-tex="type: stone; repeatX: 1; repeatY: 3"></a-box>
+          <a-box position="0.55 6.4 0" width="0.85" height="2.6" depth="0.95" rotation="0 0 -22" proc-tex="type: stone; repeatX: 1; repeatY: 2"></a-box>
+          <a-torus position="0.2 3.2 0" radius="0.72" radius-tubular="0.06" segments-radial="6" segments-tubular="14" rotation="90 0 0" material="shader: flat; color: #3dffcc"></a-torus>
+        </a-entity>
+        <a-entity position="2.8 0 -1.5" rotation="0 0 10">
+          <a-box position="0 3.0 0" width="1.1" height="6.0" depth="1.2" proc-tex="type: stone; repeatX: 1; repeatY: 3"></a-box>
+          <a-box position="-0.55 6.4 0" width="0.85" height="2.6" depth="0.95" rotation="0 0 22" proc-tex="type: stone; repeatX: 1; repeatY: 2"></a-box>
+          <a-torus position="-0.2 3.2 0" radius="0.72" radius-tubular="0.06" segments-radial="6" segments-tubular="14" rotation="90 0 0" material="shader: flat; color: #3dffcc"></a-torus>
+        </a-entity>
+        <a-torus position="0 6.8 -1.5" radius="1.45" radius-tubular="0.14" segments-radial="8" segments-tubular="18" material="color: #7c8b8f; emissive: #1e6e5c; emissiveIntensity: 0.45"></a-torus>
+
+        <!-- Pedestal del Altar Final -->
+        <a-cylinder position="0 0.72 0.7" radius="0.85" height="0.7" segments-radial="8" proc-tex="type: stone; repeatX: 2; repeatY: 1"></a-cylinder>
+        <a-cylinder position="0 1.09 0.7" radius="0.65" height="0.05" segments-radial="8" material="shader: flat; color: #3dffcc"></a-cylinder>
+      </a-entity>
+    </a-entity>
+
+    <!-- Snap Zone del Altar Final -->
+    <a-entity id="snap-altar" position="0 5.15 -43.5">
+      <a-box width="1.15" height="1.15" depth="1.15" material="shader: flat; color: #47ffd0; transparent: true; opacity: 0.32"></a-box>
+      <a-box width="1.2" height="1.2" depth="1.2" material="shader: flat; color: #b5ffea; wireframe: true; transparent: true; opacity: 0.85"></a-box>
+    </a-entity>
+
+    <!-- Rayo de luz verde del santuario -->
+    <a-entity id="sanctuary-beam" position="0 5.15 -43.5" visible="false">
+      <a-cylinder position="0 22 0" radius="0.48" height="44" segments-radial="10" material="shader: flat; color: #7dffba; transparent: true; opacity: 0.85"></a-cylinder>
+      <a-cylinder position="0 22 0" radius="1.15" height="44" segments-radial="10" material="shader: flat; color: #26ff8f; transparent: true; opacity: 0.35"></a-cylinder>
+      <a-torus position="0 1.2 0" radius="1.8" radius-tubular="0.08" segments-radial="6" segments-tubular="16" rotation="90 0 0" material="shader: flat; color: #a8ffd6"></a-torus>
+    </a-entity>
+
+    <!-- ================= OBJETOS FÍSICOS AGARRABLES (ULTRAMANO) ================= -->
+    <a-entity id="beam-1" class="grabbable" position="4.6 0.54 2.0" rotation="0 14 0">
+      <a-box width="2.15" height="0.42" depth="4.3" proc-tex="type: wood; repeatX: 1; repeatY: 2"></a-box>
+      <a-box position="0 0 2.15" width="2.45" height="0.46" depth="0.32" proc-tex="type: stone; repeatX: 1; repeatY: 1"></a-box>
+      <a-box position="0 0 -2.15" width="2.45" height="0.46" depth="0.32" proc-tex="type: stone; repeatX: 1; repeatY: 1"></a-box>
+      <a-box position="0 0.22 0" width="0.28" height="0.03" depth="3.95" material="shader: flat; color: #3dffcc"></a-box>
+      <a-box position="-0.85 0.22 0" width="0.12" height="0.03" depth="3.85" material="shader: flat; color: #28cca2"></a-box>
+      <a-box position="0.85 0.22 0" width="0.12" height="0.03" depth="3.85" material="shader: flat; color: #28cca2"></a-box>
+    </a-entity>
+
+    <a-entity id="beam-2" class="grabbable" position="-5.2 0.54 -3.2" rotation="0 -28 0">
+      <a-box width="2.15" height="0.42" depth="4.3" proc-tex="type: wood; repeatX: 1; repeatY: 2"></a-box>
+      <a-box position="0 0 2.15" width="2.45" height="0.46" depth="0.32" proc-tex="type: stone; repeatX: 1; repeatY: 1"></a-box>
+      <a-box position="0 0 -2.15" width="2.45" height="0.46" depth="0.32" proc-tex="type: stone; repeatX: 1; repeatY: 1"></a-box>
+      <a-box position="0 0.22 0" width="0.28" height="0.03" depth="3.95" material="shader: flat; color: #3dffcc"></a-box>
+      <a-box position="-0.85 0.22 0" width="0.12" height="0.03" depth="3.85" material="shader: flat; color: #28cca2"></a-box>
+      <a-box position="0.85 0.22 0" width="0.12" height="0.03" depth="3.85" material="shader: flat; color: #28cca2"></a-box>
+    </a-entity>
+
+    <a-entity id="energy-orb" class="grabbable" position="0 7.65 -27.0" rotation="0 0 0">
+      <a-box width="0.86" height="0.16" depth="0.86" position="0 0.36 0" proc-tex="type: stone; repeatX: 1; repeatY: 1"></a-box>
+      <a-box width="0.86" height="0.16" depth="0.86" position="0 -0.36 0" proc-tex="type: stone; repeatX: 1; repeatY: 1"></a-box>
+      <a-box width="0.16" height="0.6" depth="0.16" position="-0.34 0 -0.34" color="#68787a"></a-box>
+      <a-box width="0.16" height="0.6" depth="0.16" position="0.34 0 -0.34" color="#68787a"></a-box>
+      <a-box width="0.16" height="0.6" depth="0.16" position="-0.34 0 0.34" color="#68787a"></a-box>
+      <a-box width="0.16" height="0.6" depth="0.16" position="0.34 0 0.34" color="#68787a"></a-box>
+      <a-octahedron radius="0.34" material="color: #42ffd2; emissive: #14d69c; emissiveIntensity: 0.9; flatShading: true"></a-octahedron>
+      <a-torus radius="0.46" radius-tubular="0.035" segments-radial="6" segments-tubular="14" rotation="45 45 0" material="shader: flat; color: #b5fff0"></a-torus>
+    </a-entity>
+
+    <a-entity id="world-props"></a-entity>
+    <a-entity id="fx-layer"></a-entity>
+
+    <!-- ================= PANEL DE VICTORIA 3D ================= -->
+    <a-entity id="victory-panel" visible="false" position="0 -50 0">
+      <a-box position="0 0 -0.08" width="3.4" height="2.0" depth="0.12" color="#132924" material="emissive: #0a2e22; emissiveIntensity: 0.6"></a-box>
+      <a-box position="0 0 -0.06" width="3.52" height="2.12" depth="0.06" material="shader: flat; color: #54ffd0; wireframe: true"></a-box>
+      <a-plane id="victory-screen" position="0 0.28 0.01" width="3.1" height="1.15" material="shader: flat; transparent: true"></a-plane>
+      <a-entity id="btn-replay" class="clickable" position="0 -0.52 0.12">
+        <a-box width="1.95" height="0.54" depth="0.26" material="color: #24d978; emissive: #117a40; emissiveIntensity: 0.7"></a-box>
+        <a-plane id="btn-replay-label" position="0 0 0.14" width="1.8" height="0.42" material="shader: flat; transparent: true"></a-plane>
+      </a-entity>
+    </a-entity>
+
+    <!-- ================= RIG DEL JUGADOR (3DoF MOBILE VR + PARAVELA) ================= -->
+    <a-entity id="rig" position="0 0 6.5">
+      <a-camera id="cam" position="0 1.6 0" look-controls="magicWindowTrackingEnabled: true; touchEnabled: true; mouseEnabled: true" wasd-controls="enabled: false">
+        <a-cursor
+          id="reticle"
+          fuse="false"
+          raycaster="objects: .grabbable, .clickable; far: 18"
+          geometry="primitive: ring; radiusInner: 0.012; radiusOuter: 0.022"
+          material="shader: flat; color: #ffffff; opacity: 0.92"
+        ></a-cursor>
+        <a-plane id="gaze-badge" position="0 -0.14 -1.4" width="0.56" height="0.11" visible="false" material="shader: flat; transparent: true"></a-plane>
+      </a-camera>
+
+      <!-- Paravela construida con primitivas sobre el jugador -->
+      <a-entity id="paraglider" position="0 2.28 -0.25" visible="false">
+        <a-cylinder position="0 -0.30 0" radius="0.03" height="0.64" segments-radial="6" color="#6b4423"></a-cylinder>
+        <a-cylinder position="0 -0.54 0" radius="0.028" height="0.95" segments-radial="6" rotation="0 0 90" color="#8a5a30"></a-cylinder>
+        <a-cylinder position="0 0.02 0" radius="0.035" height="2.4" segments-radial="6" rotation="0 0 90" color="#5c381c"></a-cylinder>
+        <a-cylinder position="0 0.02 0.2" radius="0.025" height="0.9" segments-radial="6" rotation="90 0 0" color="#5c381c"></a-cylinder>
+        <a-box position="-0.62 0.05 0.05" width="1.22" height="0.03" depth="0.95" rotation="0 -10 10" material="color: #e8f4f0; emissive: #2a7866; emissiveIntensity: 0.25"></a-box>
+        <a-box position="0.62 0.05 0.05" width="1.22" height="0.03" depth="0.95" rotation="0 10 -10" material="color: #e8f4f0; emissive: #2a7866; emissiveIntensity: 0.25"></a-box>
+        <a-box position="0 0.08 0.05" width="0.44" height="0.04" depth="0.88" material="color: #2ce8b5; emissive: #118060; emissiveIntensity: 0.45"></a-box>
+      </a-entity>
+    </a-entity>
+  </a-scene>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* =====================================================================
+         1. TEXTURAS PROCEDURALES EN CANVAS
+         ===================================================================== */
+      const TexCache = {};
+
+      function makeCanvas(w, h) {
+        const c = document.createElement('canvas');
+        c.width = w;
+        c.height = h;
+        return c;
+      }
+
+      function getProcTexture(type, repeatX, repeatY) {
+        const key = type + '_' + repeatX + '_' + repeatY;
+        if (TexCache[key]) return TexCache[key];
+
+        let canvas;
+        if (type === 'grass') {
+          canvas = makeCanvas(256, 256);
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#9bb846';
+          ctx.fillRect(0, 0, 256, 256);
+          const colors = ['#b4cc4f', '#89a83c', '#c9d459', '#759632'];
+          for (let i = 0; i < 650; i++) {
+            ctx.fillStyle = colors[i % colors.length];
+            ctx.fillRect((i * 73) % 256, (i * 137) % 256, 4 + (i % 5), 8 + (i % 7));
+          }
+          ctx.fillStyle = '#ffe985';
+          for (let i = 0; i < 36; i++) {
+            ctx.fillRect((i * 97 + 19) % 250, (i * 53 + 11) % 250, 4, 4);
+          }
+        } else if (type === 'stone') {
+          canvas = makeCanvas(256, 256);
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#a8ab9f';
+          ctx.fillRect(0, 0, 256, 256);
+          for (let row = 0; row < 4; row++) {
+            const offset = (row % 2) * 32;
+            for (let col = -1; col < 4; col++) {
+              const shade = 152 + ((row * 17 + col * 31) % 24);
+              ctx.fillStyle = `rgb(${shade}, ${shade + 2}, ${shade - 8})`;
+              ctx.fillRect(col * 64 + offset + 2, row * 64 + 2, 60, 60);
+            }
+          }
+          ctx.strokeStyle = 'rgba(55, 245, 200, 0.72)';
+          ctx.lineWidth = 3;
+          ctx.strokeRect(20, 20, 88, 28);
+          ctx.beginPath();
+          ctx.arc(192, 96, 18, 0, Math.PI * 2);
+          ctx.moveTo(192, 70);
+          ctx.lineTo(192, 122);
+          ctx.moveTo(40, 192);
+          ctx.lineTo(120, 192);
+          ctx.lineTo(120, 224);
+          ctx.stroke();
+        } else if (type === 'wood') {
+          canvas = makeCanvas(256, 256);
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#8b5a2b';
+          ctx.fillRect(0, 0, 256, 256);
+          for (let i = 0; i < 48; i++) {
+            ctx.fillStyle = i % 2 === 0 ? '#784b20' : '#9c6835';
+            ctx.fillRect(i * 6, 0, 3, 256);
+          }
+          ctx.fillStyle = '#5c3716';
+          ctx.fillRect(0, 62, 256, 5);
+          ctx.fillRect(0, 190, 256, 5);
+        } else if (type === 'vines') {
+          canvas = makeCanvas(256, 256);
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#7b8075';
+          ctx.fillRect(0, 0, 256, 256);
+          ctx.fillStyle = '#555b52';
+          for (let y = 16; y < 256; y += 36) {
+            ctx.fillRect(10, y, 236, 6);
+          }
+          ctx.strokeStyle = '#33d96c';
+          ctx.lineWidth = 7;
+          for (let x = 32; x < 240; x += 64) {
+            ctx.beginPath();
+            ctx.moveTo(x, 0);
+            ctx.bezierCurveTo(x - 22, 85, x + 22, 170, x, 256);
+            ctx.stroke();
+          }
+          ctx.fillStyle = '#7dff9e';
+          for (let i = 0; i < 42; i++) {
+            ctx.beginPath();
+            ctx.arc((i * 59) % 240 + 8, (i * 43) % 240 + 8, 6, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else {
+          canvas = makeCanvas(256, 256);
+          const ctx = canvas.getContext('2d');
+          const grad = ctx.createLinearGradient(0, 0, 0, 256);
+          grad.addColorStop(0.0, '#2a85e8');
+          grad.addColorStop(0.45, '#6fc5ff');
+          grad.addColorStop(0.75, '#c7f1ff');
+          grad.addColorStop(1.0, '#ffeec2');
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, 256, 256);
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
+          for (let i = 0; i < 12; i++) {
+            ctx.beginPath();
+            ctx.ellipse((i * 47) % 256, 130 + (i % 4) * 14, 34, 8, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(repeatX || 1, repeatY || 1);
+        if ('SRGBColorSpace' in THREE) tex.colorSpace = THREE.SRGBColorSpace;
+        TexCache[key] = tex;
+        return tex;
+      }
+
+      AFRAME.registerComponent('proc-tex', {
+        schema: {
+          type: { type: 'string', default: 'stone' },
+          repeatX: { type: 'number', default: 1 },
+          repeatY: { type: 'number', default: 1 }
+        },
+        init: function () {
+          const apply = () => {
+            const mesh = this.el.getObject3D('mesh');
+            if (!mesh || !mesh.material) return;
+            mesh.material.map = getProcTexture(this.data.type, this.data.repeatX, this.data.repeatY);
+            mesh.material.needsUpdate = true;
+          };
+          apply();
+          this.el.addEventListener('object3dset', apply);
+          this.el.addEventListener('loaded', apply);
+        }
+      });
+
+      /* =====================================================================
+         2. TEXTOS DIEGÉTICOS EN CANVAS
+         ===================================================================== */
+      function setCanvasPlane(el, widthPx, heightPx, drawFn, transparent = false) {
+        const canvas = makeCanvas(widthPx, heightPx);
+        const ctx = canvas.getContext('2d');
+        drawFn(ctx, widthPx, heightPx);
+        const tex = new THREE.CanvasTexture(canvas);
+        if ('SRGBColorSpace' in THREE) tex.colorSpace = THREE.SRGBColorSpace;
+        const apply = () => {
+          const mesh = el.getObject3D('mesh');
+          if (!mesh || !mesh.material) return;
+          mesh.material.map = tex;
+          mesh.material.transparent = transparent;
+          mesh.material.needsUpdate = true;
+        };
+        apply();
+        el.addEventListener('object3dset', apply);
+        el.addEventListener('loaded', apply);
+        return {
+          redraw: (fn) => {
+            fn(ctx, widthPx, heightPx);
+            tex.needsUpdate = true;
+          }
+        };
+      }
+
+      /* =====================================================================
+         3. SONIDO SINTÉTICO (WEB AUDIO API)
+         ===================================================================== */
+      const SoundFX = {
+        ctx: null,
+        ensure() {
+          if (!this.ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) this.ctx = new AC();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+          return this.ctx;
+        },
+        tone(freqStart, freqEnd, dur, type = 'sine', vol = 0.14, delay = 0) {
+          const ctx = this.ensure();
+          if (!ctx) return;
+          const t = ctx.currentTime + delay;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freqStart, t);
+          osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), t + dur);
+          gain.gain.setValueAtTime(0.0001, t);
+          gain.gain.linearRampToValueAtTime(vol, t + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(t);
+          osc.stop(t + dur + 0.02);
+        },
+        grab() {
+          this.tone(330, 660, 0.16, 'triangle', 0.14);
+          this.tone(495, 880, 0.18, 'sine', 0.08, 0.03);
+        },
+        release() {
+          this.tone(420, 210, 0.14, 'sine', 0.11);
+        },
+        rotate() {
+          this.tone(540, 720, 0.08, 'triangle', 0.1);
+        },
+        snap() {
+          this.tone(523.25, 523.25, 0.35, 'triangle', 0.15, 0);
+          this.tone(659.25, 659.25, 0.35, 'sine', 0.13, 0.07);
+          this.tone(783.99, 783.99, 0.45, 'sine', 0.15, 0.14);
+          this.tone(1046.5, 1046.5, 0.55, 'triangle', 0.12, 0.21);
+        },
+        jump() {
+          this.tone(240, 460, 0.14, 'sine', 0.12);
+        },
+        glide() {
+          this.tone(380, 560, 0.25, 'sine', 0.09);
+        },
+        climb() {
+          this.tone(170, 220, 0.06, 'triangle', 0.05);
+        },
+        bounce() {
+          this.tone(160, 90, 0.1, 'sine', 0.08);
+        },
+        respawn() {
+          this.tone(300, 740, 0.3, 'sine', 0.11);
+        },
+        victory() {
+          const notes = [392.0, 493.88, 587.33, 783.99, 987.77, 1174.66];
+          notes.forEach((n, idx) => {
+            this.tone(n, n * 1.005, 0.48, idx % 2 === 0 ? 'triangle' : 'sine', 0.15, idx * 0.12);
+          });
+        }
+      };
+
+      /* =====================================================================
+         4. DECORADO LOW-POLY PROCEDURAL (ÁRBOLES, RUINAS, NUBES)
+         ===================================================================== */
+      function buildWorldDecor() {
+        const props = document.getElementById('world-props');
+        const skyDecor = document.getElementById('sky-decor');
+
+        function addTree(x, y, z, scale = 1, rotY = 0) {
+          const t = document.createElement('a-entity');
+          t.setAttribute('position', `${x} ${y} ${z}`);
+          t.setAttribute('rotation', `0 ${rotY} 0`);
+          t.setAttribute('scale', `${scale} ${scale} ${scale}`);
+          t.innerHTML = `
+            <a-cylinder position="0 0.85 0" radius="0.24" height="1.7" segments-radial="6" color="#6e4b2b"></a-cylinder>
+            <a-cylinder position="0.12 2.0 0.05" radius="0.16" height="1.1" rotation="0 0 -14" segments-radial="6" color="#785330"></a-cylinder>
+            <a-dodecahedron position="0 2.9 0" radius="1.25" detail="0" material="color: #e6b83c; flatShading: true"></a-dodecahedron>
+            <a-dodecahedron position="0.7 2.45 0.35" radius="0.82" detail="0" material="color: #d99f2b; flatShading: true"></a-dodecahedron>
+            <a-dodecahedron position="-0.65 2.5 -0.3" radius="0.88" detail="0" material="color: #f0ca54; flatShading: true"></a-dodecahedron>
+          `;
+          props.appendChild(t);
+        }
+
+        function addRuinPillar(x, y, z, h = 3.2, broken = false) {
+          const p = document.createElement('a-entity');
+          p.setAttribute('position', `${x} ${y} ${z}`);
+          p.innerHTML = `
+            <a-box position="0 0.2 0" width="1.15" height="0.4" depth="1.15" color="#798280"></a-box>
+            <a-box position="0 ${0.4 + h / 2} 0" width="0.72" height="${h}" depth="0.72" proc-tex="type: stone; repeatX: 1; repeatY: 2"></a-box>
+            <a-box position="0 ${0.4 + h * 0.65} 0" width="0.78" height="0.14" depth="0.78" material="shader: flat; color: #3dffcc"></a-box>
+            ${broken ? '' : `<a-box position="0 ${0.55 + h} 0" width="1.1" height="0.3" depth="1.1" color="#798280"></a-box>`}
+          `;
+          props.appendChild(p);
+        }
+
+        addTree(-7.6, 0, 6.8, 1.15, 20);
+        addTree(7.4, 0, 6.2, 1.0, -35);
+        addTree(7.2, 0, -5.6, 0.9, 65);
+        addTree(-7.0, 0.5, -29.5, 1.1, 15);
+        addTree(7.0, 0.5, -28.8, 1.05, -50);
+        addTree(-6.2, 3.5, -45.5, 1.2, 40);
+        addTree(6.3, 3.5, -45.0, 1.15, -25);
+
+        addRuinPillar(6.2, 0, -1.8, 3.4, false);
+        addRuinPillar(-7.2, 0, -6.2, 2.3, true);
+        addRuinPillar(-6.0, 0.5, -22.2, 3.1, false);
+        addRuinPillar(6.0, 0.5, -22.2, 2.5, true);
+        addRuinPillar(-5.4, 3.5, -39.2, 2.8, false);
+        addRuinPillar(5.4, 3.5, -39.2, 2.8, false);
+
+        const cloudCoords = [
+          [-26, -9, -8, 1.4], [24, -10, -16, 1.6], [-22, -11, -34, 1.7],
+          [28, -9, -42, 1.5], [0, -13, -64, 2.1], [-36, -12, 14, 1.8],
+          [32, -11, 10, 1.5], [14, -12, -14, 1.2], [-15, -13, -15, 1.1]
+        ];
+        cloudCoords.forEach(([cx, cy, cz, cs]) => {
+          const c = document.createElement('a-entity');
+          c.setAttribute('position', `${cx} ${cy} ${cz}`);
+          c.setAttribute('scale', `${cs} ${cs * 0.65} ${cs}`);
+          c.innerHTML = `
+            <a-dodecahedron position="0 0 0" radius="4.2" detail="0" material="shader: flat; color: #ffffff; flatShading: true"></a-dodecahedron>
+            <a-dodecahedron position="3.6 -0.4 0.8" radius="3.1" detail="0" material="shader: flat; color: #eefaff; flatShading: true"></a-dodecahedron>
+            <a-dodecahedron position="-3.4 -0.3 -0.6" radius="3.3" detail="0" material="shader: flat; color: #f5fcff; flatShading: true"></a-dodecahedron>
+          `;
+          skyDecor.appendChild(c);
+        });
+
+        const islets = [[-34, 4, -26, 0.9], [36, 7, -34, 1.1], [-28, 8, -56, 1.0]];
+        islets.forEach(([ix, iy, iz, is]) => {
+          const isl = document.createElement('a-entity');
+          isl.setAttribute('position', `${ix} ${iy} ${iz}`);
+          isl.setAttribute('scale', `${is} ${is} ${is}`);
+          isl.innerHTML = `
+            <a-cylinder radius="5.2" height="1.2" segments-radial="7" color="#9ab545" material="flatShading: true"></a-cylinder>
+            <a-cone position="0 -3.6 0" radius-bottom="0.8" radius-top="5.0" height="6.0" segments-radial="7" rotation="180 0 0" color="#8c8472" material="flatShading: true"></a-cone>
+          `;
+          skyDecor.appendChild(isl);
+        });
+      }
+
+      /* =====================================================================
+         5. LÓGICA PRINCIPAL: GAMEPAD SWITCH, HEROMASK, FÍSICAS Y ULTRAMANO
+         ===================================================================== */
+      window.addEventListener('DOMContentLoaded', () => {
+        buildWorldDecor();
+
+        const sceneEl = document.querySelector('a-scene');
+        const rigEl = document.getElementById('rig');
+        const camEl = document.getElementById('cam');
+        const reticleEl = document.getElementById('reticle');
+        const gazeBadgeEl = document.getElementById('gaze-badge');
+        const paragliderEl = document.getElementById('paraglider');
+        const fxLayerEl = document.getElementById('fx-layer');
+        const victoryPanelEl = document.getElementById('victory-panel');
+        const sanctuaryBeamEl = document.getElementById('sanctuary-beam');
+        const pcHintEl = document.getElementById('pc-hint');
+
+        sceneEl.addEventListener('enter-vr', () => { pcHintEl.style.display = 'none'; });
+        sceneEl.addEventListener('exit-vr', () => { pcHintEl.style.display = 'block'; });
+
+        let progress = 0;
+        let bridgeSnapsDone = 0;
+        let orbPickedOnce = false;
+        let victoryTriggered = false;
+
+        // Estela diegética (máximo 2 líneas + contador en tiempo real)
+        const steleDrawer = setCanvasPlane(document.getElementById('stele-screen'), 768, 440, () => {});
+        function updateStele() {
+          steleDrawer.redraw((ctx, w, h) => {
+            ctx.fillStyle = '#102226';
+            ctx.fillRect(0, 0, w, h);
+            ctx.strokeStyle = '#3effd0';
+            ctx.lineWidth = 8;
+            ctx.strokeRect(10, 10, w - 20, h - 20);
+
+            ctx.fillStyle = '#dffff6';
+            ctx.font = 'bold 32px system-ui, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('Mira objetos: Visor/ZR/Clic = Ultramano (X/R rota)', w / 2, 118);
+            ctx.fillText('Mantén B/Espacio en el aire para planear', w / 2, 186);
+
+            ctx.fillStyle = progress >= 3 ? '#6bff9f' : '#59ffd7';
+            ctx.font = 'bold 58px system-ui, sans-serif';
+            ctx.fillText(`Progreso: ${progress}/3`, w / 2, 330);
+          });
+        }
+        updateStele();
+
+        setCanvasPlane(document.getElementById('btn-reset-label'), 320, 96, (ctx, w, h) => {
+          ctx.clearRect(0, 0, w, h);
+          ctx.fillStyle = 'rgba(20, 10, 14, 0.82)';
+          ctx.fillRect(4, 4, w - 8, h - 8);
+          ctx.strokeStyle = '#ff6b7d';
+          ctx.lineWidth = 4;
+          ctx.strokeRect(4, 4, w - 8, h - 8);
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 42px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('REINICIAR', w / 2, h / 2 + 2);
+        }, true);
+
+        setCanvasPlane(document.getElementById('victory-screen'), 768, 280, (ctx, w, h) => {
+          ctx.clearRect(0, 0, w, h);
+          ctx.fillStyle = '#7dffb2';
+          ctx.font = 'bold 52px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('¡SANTUARIO COMPLETADO!', w / 2, 110);
+          ctx.fillStyle = '#e8fff4';
+          ctx.font = '32px system-ui, sans-serif';
+          ctx.fillText('Has devuelto la luz a la Isla Celeste', w / 2, 188);
+        }, true);
+
+        setCanvasPlane(document.getElementById('btn-replay-label'), 420, 96, (ctx, w, h) => {
+          ctx.clearRect(0, 0, w, h);
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 40px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('JUGAR DE NUEVO', w / 2, h / 2 + 2);
+        }, true);
+
+        const gazeBadgeDrawer = setCanvasPlane(gazeBadgeEl, 360, 68, () => {}, true);
+        let lastBadgeText = '';
+        function setGazeBadge(text) {
+          if (text === lastBadgeText) return;
+          lastBadgeText = text;
+          if (!text) {
+            gazeBadgeEl.setAttribute('visible', 'false');
+            return;
+          }
+          gazeBadgeEl.setAttribute('visible', 'true');
+          gazeBadgeDrawer.redraw((ctx, w, h) => {
+            ctx.clearRect(0, 0, w, h);
+            ctx.fillStyle = 'rgba(10, 26, 30, 0.84)';
+            ctx.fillRect(4, 4, w - 8, h - 8);
+            ctx.strokeStyle = '#52ffd6';
+            ctx.lineWidth = 4;
+            ctx.strokeRect(4, 4, w - 8, h - 8);
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 26px system-ui, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(text, w / 2, h / 2 + 2);
+          });
+        }
+
+        /* -------------------------------------------------------------------
+           COLISIONES DE PLATAFORMAS, BORDES Y ZONAS DE ESCALADA
+           ------------------------------------------------------------------- */
+        const colliders = [
+          { id: 'island1', minX: -10, maxX: 10, minY: -4, maxY: 0.0, minZ: -8.0, maxZ: 10.0, active: true },
+          { id: 'stub1', minX: -2.0, maxX: 2.0, minY: -1, maxY: 0.0, minZ: -9.0, maxZ: -8.0, active: true },
+          { id: 'stele', minX: -5.6, maxX: -2.0, minY: 0.0, maxY: 2.8, minZ: 2.0, maxZ: 3.2, active: true },
+          { id: 'bridge1', minX: -1.35, maxX: 1.35, minY: -0.5, maxY: 0.0, minZ: -13.5, maxZ: -9.0, active: false },
+          { id: 'bridge2', minX: -1.35, maxX: 1.35, minY: -0.5, maxY: 0.0, minZ: -18.0, maxZ: -13.5, active: false },
+          { id: 'stub2', minX: -2.0, maxX: 2.0, minY: -1, maxY: 0.0, minZ: -19.0, maxZ: -18.0, active: true },
+          { id: 'step2', minX: -2.0, maxX: 2.0, minY: -0.5, maxY: 0.25, minZ: -19.55, maxZ: -18.95, active: true },
+          { id: 'island2', minX: -9.0, maxX: 9.0, minY: -3.5, maxY: 0.5, minZ: -33.0, maxZ: -19.0, active: true },
+          { id: 'tower', minX: -3.2, maxX: 3.2, minY: 0.5, maxY: 6.55, minZ: -30.5, maxZ: -24.5, active: true },
+          { id: 'safety', minX: -2.1, maxX: 2.1, minY: -0.5, maxY: 0.5, minZ: -36.5, maxZ: -33.0, active: true },
+          { id: 'island3', minX: -8.5, maxX: 8.5, minY: -1.0, maxY: 3.5, minZ: -49.5, maxZ: -36.5, active: true },
+          { id: 'dais1', minX: -3.2, maxX: 3.2, minY: 3.5, maxY: 3.8, minZ: -47.4, maxZ: -41.0, active: true },
+          { id: 'altarPed', minX: -0.9, maxX: 0.9, minY: 3.5, maxY: 4.55, minZ: -44.4, maxZ: -42.6, active: true }
+        ];
+
+        const climbZones = [
+          { minX: -2.2, maxX: 2.2, minY: 0.2, maxY: 6.75, minZ: -24.55, maxZ: -22.9, topY: 6.58, stepZ: -25.4 },
+          { minX: -2.0, maxX: 2.0, minY: 0.2, maxY: 3.75, minZ: -36.55, maxZ: -34.9, topY: 3.55, stepZ: -37.3 }
+        ];
+
+        /* -------------------------------------------------------------------
+           OBJETOS AGARRABLES Y SNAP ZONES
+           ------------------------------------------------------------------- */
+        const grabbables = [
+          {
+            id: 'beam-1',
+            el: document.getElementById('beam-1'),
+            type: 'beam',
+            halfH: 0.23,
+            holdDist: -3.4,
+            initPos: new THREE.Vector3(4.6, 0.54, 2.0),
+            initRot: new THREE.Euler(0, THREE.MathUtils.degToRad(14), 0),
+            vel: new THREE.Vector3(),
+            held: false,
+            locked: false
+          },
+          {
+            id: 'beam-2',
+            el: document.getElementById('beam-2'),
+            type: 'beam',
+            halfH: 0.23,
+            holdDist: -3.4,
+            initPos: new THREE.Vector3(-5.2, 0.54, -3.2),
+            initRot: new THREE.Euler(0, THREE.MathUtils.degToRad(-28), 0),
+            vel: new THREE.Vector3(),
+            held: false,
+            locked: false
+          },
+          {
+            id: 'energy-orb',
+            el: document.getElementById('energy-orb'),
+            type: 'orb',
+            halfH: 0.44,
+            holdDist: -2.1,
+            initPos: new THREE.Vector3(0, 7.65, -27.0),
+            initRot: new THREE.Euler(0, 0, 0),
+            vel: new THREE.Vector3(),
+            held: false,
+            locked: false
+          }
+        ];
+
+        const snapZones = [
+          {
+            id: 'snap-bridge-1',
+            el: document.getElementById('snap-bridge-1'),
+            acceptType: 'beam',
+            pos: new THREE.Vector3(0, -0.22, -11.25),
+            colliderId: 'bridge1',
+            snapDist: 2.0,
+            glowDist: 3.4,
+            occupied: false
+          },
+          {
+            id: 'snap-bridge-2',
+            el: document.getElementById('snap-bridge-2'),
+            acceptType: 'beam',
+            pos: new THREE.Vector3(0, -0.22, -15.75),
+            colliderId: 'bridge2',
+            snapDist: 2.0,
+            glowDist: 3.4,
+            occupied: false
+          },
+          {
+            id: 'snap-altar',
+            el: document.getElementById('snap-altar'),
+            acceptType: 'orb',
+            pos: new THREE.Vector3(0, 5.15, -43.5),
+            colliderId: null,
+            snapDist: 1.6,
+            glowDist: 2.8,
+            occupied: false
+          }
+        ];
+
+        const activeParticles = [];
+        function spawnBurst(pos, colorHex = '#5effd5', count = 14) {
+          for (let i = 0; i < count; i++) {
+            const p = document.createElement('a-octahedron');
+            p.setAttribute('radius', '0.12');
+            p.setAttribute('material', `shader: flat; color: ${colorHex}`);
+            p.setAttribute('position', `${pos.x} ${pos.y} ${pos.z}`);
+            fxLayerEl.appendChild(p);
+            const ang = (Math.PI * 2 * i) / count;
+            activeParticles.push({
+              el: p,
+              vel: new THREE.Vector3(
+                Math.cos(ang) * (1.8 + Math.random() * 1.5),
+                2.0 + Math.random() * 2.5,
+                Math.sin(ang) * (1.8 + Math.random() * 1.5)
+              ),
+              life: 0.9
+            });
+          }
+        }
+
+        function triggerVictory() {
+          if (victoryTriggered) return;
+          victoryTriggered = true;
+          progress = 3;
+          updateStele();
+
+          sanctuaryBeamEl.setAttribute('visible', 'true');
+          SoundFX.victory();
+          spawnBurst(new THREE.Vector3(0, 5.3, -43.5), '#6effa6', 24);
+
+          document.getElementById('light-hemi').setAttribute('color', '#d6ffea');
+          document.getElementById('light-hemi').setAttribute('ground-color', '#86ba68');
+          document.getElementById('light-sun').setAttribute('color', '#ffe88c');
+          document.getElementById('light-ambient').setAttribute('color', '#7affbe');
+          sceneEl.setAttribute('fog', 'type: linear; color: #c7ffe0; near: 42; far: 145');
+
+          const pPos = rigEl.object3D.position;
+          const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camEl.object3D.getWorldQuaternion(new THREE.Quaternion()));
+          fwd.y = 0;
+          if (fwd.lengthSq() < 0.001) fwd.set(0, 0, -1);
+          fwd.normalize();
+
+          const panelPos = new THREE.Vector3(
+            pPos.x + fwd.x * 2.7,
+            Math.max(pPos.y + 1.55, 4.9),
+            pPos.z + fwd.z * 2.7
+          );
+          victoryPanelEl.object3D.position.copy(panelPos);
+          victoryPanelEl.object3D.lookAt(pPos.x, panelPos.y, pPos.z);
+          victoryPanelEl.setAttribute('visible', 'true');
+        }
+
+        /* -------------------------------------------------------------------
+           MIRADA (RAYCASTER) + ULTRAMANO + BOTÓN VISOR HEROMASK
+           ------------------------------------------------------------------- */
+        let hoveredEl = null;
+        let heldItem = null;
+
+        function resolveInteractiveEl(el) {
+          let cur = el;
+          while (cur && cur !== sceneEl) {
+            if (cur.classList && (cur.classList.contains('grabbable') || cur.classList.contains('clickable'))) {
+              return cur;
+            }
+            cur = cur.parentElement;
+          }
+          return null;
+        }
+
+        reticleEl.addEventListener('raycaster-intersection', (e) => {
+          if (!e.detail || !e.detail.els || e.detail.els.length === 0) return;
+          const target = resolveInteractiveEl(e.detail.els[0]);
+          if (target) hoveredEl = target;
+        });
+
+        reticleEl.addEventListener('raycaster-intersection-cleared', () => {
+          hoveredEl = null;
+        });
+
+        function grabItem(item) {
+          if (!item || item.locked || heldItem) return;
+          heldItem = item;
+          item.held = true;
+          item.vel.set(0, 0, 0);
+          item.el.classList.remove('grabbable');
+
+          camEl.object3D.updateMatrixWorld(true);
+          item.el.object3D.updateMatrixWorld(true);
+          camEl.object3D.attach(item.el.object3D);
+          SoundFX.grab();
+
+          if (item.type === 'orb' && !orbPickedOnce) {
+            orbPickedOnce = true;
+            if (progress < 2) {
+              progress = 2;
+              updateStele();
+            }
+          }
+        }
+
+        function releaseItem() {
+          if (!heldItem) return;
+          const item = heldItem;
+          heldItem = null;
+          item.held = false;
+
+          sceneEl.object3D.updateMatrixWorld(true);
+          sceneEl.object3D.attach(item.el.object3D);
+          if (!item.locked) {
+            item.el.classList.add('grabbable');
+          }
+          item.vel.set(0, -0.5, 0);
+          SoundFX.release();
+        }
+
+        function rotateHeldItem() {
+          if (!heldItem) return;
+          heldItem.el.object3D.rotateY(Math.PI / 4);
+          SoundFX.rotate();
+        }
+
+        function snapItemToZone(item, zone) {
+          zone.occupied = true;
+          item.locked = true;
+          item.held = false;
+          if (heldItem === item) heldItem = null;
+
+          sceneEl.object3D.updateMatrixWorld(true);
+          sceneEl.object3D.attach(item.el.object3D);
+          item.el.classList.remove('grabbable');
+          item.el.object3D.position.copy(zone.pos);
+          item.el.object3D.rotation.set(0, 0, 0);
+          item.vel.set(0, 0, 0);
+
+          zone.el.setAttribute('visible', 'false');
+          if (zone.colliderId) {
+            const col = colliders.find((c) => c.id === zone.colliderId);
+            if (col) col.active = true;
+          }
+
+          SoundFX.snap();
+          spawnBurst(zone.pos, '#52ffd6', 16);
+
+          if (zone.acceptType === 'beam') {
+            bridgeSnapsDone++;
+            if (bridgeSnapsDone >= 2 && progress < 1) {
+              progress = 1;
+              updateStele();
+            }
+          } else if (zone.acceptType === 'orb') {
+            triggerVictory();
+          }
+        }
+
+        function handlePrimaryAction() {
+          SoundFX.ensure();
+          if (heldItem) {
+            releaseItem();
+            return;
+          }
+          if (!hoveredEl) return;
+
+          if (hoveredEl.id === 'btn-reset' || hoveredEl.id === 'btn-replay') {
+            SoundFX.snap();
+            setTimeout(() => window.location.reload(), 160);
+            return;
+          }
+          const item = grabbables.find((g) => g.el === hoveredEl);
+          if (item && !item.locked) {
+            grabItem(item);
+          }
+        }
+
+        /* -------------------------------------------------------------------
+           CONTROLES PC, PANTALLA/BOTÓN HEROMASK Y GAMEPAD SWITCH (DEADZONE 0.2)
+           ------------------------------------------------------------------- */
+        const keys = {};
+        window.addEventListener('keydown', (e) => {
+          SoundFX.ensure();
+          const code = e.code;
+          if (!keys[code]) {
+            keys[code] = true;
+            if (code === 'KeyR') rotateHeldItem();
+            if (code === 'KeyE' || code === 'KeyF') handlePrimaryAction();
+            if (code === 'Space') tryJump();
+            if (code === 'KeyQ') snapTurn(30);
+          }
+        });
+        window.addEventListener('keyup', (e) => {
+          keys[e.code] = false;
+        });
+
+        let lastTouchActionTime = 0;
+        let mouseDownX = 0;
+        let mouseDownY = 0;
+        let mouseDownTime = 0;
+
+        function isVrUiTarget(target) {
+          return !!(target && target.closest && target.closest('.a-enter-vr, .a-enter-vr-button, .a-orientation-modal'));
+        }
+
+        // Botón físico del visor Heromask (toca la pantalla -> touchstart)
+        window.addEventListener('touchstart', (e) => {
+          if (isVrUiTarget(e.target)) return;
+          SoundFX.ensure();
+          lastTouchActionTime = performance.now();
+          handlePrimaryAction();
+        }, { passive: true });
+
+        // Clic izquierdo corto en PC
+        window.addEventListener('mousedown', (e) => {
+          if (e.button !== 0 || isVrUiTarget(e.target)) return;
+          if (performance.now() - lastTouchActionTime < 450) return;
+          SoundFX.ensure();
+          mouseDownX = e.clientX;
+          mouseDownY = e.clientY;
+          mouseDownTime = performance.now();
+        });
+
+        window.addEventListener('mouseup', (e) => {
+          if (e.button !== 0 || isVrUiTarget(e.target)) return;
+          if (performance.now() - lastTouchActionTime < 450) return;
+          const dist = Math.hypot(e.clientX - mouseDownX, e.clientY - mouseDownY);
+          const elapsed = performance.now() - mouseDownTime;
+          if (dist < 9 && elapsed < 350) {
+            handlePrimaryAction();
+          }
+        });
+
+        const prevButtons = {};
+        let snapTurnCooldown = 0;
+
+        function snapTurn(deg) {
+          rigEl.object3D.rotation.y += THREE.MathUtils.degToRad(deg);
+        }
+
+        /* -------------------------------------------------------------------
+           FÍSICA DEL JUGADOR (COLISIONES, BORDES, ESCALADA Y PARAVELA)
+           ------------------------------------------------------------------- */
+        const player = {
+          vy: 0,
+          grounded: true,
+          climbing: false,
+          gliding: false,
+          lastSafePos: new THREE.Vector3(0, 0, 6.5),
+          climbTickTimer: 0
+        };
+
+        function tryJump() {
+          if (player.grounded || player.climbing) {
+            player.vy = 6.9;
+            player.grounded = false;
+            player.climbing = false;
+            SoundFX.jump();
+          }
+        }
+
+        function findSupportingFloorY(x, y, z, radius = 0.34) {
+          let bestY = -999;
+          for (let i = 0; i < colliders.length; i++) {
+            const c = colliders[i];
+            if (!c.active) continue;
+            if (
+              x + radius > c.minX && x - radius < c.maxX &&
+              z + radius > c.minZ && z - radius < c.maxZ
+            ) {
+              if (c.maxY <= y + 0.55 && c.maxY > bestY) {
+                bestY = c.maxY;
+              }
+            }
+          }
+          return bestY;
+        }
+
+        function collidesHorizontally(x, y, z, radius = 0.36) {
+          for (let i = 0; i < colliders.length; i++) {
+            const c = colliders[i];
+            if (!c.active) continue;
+            if (c.maxY <= y + 0.55 || c.minY >= y + 1.65) continue;
+            if (
+              x + radius > c.minX && x - radius < c.maxX &&
+              z + radius > c.minZ && z - radius < c.maxZ
+            ) {
+              return true;
+            }
+          }
+          return false;
+        }
+
+        function hasGroundNearby(x, y, z) {
+          const floorY = findSupportingFloorY(x, y, z, 0.25);
+          return floorY >= y - 0.78;
+        }
+
+        const _quat = new THREE.Quaternion();
+        const _fwd = new THREE.Vector3();
+        const _right = new THREE.Vector3();
+        const _worldPos = new THREE.Vector3();
+        const _targetLocal = new THREE.Vector3();
+
+        const DEADZONE = 0.2;
+        let lastTime = performance.now();
+
+        function loop(now) {
+          requestAnimationFrame(loop);
+          const dt = Math.min(0.05, (now - lastTime) / 1000);
+          lastTime = now;
+
+          let moveX = 0;
+          let moveZ = 0;
+          let jumpHeld = !!keys['Space'];
+
+          if (keys['KeyW'] || keys['ArrowUp']) moveZ -= 1;
+          if (keys['KeyS'] || keys['ArrowDown']) moveZ += 1;
+          if (keys['KeyA'] || keys['ArrowLeft']) moveX -= 1;
+          if (keys['KeyD'] || keys['ArrowRight']) moveX += 1;
+
+          if (snapTurnCooldown > 0) snapTurnCooldown -= dt;
+
+          // Lector propio de HTML5 Gamepad API (Pro Controller / 2 Joy-Con / 1 Joy-Con horizontal)
+          const gamepads = navigator.getGamepads ? navigator.getGamepads() : [];
+          for (let g = 0; g < gamepads.length; g++) {
+            const gp = gamepads[g];
+            if (!gp || !gp.connected) continue;
+
+            // 1) Stick izquierdo / stick principal del Joy-Con con deadzone 0.2
+            const ax0 = gp.axes[0] || 0;
+            const ax1 = gp.axes[1] || 0;
+            if (Math.abs(ax0) > DEADZONE) moveX += ax0;
+            if (Math.abs(ax1) > DEADZONE) moveZ += ax1;
+
+            // Respaldo para Joy-Con único en drivers que exponen el stick en axes[9] (hat)
+            if (
+              gp.mapping !== 'standard' &&
+              Math.abs(ax0) <= DEADZONE &&
+              Math.abs(ax1) <= DEADZONE &&
+              gp.axes.length >= 10 &&
+              gp.axes[9] >= -1.05 &&
+              gp.axes[9] <= 1.05
+            ) {
+              const angle = ((gp.axes[9] + 1) * 0.5) * 1.75 * Math.PI;
+              moveX += Math.sin(angle);
+              moveZ += -Math.cos(angle);
+            }
+
+            // 2) Stick derecho horizontal (Pro Controller) para giro por pasos de 30°
+            const rx = gp.axes[2] || 0;
+            if (Math.abs(rx) > DEADZONE && Math.abs(rx) > 0.52 && snapTurnCooldown <= 0) {
+              snapTurn(rx > 0 ? -30 : 30);
+              snapTurnCooldown = 0.28;
+            }
+
+            // 3) Lectura de botones por flanco
+            const pressedNow = (idx) => !!(gp.buttons[idx] && gp.buttons[idx].pressed);
+            const justPressed = (idx) => {
+              const key = g + '_' + idx;
+              const nowP = pressedNow(idx);
+              const wasP = !!prevButtons[key];
+              prevButtons[key] = nowP;
+              if (nowP && !wasP) SoundFX.ensure();
+              return nowP && !wasP;
+            };
+
+            // Saltar/Paravela: Botón inferior (B/A o inferior cruceta Joy-Con: idx 0)
+            const jJump = justPressed(0);
+            if (pressedNow(0)) jumpHeld = true;
+
+            // Ultramano/Selección: Gatillo ZR (7 / 15) o botón derecho cruceta (1)
+            const jGrab = justPressed(7) || justPressed(1) || justPressed(15);
+
+            // Rotar 45°: Botón X/Y o superior/izquierdo cruceta (2, 3, 6)
+            const jRot = justPressed(3) || justPressed(2) || justPressed(6);
+
+            // Giro por pasos 30°: L / SL (4) y R / SR (5)
+            const jTurnL = justPressed(4);
+            const jTurnR = justPressed(5);
+
+            if (jJump) tryJump();
+            if (jGrab) handlePrimaryAction();
+            if (jRot) rotateHeldItem();
+            if (jTurnL) snapTurn(30);
+            if (jTurnR) snapTurn(-30);
+          }
+
+          const moveLen = Math.hypot(moveX, moveZ);
+          if (moveLen > 1) {
+            moveX /= moveLen;
+            moveZ /= moveLen;
+          }
+
+          camEl.object3D.getWorldQuaternion(_quat);
+          _fwd.set(0, 0, -1).applyQuaternion(_quat);
+          _fwd.y = 0;
+          if (_fwd.lengthSq() < 0.0001) _fwd.set(0, 0, -1);
+          _fwd.normalize();
+
+          _right.set(1, 0, 0).applyQuaternion(_quat);
+          _right.y = 0;
+          if (_right.lengthSq() < 0.0001) _right.set(1, 0, 0);
+          _right.normalize();
+
+          const moveWorldX = _fwd.x * -moveZ + _right.x * moveX;
+          const moveWorldZ = _fwd.z * -moveZ + _right.z * moveX;
+
+          const pPos = rigEl.object3D.position;
+
+          let activeClimb = null;
+          for (let i = 0; i < climbZones.length; i++) {
+            const cz = climbZones[i];
+            if (
+              pPos.x >= cz.minX && pPos.x <= cz.maxX &&
+              pPos.y >= cz.minY && pPos.y <= cz.maxY &&
+              pPos.z >= cz.minZ && pPos.z <= cz.maxZ
+            ) {
+              activeClimb = cz;
+              break;
+            }
+          }
+
+          if (activeClimb && moveWorldZ < -0.22) {
+            player.climbing = true;
+            player.grounded = false;
+            player.gliding = false;
+            player.vy = 3.4;
+            pPos.y += player.vy * dt;
+
+            const shimmyX = pPos.x + moveWorldX * 2.1 * dt;
+            if (shimmyX >= activeClimb.minX && shimmyX <= activeClimb.maxX) {
+              pPos.x = shimmyX;
+            }
+
+            player.climbTickTimer -= dt;
+            if (player.climbTickTimer <= 0) {
+              SoundFX.climb();
+              player.climbTickTimer = 0.24;
+            }
+
+            if (pPos.y >= activeClimb.topY - 0.12) {
+              pPos.y = activeClimb.topY;
+              pPos.z = activeClimb.stepZ;
+              player.vy = 0;
+              player.climbing = false;
+              player.grounded = true;
+            }
+          } else {
+            player.climbing = false;
+
+            const canGlide = !player.grounded && player.vy < -0.2 && jumpHeld;
+            if (canGlide && !player.gliding) {
+              SoundFX.glide();
+            }
+            player.gliding = canGlide;
+
+            const speed = player.gliding ? 3.8 : 4.6;
+            let vx = moveWorldX * speed;
+            let vz = moveWorldZ * speed;
+
+            if (player.gliding) {
+              vx += _fwd.x * 3.4;
+              vz += _fwd.z * 3.4;
+            }
+
+            const nextX = pPos.x + vx * dt;
+            if (!collidesHorizontally(nextX, pPos.y, pPos.z)) {
+              if (!player.grounded || hasGroundNearby(nextX, pPos.y, pPos.z)) {
+                pPos.x = nextX;
+              }
+            }
+
+            const nextZ = pPos.z + vz * dt;
+            if (!collidesHorizontally(pPos.x, pPos.y, nextZ)) {
+              if (!player.grounded || hasGroundNearby(pPos.x, pPos.y, nextZ)) {
+                pPos.z = nextZ;
+              }
+            }
+
+            if (player.gliding) {
+              player.vy = Math.max(player.vy - 4.5 * dt, -1.75);
+            } else {
+              player.vy -= 16.5 * dt;
+            }
+
+            pPos.y += player.vy * dt;
+
+            const floorY = findSupportingFloorY(pPos.x, pPos.y + 0.12, pPos.z);
+            if (floorY > -900 && pPos.y <= floorY + 0.08 && player.vy <= 0.1) {
+              pPos.y = floorY;
+              player.vy = 0;
+              player.grounded = true;
+              player.gliding = false;
+              player.lastSafePos.set(pPos.x, floorY + 0.05, pPos.z);
+            } else {
+              player.grounded = false;
+            }
+
+            if (pPos.y < -14) {
+              pPos.copy(player.lastSafePos);
+              player.vy = 0;
+              player.grounded = true;
+              player.gliding = false;
+              SoundFX.respawn();
+            }
+          }
+
+          if (player.gliding) {
+            paragliderEl.setAttribute('visible', 'true');
+            const yaw = Math.atan2(-_fwd.x, -_fwd.z) - rigEl.object3D.rotation.y;
+            paragliderEl.object3D.rotation.y = yaw;
+          } else {
+            paragliderEl.setAttribute('visible', 'false');
+          }
+
+          for (let i = 0; i < snapZones.length; i++) {
+            const sz = snapZones[i];
+            if (!sz.occupied) {
+              sz.el.object3D.scale.setScalar(1 + Math.sin(now * 0.005) * 0.03);
+            }
+          }
+
+          for (let i = 0; i < grabbables.length; i++) {
+            const item = grabbables[i];
+            if (item.locked) continue;
+
+            if (item.held) {
+              _targetLocal.set(0, -0.18, item.holdDist);
+              item.el.object3D.position.lerp(_targetLocal, Math.min(1, dt * 11));
+
+              item.el.object3D.getWorldPosition(_worldPos);
+              for (let z = 0; z < snapZones.length; z++) {
+                const zone = snapZones[z];
+                if (zone.occupied || zone.acceptType !== item.type) continue;
+                const d = _worldPos.distanceTo(zone.pos);
+                const boxChild = zone.el.children[0];
+                if (d < zone.snapDist) {
+                  snapItemToZone(item, zone);
+                  break;
+                } else if (d < zone.glowDist && boxChild) {
+                  boxChild.setAttribute('material', 'shader: flat; color: #b5ff59; transparent: true; opacity: 0.62');
+                } else if (boxChild) {
+                  boxChild.setAttribute('material', 'shader: flat; color: #39ffd6; transparent: true; opacity: 0.28');
+                }
+              }
+            } else {
+              const prevY = item.el.object3D.position.y;
+              item.vel.y -= 9.8 * dt;
+              const objPos = item.el.object3D.position;
+              objPos.x += item.vel.x * dt;
+              objPos.y += item.vel.y * dt;
+              objPos.z += item.vel.z * dt;
+
+              const floorY = findSupportingFloorY(objPos.x, prevY - item.halfH + 0.35, objPos.z, 0.25);
+              if (floorY > -900 && objPos.y - item.halfH <= floorY && prevY - item.halfH >= floorY - 0.55) {
+                objPos.y = floorY + item.halfH;
+                if (Math.abs(item.vel.y) > 1.3) {
+                  item.vel.y = -item.vel.y * 0.32;
+                  item.vel.x *= 0.65;
+                  item.vel.z *= 0.65;
+                  SoundFX.bounce();
+                } else {
+                  item.vel.set(0, 0, 0);
+                }
+              }
+
+              if (objPos.y < -15) {
+                objPos.copy(item.initPos);
+                item.el.object3D.rotation.copy(item.initRot);
+                item.vel.set(0, 0, 0);
+                SoundFX.respawn();
+                spawnBurst(item.initPos, '#75ffe2', 10);
+              }
+            }
+          }
+
+          if (heldItem) {
+            reticleEl.setAttribute('material', 'shader: flat; color: #4dffda; opacity: 0.98');
+            reticleEl.setAttribute('scale', '1.35 1.35 1.35');
+            setGazeBadge('Soltar: Visor/ZR/Clic · Rotar: X/R');
+          } else if (hoveredEl) {
+            const isClick = hoveredEl.classList.contains('clickable');
+            reticleEl.setAttribute('material', `shader: flat; color: ${isClick ? '#ffe066' : '#52ffd6'}; opacity: 0.98`);
+            reticleEl.setAttribute('scale', '1.45 1.45 1.45');
+            if (hoveredEl.id === 'btn-reset') setGazeBadge('REINICIAR [Visor/ZR/Clic]');
+            else if (hoveredEl.id === 'btn-replay') setGazeBadge('JUGAR DE NUEVO [Visor/ZR/Clic]');
+            else setGazeBadge('ULTRAMANO [Visor/ZR/Clic]');
+          } else {
+            reticleEl.setAttribute('material', 'shader: flat; color: #ffffff; opacity: 0.88');
+            reticleEl.setAttribute('scale', '1 1 1');
+            setGazeBadge(activeClimb ? 'ESCALAR [Avanza hacia pared]' : (player.gliding ? 'PLANEANDO' : ''));
+          }
+
+          for (let i = activeParticles.length - 1; i >= 0; i--) {
+            const pt = activeParticles[i];
+            pt.life -= dt;
+            if (pt.life <= 0) {
+              if (pt.el.parentNode) pt.el.parentNode.removeChild(pt.el);
+              activeParticles.splice(i, 1);
+            } else {
+              pt.vel.y -= 5.0 * dt;
+              const pp = pt.el.object3D.position;
+              pp.x += pt.vel.x * dt;
+              pp.y += pt.vel.y * dt;
+              pp.z += pt.vel.z * dt;
+              pt.el.object3D.scale.setScalar(Math.max(0.01, pt.life));
+            }
+          }
+
+          if (victoryTriggered) {
+            sanctuaryBeamEl.object3D.rotation.y += dt * 1.4;
+          }
+        }
+
+        requestAnimationFrame(loop);
+      });
+    })();
+  </script>
+</body>
+</html>
