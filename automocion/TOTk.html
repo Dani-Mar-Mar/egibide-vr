@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>La Última Chispa de los Albores - WebXR</title>
+  <title>Isla de los Albores - Mundo Abierto WebXR</title>
   <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
   <style>
     html, body {
@@ -17,21 +17,18 @@
       background: rgba(10, 22, 32, 0.78); color: #ecfff8;
       border: 1px solid rgba(90, 245, 200, 0.5); border-radius: 10px;
       padding: 8px 12px; font-size: 12px; line-height: 1.45;
-      pointer-events: none; max-width: 92vw;
+      pointer-events: none; max-width: 90vw;
     }
     #hud-top strong { color: #5af5c8; }
-    #mobile-hud {
-      display: none; position: fixed; inset: 0; z-index: 950; pointer-events: none;
-    }
+    #mobile-hud { display: none; position: fixed; inset: 0; z-index: 950; pointer-events: none; }
     #joy-zone {
-      position: absolute; left: 16px; bottom: 22px; width: 120px; height: 120px;
-      border-radius: 50%; background: rgba(15, 34, 46, 0.44);
-      border: 2px solid rgba(90, 245, 200, 0.6); pointer-events: auto; touch-action: none;
+      position: absolute; left: 16px; bottom: 22px; width: 118px; height: 118px;
+      border-radius: 50%; background: rgba(15, 34, 46, 0.45);
+      border: 2px solid rgba(90, 245, 200, 0.65); pointer-events: auto; touch-action: none;
     }
     #joy-knob {
-      position: absolute; left: 50%; top: 50%; width: 46px; height: 46px;
-      margin: -23px 0 0 -23px; border-radius: 50%;
-      background: rgba(90, 245, 200, 0.88);
+      position: absolute; left: 50%; top: 50%; width: 44px; height: 44px;
+      margin: -22px 0 0 -22px; border-radius: 50%; background: rgba(90, 245, 200, 0.9);
     }
     #touch-btns {
       position: absolute; right: 16px; bottom: 22px;
@@ -40,15 +37,14 @@
     .t-btn {
       padding: 11px 14px; border-radius: 10px;
       border: 2px solid rgba(90, 245, 200, 0.75);
-      background: rgba(12, 28, 38, 0.76); color: #fff;
+      background: rgba(12, 28, 38, 0.78); color: #fff;
       font-weight: 700; font-size: 12px; text-align: center; touch-action: none;
     }
-    .t-btn:active { background: rgba(45, 212, 165, 0.78); }
   </style>
 </head>
 <body tabindex="0">
   <div id="hud-top">
-    <strong>PC:</strong> WASD/Flechas mover · Arrastrar ratón mirar · Clic izq. o <strong>E</strong> agarrar/hablar · <strong>R</strong> rotar 45° · <strong>Espacio</strong> saltar/planear<br />
+    <strong>PC:</strong> WASD/Flechas mover · Arrastrar ratón mirar · Clic izq. o <strong>E</strong> interactuar/Ultramano · <strong>R</strong> rotar 45° · <strong>Espacio</strong> saltar/planear<br />
     <strong>VR + Switch / Heromask:</strong> Stick mover · Der./L/R girar 30° · B saltar/planear · ZR/A/Botón visor interactuar · X/Y rotar 45°
   </div>
 
@@ -65,23 +61,26 @@
     renderer="antialias: true; colorManagement: true; physicallyCorrectLights: false; maxCanvasWidth: 1920; maxCanvasHeight: 1920"
     vr-mode-ui="enabled: true"
     background="color: #8ad4ff"
-    fog="type: linear; color: #b9e8ff; near: 44; far: 160"
+    fog="type: linear; color: #bdeaff; near: 46; far: 165"
   >
-    <a-light id="light-hemi" type="hemisphere" color="#e8f9ff" ground-color="#9b8a5c" intensity="0.92"></a-light>
-    <a-light id="light-sun" type="directional" color="#fff6dc" intensity="1.05" position="26 44 22"></a-light>
+    <a-light id="light-hemi" type="hemisphere" color="#e8f9ff" ground-color="#8b7d54" intensity="0.92"></a-light>
+    <a-light id="light-sun" type="directional" color="#fff6dc" intensity="1.08" position="28 46 22"></a-light>
     <a-light id="light-ambient" type="ambient" color="#b7dcff" intensity="0.38"></a-light>
 
-    <a-sky radius="155" proc-tex="type: sky; repeatX: 1; repeatY: 1" material="shader: flat; side: back"></a-sky>
-    <a-entity position="46 62 -44">
+    <a-sky radius="160" proc-tex="type: sky; repeatX: 1; repeatY: 1" material="shader: flat; side: back"></a-sky>
+    <a-entity position="48 64 -46">
       <a-sphere radius="6" segments-width="10" segments-height="8" material="shader: flat; color: #fff8c9"></a-sphere>
-      <a-sphere radius="9.2" segments-width="10" segments-height="8" material="shader: flat; color: #ffe785; transparent: true; opacity: 0.25"></a-sphere>
+      <a-sphere radius="9.5" segments-width="10" segments-height="8" material="shader: flat; color: #ffe785; transparent: true; opacity: 0.25"></a-sphere>
     </a-entity>
 
+    <!-- Terreno montañoso abierto y contenedores dinámicos -->
+    <a-entity id="terrain-el"></a-entity>
     <a-entity id="world-root"></a-entity>
+    <a-entity id="creatures-root"></a-entity>
     <a-entity id="fx-layer"></a-entity>
 
-    <!-- RIG DEL JUGADOR -->
-    <a-entity id="rig" position="0 0 8.5">
+    <!-- RIG DEL JUGADOR (3DoF MOBILE VR + PARAVELA) -->
+    <a-entity id="rig" position="0 0.6 18">
       <a-camera id="cam" position="0 1.6 0" look-controls="magicWindowTrackingEnabled: true; touchEnabled: true; mouseEnabled: true" wasd-controls="enabled: false">
         <a-cursor
           id="reticle"
@@ -90,15 +89,13 @@
           geometry="primitive: ring; radiusInner: 0.012; radiusOuter: 0.022"
           material="shader: flat; color: #ffffff; opacity: 0.92"
         ></a-cursor>
-        <a-plane id="gaze-badge" position="0 -0.15 -1.4" width="0.68" height="0.12" visible="false" material="shader: flat; transparent: true"></a-plane>
+        <a-plane id="gaze-badge" position="0 -0.15 -1.4" width="0.72" height="0.12" visible="false" material="shader: flat; transparent: true"></a-plane>
       </a-camera>
 
-      <!-- Paravela sobre el jugador -->
       <a-entity id="paraglider" position="0 2.28 -0.25" visible="false">
         <a-cylinder position="0 -0.30 0" radius="0.03" height="0.64" segments-radial="6" color="#6b4423"></a-cylinder>
         <a-cylinder position="0 -0.54 0" radius="0.028" height="0.95" segments-radial="6" rotation="0 0 90" color="#8a5a30"></a-cylinder>
         <a-cylinder position="0 0.02 0" radius="0.035" height="2.4" segments-radial="6" rotation="0 0 90" color="#5c381c"></a-cylinder>
-        <a-cylinder position="0 0.02 0.2" radius="0.025" height="0.9" segments-radial="6" rotation="90 0 0" color="#5c381c"></a-cylinder>
         <a-box position="-0.62 0.05 0.05" width="1.22" height="0.03" depth="0.95" rotation="0 -10 10" material="color: #e8f4f0; emissive: #2a7866; emissiveIntensity: 0.25"></a-box>
         <a-box position="0.62 0.05 0.05" width="1.22" height="0.03" depth="0.95" rotation="0 10 -10" material="color: #e8f4f0; emissive: #2a7866; emissiveIntensity: 0.25"></a-box>
         <a-box position="0 0.08 0.05" width="0.44" height="0.04" depth="0.88" material="color: #2ce8b5; emissive: #118060; emissiveIntensity: 0.45"></a-box>
@@ -111,7 +108,7 @@
       'use strict';
 
       /* =====================================================================
-         1. TEXTURAS PROCEDURALES Y UTILIDADES
+         1. TEXTURAS PROCEDURALES Y CANVAS DINÁMICOS
          ===================================================================== */
       const TexCache = {};
       function makeCanvas(w, h) {
@@ -126,5 +123,1268 @@
         const c = makeCanvas(256, 256);
         const ctx = c.getContext('2d');
 
-        if (type === 'grass') {
-          ctx.fillStyle = '#
+        if (type === 'detail') {
+          ctx.fillStyle = '#f2f2f2';
+          ctx.fillRect(0, 0, 256, 256);
+          for (let i = 0; i < 600; i++) {
+            const v = 228 + (i % 26);
+            ctx.fillStyle = `rgb(${v},${v},${v})`;
+            ctx.fillRect((i * 73) % 256, (i * 137) % 256, 5, 5);
+          }
+        } else if (type === 'stone') {
+          ctx.fillStyle = '#a8ab9f';
+          ctx.fillRect(0, 0, 256, 256);
+          for (let r = 0; r < 4; r++) {
+            const off = (r % 2) * 32;
+            for (let col = -1; col < 4; col++) {
+              const s = 148 + ((r * 17 + col * 31) % 26);
+              ctx.fillStyle = `rgb(${s},${s + 2},${s - 8})`;
+              ctx.fillRect(col * 64 + off + 2, r * 64 + 2, 60, 60);
+            }
+          }
+          ctx.strokeStyle = 'rgba(55, 245, 200, 0.72)';
+          ctx.lineWidth = 3;
+          ctx.strokeRect(20, 20, 88, 28);
+          ctx.beginPath(); ctx.arc(192, 96, 18, 0, Math.PI * 2); ctx.stroke();
+        } else if (type === 'wood') {
+          ctx.fillStyle = '#8b5a2b';
+          ctx.fillRect(0, 0, 256, 256);
+          for (let i = 0; i < 48; i++) {
+            ctx.fillStyle = i % 2 === 0 ? '#784b20' : '#9c6835';
+            ctx.fillRect(i * 6, 0, 3, 256);
+          }
+        } else if (type === 'vines') {
+          ctx.fillStyle = '#757a6f';
+          ctx.fillRect(0, 0, 256, 256);
+          ctx.fillStyle = '#52574f';
+          for (let y = 18; y < 256; y += 36) ctx.fillRect(8, y, 240, 6);
+          ctx.strokeStyle = '#33d96c'; ctx.lineWidth = 7;
+          for (let x = 32; x < 240; x += 64) {
+            ctx.beginPath(); ctx.moveTo(x, 0); ctx.bezierCurveTo(x - 22, 85, x + 22, 170, x, 256); ctx.stroke();
+          }
+          ctx.fillStyle = '#7dff9e';
+          for (let i = 0; i < 38; i++) {
+            ctx.beginPath(); ctx.arc((i * 59) % 240 + 8, (i * 43) % 240 + 8, 6, 0, Math.PI * 2); ctx.fill();
+          }
+        } else {
+          const g = ctx.createLinearGradient(0, 0, 0, 256);
+          g.addColorStop(0.0, '#2a85e8'); g.addColorStop(0.45, '#6fc5ff');
+          g.addColorStop(0.75, '#c7f1ff'); g.addColorStop(1.0, '#ffeec2');
+          ctx.fillStyle = g; ctx.fillRect(0, 0, 256, 256);
+        }
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(rx || 1, ry || 1);
+        if ('SRGBColorSpace' in THREE) tex.colorSpace = THREE.SRGBColorSpace;
+        TexCache[key] = tex;
+        return tex;
+      }
+
+      AFRAME.registerComponent('proc-tex', {
+        schema: { type: { default: 'stone' }, repeatX: { default: 1 }, repeatY: { default: 1 } },
+        init: function () {
+          const apply = () => {
+            const m = this.el.getObject3D('mesh');
+            if (!m || !m.material) return;
+            m.material.map = getProcTexture(this.data.type, this.data.repeatX, this.data.repeatY);
+            m.material.needsUpdate = true;
+          };
+          apply();
+          this.el.addEventListener('object3dset', apply);
+          this.el.addEventListener('loaded', apply);
+        }
+      });
+
+      function makeSignPlane(el, w, h, drawFn, transparent = false) {
+        const c = makeCanvas(w, h);
+        const ctx = c.getContext('2d');
+        drawFn(ctx, w, h);
+        const tex = new THREE.CanvasTexture(c);
+        if ('SRGBColorSpace' in THREE) tex.colorSpace = THREE.SRGBColorSpace;
+        const apply = () => {
+          const m = el.getObject3D('mesh');
+          if (!m || !m.material) return;
+          m.material.map = tex;
+          m.material.transparent = transparent;
+          m.material.needsUpdate = true;
+        };
+        apply();
+        el.addEventListener('object3dset', apply);
+        return { redraw: (fn) => { fn(ctx, w, h); tex.needsUpdate = true; } };
+      }
+
+      /* =====================================================================
+         2. WEB AUDIO SINTÉTICO
+         ===================================================================== */
+      const SFX = {
+        ctx: null,
+        ensure() {
+          try {
+            if (!this.ctx) {
+              const AC = window.AudioContext || window.webkitAudioContext;
+              if (AC) this.ctx = new AC();
+            }
+            if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+          } catch (e) {}
+          return this.ctx;
+        },
+        tone(f1, f2, d, type = 'sine', v = 0.13, del = 0) {
+          const ctx = this.ensure(); if (!ctx) return;
+          const t = ctx.currentTime + del;
+          const o = ctx.createOscillator(), g = ctx.createGain();
+          o.type = type; o.frequency.setValueAtTime(f1, t);
+          o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), t + d);
+          g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + 0.015);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+          o.connect(g); g.connect(ctx.destination);
+          o.start(t); o.stop(t + d + 0.02);
+        },
+        grab() { this.tone(330, 660, 0.14, 'triangle', 0.13); },
+        release() { this.tone(420, 210, 0.12, 'sine', 0.1); },
+        rotate() { this.tone(540, 720, 0.08, 'triangle', 0.09); },
+        snap() { [523, 659, 784, 1046].forEach((n, i) => this.tone(n, n, 0.35, 'triangle', 0.13, i * 0.07)); },
+        jump() { this.tone(240, 460, 0.13, 'sine', 0.11); },
+        glide() { this.tone(380, 560, 0.22, 'sine', 0.08); },
+        climb() { this.tone(175, 225, 0.06, 'triangle', 0.05); },
+        boom() { this.tone(130, 32, 0.45, 'sawtooth', 0.22); },
+        talk() { this.tone(440, 580, 0.08, 'sine', 0.09); },
+        collect() { this.tone(660, 990, 0.18, 'triangle', 0.13); this.tone(990, 1320, 0.2, 'sine', 0.1, 0.08); },
+        hurt() { this.tone(190, 95, 0.22, 'sawtooth', 0.14); },
+        victory() { [392, 494, 587, 784, 988, 1175].forEach((n, i) => this.tone(n, n, 0.45, 'triangle', 0.14, i * 0.11)); }
+      };
+
+      /* =====================================================================
+         3. ALTURA CONTINUA DEL MUNDO ABIERTO (MONTAÑAS, VALLES, CAÑÓN)
+         ===================================================================== */
+      function terrainHeight(x, z) {
+        const r = Math.hypot(x, z + 15);
+        if (r > 66) return -22;
+
+        let h = Math.sin(x * 0.09) * Math.cos(z * 0.09) * 2.4
+              + Math.sin(x * 0.17 + 1.1) * Math.sin(z * 0.15) * 1.1;
+
+        // Montañas al Oeste, Este y Colina Sur
+        h += Math.exp(-((x + 34) ** 2 + (z + 10) ** 2) / 260) * 12.5;
+        h += Math.exp(-((x - 34) ** 2 + (z + 22) ** 2) / 260) * 11.5;
+        h += Math.exp(-((x - 16) ** 2 + (z - 20) ** 2) / 180) * 5.2;
+
+        // Claro inicial suave alrededor de (0, 15)
+        const startMask = Math.exp(-(x * x + (z - 15) * (z - 15)) / 100);
+        h = h * (1 - startMask) + 0.5 * startMask;
+
+        // Gran cañón / abismo del puente en z ~ -16.5
+        const canyonZ = Math.exp(-((z + 16.5) ** 2) / 18);
+        const canyonX = Math.exp(-(x * x) / 190);
+        h -= canyonZ * canyonX * 22;
+
+        // Meseta sagrada en la Montaña Norte (0, -52)
+        const sanctMask = Math.exp(-(x * x + (z + 52) * (z + 52)) / 150);
+        h = h * (1 - sanctMask) + 6.8 * sanctMask;
+
+        // Desfiladero entre la Torre (-34) y el Santuario (-52)
+        const gorgeZ = Math.exp(-((z + 42.5) ** 2) / 9);
+        const gorgeX = Math.exp(-(x * x) / 145);
+        h -= gorgeZ * gorgeX * 14;
+
+        if (r > 54) h -= (r - 54) * 1.8;
+        return h;
+      }
+
+      /* =====================================================================
+         4. CONSTRUCCIÓN DEL TERRENO 3D Y ELEMENTOS DEL MUNDO ABIERTO
+         ===================================================================== */
+      function elAdd(parent, tag, attrs, html) {
+        const e = document.createElement(tag);
+        if (attrs) Object.keys(attrs).forEach((k) => e.setAttribute(k, attrs[k]));
+        if (html) e.innerHTML = html;
+        parent.appendChild(e);
+        return e;
+      }
+
+      window.addEventListener('DOMContentLoaded', () => {
+        const sceneEl = document.querySelector('a-scene');
+        const worldEl = document.getElementById('world-root');
+        const creaturesEl = document.getElementById('creatures-root');
+        const fxLayerEl = document.getElementById('fx-layer');
+        const rigEl = document.getElementById('rig');
+        const camEl = document.getElementById('cam');
+        const reticleEl = document.getElementById('reticle');
+        const gazeBadgeEl = document.getElementById('gaze-badge');
+        const paragliderEl = document.getElementById('paraglider');
+        const hudTopEl = document.getElementById('hud-top');
+        const mobileHudEl = document.getElementById('mobile-hud');
+
+        if ('ontouchstart' in window || navigator.maxTouchPoints > 0) {
+          mobileHudEl.style.display = 'block';
+        }
+        sceneEl.addEventListener('enter-vr', () => {
+          hudTopEl.style.display = 'none';
+          mobileHudEl.style.display = 'none';
+        });
+        sceneEl.addEventListener('exit-vr', () => {
+          hudTopEl.style.display = 'block';
+          if ('ontouchstart' in window) mobileHudEl.style.display = 'block';
+        });
+
+        // A) Malla procedural del terreno montañoso con colores por altura y pendiente
+        (function buildTerrainMesh() {
+          const geo = new THREE.PlaneGeometry(132, 132, 54, 54);
+          geo.rotateX(-Math.PI / 2);
+          geo.translate(0, 0, -15);
+          const pos = geo.attributes.position;
+          const colors = new Float32Array(pos.count * 3);
+          const cGrass = new THREE.Color('#86b83f');
+          const cHighGrass = new THREE.Color('#b6cc4b');
+          const cRock = new THREE.Color('#8c887d');
+          const cAbyss = new THREE.Color('#535c63');
+          const tmp = new THREE.Color();
+
+          for (let i = 0; i < pos.count; i++) {
+            const x = pos.getX(i);
+            const z = pos.getZ(i);
+            const y = terrainHeight(x, z);
+            pos.setY(i, y);
+
+            const sx = Math.abs(terrainHeight(x + 1.5, z) - y);
+            const sz = Math.abs(terrainHeight(x, z + 1.5) - y);
+            const slope = Math.max(sx, sz);
+
+            if (y < -4) tmp.copy(cAbyss);
+            else if (slope > 1.25 || y > 8.6) tmp.copy(cRock);
+            else tmp.copy(cGrass).lerp(cHighGrass, Math.min(1, Math.max(0, y / 7)));
+
+            colors[i * 3] = tmp.r;
+            colors[i * 3 + 1] = tmp.g;
+            colors[i * 3 + 2] = tmp.b;
+          }
+          geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+          geo.computeVertexNormals();
+
+          const mat = new THREE.MeshStandardMaterial({
+            vertexColors: true,
+            flatShading: true,
+            roughness: 0.92,
+            metalness: 0.02,
+            map: getProcTexture('detail', 18, 18)
+          });
+          const mesh = new THREE.Mesh(geo, mat);
+          document.getElementById('terrain-el').setObject3D('mesh', mesh);
+
+          // Base inferior rocosa flotante de la gran isla
+          elAdd(worldEl, 'a-cone', {
+            position: '0 -24 -15', 'radius-bottom': '6', 'radius-top': '58',
+            height: '34', 'segments-radial': '9', rotation: '180 12 0',
+            color: '#736c5e', material: 'flatShading: true'
+          });
+        })();
+
+        // B) Nubes bajas y montañas lejanas en el horizonte
+        [[-48, -14, -10, 2.2], [50, -12, -26, 2.4], [-38, -15, -58, 2.5], [42, -13, 22, 2.0], [0, -17, -86, 3.0]]
+          .forEach(([cx, cy, cz, cs]) => {
+            elAdd(worldEl, 'a-entity', { position: `${cx} ${cy} ${cz}`, scale: `${cs} ${cs * 0.6} ${cs}` }, `
+              <a-dodecahedron radius="4.4" detail="0" material="shader: flat; color: #ffffff; flatShading: true"></a-dodecahedron>
+              <a-dodecahedron position="3.8 -0.4 0.8" radius="3.2" detail="0" material="shader: flat; color: #eefaff; flatShading: true"></a-dodecahedron>
+              <a-dodecahedron position="-3.6 -0.3 -0.6" radius="3.4" detail="0" material="shader: flat; color: #f6fcff; flatShading: true"></a-dodecahedron>
+            `);
+          });
+
+        // C) Árboles, flores, rocas y antorchas repartidos por las colinas
+        const treeCoords = [
+          [-10, 18], [11, 16], [-18, 8], [19, 4], [-25, -4], [24, -10],
+          [-24, -28], [22, -30], [-14, -32], [15, -34], [-9, -50], [9, -50],
+          [-32, -14], [32, -20], [16, 24], [-15, 25], [26, 12], [-28, 16]
+        ];
+        treeCoords.forEach(([tx, tz], idx) => {
+          const ty = terrainHeight(tx, tz);
+          if (ty < -1) return;
+          const s = 0.85 + (idx % 4) * 0.16;
+          const col = idx % 3 === 0 ? '#e6b83c' : (idx % 3 === 1 ? '#d99b26' : '#7bbd3b');
+          elAdd(worldEl, 'a-entity', { position: `${tx} ${ty - 0.15} ${tz}`, rotation: `0 ${idx * 47} 0`, scale: `${s} ${s} ${s}` }, `
+            <a-cylinder position="0 0.9 0" radius="0.25" height="1.8" segments-radial="6" color="#6b4728"></a-cylinder>
+            <a-dodecahedron position="0 2.7 0" radius="1.3" detail="0" material="color: ${col}; flatShading: true"></a-dodecahedron>
+            <a-dodecahedron position="0.7 2.2 0.3" radius="0.85" detail="0" material="color: #f0ca54; flatShading: true"></a-dodecahedron>
+            <a-dodecahedron position="-0.6 2.3 -0.3" radius="0.9" detail="0" material="color: ${col}; flatShading: true"></a-dodecahedron>
+          `);
+        });
+
+        for (let i = 0; i < 28; i++) {
+          const fx = Math.sin(i * 2.4) * 32;
+          const fz = Math.cos(i * 1.7) * 32 - 12;
+          const fy = terrainHeight(fx, fz);
+          if (fy > -0.5 && fy < 8) {
+            elAdd(worldEl, 'a-entity', { position: `${fx} ${fy} ${fz}` }, `
+              <a-cylinder position="0 0.18 0" radius="0.03" height="0.36" color="#3e8c30"></a-cylinder>
+              <a-octahedron position="0 0.4 0" radius="0.14" material="shader: flat; color: ${i % 2 ? '#ffe052' : '#ff70a6'}"></a-octahedron>
+            `);
+          }
+        }
+
+        // D) Estado global de misión, contadores y colisiones de plataformas
+        let progress = 0;
+        let bridgeSnaps = 0;
+        let orbPicked = false;
+        let seedsCollected = 0;
+        let chestsOpened = 0;
+        let enemiesDefeated = 0;
+        let victoryDone = false;
+        let autoWalkVR = false;
+
+        const colliders = [];
+        const climbZones = [];
+
+        // Estela de instrucciones (máx 2 líneas) + progreso
+        const steleY = terrainHeight(3.8, 12.5);
+        const steleEl = elAdd(worldEl, 'a-entity', { position: `3.8 ${steleY} 12.5`, rotation: '0 -28 0' }, `
+          <a-box position="0 0.2 0" width="3.8" height="0.4" depth="1.1" proc-tex="type: stone"></a-box>
+          <a-box position="0 1.5 0" width="3.3" height="2.3" depth="0.42" proc-tex="type: stone"></a-box>
+          <a-plane id="stele-screen" position="0 1.55 0.22" width="3.05" height="1.75" material="shader: flat"></a-plane>
+        `);
+        colliders.push({ id: 'stele', minX: 2.0, maxX: 5.6, minY: steleY, maxY: steleY + 2.7, minZ: 11.7, maxZ: 13.3, active: true });
+
+        const steleDrawer = makeSignPlane(document.getElementById('stele-screen'), 768, 440, () => {});
+        function updateStele() {
+          steleDrawer.redraw((ctx, w, h) => {
+            ctx.fillStyle = '#102226'; ctx.fillRect(0, 0, w, h);
+            ctx.strokeStyle = '#3effd0'; ctx.lineWidth = 8; ctx.strokeRect(10, 10, w - 20, h - 20);
+            ctx.fillStyle = '#dffff6'; ctx.font = 'bold 31px system-ui, sans-serif'; ctx.textAlign = 'center';
+            ctx.fillText('Mira objetos/NPCs: Visor/ZR/Clic = Usar (X/R rota)', w / 2, 112);
+            ctx.fillText('Mantén B/Espacio en el aire para planear', w / 2, 178);
+            ctx.fillStyle = progress >= 3 ? '#6bff9f' : '#59ffd7';
+            ctx.font = 'bold 54px system-ui, sans-serif';
+            ctx.fillText(`Progreso: ${progress}/3`, w / 2, 290);
+            ctx.fillStyle = '#ffe57a'; ctx.font = 'bold 26px system-ui, sans-serif';
+            ctx.fillText(`Semillas: ${seedsCollected}/3 · Cofres: ${chestsOpened}/3 · Enemigos: ${enemiesDefeated}/3`, w / 2, 375);
+          });
+        }
+        updateStele();
+
+        // Botón cristal rojo REINICIAR
+        const rstY = terrainHeight(6.3, 13.5);
+        elAdd(worldEl, 'a-entity', { position: `6.3 ${rstY} 13.5`, rotation: '0 -35 0' }, `
+          <a-cylinder position="0 0.45 0" radius="0.48" height="0.9" segments-radial="6" proc-tex="type: stone"></a-cylinder>
+          <a-entity id="btn-reset" class="interactive clickable" position="0 1.35 0">
+            <a-octahedron radius="0.38" scale="1.1 1.25 0.8" material="color: #ff3850; emissive: #b31228; emissiveIntensity: 0.7; flatShading: true"></a-octahedron>
+            <a-box position="0 0.1 0" width="1.4" height="1.2" depth="0.9" material="opacity: 0; transparent: true"></a-box>
+            <a-plane id="btn-reset-lbl" position="0 0.68 0" width="1.5" height="0.44" material="shader: flat; transparent: true"></a-plane>
+          </a-entity>
+        `);
+        makeSignPlane(document.getElementById('btn-reset-lbl'), 320, 96, (ctx, w, h) => {
+          ctx.fillStyle = 'rgba(20,10,14,0.84)'; ctx.fillRect(4, 4, w - 8, h - 8);
+          ctx.strokeStyle = '#ff6b7d'; ctx.lineWidth = 4; ctx.strokeRect(4, 4, w - 8, h - 8);
+          ctx.fillStyle = '#fff'; ctx.font = 'bold 42px system-ui, sans-serif';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('REINICIAR', w / 2, h / 2);
+        }, true);
+
+        // Cristal azul "AVANCE POR MIRADA" (útil en Heromask sin mando)
+        const awY = terrainHeight(-5.5, 13.8);
+        elAdd(worldEl, 'a-entity', { position: `-5.5 ${awY} 13.8`, rotation: '0 32 0' }, `
+          <a-cylinder position="0 0.45 0" radius="0.48" height="0.9" segments-radial="6" proc-tex="type: stone"></a-cylinder>
+          <a-entity id="btn-autowalk" class="interactive clickable" position="0 1.35 0">
+            <a-octahedron id="autowalk-gem" radius="0.38" scale="1.0 1.25 0.8" material="color: #36b9ff; emissive: #0c5d99; emissiveIntensity: 0.75; flatShading: true"></a-octahedron>
+            <a-box position="0 0.1 0" width="1.5" height="1.2" depth="0.9" material="opacity: 0; transparent: true"></a-box>
+            <a-plane id="btn-autowalk-lbl" position="0 0.68 0" width="2.0" height="0.44" material="shader: flat; transparent: true"></a-plane>
+          </a-entity>
+        `);
+        const awDrawer = makeSignPlane(document.getElementById('btn-autowalk-lbl'), 420, 96, () => {}, true);
+        function drawAutowalkLbl() {
+          awDrawer.redraw((ctx, w, h) => {
+            ctx.clearRect(0, 0, w, h);
+            ctx.fillStyle = 'rgba(10,22,36,0.84)'; ctx.fillRect(4, 4, w - 8, h - 8);
+            ctx.strokeStyle = autoWalkVR ? '#54ff9f' : '#36b9ff'; ctx.lineWidth = 4; ctx.strokeRect(4, 4, w - 8, h - 8);
+            ctx.fillStyle = '#fff'; ctx.font = 'bold 30px system-ui, sans-serif';
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText(autoWalkVR ? 'CAMINAR VR: ON' : 'CAMINAR VR: OFF', w / 2, h / 2);
+          });
+        }
+        drawAutowalkLbl();
+
+        // E) Puente roto sobre el cañón (y = 1.2m, rampas a terreno en ambos extremos)
+        elAdd(worldEl, 'a-box', { position: '0 0.45 -10.8', width: '4.0', height: '1.5', depth: '2.4', rotation: '-16 0 0', 'proc-tex': 'type: stone; repeatX: 2; repeatY: 1' });
+        elAdd(worldEl, 'a-box', { position: '0 0.45 -22.2', width: '4.0', height: '1.5', depth: '2.4', rotation: '16 0 0', 'proc-tex': 'type: stone; repeatX: 2; repeatY: 1' });
+        colliders.push({ id: 'stub1', minX: -2.0, maxX: 2.0, minY: -2, maxY: 1.2, minZ: -12.0, maxZ: -9.5, active: true });
+        colliders.push({ id: 'stub2', minX: -2.0, maxX: 2.0, minY: -2, maxY: 1.2, minZ: -23.5, maxZ: -21.0, active: true });
+        colliders.push({ id: 'bridge1', minX: -1.35, maxX: 1.35, minY: 0.2, maxY: 1.2, minZ: -16.5, maxZ: -12.0, active: false });
+        colliders.push({ id: 'bridge2', minX: -1.35, maxX: 1.35, minY: 0.2, maxY: 1.2, minZ: -21.0, maxZ: -16.5, active: false });
+
+        const snapB1 = elAdd(worldEl, 'a-entity', { position: '0 0.98 -14.25' }, `
+          <a-box width="2.6" height="0.46" depth="4.5" material="shader: flat; color: #39ffd6; transparent: true; opacity: 0.28"></a-box>
+          <a-box width="2.64" height="0.48" depth="4.54" material="shader: flat; color: #9effeb; wireframe: true; transparent: true; opacity: 0.8"></a-box>
+        `);
+        const snapB2 = elAdd(worldEl, 'a-entity', { position: '0 0.98 -18.75' }, `
+          <a-box width="2.6" height="0.46" depth="4.5" material="shader: flat; color: #39ffd6; transparent: true; opacity: 0.28"></a-box>
+          <a-box width="2.64" height="0.48" depth="4.54" material="shader: flat; color: #9effeb; wireframe: true; transparent: true; opacity: 0.8"></a-box>
+        `);
+
+        // F) Torre escalable en la meseta Norte (0, y, -33)
+        const towerBaseY = terrainHeight(0, -33);
+        const towerTopY = towerBaseY + 6.5;
+        elAdd(worldEl, 'a-entity', { position: `0 ${towerBaseY} -33` }, `
+          <a-box position="0 3.25 0" width="6.2" height="6.5" depth="6.0" proc-tex="type: stone; repeatX: 3; repeatY: 3"></a-box>
+          <a-box position="0 6.55 0" width="6.6" height="0.16" depth="6.4" color="#8cb842"></a-box>
+          <a-plane position="0 3.25 3.04" width="4.0" height="6.3" proc-tex="type: vines; repeatX: 2; repeatY: 3"></a-plane>
+          <a-box position="-1.9 3.25 3.06" width="0.12" height="6.1" depth="0.1" material="shader: flat; color: #54ffbf"></a-box>
+          <a-box position="1.9 3.25 3.06" width="0.12" height="6.1" depth="0.1" material="shader: flat; color: #54ffbf"></a-box>
+          <a-triangle position="0 6.68 -2.3" rotation="-90 0 0" vertex-a="0 0.7 0" vertex-b="-0.6 -0.4 0" vertex-c="0.6 -0.4 0" material="shader: flat; color: #3dffcc"></a-triangle>
+          <a-cylinder position="0 6.85 0.2" radius="0.72" height="0.5" segments-radial="8" proc-tex="type: stone"></a-cylinder>
+        `);
+        colliders.push({ id: 'tower', minX: -3.2, maxX: 3.2, minY: towerBaseY - 1, maxY: towerTopY + 0.1, minZ: -36.0, maxZ: -30.0, active: true });
+        climbZones.push({ minX: -2.2, maxX: 2.2, minY: towerBaseY - 0.3, maxY: towerTopY + 0.3, minZ: -30.1, maxZ: -28.4, topY: towerTopY + 0.12, stepZ: -31.2 });
+
+        // G) Santuario Elevado en la Montaña Sagrada (0, 6.8, -52)
+        const sanctBaseY = terrainHeight(0, -52);
+        elAdd(worldEl, 'a-entity', { position: `0 ${sanctBaseY} -52` }, `
+          <a-cylinder position="0 0.15 0" radius="4.8" height="0.3" segments-radial="12" proc-tex="type: stone; repeatX: 4; repeatY: 1"></a-cylinder>
+          <a-cylinder position="0 0.35 0" radius="3.4" height="0.25" segments-radial="12" proc-tex="type: stone; repeatX: 3; repeatY: 1"></a-cylinder>
+          <a-entity position="-2.8 0 -1.5" rotation="0 0 -10">
+            <a-box position="0 3.0 0" width="1.1" height="6.0" depth="1.2" proc-tex="type: stone; repeatX: 1; repeatY: 3"></a-box>
+            <a-torus position="0.2 3.2 0" radius="0.72" radius-tubular="0.06" segments-radial="6" segments-tubular="14" rotation="90 0 0" material="shader: flat; color: #3dffcc"></a-torus>
+          </a-entity>
+          <a-entity position="2.8 0 -1.5" rotation="0 0 10">
+            <a-box position="0 3.0 0" width="1.1" height="6.0" depth="1.2" proc-tex="type: stone; repeatX: 1; repeatY: 3"></a-box>
+            <a-torus position="-0.2 3.2 0" radius="0.72" radius-tubular="0.06" segments-radial="6" segments-tubular="14" rotation="90 0 0" material="shader: flat; color: #3dffcc"></a-torus>
+          </a-entity>
+          <a-torus position="0 6.2 -1.5" radius="1.45" radius-tubular="0.14" segments-radial="8" segments-tubular="18" material="color: #7c8b8f; emissive: #1e6e5c; emissiveIntensity: 0.45"></a-torus>
+          <a-cylinder position="0 0.72 0.7" radius="0.85" height="0.7" segments-radial="8" proc-tex="type: stone"></a-cylinder>
+          <a-cylinder position="0 1.09 0.7" radius="0.65" height="0.05" segments-radial="8" material="shader: flat; color: #3dffcc"></a-cylinder>
+        `);
+        colliders.push({ id: 'altarPed', minX: -0.9, maxX: 0.9, minY: sanctBaseY, maxY: sanctBaseY + 1.15, minZ: -52.2, maxZ: -50.4, active: true });
+
+        const snapAltar = elAdd(worldEl, 'a-entity', { position: `0 ${sanctBaseY + 1.65} -51.3` }, `
+          <a-box width="1.15" height="1.15" depth="1.15" material="shader: flat; color: #47ffd0; transparent: true; opacity: 0.32"></a-box>
+          <a-box width="1.2" height="1.2" depth="1.2" material="shader: flat; color: #b5ffea; wireframe: true; transparent: true; opacity: 0.85"></a-box>
+        `);
+        const sanctuaryBeamEl = elAdd(worldEl, 'a-entity', { position: `0 ${sanctBaseY + 1.65} -51.3`, visible: 'false' }, `
+          <a-cylinder position="0 24 0" radius="0.52" height="48" segments-radial="10" material="shader: flat; color: #7dffba; transparent: true; opacity: 0.85"></a-cylinder>
+          <a-cylinder position="0 24 0" radius="1.25" height="48" segments-radial="10" material="shader: flat; color: #26ff8f; transparent: true; opacity: 0.35"></a-cylinder>
+        `);
+
+        // Panel de Victoria 3D
+        const victoryPanelEl = elAdd(worldEl, 'a-entity', { visible: 'false', position: '0 -50 0' }, `
+          <a-box position="0 0 -0.08" width="3.5" height="2.0" depth="0.12" color="#132924" material="emissive: #0a2e22; emissiveIntensity: 0.6"></a-box>
+          <a-box position="0 0 -0.06" width="3.62" height="2.12" depth="0.06" material="shader: flat; color: #54ffd0; wireframe: true"></a-box>
+          <a-plane id="victory-screen" position="0 0.28 0.01" width="3.2" height="1.15" material="shader: flat; transparent: true"></a-plane>
+          <a-entity id="btn-replay" class="interactive clickable" position="0 -0.52 0.12">
+            <a-box width="2.0" height="0.54" depth="0.26" material="color: #24d978; emissive: #117a40; emissiveIntensity: 0.7"></a-box>
+            <a-plane id="btn-replay-lbl" position="0 0 0.14" width="1.85" height="0.42" material="shader: flat; transparent: true"></a-plane>
+          </a-entity>
+        `);
+        makeSignPlane(document.getElementById('victory-screen'), 768, 280, (ctx, w, h) => {
+          ctx.fillStyle = '#7dffb2'; ctx.font = 'bold 50px system-ui, sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText('¡SANTUARIO COMPLETADO!', w / 2, 110);
+          ctx.fillStyle = '#e8fff4'; ctx.font = '30px system-ui, sans-serif';
+          ctx.fillText('¡Has salvado la Isla de los Albores!', w / 2, 185);
+        }, true);
+        makeSignPlane(document.getElementById('btn-replay-lbl'), 420, 96, (ctx, w, h) => {
+          ctx.fillStyle = '#fff'; ctx.font = 'bold 40px system-ui, sans-serif';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('JUGAR DE NUEVO', w / 2, h / 2);
+        }, true);
+
+        /* =====================================================================
+           5. PERSONAJES (NPCs), COFRES, SEMILLAS, BOMBAS Y ULTRAMANO
+           ===================================================================== */
+        const npcs = [];
+        function addDialogBox(parent, yPos) {
+          const pl = elAdd(parent, 'a-plane', { position: `0 ${yPos} 0`, width: '3.6', height: '1.2', visible: 'false', material: 'shader: flat; transparent: true' });
+          const dr = makeSignPlane(pl, 680, 220, () => {}, true);
+          return { pl, dr, timer: 0 };
+        }
+        function showDialog(npc, title, line1, line2) {
+          npc.dlg.pl.setAttribute('visible', 'true');
+          npc.dlg.timer = 6.0;
+          npc.dlg.dr.redraw((ctx, w, h) => {
+            ctx.clearRect(0, 0, w, h);
+            ctx.fillStyle = 'rgba(12, 26, 32, 0.9)'; ctx.fillRect(6, 6, w - 12, h - 12);
+            ctx.strokeStyle = '#52ffd6'; ctx.lineWidth = 5; ctx.strokeRect(6, 6, w - 12, h - 12);
+            ctx.fillStyle = '#6effa8'; ctx.font = 'bold 30px system-ui, sans-serif'; ctx.textAlign = 'center';
+            ctx.fillText(title, w / 2, 52);
+            ctx.fillStyle = '#ffffff'; ctx.font = '26px system-ui, sans-serif';
+            ctx.fillText(line1, w / 2, 115);
+            ctx.fillText(line2, w / 2, 165);
+          });
+          SFX.talk();
+        }
+
+        // NPC 1: Guardián Zonai Auri
+        const auriY = terrainHeight(-2.6, 13.5);
+        const auriEl = elAdd(worldEl, 'a-entity', { id: 'npc-auri', class: 'interactive clickable', position: `-2.6 ${auriY} 13.5`, rotation: '0 24 0' }, `
+          <a-cylinder position="0 0.35 0" radius="0.52" height="0.7" segments-radial="8" color="#6c7a7c"></a-cylinder>
+          <a-box position="0 1.15 0" width="0.82" height="0.95" depth="0.58" proc-tex="type: stone"></a-box>
+          <a-box position="0 1.18 0.30" width="0.32" height="0.32" depth="0.05" material="shader: flat; color: #3dffcc"></a-box>
+          <a-box position="0 1.98 0" width="0.58" height="0.54" depth="0.56" proc-tex="type: stone"></a-box>
+          <a-sphere position="0 1.98 0.29" radius="0.14" material="shader: flat; color: #66ffe0"></a-sphere>
+          <a-box position="0 2.36 0" width="0.85" height="0.16" depth="0.64" color="#c99e36"></a-box>
+          <a-box position="0 1.25 0" width="1.6" height="2.4" depth="1.2" material="opacity: 0; transparent: true"></a-box>
+        `);
+        const auriObj = { id: 'npc-auri', el: auriEl, dlg: addDialogBox(auriEl, 3.2) };
+        npcs.push(auriObj);
+
+        // NPC 2: Makor el Kolog (tras cruzar el puente)
+        const makorY = terrainHeight(-7.2, -25.0);
+        const makorEl = elAdd(worldEl, 'a-entity', { id: 'npc-makor', class: 'interactive clickable', position: `-7.2 ${makorY} -25.0`, rotation: '0 36 0' }, `
+          <a-cylinder position="0 0.45 0" radius="0.34" height="0.82" segments-radial="7" color="#78502b"></a-cylinder>
+          <a-sphere position="0 0.92 0" radius="0.36" segments-width="8" segments-height="6" color="#8c5f34" material="flatShading: true"></a-sphere>
+          <a-cylinder position="0 0.88 0.32" radius="0.28" height="0.06" rotation="90 0 0" segments-radial="6" color="#5be354"></a-cylinder>
+          <a-cone position="0 1.4 0" radius-bottom="0.16" radius-top="0.02" height="0.35" color="#45c93e"></a-cone>
+          <a-box position="0 0.8 0" width="1.4" height="1.8" depth="1.4" material="opacity: 0; transparent: true"></a-box>
+        `);
+        const makorObj = { id: 'npc-makor', el: makorEl, dlg: addDialogBox(makorEl, 2.35) };
+        npcs.push(makorObj);
+
+        // Rocas agrietadas destructibles con Flor Bomba + Cofre Secreto detrás
+        const rockY = terrainHeight(-13.5, 4.0);
+        const crackedRocksEl = elAdd(worldEl, 'a-entity', { position: `-13.5 ${rockY} 4.0` }, `
+          <a-dodecahedron position="-0.8 0.85 0" radius="1.15" detail="0" material="color: #7d6856; emissive: #752711; emissiveIntensity: 0.42; flatShading: true"></a-dodecahedron>
+          <a-dodecahedron position="0.5 1.1 -0.2" radius="1.35" detail="0" material="color: #8a725e; emissive: #802b14; emissiveIntensity: 0.45; flatShading: true"></a-dodecahedron>
+        `);
+        const rockState = { el: crackedRocksEl, pos: new THREE.Vector3(-13.5, rockY + 1, 4.0), intact: true };
+
+        // Cofres Ancestrales (3)
+        const chests = [];
+        [[-15.5, 3.2], [20.5, -12.0], [7.2, -52.5]].forEach(([cx, cz], idx) => {
+          const cy = terrainHeight(cx, cz);
+          const ch = elAdd(worldEl, 'a-entity', { id: `chest-${idx}`, class: 'interactive clickable', position: `${cx} ${cy} ${cz}`, rotation: `0 ${idx * 55} 0` }, `
+            <a-box position="0 0.35 0" width="1.1" height="0.7" depth="0.75" color="#8c5b2b"></a-box>
+            <a-box position="0 0.72 0" width="1.16" height="0.22" depth="0.8" color="#d4a73b"></a-box>
+            <a-box position="0 0.45 0.39" width="0.2" height="0.22" depth="0.06" material="shader: flat; color: #4dffda"></a-box>
+          `);
+          chests.push({ el: ch, opened: false });
+        });
+
+        // Semillas Doradas Kolog (3) y Escarabajos Dorados (3)
+        const collectibles = [];
+        [[14.0, 18.0, 'seed'], [-24.0, -6.0, 'seed'], [22.0, -34.0, 'seed'], [-9.5, 16.5, 'bug'], [16.5, -24.0, 'bug'], [-18.0, -34.0, 'bug']]
+          .forEach(([x, z, kind], idx) => {
+            const y = terrainHeight(x, z) + (kind === 'seed' ? 0.55 : 0.45);
+            const colEl = elAdd(worldEl, 'a-entity', { id: `col-${idx}`, class: 'interactive clickable', position: `${x} ${y} ${z}` },
+              kind === 'seed'
+                ? `<a-octahedron radius="0.32" material="color: #ffe347; emissive: #b88a00; emissiveIntensity: 0.75; flatShading: true"></a-octahedron>
+                   <a-torus radius="0.45" radius-tubular="0.03" rotation="90 0 0" material="shader: flat; color: #fff59e"></a-torus>`
+                : `<a-sphere radius="0.24" scale="1.2 0.8 1.5" material="color: #ffcf2e; emissive: #9c6b00; emissiveIntensity: 0.6"></a-sphere>
+                   <a-box position="0 0.1 0" width="0.55" height="0.04" depth="0.25" material="shader: flat; color: #fff0a8"></a-box>`
+            );
+            collectibles.push({ el: colEl, kind, taken: false, baseY: y });
+          });
+
+        // Objetos físicos agarrables (Ultramano): 2 Vigas, Orbe Energético y 3 Flores Bomba
+        const grabbables = [];
+        function addGrabbable(id, type, x, y, z, rotY, halfH, holdDist, html) {
+          const el = elAdd(worldEl, 'a-entity', { id, class: 'interactive grabbable', position: `${x} ${y} ${z}`, rotation: `0 ${rotY} 0` }, html);
+          grabbables.push({
+            id, el, type, halfH, holdDist,
+            initPos: new THREE.Vector3(x, y, z),
+            initRot: new THREE.Euler(0, THREE.MathUtils.degToRad(rotY), 0),
+            vel: new THREE.Vector3(), held: false, locked: false, armed: false
+          });
+        }
+
+        const b1Y = terrainHeight(7.5, 4.0) + 0.3;
+        const b2Y = terrainHeight(-7.5, -1.0) + 0.3;
+        const beamHtml = `
+          <a-box width="2.15" height="0.42" depth="4.3" proc-tex="type: wood; repeatX: 1; repeatY: 2"></a-box>
+          <a-box position="0 0 2.15" width="2.45" height="0.46" depth="0.32" proc-tex="type: stone"></a-box>
+          <a-box position="0 0 -2.15" width="2.45" height="0.46" depth="0.32" proc-tex="type: stone"></a-box>
+          <a-box position="0 0.22 0" width="0.28" height="0.03" depth="3.95" material="shader: flat; color: #3dffcc"></a-box>
+        `;
+        addGrabbable('beam-1', 'beam', 7.5, b1Y, 4.0, 18, 0.23, -3.5, beamHtml);
+        addGrabbable('beam-2', 'beam', -7.5, b2Y, -1.0, -32, 0.23, -3.5, beamHtml);
+
+        addGrabbable('energy-orb', 'orb', 0, towerTopY + 1.15, -32.8, 0, 0.44, -2.1, `
+          <a-box width="0.86" height="0.16" depth="0.86" position="0 0.36 0" proc-tex="type: stone"></a-box>
+          <a-box width="0.86" height="0.16" depth="0.86" position="0 -0.36 0" proc-tex="type: stone"></a-box>
+          <a-octahedron radius="0.34" material="color: #42ffd2; emissive: #14d69c; emissiveIntensity: 0.9; flatShading: true"></a-octahedron>
+          <a-torus radius="0.46" radius-tubular="0.035" rotation="45 45 0" material="shader: flat; color: #b5fff0"></a-torus>
+        `);
+
+        // 3 Flores Bomba explosivas en el mundo abierto
+        [[-8.5, 6.5], [10.0, -25.0], [-14.0, -28.0]].forEach(([bx, bz], i) => {
+          const by = terrainHeight(bx, bz) + 0.38;
+          addGrabbable(`bomb-${i}`, 'bomb', bx, by, bz, 0, 0.34, -2.0, `
+            <a-sphere radius="0.34" segments-width="8" segments-height="6" material="color: #ff4726; emissive: #b81d00; emissiveIntensity: 0.85; flatShading: true"></a-sphere>
+            <a-cylinder position="0 -0.25 0" radius="0.18" height="0.15" color="#3f9132"></a-cylinder>
+            <a-octahedron position="0 0.42 0" radius="0.14" material="shader: flat; color: #ffe366"></a-octahedron>
+          `);
+        });
+
+        const snapZones = [
+          { el: snapB1, acceptType: 'beam', pos: new THREE.Vector3(0, 0.98, -14.25), colliderId: 'bridge1', snapDist: 2.1, glowDist: 3.5, occupied: false },
+          { el: snapB2, acceptType: 'beam', pos: new THREE.Vector3(0, 0.98, -18.75), colliderId: 'bridge2', snapDist: 2.1, glowDist: 3.5, occupied: false },
+          { el: snapAltar, acceptType: 'orb', pos: new THREE.Vector3(0, sanctBaseY + 1.65, -51.3), colliderId: null, snapDist: 1.7, glowDist: 3.0, occupied: false }
+        ];
+
+        /* =====================================================================
+           6. ANIMALES (CIERVOS, ZORROS), PÁJAROS, INSECTOS Y ENEMIGOS
+           ===================================================================== */
+        const animals = [];
+        // 3 Ciervos celestes + 2 Zorros dorados
+        [[-14, 10, 'deer'], [15, -2, 'deer'], [-18, -28, 'deer'], [12, 14, 'fox'], [16, -24, 'fox']].forEach(([ax, az, kind], idx) => {
+          const isDeer = kind === 'deer';
+          const ay = terrainHeight(ax, az);
+          const bodyCol = isDeer ? '#c9935b' : '#e6752e';
+          const aEl = elAdd(creaturesEl, 'a-entity', { id: `animal-${idx}`, class: 'interactive clickable', position: `${ax} ${ay} ${az}` }, `
+            <a-box position="0 ${isDeer ? 0.85 : 0.48} 0" width="${isDeer ? 0.55 : 0.36}" height="${isDeer ? 0.48 : 0.32}" depth="${isDeer ? 1.15 : 0.78}" color="${bodyCol}"></a-box>
+            <a-box position="0 ${isDeer ? 1.25 : 0.7} ${isDeer ? 0.48 : 0.35}" width="0.3" height="${isDeer ? 0.5 : 0.28}" depth="0.32" color="${bodyCol}"></a-box>
+            <a-box position="0 ${isDeer ? 1.55 : 0.82} ${isDeer ? 0.65 : 0.52}" width="0.28" height="0.26" depth="0.38" color="${bodyCol}"></a-box>
+            <a-box position="0 ${isDeer ? 0.9 : 0.52} ${isDeer ? -0.62 : -0.52}" width="0.16" height="0.16" depth="0.35" color="#fff6e0"></a-box>
+            ${isDeer ? '<a-box position="-0.14 1.82 0.6" width="0.06" height="0.38" depth="0.12" color="#f5e3b8"></a-box><a-box position="0.14 1.82 0.6" width="0.06" height="0.38" depth="0.12" color="#f5e3b8"></a-box>' : ''}
+            <a-cylinder position="-0.16 ${isDeer ? 0.4 : 0.22} 0.35" radius="0.06" height="${isDeer ? 0.8 : 0.44}" color="${bodyCol}"></a-cylinder>
+            <a-cylinder position="0.16 ${isDeer ? 0.4 : 0.22} 0.35" radius="0.06" height="${isDeer ? 0.8 : 0.44}" color="${bodyCol}"></a-cylinder>
+            <a-cylinder position="-0.16 ${isDeer ? 0.4 : 0.22} -0.35" radius="0.06" height="${isDeer ? 0.8 : 0.44}" color="${bodyCol}"></a-cylinder>
+            <a-cylinder position="0.16 ${isDeer ? 0.4 : 0.22} -0.35" radius="0.06" height="${isDeer ? 0.8 : 0.44}" color="${bodyCol}"></a-cylinder>
+          `);
+          animals.push({ el: aEl, x: ax, z: az, dir: idx * 1.4, timer: 2 + idx, speed: isDeer ? 1.5 : 1.9 });
+        });
+
+        // 5 Pájaros celestes en el cielo + 6 Mariposas luminosas cerca del suelo
+        const birds = [];
+        for (let i = 0; i < 5; i++) {
+          const bEl = elAdd(creaturesEl, 'a-entity', { position: `0 ${14 + i * 2} -10` }, `
+            <a-cone radius-bottom="0.14" radius-top="0.02" height="0.6" rotation="90 0 0" color="#ffffff"></a-cone>
+            <a-box class="wing-l" position="-0.38 0 0" width="0.65" height="0.03" depth="0.25" color="#66e8ff"></a-box>
+            <a-box class="wing-r" position="0.38 0 0" width="0.65" height="0.03" depth="0.25" color="#66e8ff"></a-box>
+          `);
+          birds.push({ el: bEl, radius: 14 + i * 5, speed: 0.28 + i * 0.05, phase: i * 1.3, y: 13 + i * 1.8 });
+        }
+
+        const bugs = [];
+        for (let i = 0; i < 6; i++) {
+          const bx = (i - 2.5) * 7.5;
+          const bz = (i % 2 === 0 ? 12 : -26);
+          const by = terrainHeight(bx, bz) + 1.2;
+          const bfEl = elAdd(creaturesEl, 'a-entity', { position: `${bx} ${by} ${bz}` }, `
+            <a-box position="-0.12 0 0" width="0.22" height="0.02" depth="0.26" rotation="0 0 25" material="shader: flat; color: ${i % 2 ? '#8cffea' : '#ffe45e'}"></a-box>
+            <a-box position="0.12 0 0" width="0.22" height="0.02" depth="0.26" rotation="0 0 -25" material="shader: flat; color: ${i % 2 ? '#8cffea' : '#ffe45e'}"></a-box>
+          `);
+          bugs.push({ el: bfEl, cx: bx, cy: by, cz: bz, phase: i * 1.1 });
+        }
+
+        // 3 Enemigos (Gólems Corruptos patrullando)
+        const enemies = [];
+        [[11.0, -4.0], [5.5, -27.5], [-10.0, -34.0]].forEach(([ex, ez], idx) => {
+          const ey = terrainHeight(ex, ez);
+          const eEl = elAdd(creaturesEl, 'a-entity', { id: `enemy-${idx}`, position: `${ex} ${ey} ${ez}` }, `
+            <a-cylinder position="0 0.45 0" radius="0.55" height="0.9" segments-radial="6" color="#393f42"></a-cylinder>
+            <a-octahedron position="0 1.35 0" radius="0.62" material="color: #464e52; emissive: #520d0d; emissiveIntensity: 0.45; flatShading: true"></a-octahedron>
+            <a-sphere position="0 1.4 0.5" radius="0.16" material="shader: flat; color: #ff2640"></a-sphere>
+            <a-box position="-0.38 1.95 0" width="0.12" height="0.45" depth="0.12" rotation="0 0 22" color="#26292b"></a-box>
+            <a-box position="0.38 1.95 0" width="0.12" height="0.45" depth="0.12" rotation="0 0 -22" color="#26292b"></a-box>
+            <a-ring position="0 0.12 0" rotation="-90 0 0" radius-inner="0.7" radius-outer="0.86" material="shader: flat; color: #ff2640; opacity: 0.65"></a-ring>
+          `);
+          enemies.push({ el: eEl, homeX: ex, homeZ: ez, x: ex, z: ez, dir: idx * 2, alive: true, hitCooldown: 0 });
+        });
+
+        /* =====================================================================
+           7. PARTÍCULAS, EXPLOSIONES, VICTORIA Y CONTROLES
+           ===================================================================== */
+        const activeParticles = [];
+        function spawnBurst(pos, colorHex = '#5effd5', count = 14) {
+          for (let i = 0; i < count; i++) {
+            const p = elAdd(fxLayerEl, 'a-octahedron', {
+              radius: '0.13',
+              material: `shader: flat; color: ${colorHex}`,
+              position: `${pos.x} ${pos.y} ${pos.z}`
+            });
+            const ang = (Math.PI * 2 * i) / count;
+            activeParticles.push({
+              el: p,
+              vel: new THREE.Vector3(Math.cos(ang) * (2 + Math.random() * 2), 2.2 + Math.random() * 2.5, Math.sin(ang) * (2 + Math.random() * 2)),
+              life: 0.9
+            });
+          }
+        }
+
+        function explodeBomb(item, hitPos) {
+          SFX.boom();
+          spawnBurst(hitPos, '#ff6826', 22);
+          spawnBurst(hitPos, '#ffe866', 12);
+
+          // Destruir rocas agrietadas si está cerca
+          if (rockState.intact && hitPos.distanceTo(rockState.pos) < 4.5) {
+            rockState.intact = false;
+            rockState.el.setAttribute('visible', 'false');
+            spawnBurst(rockState.pos, '#b89674', 18);
+          }
+
+          // Derrotar enemigos cercanos
+          enemies.forEach((en) => {
+            if (!en.alive) return;
+            const d = Math.hypot(hitPos.x - en.x, hitPos.z - en.z);
+            if (d < 4.5) {
+              en.alive = false;
+              en.el.setAttribute('visible', 'false');
+              enemiesDefeated++;
+              updateStele();
+              spawnBurst(new THREE.Vector3(en.x, terrainHeight(en.x, en.z) + 1.2, en.z), '#ff3b5c', 20);
+            }
+          });
+
+          // Respawn automático de la Flor Bomba en su sitio inicial
+          item.armed = false;
+          item.el.object3D.position.copy(item.initPos);
+          item.vel.set(0, 0, 0);
+        }
+
+        function triggerVictory() {
+          if (victoryDone) return;
+          victoryDone = true;
+          progress = 3;
+          updateStele();
+          sanctuaryBeamEl.setAttribute('visible', 'true');
+          SFX.victory();
+          spawnBurst(new THREE.Vector3(0, sanctBaseY + 1.8, -51.3), '#6effa6', 24);
+
+          document.getElementById('light-hemi').setAttribute('color', '#d6ffea');
+          document.getElementById('light-sun').setAttribute('color', '#ffe88c');
+          document.getElementById('light-ambient').setAttribute('color', '#7affbe');
+
+          const pPos = rigEl.object3D.position;
+          const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camEl.object3D.getWorldQuaternion(new THREE.Quaternion()));
+          fwd.y = 0; if (fwd.lengthSq() < 0.001) fwd.set(0, 0, -1); fwd.normalize();
+          const panPos = new THREE.Vector3(pPos.x + fwd.x * 2.8, Math.max(pPos.y + 1.55, sanctBaseY + 1.6), pPos.z + fwd.z * 2.8);
+          victoryPanelEl.object3D.position.copy(panPos);
+          victoryPanelEl.object3D.lookAt(pPos.x, panPos.y, pPos.z);
+          victoryPanelEl.setAttribute('visible', 'true');
+        }
+
+        // Raycaster + Ultramano + Interacción
+        let hoveredEl = null;
+        let heldItem = null;
+
+        function resolveInteractive(el) {
+          let c = el;
+          while (c && c !== sceneEl) {
+            if (c.classList && c.classList.contains('interactive')) return c;
+            c = c.parentElement;
+          }
+          return null;
+        }
+        reticleEl.addEventListener('raycaster-intersection', (e) => {
+          if (e.detail && e.detail.els && e.detail.els.length) hoveredEl = resolveInteractive(e.detail.els[0]);
+        });
+        reticleEl.addEventListener('raycaster-intersection-cleared', () => { hoveredEl = null; });
+
+        function grabItem(item) {
+          if (!item || item.locked || heldItem) return;
+          heldItem = item; item.held = true; item.vel.set(0, 0, 0);
+          if (item.type === 'bomb') item.armed = true;
+          item.el.classList.remove('interactive');
+          camEl.object3D.updateMatrixWorld(true);
+          item.el.object3D.updateMatrixWorld(true);
+          camEl.object3D.attach(item.el.object3D);
+          SFX.grab();
+          if (item.type === 'orb' && !orbPicked) {
+            orbPicked = true;
+            if (progress < 2) { progress = 2; updateStele(); }
+          }
+        }
+
+        function releaseItem() {
+          if (!heldItem) return;
+          const item = heldItem; heldItem = null; item.held = false;
+          sceneEl.object3D.updateMatrixWorld(true);
+          sceneEl.object3D.attach(item.el.object3D);
+          if (!item.locked) item.el.classList.add('interactive');
+          // Impulso ligero hacia donde miras al soltar
+          const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camEl.object3D.getWorldQuaternion(new THREE.Quaternion()));
+          const throwSpd = item.type === 'bomb' ? 9.5 : 1.5;
+          item.vel.set(fwd.x * throwSpd, fwd.y * throwSpd + (item.type === 'bomb' ? 2.8 : 0), fwd.z * throwSpd);
+          SFX.release();
+        }
+
+        function rotateHeldItem() {
+          if (!heldItem) return;
+          heldItem.el.object3D.rotateY(Math.PI / 4);
+          SFX.rotate();
+        }
+
+        function snapItem(item, zone) {
+          zone.occupied = true; item.locked = true; item.held = false;
+          if (heldItem === item) heldItem = null;
+          sceneEl.object3D.updateMatrixWorld(true);
+          sceneEl.object3D.attach(item.el.object3D);
+          item.el.classList.remove('interactive');
+          item.el.object3D.position.copy(zone.pos);
+          item.el.object3D.rotation.set(0, 0, 0);
+          item.vel.set(0, 0, 0);
+          zone.el.setAttribute('visible', 'false');
+          if (zone.colliderId) {
+            const col = colliders.find((c) => c.id === zone.colliderId);
+            if (col) col.active = true;
+          }
+          SFX.snap();
+          spawnBurst(zone.pos, '#52ffd6', 16);
+          if (zone.acceptType === 'beam') {
+            bridgeSnaps++;
+            if (bridgeSnaps >= 2 && progress < 1) { progress = 1; updateStele(); }
+          } else if (zone.acceptType === 'orb') {
+            triggerVictory();
+          }
+        }
+
+        function handlePrimaryAction() {
+          SFX.ensure();
+          if (heldItem) { releaseItem(); return; }
+          if (!hoveredEl) return;
+
+          if (hoveredEl.id === 'btn-reset' || hoveredEl.id === 'btn-replay') {
+            SFX.snap(); setTimeout(() => window.location.reload(), 150); return;
+          }
+          if (hoveredEl.id === 'btn-autowalk') {
+            autoWalkVR = !autoWalkVR;
+            drawAutowalkLbl();
+            document.getElementById('autowalk-gem').setAttribute('material', `color: ${autoWalkVR ? '#4dff9f' : '#36b9ff'}; emissive: #0c5d99; emissiveIntensity: 0.8; flatShading: true`);
+            SFX.talk(); return;
+          }
+          if (hoveredEl.id === 'npc-auri') {
+            if (progress === 0) showDialog(auriObj, 'Auri, Guardián Zonai', '¡El puente del cañón está roto!', 'Usa Ultramano con 2 vigas para cruzar.');
+            else if (progress === 1) showDialog(auriObj, 'Auri, Guardián Zonai', '¡Puente listo! Escala la torre al norte', 'y planea con tu Paravela al Santuario.');
+            else showDialog(auriObj, 'Auri, Guardián Zonai', '¡Lleva el Orbe al Santuario de la cima', 'para devolver la luz a la isla!');
+            return;
+          }
+          if (hoveredEl.id === 'npc-makor') {
+            if (seedsCollected < 3) showDialog(makorObj, 'Makor el Kolog', `¡Yahaha! Me faltan ${3 - seedsCollected} Semillas Doradas`, 'entre los árboles y colinas. ¡Ayúdame!');
+            else showDialog(makorObj, 'Makor el Kolog', '¡Encontraste todas mis Semillas!', '¡Que los vientos celestes te guíen!');
+            return;
+          }
+          const chest = chests.find((c) => c.el === hoveredEl);
+          if (chest && !chest.opened) {
+            chest.opened = true;
+            chestsOpened++;
+            chest.el.children[1].setAttribute('position', '0 0.9 -0.3');
+            chest.el.children[1].setAttribute('rotation', '-45 0 0');
+            SFX.snap();
+            const wp = new THREE.Vector3(); chest.el.object3D.getWorldPosition(wp);
+            spawnBurst(wp.add(new THREE.Vector3(0, 1, 0)), '#ffe45e', 16);
+            updateStele();
+            return;
+          }
+          const colItem = collectibles.find((c) => c.el === hoveredEl && !c.taken);
+          if (colItem) {
+            colItem.taken = true;
+            colItem.el.setAttribute('visible', 'false');
+            if (colItem.kind === 'seed') seedsCollected++;
+            SFX.collect();
+            const wp = new THREE.Vector3(); colItem.el.object3D.getWorldPosition(wp);
+            spawnBurst(wp, '#ffe866', 12);
+            updateStele();
+            return;
+          }
+          const anim = animals.find((a) => a.el === hoveredEl);
+          if (anim) {
+            SFX.talk();
+            spawnBurst(new THREE.Vector3(anim.x, terrainHeight(anim.x, anim.z) + 1.4, anim.z), '#ff85b3', 8);
+            return;
+          }
+          const grabObj = grabbables.find((g) => g.el === hoveredEl);
+          if (grabObj && !grabObj.locked) grabItem(grabObj);
+        }
+
+        // Controles PC, Táctiles, Botón Heromask y Switch Gamepad
+        const keys = {};
+        window.addEventListener('keydown', (e) => {
+          SFX.ensure();
+          if (!keys[e.code]) {
+            keys[e.code] = true;
+            if (e.code === 'KeyR') rotateHeldItem();
+            if (e.code === 'KeyE' || e.code === 'KeyF') handlePrimaryAction();
+            if (e.code === 'Space') tryJump();
+            if (e.code === 'KeyQ') snapTurn(30);
+          }
+        });
+        window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+        let touchJoyX = 0, touchJoyZ = 0, touchJumpHeld = false, lastTouchTime = 0;
+        const joyZone = document.getElementById('joy-zone');
+        const joyKnob = document.getElementById('joy-knob');
+        joyZone.addEventListener('touchmove', (e) => {
+          e.stopPropagation();
+          const t = e.touches[0], rect = joyZone.getBoundingClientRect();
+          const dx = t.clientX - (rect.left + rect.width / 2);
+          const dy = t.clientY - (rect.top + rect.height / 2);
+          const maxR = 42, dist = Math.min(maxR, Math.hypot(dx, dy)), ang = Math.atan2(dy, dx);
+          touchJoyX = (Math.cos(ang) * dist) / maxR;
+          touchJoyZ = (Math.sin(ang) * dist) / maxR;
+          joyKnob.style.transform = `translate(${Math.cos(ang) * dist}px, ${Math.sin(ang) * dist}px)`;
+        }, { passive: true });
+        joyZone.addEventListener('touchend', () => { touchJoyX = 0; touchJoyZ = 0; joyKnob.style.transform = ''; });
+
+        document.getElementById('t-act').addEventListener('touchstart', (e) => { e.stopPropagation(); handlePrimaryAction(); }, { passive: true });
+        document.getElementById('t-rot').addEventListener('touchstart', (e) => { e.stopPropagation(); rotateHeldItem(); }, { passive: true });
+        document.getElementById('t-jump').addEventListener('touchstart', (e) => { e.stopPropagation(); touchJumpHeld = true; tryJump(); }, { passive: true });
+        document.getElementById('t-jump').addEventListener('touchend', () => { touchJumpHeld = false; });
+
+        function isUiEl(t) {
+          return !!(t && t.closest && t.closest('.a-enter-vr, .a-enter-vr-button, .a-orientation-modal, #mobile-hud'));
+        }
+        window.addEventListener('touchstart', (e) => {
+          if (isUiEl(e.target)) return;
+          SFX.ensure(); lastTouchTime = performance.now(); handlePrimaryAction();
+        }, { passive: true });
+
+        let mdX = 0, mdY = 0, mdT = 0;
+        window.addEventListener('mousedown', (e) => {
+          if (e.button !== 0 || isUiEl(e.target) || performance.now() - lastTouchTime < 450) return;
+          SFX.ensure(); mdX = e.clientX; mdY = e.clientY; mdT = performance.now();
+        });
+        window.addEventListener('mouseup', (e) => {
+          if (e.button !== 0 || isUiEl(e.target) || performance.now() - lastTouchTime < 450) return;
+          if (Math.hypot(e.clientX - mdX, e.clientY - mdY) < 9 && performance.now() - mdT < 350) handlePrimaryAction();
+        });
+
+        const prevButtons = {};
+        let snapCooldown = 0;
+        function snapTurn(deg) { rigEl.object3D.rotation.y += THREE.MathUtils.degToRad(deg); }
+
+        /* =====================================================================
+           8. FÍSICAS DEL JUGADOR Y BUCLE PRINCIPAL (60 FPS)
+           ===================================================================== */
+        const player = { vy: 0, grounded: true, climbing: false, gliding: false, safePos: new THREE.Vector3(0, 0.8, 18), climbTick: 0 };
+        function tryJump() {
+          if (player.grounded || player.climbing) {
+            player.vy = 7.1; player.grounded = false; player.climbing = false; SFX.jump();
+          }
+        }
+
+        function findPlatformY(x, y, z, rad = 0.34) {
+          let best = -999;
+          for (let i = 0; i < colliders.length; i++) {
+            const c = colliders[i];
+            if (!c.active) continue;
+            if (x + rad > c.minX && x - rad < c.maxX && z + rad > c.minZ && z - rad < c.maxZ) {
+              if (c.maxY <= y + 0.6 && c.maxY > best) best = c.maxY;
+            }
+          }
+          // Rampas sólidas del puente
+          if (x > -2.0 && x < 2.0) {
+            if (z >= -12.0 && z <= -9.6) best = Math.max(best, 1.2 - ((-9.6 - z) < 0 ? 0 : 0) * 0 + (1 - (z + 12.0) / 2.4) * -0.4 + 0.8);
+            if (z >= -23.4 && z <= -21.0) best = Math.max(best, 1.2);
+          }
+          return best;
+        }
+
+        function hitSolidWall(x, y, z, rad = 0.36) {
+          for (let i = 0; i < colliders.length; i++) {
+            const c = colliders[i];
+            if (!c.active || c.maxY <= y + 0.6 || c.minY >= y + 1.65) continue;
+            if (x + rad > c.minX && x - rad < c.maxX && z + rad > c.minZ && z - rad < c.maxZ) return true;
+          }
+          return false;
+        }
+
+        function getWorldFloorY(x, y, z) {
+          return Math.max(terrainHeight(x, z), findPlatformY(x, y, z));
+        }
+
+        const badgeDrawer = makeSignPlane(gazeBadgeEl, 380, 68, () => {}, true);
+        let lastBadge = '';
+        function setBadge(txt) {
+          if (txt === lastBadge) return;
+          lastBadge = txt;
+          if (!txt) { gazeBadgeEl.setAttribute('visible', 'false'); return; }
+          gazeBadgeEl.setAttribute('visible', 'true');
+          badgeDrawer.redraw((ctx, w, h) => {
+            ctx.clearRect(0, 0, w, h);
+            ctx.fillStyle = 'rgba(10,26,30,0.85)'; ctx.fillRect(4, 4, w - 8, h - 8);
+            ctx.strokeStyle = '#52ffd6'; ctx.lineWidth = 4; ctx.strokeRect(4, 4, w - 8, h - 8);
+            ctx.fillStyle = '#fff'; ctx.font = 'bold 25px system-ui, sans-serif';
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(txt, w / 2, h / 2 + 1);
+          });
+        }
+
+        const _q = new THREE.Quaternion(), _fwd = new THREE.Vector3(), _right = new THREE.Vector3(), _wp = new THREE.Vector3(), _tl = new THREE.Vector3();
+        let lastT = performance.now();
+
+        function loop(now) {
+          requestAnimationFrame(loop);
+          const dt = Math.min(0.05, (now - lastT) / 1000);
+          lastT = now;
+
+          let moveX = touchJoyX;
+          let moveZ = touchJoyZ;
+          let jumpHeld = !!keys['Space'] || touchJumpHeld;
+
+          if (keys['KeyW'] || keys['ArrowUp']) moveZ -= 1;
+          if (keys['KeyS'] || keys['ArrowDown']) moveZ += 1;
+          if (keys['KeyA'] || keys['ArrowLeft']) moveX -= 1;
+          if (keys['KeyD'] || keys['ArrowRight']) moveX += 1;
+          if (autoWalkVR) moveZ -= 0.72;
+          if (snapCooldown > 0) snapCooldown -= dt;
+
+          // Lectura segura de mandos Switch / Joy-Con (protegido con try/catch)
+          try {
+            const gps = navigator.getGamepads ? navigator.getGamepads() : [];
+            for (let g = 0; g < gps.length; g++) {
+              const gp = gps[g];
+              if (!gp || !gp.connected) continue;
+              const ax0 = gp.axes[0] || 0, ax1 = gp.axes[1] || 0;
+              if (Math.abs(ax0) > 0.2) moveX += ax0;
+              if (Math.abs(ax1) > 0.2) moveZ += ax1;
+
+              if (gp.mapping !== 'standard' && Math.abs(ax0) <= 0.2 && Math.abs(ax1) <= 0.2 && gp.axes.length >= 10 && gp.axes[9] >= -1.05 && gp.axes[9] <= 1.05) {
+                const ang = ((gp.axes[9] + 1) * 0.5) * 1.75 * Math.PI;
+                moveX += Math.sin(ang); moveZ += -Math.cos(ang);
+              }
+              const rx = gp.axes[2] || 0;
+              if (Math.abs(rx) > 0.52 && snapCooldown <= 0) { snapTurn(rx > 0 ? -30 : 30); snapCooldown = 0.28; }
+
+              const pNow = (i) => !!(gp.buttons[i] && gp.buttons[i].pressed);
+              const jPress = (i) => {
+                const k = g + '_' + i, cur = pNow(i), was = !!prevButtons[k];
+                prevButtons[k] = cur;
+                if (cur && !was) SFX.ensure();
+                return cur && !was;
+              };
+              if (pNow(0)) jumpHeld = true;
+              if (jPress(0)) tryJump();
+              if (jPress(7) || jPress(1) || jPress(15)) handlePrimaryAction();
+              if (jPress(3) || jPress(2) || jPress(6)) rotateHeldItem();
+              if (jPress(4)) snapTurn(30);
+              if (jPress(5)) snapTurn(-30);
+            }
+          } catch (e) {}
+
+          const mLen = Math.hypot(moveX, moveZ);
+          if (mLen > 1) { moveX /= mLen; moveZ /= mLen; }
+
+          camEl.object3D.getWorldQuaternion(_q);
+          _fwd.set(0, 0, -1).applyQuaternion(_q); _fwd.y = 0;
+          if (_fwd.lengthSq() < 0.0001) _fwd.set(0, 0, -1); _fwd.normalize();
+          _right.set(1, 0, 0).applyQuaternion(_q); _right.y = 0;
+          if (_right.lengthSq() < 0.0001) _right.set(1, 0, 0); _right.normalize();
+
+          const mwX = _fwd.x * -moveZ + _right.x * moveX;
+          const mwZ = _fwd.z * -moveZ + _right.z * moveX;
+          const pPos = rigEl.object3D.position;
+
+          // Escalada en enredaderas de la torre
+          let activeClimb = null;
+          for (let i = 0; i < climbZones.length; i++) {
+            const cz = climbZones[i];
+            if (pPos.x >= cz.minX && pPos.x <= cz.maxX && pPos.y >= cz.minY && pPos.y <= cz.maxY && pPos.z >= cz.minZ && pPos.z <= cz.maxZ) {
+              activeClimb = cz; break;
+            }
+          }
+
+          if (activeClimb && mwZ < -0.2) {
+            player.climbing = true; player.grounded = false; player.gliding = false;
+            player.vy = 3.6; pPos.y += player.vy * dt;
+            if (pPos.x + mwX * 2 * dt >= activeClimb.minX && pPos.x + mwX * 2 * dt <= activeClimb.maxX) pPos.x += mwX * 2 * dt;
+            player.climbTick -= dt;
+            if (player.climbTick <= 0) { SFX.climb(); player.climbTick = 0.24; }
+            if (pPos.y >= activeClimb.topY - 0.12) {
+              pPos.y = activeClimb.topY; pPos.z = activeClimb.stepZ;
+              player.vy = 0; player.climbing = false; player.grounded = true;
+            }
+          } else {
+            player.climbing = false;
+            const canGlide = !player.grounded && player.vy < -0.2 && jumpHeld;
+            if (canGlide && !player.gliding) SFX.glide();
+            player.gliding = canGlide;
+
+            const spd = player.gliding ? 4.2 : 5.2;
+            let vx = mwX * spd, vz = mwZ * spd;
+            if (player.gliding) { vx += _fwd.x * 3.6; vz += _fwd.z * 3.6; }
+
+            // Movimiento en X/Z respetando colinas, pendientes y acantilados
+            const nx = pPos.x + vx * dt;
+            if (!hitSolidWall(nx, pPos.y, pPos.z)) {
+              const fy = getWorldFloorY(nx, pPos.y + 0.4, pPos.z);
+              if (!player.grounded || (fy >= pPos.y - 1.35 && fy <= pPos.y + 0.95)) pPos.x = nx;
+            }
+            const nz = pPos.z + vz * dt;
+            if (!hitSolidWall(pPos.x, pPos.y, nz)) {
+              const fy = getWorldFloorY(pPos.x, pPos.y + 0.4, nz);
+              if (!player.grounded || (fy >= pPos.y - 1.35 && fy <= pPos.y + 0.95)) pPos.z = nz;
+            }
+
+            player.vy = player.gliding ? Math.max(player.vy - 4.5 * dt, -1.75) : player.vy - 16.5 * dt;
+            pPos.y += player.vy * dt;
+
+            const floorY = getWorldFloorY(pPos.x, pPos.y + 0.25, pPos.z);
+            if (floorY > -15 && pPos.y <= floorY + 0.22 && player.vy <= 0.2) {
+              pPos.y = floorY; player.vy = 0; player.grounded = true; player.gliding = false;
+              if (floorY > -2) player.safePos.set(pPos.x, floorY + 0.1, pPos.z);
+            } else {
+              player.grounded = false;
+            }
+            if (pPos.y < -15) {
+              pPos.copy(player.safePos); player.vy = 0; player.grounded = true; player.gliding = false;
+            }
+          }
+
+          if (player.gliding) {
+            paragliderEl.setAttribute('visible', 'true');
+            paragliderEl.object3D.rotation.y = Math.atan2(-_fwd.x, -_fwd.z) - rigEl.object3D.rotation.y;
+          } else {
+            paragliderEl.setAttribute('visible', 'false');
+          }
+
+          // Animales paseando por las colinas
+          for (let i = 0; i < animals.length; i++) {
+            const a = animals[i];
+            a.timer -= dt;
+            const dPl = Math.hypot(a.x - pPos.x, a.z - pPos.z);
+            if (dPl < 3.5) a.dir = Math.atan2(a.x - pPos.x, a.z - pPos.z);
+            else if (a.timer <= 0) { a.dir += (Math.random() - 0.5) * 2.2; a.timer = 2.5 + Math.random() * 3; }
+
+            const nx = a.x + Math.sin(a.dir) * a.speed * dt;
+            const nz = a.z + Math.cos(a.dir) * a.speed * dt;
+            const ny = terrainHeight(nx, nz);
+            if (ny > 0 && ny < 8.5 && Math.hypot(nx, nz + 15) < 46) {
+              a.x = nx; a.z = nz;
+              a.el.object3D.position.set(nx, ny, nz);
+              a.el.object3D.rotation.y = a.dir;
+            } else {
+              a.dir += Math.PI * 0.7;
+            }
+          }
+
+          // Pájaros y bichos animados
+          birds.forEach((b) => {
+            const ang = now * 0.0005 * b.speed * 2 + b.phase;
+            const bx = Math.cos(ang) * b.radius, bz = Math.sin(ang) * b.radius - 15;
+            b.el.object3D.position.set(bx, b.y + Math.sin(ang * 2) * 1.2, bz);
+            b.el.object3D.rotation.y = -ang;
+          });
+          bugs.forEach((bf) => {
+            const t = now * 0.002 + bf.phase;
+            bf.el.object3D.position.set(bf.cx + Math.cos(t) * 1.4, bf.cy + Math.sin(t * 2.3) * 0.35, bf.cz + Math.sin(t) * 1.4);
+            bf.el.object3D.rotation.y = -t;
+          });
+          collectibles.forEach((c) => {
+            if (!c.taken) {
+              c.el.object3D.rotation.y += dt * 1.8;
+              c.el.object3D.position.y = c.baseY + Math.sin(now * 0.004) * 0.14;
+            }
+          });
+
+          // Enemigos patrullando y persiguiendo
+          enemies.forEach((en) => {
+            if (!en.alive) return;
+            if (en.hitCooldown > 0) en.hitCooldown -= dt;
+            const dPl = Math.hypot(pPos.x - en.x, pPos.z - en.z);
+            if (dPl < 9.5) en.dir = Math.atan2(pPos.x - en.x, pPos.z - en.z);
+            else en.dir += dt * 0.55;
+
+            const spd = dPl < 9.5 ? 2.1 : 1.0;
+            const nx = en.x + Math.sin(en.dir) * spd * dt;
+            const nz = en.z + Math.cos(en.dir) * spd * dt;
+            const ny = terrainHeight(nx, nz);
+            if (ny > -0.5 && Math.hypot(nx - en.homeX, nz - en.homeZ) < 10) {
+              en.x = nx; en.z = nz;
+              en.el.object3D.position.set(nx, ny, nz);
+              en.el.object3D.rotation.y = en.dir;
+            } else {
+              en.dir += Math.PI * 0.8;
+            }
+            if (dPl < 1.35 && Math.abs(pPos.y - ny) < 1.8 && en.hitCooldown <= 0) {
+              en.hitCooldown = 1.6;
+              SFX.hurt();
+              pPos.x += Math.sin(en.dir) * 1.8;
+              pPos.z += Math.cos(en.dir) * 1.8;
+              player.vy = 4.0; player.grounded = false;
+            }
+          });
+
+          // Diálogos temporales NPCs
+          npcs.forEach((n) => {
+            if (n.dlg.timer > 0) {
+              n.dlg.timer -= dt;
+              n.dlg.pl.object3D.lookAt(pPos.x, pPos.y + 1.6, pPos.z);
+              if (n.dlg.timer <= 0) n.dlg.pl.setAttribute('visible', 'false');
+            }
+          });
+
+          // Físicas Ultramano y Snap Zones
+          for (let i = 0; i < grabbables.length; i++) {
+            const item = grabbables[i];
+            if (item.locked) continue;
+
+            if (item.held) {
+              _tl.set(0, -0.18, item.holdDist);
+              item.el.object3D.position.lerp(_tl, Math.min(1, dt * 11));
+              item.el.object3D.getWorldPosition(_wp);
+
+              for (let z = 0; z < snapZones.length; z++) {
+                const zn = snapZones[z];
+                if (zn.occupied || zn.acceptType !== item.type) continue;
+                const d = _wp.distanceTo(zn.pos);
+                const box = zn.el.children[0];
+                if (d < zn.snapDist) { snapItem(item, zn); break; }
+                else if (d < zn.glowDist && box) box.setAttribute('material', 'shader: flat; color: #b5ff59; transparent: true; opacity: 0.65');
+                else if (box) box.setAttribute('material', 'shader: flat; color: #39ffd6; transparent: true; opacity: 0.28');
+              }
+            } else {
+              const prevY = item.el.object3D.position.y;
+              item.vel.y -= 9.8 * dt;
+              const op = item.el.object3D.position;
+              op.x += item.vel.x * dt; op.y += item.vel.y * dt; op.z += item.vel.z * dt;
+
+              const fy = getWorldFloorY(op.x, prevY - item.halfH + 0.4, op.z);
+              if (fy > -18 && op.y - item.halfH <= fy && prevY - item.halfH >= fy - 0.65) {
+                op.y = fy + item.halfH;
+                if (item.type === 'bomb' && item.armed) {
+                  explodeBomb(item, op.clone());
+                  continue;
+                }
+                if (Math.abs(item.vel.y) > 1.3) {
+                  item.vel.y = -item.vel.y * 0.32; item.vel.x *= 0.65; item.vel.z *= 0.65;
+                } else {
+                  item.vel.set(0, 0, 0);
+                }
+              }
+              if (op.y < -15) {
+                op.copy(item.initPos); item.el.object3D.rotation.copy(item.initRot);
+                item.vel.set(0, 0, 0); item.armed = false;
+                spawnBurst(item.initPos, '#75ffe2', 10);
+              }
+            }
+          }
+
+          // Retícula contextual
+          if (heldItem) {
+            reticleEl.setAttribute('material', 'shader: flat; color: #4dffda; opacity: 0.98');
+            reticleEl.setAttribute('scale', '1.35 1.35 1.35');
+            setBadge(heldItem.type === 'bomb' ? 'Lanzar Bomba [Clic/ZR]' : 'Soltar: Clic/ZR · Rotar: R/X');
+          } else if (hoveredEl) {
+            const isGrab = hoveredEl.classList.contains('grabbable');
+            reticleEl.setAttribute('material', `shader: flat; color: ${isGrab ? '#52ffd6' : '#ffe066'}; opacity: 0.98`);
+            reticleEl.setAttribute('scale', '1.45 1.45 1.45');
+            if (hoveredEl.id.startsWith('npc-')) setBadge('HABLAR [Clic/ZR/E]');
+            else if (hoveredEl.id.startsWith('chest-')) setBadge('ABRIR COFRE [Clic/ZR/E]');
+            else if (hoveredEl.id.startsWith('col-')) setBadge('RECOGER [Clic/ZR/E]');
+            else if (hoveredEl.id.startsWith('animal-')) setBadge('ACARICIAR [Clic/ZR/E]');
+            else if (hoveredEl.id === 'btn-reset') setBadge('REINICIAR');
+            else if (hoveredEl.id === 'btn-replay') setBadge('JUGAR DE NUEVO');
+            else if (hoveredEl.id === 'btn-autowalk') setBadge('CAMINAR CON MIRADA');
+            else setBadge('ULTRAMANO [Clic/ZR/E]');
+          } else {
+            reticleEl.setAttribute('material', 'shader: flat; color: #ffffff; opacity: 0.88');
+            reticleEl.setAttribute('scale', '1 1 1');
+            setBadge(activeClimb ? 'ESCALAR [Avanza]' : (player.gliding ? 'PLANEANDO' : ''));
+          }
+
+          // Partículas
+          for (let i = activeParticles.length - 1; i >= 0; i--) {
+            const pt = activeParticles[i];
+            pt.life -= dt;
+            if (pt.life <= 0) {
+              if (pt.el.parentNode) pt.el.parentNode.removeChild(pt.el);
+              activeParticles.splice(i, 1);
+            } else {
+              pt.vel.y -= 5.0 * dt;
+              const pp = pt.el.object3D.position;
+              pp.x += pt.vel.x * dt; pp.y += pt.vel.y * dt; pp.z += pt.vel.z * dt;
+              pt.el.object3D.scale.setScalar(Math.max(0.01, pt.life));
+            }
+          }
+
+          if (victoryDone) sanctuaryBeamEl.object3D.rotation.y += dt * 1.4;
+        }
+
+        requestAnimationFrame(loop);
+      });
+    })();
+  </script>
+</body>
+</html>
