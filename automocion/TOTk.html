@@ -15,7 +15,7 @@
     }
     #hud-top {
       position: fixed; top: 10px; left: 10px; z-index: 900;
-      background: rgba(10, 20, 32, 0.78); color: #ecfff8;
+      background: rgba(10, 20, 32, 0.8); color: #ecfff8;
       border: 1px solid rgba(90, 245, 200, 0.45); border-radius: 12px;
       padding: 8px 12px; font-size: 12px; line-height: 1.4;
       pointer-events: none; max-width: 310px;
@@ -152,8 +152,7 @@
       window.SFX = {
         ctx: null,
         ambientStarted: false,
-        windGain: null,
-        envMode: 'day', // 'day' | 'night' | 'temple'
+        envMode: 'day',
         ensure() {
           try {
             if (!this.ctx) {
@@ -173,7 +172,6 @@
           if (!this.ctx || this.ambientStarted) return;
           this.ambientStarted = true;
 
-          // Brisa suave continua
           const bufferSize = this.ctx.sampleRate * 2;
           const noiseBuffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
           const output = noiseBuffer.getChannelData(0);
@@ -189,27 +187,22 @@
 
           const gain = this.ctx.createGain();
           gain.gain.value = 0.018;
-          this.windGain = gain;
 
           whiteNoise.connect(filter);
           filter.connect(gain);
           gain.connect(this.ctx.destination);
           whiteNoise.start(0);
 
-          // Sonidos periódicos según día (pájaros), noche (grillos) o templo (eco místico)
           setInterval(() => {
             if (!this.ctx || this.ctx.state !== 'running') return;
             if (this.envMode === 'day') {
-              // Canto breve de pájaro
               const base = 1800 + Math.random() * 900;
               this.tone(base, base * 1.28, 0.08, 'sine', 0.025, 0);
               this.tone(base * 1.25, base * 0.92, 0.09, 'sine', 0.022, 0.09);
             } else if (this.envMode === 'night') {
-              // Grillo nocturno
               const f = 3600 + Math.random() * 400;
               [0, 0.06, 0.12].forEach((d) => this.tone(f, f, 0.035, 'sine', 0.018, d));
             } else if (this.envMode === 'temple') {
-              // Resonancia suave de templo
               const notes = [220, 277.18, 329.63, 440];
               const n = notes[Math.floor(Math.random() * notes.length)];
               this.tone(n, n * 1.005, 0.9, 'sine', 0.025, 0);
@@ -230,7 +223,7 @@
           o.connect(g); g.connect(ctx.destination);
           o.start(t); o.stop(t + d + 0.03);
         },
-        aim() { this.tone(280, 420, 0.12, 'sine', 0.07); },
+        aim() { this.tone(280, 420, 0.1, 'sine', 0.06); },
         teleport() {
           this.tone(240, 760, 0.14, 'sine', 0.13);
           this.tone(520, 980, 0.12, 'triangle', 0.08, 0.04);
@@ -257,9 +250,7 @@
           const base = 392 * Math.pow(1.18, step);
           this.tone(base, base * 1.02, 0.25, 'triangle', 0.14);
         },
-        puzzleFail() {
-          this.tone(220, 130, 0.28, 'sawtooth', 0.13);
-        },
+        puzzleFail() { this.tone(220, 130, 0.28, 'sawtooth', 0.13); },
         puzzleSolved() {
           [523.25, 659.25, 783.99, 1046.5].forEach((n, i) =>
             this.tone(n, n, 0.38, 'triangle', 0.14, i * 0.09)
@@ -280,60 +271,33 @@
          3. DEFINICIÓN DE TEMPLOS Y ALTURA DEL TERRENO TRANSITABLE
          ===================================================================== */
       window.TEMPLES = [
-        {
-          id: 'sun',
-          name: 'Templo del Sol',
-          x: -24, z: -2,
-          halfW: 5.5, halfD: 6.0,
-          floorY: 3.4,
-          accent: '#f59e0b'
-        },
-        {
-          id: 'moon',
-          name: 'Templo de la Luna',
-          x: 24, z: -10,
-          halfW: 5.5, halfD: 6.0,
-          floorY: 3.6,
-          accent: '#38bdf8'
-        },
-        {
-          id: 'sanctuary',
-          name: 'Santuario del Alba',
-          x: 0, z: -40,
-          halfW: 6.5, halfD: 6.5,
-          floorY: 7.4,
-          accent: '#5af5c8'
-        }
+        { id: 'sun', name: 'Templo del Sol', x: -24, z: -2, halfW: 5.5, halfD: 6.0, floorY: 3.4, accent: '#f59e0b' },
+        { id: 'moon', name: 'Templo de la Luna', x: 24, z: -10, halfW: 5.5, halfD: 6.0, floorY: 3.6, accent: '#38bdf8' },
+        { id: 'sanctuary', name: 'Santuario del Alba', x: 0, z: -40, halfW: 6.5, halfD: 6.5, floorY: 7.4, accent: '#5af5c8' }
       ];
 
       window.rawTerrainHeight = function (x, z) {
         const r = Math.hypot(x, z + 10);
         if (r > 64) return -20;
 
-        // Colinas suaves y valles naturales
         let h = Math.sin(x * 0.08) * Math.cos(z * 0.08) * 2.5
               + Math.sin(x * 0.16 + 1.1) * Math.sin(z * 0.14) * 1.1;
 
-        // Elevaciones para los templos y montañas
         h += Math.exp(-((x + 24) ** 2 + (z + 2) ** 2) / 140) * 3.8;
         h += Math.exp(-((x - 24) ** 2 + (z + 10) ** 2) / 140) * 4.0;
         h += Math.exp(-((x + 36) ** 2 + (z - 18) ** 2) / 220) * 12.5;
         h += Math.exp(-((x - 36) ** 2 + (z + 26) ** 2) / 220) * 12.0;
 
-        // Claro inicial suave en (0, 16)
         const startMask = Math.exp(-(x * x + (z - 16) * (z - 16)) / 100);
         h = h * (1 - startMask) + 0.5 * startMask;
 
-        // Meseta norte del Santuario en (0, -40)
         const sanctMask = Math.exp(-(x * x + (z + 40) * (z + 40)) / 150);
         h = h * (1 - sanctMask) + 7.2 * sanctMask;
 
-        // Borde escarpado de la isla
         if (r > 52) h -= (r - 52) * 1.8;
         return h;
       };
 
-      // Altura transitable: tiene en cuenta tanto el terreno como los suelos de piedra de los templos
       window.getWalkableHeight = function (x, z) {
         for (const t of window.TEMPLES) {
           if (Math.abs(x - t.x) <= t.halfW + 0.4 && Math.abs(z - t.z) <= t.halfD + 1.2) {
@@ -359,7 +323,6 @@
   <div id="dmg-flash"></div>
   <div id="heal-flash"></div>
 
-  <!-- HUD compacto para pantalla normal (en VR estéreo se usa el HUD 3D del visor) -->
   <div id="hud-top">
     <div class="hud-header">
       <span>🏔️ ISLA DE LOS ALBORES</span>
@@ -373,7 +336,7 @@
       <span>⚔️ <strong id="kills-txt">0</strong></span>
     </div>
     <div class="hint">
-      <strong>Visor VR / Móvil:</strong> Mantén pulsado el suelo para apuntar teletransporte (suelta para saltar) · Toque en enemigos, cajas o runas para golpear/activar.
+      <strong>Visor VR / Móvil:</strong> Mira hacia donde quieres ir y pulsa la pantalla o botón del visor para teletransportarte · Mira enemigos, cajas o runas y pulsa para golpear/activar.
     </div>
   </div>
 
@@ -400,44 +363,47 @@
     <!-- Cielo, Sol, Luna y Estrellas -->
     <a-sky id="sky-el" radius="160" color="#7cc9f9"></a-sky>
     <a-entity id="celestial-pivot" position="0 0 -10">
-      <!-- Sol -->
-      <a-entity id="sun-orb" position="65 65 0">
+      <a-entity position="65 65 0">
         <a-sphere radius="5.5" segments-width="10" segments-height="8" material="shader: flat; color: #fff8c9"></a-sphere>
         <a-sphere radius="8.5" segments-width="10" segments-height="8" material="shader: flat; color: #fde047; transparent: true; opacity: 0.28"></a-sphere>
       </a-entity>
-      <!-- Luna -->
-      <a-entity id="moon-orb" position="-65 -65 0">
+      <a-entity position="-65 -65 0">
         <a-sphere radius="4.6" segments-width="10" segments-height="8" material="shader: flat; color: #e0f2fe"></a-sphere>
         <a-sphere radius="7.2" segments-width="10" segments-height="8" material="shader: flat; color: #38bdf8; transparent: true; opacity: 0.22"></a-sphere>
       </a-entity>
     </a-entity>
     <a-entity id="stars-el"></a-entity>
 
-    <!-- Mundo, Templos, Criaturas, Arco de Teletransporte y Partículas -->
+    <!-- Escenario y entidades -->
     <a-entity id="terrain-el"></a-entity>
     <a-entity id="forest-el"></a-entity>
     <a-entity id="world-root"></a-entity>
     <a-entity id="creatures-root"></a-entity>
-    <a-entity id="teleport-visual" visible="false"></a-entity>
+    <a-entity id="teleport-visual"></a-entity>
     <a-entity id="fx-layer"></a-entity>
 
-    <!-- RIG DEL JUGADOR (3DoF MOBILE VR + MIRADA + TELETRANSPORTE ALYX) -->
+    <!-- RIG DEL JUGADOR -->
     <a-entity id="rig" position="0 0.5 16">
       <a-camera id="cam" position="0 1.62 0" look-controls="magicWindowTrackingEnabled: true; touchEnabled: true; mouseEnabled: true" wasd-controls="enabled: false">
-        <!-- Retícula central interactiva -->
-        <a-cursor
-          id="reticle"
-          fuse="false"
-          raycaster="objects: .interactive; far: 16"
-          geometry="primitive: ring; radiusInner: 0.012; radiusOuter: 0.022"
-          material="shader: flat; color: #ffffff; opacity: 0.92"
-        ></a-cursor>
+        <!-- Retícula 3D propia (siempre visible en estéreo VR, sin ocultarse por árboles ni lentes) -->
+        <a-entity id="reticle-3d" position="0 0 -1.05">
+          <a-ring id="reticle-ring" radius-inner="0.013" radius-outer="0.022" segments-theta="24"
+            material="shader: flat; color: #5af5c8; opacity: 0.95; transparent: true; depthTest: false"></a-ring>
+          <a-circle id="reticle-dot" radius="0.0045" segments-theta="12"
+            material="shader: flat; color: #ffffff; opacity: 0.95; transparent: true; depthTest: false"></a-circle>
+        </a-entity>
 
-        <!-- Etiqueta de acción contextual (GOLPEAR / COGER / ACTIVAR / TELEPORT) -->
-        <a-plane id="gaze-badge" position="0 -0.17 -1.32" width="0.76" height="0.13" visible="false" material="shader: flat; transparent: true"></a-plane>
+        <!-- Etiqueta de acción justo debajo de la mira (dentro del ángulo seguro de la lente) -->
+        <a-plane id="gaze-badge" position="0 -0.12 -1.1" width="0.58" height="0.085" visible="false"
+          material="shader: flat; transparent: true; depthTest: false"></a-plane>
 
-        <!-- HUD flotante integrado dentro del visor VR -->
-        <a-plane id="vr-hud" position="0 0.34 -1.25" width="0.82" height="0.11" visible="false" material="shader: flat; transparent: true"></a-plane>
+        <!-- HUD de estado (Vida, Día/Noche, Llaves, Enemigos) centrado arriba dentro de la lente -->
+        <a-plane id="vr-hud" position="0 0.19 -1.1" width="0.58" height="0.082" visible="false"
+          material="shader: flat; transparent: true; depthTest: false"></a-plane>
+
+        <!-- Destello de daño / curación visible dentro de las gafas VR -->
+        <a-plane id="vr-flash" position="0 0 -0.95" width="1.6" height="1.2" visible="false"
+          material="shader: flat; color: #ef4444; opacity: 0.0; transparent: true; depthTest: false"></a-plane>
       </a-camera>
     </a-entity>
   </a-scene>
@@ -452,11 +418,21 @@
       const fxLayerEl = document.getElementById('fx-layer');
       const rigEl = document.getElementById('rig');
       const camEl = document.getElementById('cam');
-      const reticleEl = document.getElementById('reticle');
+      const reticleRingEl = document.getElementById('reticle-ring');
+      const reticleDotEl = document.getElementById('reticle-dot');
       const gazeBadgeEl = document.getElementById('gaze-badge');
       const vrHudEl = document.getElementById('vr-hud');
+      const vrFlashEl = document.getElementById('vr-flash');
       const hudTopEl = document.getElementById('hud-top');
       const tpVisualEl = document.getElementById('teleport-visual');
+
+      // Asegurar renderOrder alto en HUDs 3D para que nunca los tape nada
+      [reticleRingEl, reticleDotEl, gazeBadgeEl, vrHudEl, vrFlashEl].forEach((el, idx) => {
+        el.addEventListener('object3dset', () => {
+          const m = el.getObject3D('mesh');
+          if (m) m.renderOrder = 950 + idx;
+        });
+      });
 
       const STATE = {
         hp: 100,
@@ -468,7 +444,6 @@
         kills: 0,
         won: false,
         inVR: false,
-        // Ciclo día/noche: empieza a las 09:00 de la mañana (0.14)
         dayPhase: 0.14,
         isNight: false
       };
@@ -482,7 +457,7 @@
       }
 
       /* =====================================================================
-         CANVAS DINÁMICOS PARA EL VISOR VR (ETIQUETA CONTEXTUAL Y ESTADO)
+         CANVAS DINÁMICOS PARA EL VISOR VR
          ===================================================================== */
       function createDynamicPlane(el, w, h) {
         const c = document.createElement('canvas');
@@ -495,7 +470,11 @@
           if (!m || !m.material) return;
           m.material.map = tex;
           m.material.transparent = true;
+          m.material.depthTest = false;
           m.material.needsUpdate = true;
         };
         apply();
-        el.addEventListener('object3dset', app
+        el.addEventListener('object3dset', apply);
+        return {
+          draw(fn) {
+            ctx.clear
