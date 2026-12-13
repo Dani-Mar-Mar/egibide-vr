@@ -82,3 +82,33 @@ window.EgibideVR = (function () {
     volverMenu
   };
 })();
+/* === Auto-carga de Multijugador Drop-In en todas las salas === */
+(function () {
+  if (window.__egibideMpBooted) return;
+  window.__egibideMpBooted = true;
+
+  const coreSrc = document.currentScript && document.currentScript.src;
+  const mpUrl = coreSrc
+    ? coreSrc.replace(/egibide-core\.js(\?.*)?$/, 'egibide-mp.js')
+    : 'egibide-mp.js';
+
+  function bootMP() {
+    if (!document.querySelector('a-scene')) return;
+    if (window.EgibideMP) {
+      window.EgibideMP.init();
+      return;
+    }
+    const s = document.createElement('script');
+    s.src = mpUrl;
+    s.onload = () => {
+      if (window.EgibideMP) window.EgibideMP.init();
+    };
+    document.head.appendChild(s);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bootMP);
+  } else {
+    bootMP();
+  }
+})();
