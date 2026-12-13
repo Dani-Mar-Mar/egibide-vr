@@ -1,60 +1,103 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta charset="UTF-8">
-  <title>Iniciando Escape Room Egibide...</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ranking y Valoraciones · Escape Room VR Egibide</title>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
   <style>
-    body { background: #111; color: #fff; font-family: sans-serif; display: grid; place-items: center; height: 100vh; margin: 0; text-align: center; }
+    body {
+      margin: 0; padding: 24px; background: #070d18; color: #f8fafc;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    header {
+      max-width: 1100px; margin: 0 auto 24px;
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+    }
+    h1 { margin: 0; color: #5af5c8; font-size: 26px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .btn {
+      background: #2ce8b5; color: #05261d; border: none; border-radius: 10px;
+      padding: 10px 16px; font-weight: 800; cursor: pointer; text-decoration: none; font-size: 13px;
+    }
+    .btn-sec { background: #334155; color: #fff; }
+    .grid {
+      max-width: 1100px; margin: 0 auto;
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 20px;
+    }
+    .card {
+      background: #0f1b2e; border: 1.5px solid #1e3a5f; border-radius: 16px; padding: 20px;
+    }
+    .card h2 { margin: 0 0 14px; color: #facc15; font-size: 18px; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: left; padding: 9px 6px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+    th { color: #94a3b8; font-size: 12px; text-transform: uppercase; }
+    .stars { color: #facc15; font-weight: 800; }
+    .comment { font-size: 12px; color: #cbd5e1; margin-top: 4px; }
+    #status-bar {
+      max-width: 1100px; margin: 0 auto 14px; font-size: 13px; color: #94a3b8;
+    }
   </style>
 </head>
 <body>
-  <div id="estado">Preparando recorrido aleatorio...</div>
+  <header>
+    <h1>🏆 Ranking y Valoraciones · Egibide VR</h1>
+    <div class="actions">
+      <button class="btn" id="btn-csv">📥 Exportar Valoraciones (CSV)</button>
+      <a class="btn btn-sec" href="./jugar.html">🔀 Modo Aleatorio</a>
+      <a class="btn btn-sec" href="./index.html">🏠 Menú</a>
+    </div>
+  </header>
+
+  <div id="status-bar">Conectando con Firebase...</div>
+
+  <div class="grid">
+    <section class="card">
+      <h2>🏆 Clasificación Modo Aleatorio</h2>
+      <table>
+        <thead>
+          <tr><th>#</th><th>Jugador / Equipo</th><th>Salas</th><th>Tiempo</th></tr>
+        </thead>
+        <tbody id="rank-body">
+          <tr><td colspan="4">Cargando...</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h2>⭐ Valoración media por sala</h2>
+      <table>
+        <thead>
+          <tr><th>Sala</th><th>Media</th><th>Votos</th></tr>
+        </thead>
+        <tbody id="ratings-body">
+          <tr><td colspan="3">Cargando...</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </div>
 
   <script>
-    const REPO = 'dani-mar-mar/egibide-vr';
-    const CARPETAS = ['automocion', 'soldadura', 'electromecanica', 'pintura'];
-    // Si quieres limitar la partida a N salas en vez de todas, cambia este número (0 = todas)
-    const MAX_NIVELES = 0; 
+    firebase.initializeApp({
+      apiKey: 'AIzaSyDwleXaZ4CG35fQYvBhZD1T6Mtpun2ak7c',
+      authDomain: 'escape-room-vr-34ee1.firebaseapp.com',
+      databaseURL: 'https://escape-room-vr-34ee1-default-rtdb.europe-west1.firebasedatabase.app',
+      projectId: 'escape-room-vr-34ee1',
+      storageBucket: 'escape-room-vr-34ee1.firebasestorage.app',
+      messagingSenderId: '520782590575',
+      appId: '1:520782590575:web:e89a61991b78d88d95939a'
+    });
 
-    async function iniciarRecorrido() {
-      const niveles = [];
+    const db = firebase.database();
+    const statusBar = document.getElementById('status-bar');
+    const esc = (s) => String(s || '').replace(/[&<>"']/g, (m) => ({
+      '&': '&', '<': '<', '>': '>', '"': '"', "'": '''
+    }[m]));
 
-      for (const carpeta of CARPETAS) {
-        try {
-          const res = await fetch(`https://api.github.com/repos/${REPO}/contents/${carpeta}`);
-          if (!res.ok) continue;
-          const archivos = await res.json();
-          archivos
-            .filter(f => f.name.endsWith('.html'))
-            .forEach(f => niveles.push(`${carpeta}/${f.name}`));
-        } catch (e) {
-          console.warn(`No se pudo leer ${carpeta}`, e);
-        }
-      }
+    let rawRatings = [];
 
-      if (niveles.length === 0) {
-        document.getElementById('estado').textContent = 'No se encontraron niveles disponibles.';
-        return;
-      }
-
-      // Barajar niveles (Fisher-Yates)
-      for (let i = niveles.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [niveles[i], niveles[j]] = [niveles[j], niveles[i]];
-      }
-
-      const seleccion = MAX_NIVELES > 0 ? niveles.slice(0, MAX_NIVELES) : niveles;
-
-      // Guardar la cola de partida
-      localStorage.setItem('egibide_modo', 'aleatorio');
-      localStorage.setItem('egibide_cola', JSON.stringify(seleccion));
-      localStorage.setItem('egibide_indice', '0');
-
-      // Saltar al primer nivel
-      window.location.href = seleccion[0];
-    }
-
-    iniciarRecorrido();
-  </script>
-</body>
-</html>
+    function conectarPanel() {
+      statusBar.textContent = '🟢 Conectado en directo · Se actualiza automáticamente al terminar cada sala.';
+      statusBar.style.color = '#5
