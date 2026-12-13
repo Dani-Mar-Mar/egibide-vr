@@ -9,9 +9,13 @@
   'use strict';
 
   const FIREBASE_CONFIG = {
+    apiKey: 'AIzaSyDwleXaZ4CG35fQYvBhZD1T6Mtpun2ak7c',
     authDomain: 'escape-room-vr-34ee1.firebaseapp.com',
     databaseURL: 'https://escape-room-vr-34ee1-default-rtdb.europe-west1.firebasedatabase.app',
-    projectId: 'escape-room-vr-34ee1'
+    projectId: 'escape-room-vr-34ee1',
+    storageBucket: 'escape-room-vr-34ee1.firebasestorage.app',
+    messagingSenderId: '520782590575',
+    appId: '1:520782590575:web:e89a61991b78d88d95939a'
   };
 
   const COLORS = ['#5af5c8', '#facc15', '#38bdf8', '#f472b6', '#fb923c', '#a78bfa'];
