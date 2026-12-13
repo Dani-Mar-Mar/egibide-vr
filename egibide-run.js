@@ -55,13 +55,30 @@
     });
   }
 
-  async function ensureDB() {
+ async function ensureDB() {
     if (db) return db;
-    if (!window.firebase || typeof window.firebase.database !== 'function') {
+    if (!window.firebase || typeof window.firebase.database !== 'function' || typeof window.firebase.auth !== 'function') {
       await loadScriptOnce('https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js');
+      await loadScriptOnce('https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js');
       await loadScriptOnce('https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js');
     }
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+
+    if (!window.__egibideAuthPromise) {
+      window.__egibideAuthPromise = new Promise((resolve, reject) => {
+        const auth = firebase.auth();
+        const unsub = auth.onAuthStateChanged((user) => {
+          unsub();
+          if (user) resolve(user);
+          else auth.signInAnonymously().then((c) => resolve(c.user)).catch((e) => {
+            window.__egibideAuthPromise = null;
+            reject(e);
+          });
+        }, reject);
+      });
+    }
+    await window.__egibideAuthPromise;
+
     db = firebase.database();
     return db;
   }
