@@ -89,8 +89,8 @@ window.EgibideVR = (function () {
 
   const coreSrc = document.currentScript && document.currentScript.src;
   const mpUrl = coreSrc
-    ? coreSrc.replace(/egibide-core\.js(\?.*)?$/, 'egibide-mp.js')
-    : 'egibide-mp.js';
+    ? coreSrc.replace(/egibide-core\.js(\?.*)?$/, 'egibide-mp.js?v=3')
+    : 'egibide-mp.js?v=3';
 
   function bootMP() {
     if (!document.querySelector('a-scene')) return;
