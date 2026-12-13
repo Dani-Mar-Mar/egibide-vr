@@ -637,3 +637,6 @@ function bootExtras() {
       else loadExtra('egibide-mp.js?v=5', () => window.EgibideMP && window.EgibideMP.init());
     }
   }
+backdrop.querySelector('#eg-play-again').addEventListener('click', () => {
+      location.href = new URL('jugar.html', BASE_URL).href;
+    });
