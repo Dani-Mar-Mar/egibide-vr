@@ -1,103 +1,119 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ranking y Valoraciones · Escape Room VR Egibide</title>
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Iniciando Escape Room Egibide...</title>
+  <script src="./egibide-run.js?v=5"></script>
   <style>
     body {
-      margin: 0; padding: 24px; background: #070d18; color: #f8fafc;
-      font-family: system-ui, -apple-system, sans-serif;
+      background: #070d18; color: #f8fafc; font-family: system-ui, -apple-system, sans-serif;
+      display: grid; place-items: center; height: 100vh; margin: 0; text-align: center;
     }
-    header {
-      max-width: 1100px; margin: 0 auto 24px;
-      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
-    }
-    h1 { margin: 0; color: #5af5c8; font-size: 26px; }
-    .actions { display: flex; flex-wrap: wrap; gap: 8px; }
-    .btn {
-      background: #2ce8b5; color: #05261d; border: none; border-radius: 10px;
-      padding: 10px 16px; font-weight: 800; cursor: pointer; text-decoration: none; font-size: 13px;
-    }
-    .btn-sec { background: #334155; color: #fff; }
-    .grid {
-      max-width: 1100px; margin: 0 auto;
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 20px;
-    }
-    .card {
-      background: #0f1b2e; border: 1.5px solid #1e3a5f; border-radius: 16px; padding: 20px;
-    }
-    .card h2 { margin: 0 0 14px; color: #facc15; font-size: 18px; }
-    table { width: 100%; border-collapse: collapse; font-size: 14px; }
-    th, td { text-align: left; padding: 9px 6px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
-    th { color: #94a3b8; font-size: 12px; text-transform: uppercase; }
-    .stars { color: #facc15; font-weight: 800; }
-    .comment { font-size: 12px; color: #cbd5e1; margin-top: 4px; }
-    #status-bar {
-      max-width: 1100px; margin: 0 auto 14px; font-size: 13px; color: #94a3b8;
+    #estado {
+      background: #0f1b2e; border: 1.5px solid #5af5c8; border-radius: 14px;
+      padding: 20px 28px; font-size: 16px; font-weight: 700; color: #5af5c8;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
     }
   </style>
 </head>
 <body>
-  <header>
-    <h1>🏆 Ranking y Valoraciones · Egibide VR</h1>
-    <div class="actions">
-      <button class="btn" id="btn-csv">📥 Exportar Valoraciones (CSV)</button>
-      <a class="btn btn-sec" href="./jugar.html">🔀 Modo Aleatorio</a>
-      <a class="btn btn-sec" href="./index.html">🏠 Menú</a>
-    </div>
-  </header>
-
-  <div id="status-bar">Conectando con Firebase...</div>
-
-  <div class="grid">
-    <section class="card">
-      <h2>🏆 Clasificación Modo Aleatorio</h2>
-      <table>
-        <thead>
-          <tr><th>#</th><th>Jugador / Equipo</th><th>Salas</th><th>Tiempo</th></tr>
-        </thead>
-        <tbody id="rank-body">
-          <tr><td colspan="4">Cargando...</td></tr>
-        </tbody>
-      </table>
-    </section>
-
-    <section class="card">
-      <h2>⭐ Valoración media por sala</h2>
-      <table>
-        <thead>
-          <tr><th>Sala</th><th>Media</th><th>Votos</th></tr>
-        </thead>
-        <tbody id="ratings-body">
-          <tr><td colspan="3">Cargando...</td></tr>
-        </tbody>
-      </table>
-    </section>
-  </div>
+  <div id="estado">🌀 Preparando recorrido aleatorio...</div>
 
   <script>
-    firebase.initializeApp({
-      apiKey: 'AIzaSyDwleXaZ4CG35fQYvBhZD1T6Mtpun2ak7c',
-      authDomain: 'escape-room-vr-34ee1.firebaseapp.com',
-      databaseURL: 'https://escape-room-vr-34ee1-default-rtdb.europe-west1.firebasedatabase.app',
-      projectId: 'escape-room-vr-34ee1',
-      storageBucket: 'escape-room-vr-34ee1.firebasestorage.app',
-      messagingSenderId: '520782590575',
-      appId: '1:520782590575:web:e89a61991b78d88d95939a'
-    });
+    const REPO = 'dani-mar-mar/egibide-vr';
+    const CARPETAS = ['automocion', 'soldadura', 'electromecanica', 'pintura', 'sostenibilidad'];
 
-    const db = firebase.database();
-    const statusBar = document.getElementById('status-bar');
-    const esc = (s) => String(s || '').replace(/[&<>"']/g, (m) => ({
-      '&': '&', '<': '<', '>': '>', '"': '"', "'": '''
-    }[m]));
+    const MINUTOS_PARTIDA = 15;
+    const CAMARAS_NEXO = 2;
+    const MAX_NIVELES = 0; // 0 = todas las salas disponibles
 
-    let rawRatings = [];
+    const SALAS_RESPALDO = [
+      { path: 'electromecanica/Sala3.html', nombre: 'Electromecanica · Sala3' },
+      { path: 'electromecanica/Sala6.html', nombre: 'Electromecanica · Sala6' }
+    ];
 
-    function conectarPanel() {
-      statusBar.textContent = '🟢 Conectado en directo · Se actualiza automáticamente al terminar cada sala.';
-      statusBar.style.color = '#5
+    const CACHE_KEY = 'egibide_salas_cache_v1';
+    const CACHE_TTL_MS = 10 * 60 * 1000;
+
+    async function obtenerSalas() {
+      try {
+        const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
+        if (cached && Array.isArray(cached.salas) && cached.salas.length && (Date.now() - cached.ts < CACHE_TTL_MS)) {
+          return cached.salas;
+        }
+      } catch (e) {}
+
+      try {
+        const res = await fetch(`https://api.github.com/repos/${REPO}/git/trees/main?recursive=1`);
+        if (res.ok) {
+          const data = await res.json();
+          const carpetasLower = CARPETAS.map((c) => c.toLowerCase());
+          const salas = (data.tree || [])
+            .filter((item) => item.type === 'blob' && item.path.toLowerCase().endsWith('.html'))
+            .filter((item) => {
+              const partes = item.path.split('/');
+              return partes.length >= 2 && carpetasLower.includes(partes[0].toLowerCase());
+            })
+            .map((item) => {
+              const partes = item.path.split('/');
+              const carpeta = partes[0].charAt(0).toUpperCase() + partes[0].slice(1);
+              const archivo = partes[partes.length - 1].replace(/\.html$/i, '').replace(/[-_]+/g, ' ');
+              return { path: item.path, nombre: `${carpeta} · ${archivo}` };
+            });
+
+          if (salas.length > 0) {
+            try {
+              localStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), salas }));
+            } catch (e) {}
+            return salas;
+          }
+        }
+      } catch (e) {
+        console.warn('No se pudo consultar el árbol de GitHub:', e);
+      }
+
+      try {
+        const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
+        if (cached && Array.isArray(cached.salas) && cached.salas.length) return cached.salas;
+      } catch (e) {}
+
+      return SALAS_RESPALDO;
+    }
+
+    async function iniciarRecorrido() {
+      const estadoEl = document.getElementById('estado');
+      const salas = await obtenerSalas();
+
+      if (!salas.length) {
+        estadoEl.textContent = 'No se encontraron niveles disponibles.';
+        return;
+      }
+
+      const barajadas = salas.slice();
+      for (let i = barajadas.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [barajadas[i], barajadas[j]] = [barajadas[j], barajadas[i]];
+      }
+
+      const seleccion = MAX_NIVELES > 0 ? barajadas.slice(0, MAX_NIVELES) : barajadas;
+
+      localStorage.setItem('egibide_modo', 'aleatorio');
+      localStorage.setItem('egibide_cola', JSON.stringify(seleccion.map((s) => s.path)));
+      localStorage.setItem('egibide_indice', '0');
+
+      if (window.EgibideRun && typeof window.EgibideRun.iniciarModoAleatorio === 'function') {
+        window.EgibideRun.iniciarModoAleatorio({
+          minutos: MINUTOS_PARTIDA,
+          camarasNexo: CAMARAS_NEXO,
+          salas: seleccion
+        });
+      } else {
+        window.location.href = seleccion[0].path;
+      }
+    }
+
+    iniciarRecorrido();
+  </script>
+</body>
+</html>
