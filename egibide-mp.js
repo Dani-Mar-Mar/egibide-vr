@@ -1,8 +1,5 @@
 /**
- * egibide-mp.js — Multijugador Drop-In Universal con Sincronización de Objetos e Interacciones
- * - Sin tocar ningún HTML de las salas.
- * - Muestra avatares 3D solo cuando hay 2 o más personas en la misma sala.
- * - Sincroniza objetos cogidos/llevados en mano, clics/mousedown en módulos y cambios de estado (puertas, pantallas, colores, visibilidad).
+ * egibide-mp.js — Multijugador Drop-In Universal con Autenticación Anónima y Sincronización de Objetos
  */
 (function () {
   'use strict';
@@ -41,9 +38,9 @@
     sceneEl: null,
     avatarsRoot: null,
     badgeEl: null,
-    uidMap: new Map(),      // uid -> element
-    peers: new Map(),       // peerId -> peerObj
-    remoteHeld: new Map(),  // uid -> { peerId, el, origParent }
+    uidMap: new Map(),
+    peers: new Map(),
+    remoteHeld: new Map(),
     localHeldUid: null,
     lastInteractUntil: 0,
     lastInteractedEl: null,
@@ -71,7 +68,7 @@
     });
   }
 
- function ensureAnonAuth() {
+  function ensureAnonAuth() {
     if (window.__egibideAuthPromise) return window.__egibideAuthPromise;
     window.__egibideAuthPromise = new Promise((resolve, reject) => {
       const auth = firebase.auth();
@@ -106,7 +103,7 @@
     }
     await ensureAnonAuth();
   }
-  /* ---------- Indicador discreto (solo visible si hay 2+ jugadores) ---------- */
+
   function updateRoomBadge(errorText) {
     if (!state.badgeEl) {
       const div = document.createElement('div');
@@ -142,7 +139,6 @@
     }
   }
 
-  /* ---------- Detección de cámara y rig local ---------- */
   function getActiveCameraObject() {
     const s = state.sceneEl;
     if (!s) return null;
@@ -169,7 +165,6 @@
     return roots.some((r) => r === el || r.contains(el));
   }
 
-  /* ---------- Indexado determinista de todos los objetos de la escena ---------- */
   function indexSceneEntities(sceneEl) {
     state.uidMap.clear();
     let counter = 0;
@@ -209,7 +204,6 @@
     return null;
   }
 
-  /* ---------- Etiqueta flotante con el nombre ---------- */
   function makeNameTagMesh(name, color) {
     const c = document.createElement('canvas');
     c.width = 256;
@@ -234,7 +228,6 @@
     return mesh;
   }
 
-  /* ---------- Avatares 3D remotos ---------- */
   function createPeerAvatar(id, data) {
     if (state.peers.has(id) || !state.avatarsRoot) return;
     if (data.lastSeen && Date.now() - data.lastSeen > 22000) return;
@@ -303,14 +296,12 @@
     if (!peer) return;
     if (peer.el && peer.el.parentNode) peer.el.parentNode.removeChild(peer.el);
     state.peers.delete(id);
-    // Liberar objetos que llevara en la mano si se desconecta
     state.remoteHeld.forEach((info, uid) => {
       if (info.peerId === id) state.remoteHeld.delete(uid);
     });
     updateRoomBadge();
   }
 
-  /* ---------- Haz visual cuando otro jugador interactúa con un módulo ---------- */
   function spawnRemoteBeam(peer, targetPos) {
     if (!peer || !targetPos || !state.avatarsRoot) return;
     const from = new THREE.Vector3();
@@ -337,7 +328,6 @@
     state.remoteBeams.push({ line, geo, mat, ring, ringGeo, ringMat, life: 0.45, maxLife: 0.45 });
   }
 
-  /* ---------- Serialización y aplicación de estado de cualquier entidad ---------- */
   function captureEntityState(el) {
     if (!el || !el.object3D) return null;
     const p = el.object3D.position;
@@ -363,11 +353,10 @@
   function applyEntityState(uid, snap) {
     const el = state.uidMap.get(uid);
     if (!el || !snap || !el.object3D) return;
-    if (state.localHeldUid === uid) return; // Yo lo tengo en mi mano ahora mismo
+    if (state.localHeldUid === uid) return;
 
     el._mpRemoteLock = Date.now() + 450;
 
-    // Si estaba dentro de la cámara local por algún motivo, devolverlo a la escena
     if (isInsideLocalPlayer(el) && el._mpOrigParent) {
       el._mpOrigParent.appendChild(el);
     }
@@ -408,7 +397,6 @@
     }).catch(() => {});
   }
 
-  /* ---------- Bucle de interpolación + objetos cogidos en mano (60 fps) ---------- */
   function startRenderLoop() {
     if (state.rafStarted) return;
     state.rafStarted = true;
@@ -439,7 +427,6 @@
         peer.tagMesh.lookAt(camWorldPos);
       });
 
-      // Posicionar en la mano del avatar remoto los objetos que otro jugador lleve cogidos
       state.remoteHeld.forEach((info, uid) => {
         const peer = state.peers.get(info.peerId);
         const el = state.uidMap.get(uid);
@@ -474,7 +461,6 @@
     requestAnimationFrame(step);
   }
 
-  /* ---------- Bucle de pose + detección de objetos cogidos por el jugador local ---------- */
   function startPoseAndHoldLoop() {
     if (state.poseTimer) clearInterval(state.poseTimer);
     const wp = new THREE.Vector3();
@@ -495,13 +481,11 @@
       camObj.getWorldQuaternion(wq);
       euler.setFromQuaternion(wq, 'YXZ');
 
-      // 1. Comprobar si el jugador local tiene algún objeto cogido en la mano/cámara
       let foundHeldEl = null;
       state.uidMap.forEach((el) => {
         if (isInsideLocalPlayer(el)) foundHeldEl = el;
       });
 
-      // También detectar objetos que se mueven pegados a la cámara sin reparenting
       if (!foundHeldEl && state.lastInteractedEl && state.lastInteractedEl.object3D) {
         const cand = state.lastInteractedEl;
         if (!cand._mpRemoteLock || now > cand._mpRemoteLock) {
@@ -517,7 +501,6 @@
 
       const newHeldUid = foundHeldEl ? foundHeldEl.dataset.mpUid : null;
       if (newHeldUid !== state.localHeldUid) {
-        // Si solté el objeto anterior, publicar su posición final en el mundo
         if (state.localHeldUid) {
           const prevEl = state.uidMap.get(state.localHeldUid);
           if (prevEl) broadcastEntityState(prevEl);
@@ -542,7 +525,6 @@
         return;
       }
 
-      // 2. Enviar posición y mirada del jugador
       const pose = {
         x: +wp.x.toFixed(2),
         y: +wp.y.toFixed(2),
@@ -561,7 +543,6 @@
     }, 100);
   }
 
-  /* ---------- Observador de cambios en módulos tras interacción local ---------- */
   function attachAutoModuleSync(sceneEl) {
     const tmpPos = new THREE.Vector3();
 
@@ -590,7 +571,6 @@
       state.lastInteractUntil = now + 2600;
       state.lastInteractedEl = target;
 
-      // Guardar snapshot inmediato y retardado (por si el script de la sala abre una puerta o cambia un color)
       setTimeout(() => broadcastEntityState(target), 60);
       setTimeout(() => broadcastEntityState(target), 450);
 
@@ -624,7 +604,6 @@
       state.lastInteractUntil = Date.now() + 2200;
     });
 
-    // Observar mutaciones en cualquier entidad de la sala justo después de interactuar
     const observer = new MutationObserver((mutations) => {
       if (Date.now() > state.lastInteractUntil) return;
       const changed = new Set();
@@ -644,7 +623,6 @@
     });
   }
 
-  /* ---------- API Pública: window.EgibideMP ---------- */
   window.EgibideMP = {
     async init(options = {}) {
       if (state.started) return;
@@ -657,7 +635,8 @@
       try {
         await ensureFirebase();
       } catch (err) {
-        console.warn('[EgibideMP] Error cargando SDK de Firebase:', err);
+        console.warn('[EgibideMP] Error cargando/autenticando Firebase:', err);
+        updateRoomBadge('⚠️ Activa Auth Anónima en Firebase');
         return;
       }
 
@@ -671,16 +650,7 @@
         state.avatarsRoot.setAttribute('id', 'mp-avatars-root');
         sceneEl.appendChild(state.avatarsRoot);
 
-        try {
-          if (!firebase.apps.length) {
-            firebase.initializeApp(FIREBASE_CONFIG);
-          }
-          state.db = firebase.database();
-        } catch (err) {
-          console.error('[EgibideMP] Error inicializando Firebase:', err);
-          updateRoomBadge('⚠️ Error Firebase: ' + (err.message || err.code));
-          return;
-        }
+        state.db = firebase.database();
 
         const decodedPath = decodeURIComponent(location.pathname || '');
         const parts = decodedPath.split('/').filter(Boolean);
@@ -756,7 +726,6 @@
             removePeerAvatar(child.key);
           });
 
-          // 1. Reproducir interacciones remotas (rayo visual + mousedown/mouseup/click)
           state.eventsRef.limitToLast(30).on('child_added', (child) => {
             const val = child.val();
             if (!val || val.actor === state.myId) return;
@@ -780,7 +749,6 @@
             }
           });
 
-          // 2. Sincronizar estado de objetos/puertas/pantallas (también para quien entra tarde)
           const handleStateSnap = (child) => {
             const val = child.val();
             if (!val || val.actor === state.myId || !val.snap) return;
@@ -789,7 +757,6 @@
           state.stateRef.on('child_added', handleStateSnap);
           state.stateRef.on('child_changed', handleStateSnap);
 
-          // 3. Sincronizar objetos cogidos en la mano por otros jugadores
           const handleHeldSnap = (child) => {
             const val = child.val();
             if (!val || val.holder === state.myId) return;
@@ -801,7 +768,6 @@
             state.remoteHeld.delete(child.key);
           });
 
-          // 4. Compatibilidad con módulos personalizados
           const handleModuleSnap = (child) => {
             const val = child.val();
             if (!val || val.actor === state.myId) return;
