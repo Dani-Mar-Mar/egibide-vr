@@ -71,12 +71,41 @@
     });
   }
 
-  async function ensureFirebase() {
-    if (window.firebase && typeof window.firebase.database === 'function') return;
-    await loadScriptOnce('https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js');
-    await loadScriptOnce('https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js');
+ function ensureAnonAuth() {
+    if (window.__egibideAuthPromise) return window.__egibideAuthPromise;
+    window.__egibideAuthPromise = new Promise((resolve, reject) => {
+      const auth = firebase.auth();
+      const unsub = auth.onAuthStateChanged((user) => {
+        unsub();
+        if (user) {
+          resolve(user);
+        } else {
+          auth.signInAnonymously()
+            .then((cred) => resolve(cred.user))
+            .catch((err) => {
+              window.__egibideAuthPromise = null;
+              reject(err);
+            });
+        }
+      }, (err) => {
+        window.__egibideAuthPromise = null;
+        reject(err);
+      });
+    });
+    return window.__egibideAuthPromise;
   }
 
+  async function ensureFirebase() {
+    if (!window.firebase || typeof window.firebase.database !== 'function' || typeof window.firebase.auth !== 'function') {
+      await loadScriptOnce('https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js');
+      await loadScriptOnce('https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js');
+      await loadScriptOnce('https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js');
+    }
+    if (!firebase.apps.length) {
+      firebase.initializeApp(FIREBASE_CONFIG);
+    }
+    await ensureAnonAuth();
+  }
   /* ---------- Indicador discreto (solo visible si hay 2+ jugadores) ---------- */
   function updateRoomBadge(errorText) {
     if (!state.badgeEl) {
