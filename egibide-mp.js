@@ -1,9 +1,8 @@
 /**
- * egibide-mp.js — Multijugador Drop-In Universal para todas las salas A-Frame de Egibide
- * - Carga Firebase automáticamente (no requiere tocar ningún HTML).
- * - Si estás solo en la sala: no crea avatares ni envía tráfico de posición.
- * - Si entra otra persona a la misma sala: muestra su avatar 3D en su posición/mirada exacta
- *   y sincroniza automáticamente los clics en botones, teclados, palancas y objetos.
+ * egibide-mp.js — Multijugador Drop-In Universal con Sincronización de Objetos e Interacciones
+ * - Sin tocar ningún HTML de las salas.
+ * - Muestra avatares 3D solo cuando hay 2 o más personas en la misma sala.
+ * - Sincroniza objetos cogidos/llevados en mano, clics/mousedown en módulos y cambios de estado (puertas, pantallas, colores, visibilidad).
  */
 (function () {
   'use strict';
@@ -19,6 +18,11 @@
   };
 
   const COLORS = ['#5af5c8', '#facc15', '#38bdf8', '#f472b6', '#fb923c', '#a78bfa'];
+  const SYNC_TAGS = new Set([
+    'a-entity', 'a-box', 'a-sphere', 'a-cylinder', 'a-plane', 'a-cone',
+    'a-torus', 'a-ring', 'a-octahedron', 'a-dodecahedron', 'a-circle',
+    'a-text', 'a-image', 'a-gltf-model', 'a-obj-model', 'a-collada-model'
+  ]);
 
   const state = {
     started: false,
@@ -27,6 +31,8 @@
     playersRef: null,
     myPlayerRef: null,
     eventsRef: null,
+    stateRef: null,
+    heldRef: null,
     modulesRef: null,
     myId: 'p_' + Math.random().toString(36).slice(2, 9),
     myName: 'Explorador ' + Math.floor(10 + Math.random() * 89),
@@ -34,7 +40,13 @@
     initTime: 0,
     sceneEl: null,
     avatarsRoot: null,
-    peers: new Map(),
+    badgeEl: null,
+    uidMap: new Map(),      // uid -> element
+    peers: new Map(),       // peerId -> peerObj
+    remoteHeld: new Map(),  // uid -> { peerId, el, origParent }
+    localHeldUid: null,
+    lastInteractUntil: 0,
+    lastInteractedEl: null,
     remoteBeams: [],
     actionHandlers: [],
     poseTimer: null,
@@ -65,13 +77,116 @@
     await loadScriptOnce('https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js');
   }
 
+  /* ---------- Indicador discreto (solo visible si hay 2+ jugadores) ---------- */
+  function updateRoomBadge(errorText) {
+    if (!state.badgeEl) {
+      const div = document.createElement('div');
+      div.id = 'egibide-mp-badge';
+      div.style.cssText = [
+        'position:fixed', 'top:12px', 'left:50%', 'transform:translateX(-50%)',
+        'z-index:9999', 'padding:6px 14px', 'border-radius:999px',
+        'font:700 12px/1.2 system-ui,sans-serif', 'pointer-events:none',
+        'background:rgba(8,16,28,0.88)', 'color:#5af5c8',
+        'border:1px solid #5af5c8', 'box-shadow:0 4px 14px rgba(0,0,0,0.35)',
+        'display:none'
+      ].join(';');
+      document.body.appendChild(div);
+      state.badgeEl = div;
+    }
+
+    if (errorText) {
+      state.badgeEl.style.display = 'block';
+      state.badgeEl.style.color = '#fca5a5';
+      state.badgeEl.style.borderColor = '#ef4444';
+      state.badgeEl.textContent = errorText;
+      return;
+    }
+
+    const total = state.peers.size + 1;
+    if (total <= 1) {
+      state.badgeEl.style.display = 'none';
+    } else {
+      state.badgeEl.style.display = 'block';
+      state.badgeEl.style.color = '#5af5c8';
+      state.badgeEl.style.borderColor = '#5af5c8';
+      state.badgeEl.textContent = `👥 ${total} jugadores en esta sala`;
+    }
+  }
+
+  /* ---------- Detección de cámara y rig local ---------- */
+  function getActiveCameraObject() {
+    const s = state.sceneEl;
+    if (!s) return null;
+    if (s.renderer && s.renderer.xr && s.renderer.xr.isPresenting) {
+      return s.renderer.xr.getCamera();
+    }
+    if (s.camera) return s.camera;
+    const camEl = document.querySelector('[camera], a-camera');
+    return camEl ? camEl.getObject3D('camera') : null;
+  }
+
+  function getLocalPlayerRoots() {
+    const roots = [];
+    const camEl = document.querySelector('a-camera, [camera]');
+    const rigEl = document.getElementById('rig') || document.getElementById('player') || (camEl && camEl.parentElement !== state.sceneEl ? camEl.parentElement : null);
+    if (camEl) roots.push(camEl);
+    if (rigEl && rigEl !== state.sceneEl) roots.push(rigEl);
+    return roots;
+  }
+
+  function isInsideLocalPlayer(el) {
+    if (!el) return false;
+    const roots = getLocalPlayerRoots();
+    return roots.some((r) => r === el || r.contains(el));
+  }
+
+  /* ---------- Indexado determinista de todos los objetos de la escena ---------- */
+  function indexSceneEntities(sceneEl) {
+    state.uidMap.clear();
+    let counter = 0;
+    const playerRoots = getLocalPlayerRoots();
+
+    function walk(node) {
+      if (!node || !node.children) return;
+      for (const child of Array.from(node.children)) {
+        if (child.id === 'mp-avatars-root') continue;
+        const tag = child.tagName ? child.tagName.toLowerCase() : '';
+        const isPlayerNode =
+          tag === 'a-camera' ||
+          tag === 'a-cursor' ||
+          child.hasAttribute('camera') ||
+          playerRoots.includes(child);
+
+        if (!isPlayerNode && SYNC_TAGS.has(tag)) {
+          const uid = child.id ? `id_${child.id}` : `mp_${counter++}`;
+          child.dataset.mpUid = uid;
+          child._mpOrigParent = child.parentElement;
+          state.uidMap.set(uid, child);
+        }
+        if (!isPlayerNode) {
+          walk(child);
+        }
+      }
+    }
+    walk(sceneEl);
+  }
+
+  function findSyncTarget(el) {
+    let cur = el;
+    while (cur && cur !== state.sceneEl) {
+      if (cur.dataset && cur.dataset.mpUid) return cur;
+      cur = cur.parentElement;
+    }
+    return null;
+  }
+
   /* ---------- Etiqueta flotante con el nombre ---------- */
   function makeNameTagMesh(name, color) {
     const c = document.createElement('canvas');
     c.width = 256;
     c.height = 64;
     const ctx = c.getContext('2d');
-    ctx.fillStyle = 'rgba(8, 16, 28, 0.86)';
+    ctx.fillStyle = 'rgba(8, 16, 28, 0.88)';
     ctx.fillRect(4, 4, 248, 56);
     ctx.strokeStyle = color;
     ctx.lineWidth = 4;
@@ -90,7 +205,7 @@
     return mesh;
   }
 
-  /* ---------- Avatares 3D remotos (anclados a la altura real de los ojos) ---------- */
+  /* ---------- Avatares 3D remotos ---------- */
   function createPeerAvatar(id, data) {
     if (state.peers.has(id) || !state.avatarsRoot) return;
     if (data.lastSeen && Date.now() - data.lastSeen > 22000) return;
@@ -104,18 +219,18 @@
     const root = document.createElement('a-entity');
     root.setAttribute('position', `${sx} ${sy} ${sz}`);
 
-    // La raíz del avatar coincide con la posición de los ojos (cámara); el torso cuelga debajo
     root.innerHTML = `
-      <a-cylinder position="0 -0.76 0" radius="0.22" height="0.92" segments-radial="10"
-        material="color: ${color}; roughness: 0.65"></a-cylinder>
+      <a-cylinder position="0 -0.76 0" radius="0.22" height="0.92" segments-radial="12"
+        material="color: ${color}; roughness: 0.6; side: double"></a-cylinder>
       <a-entity class="mp-head" position="0 0 0">
-        <a-sphere radius="0.20" segments-width="12" segments-height="10" color="#f1f5f9"></a-sphere>
+        <a-sphere radius="0.20" segments-width="12" segments-height="10"
+          material="color: #f1f5f9; side: double"></a-sphere>
         <a-box position="0 0.02 -0.16" width="0.27" height="0.10" depth="0.09"
-          material="color: #0f172a; emissive: ${color}; emissiveIntensity: 0.65"></a-box>
-      </a-entity>
-      <a-entity class="mp-hand" position="0.32 -0.45 -0.30">
-        <a-octahedron radius="0.07"
-          material="color: ${color}; emissive: ${color}; emissiveIntensity: 0.9"></a-octahedron>
+          material="color: #0f172a; emissive: ${color}; emissiveIntensity: 0.7"></a-box>
+        <a-entity class="mp-hand" position="0.34 -0.38 -0.48">
+          <a-octahedron radius="0.065"
+            material="color: ${color}; emissive: ${color}; emissiveIntensity: 0.95"></a-octahedron>
+        </a-entity>
       </a-entity>
     `;
 
@@ -136,6 +251,8 @@
       targetYaw: data.yaw || 0,
       targetPitch: data.pitch || 0
     });
+
+    updateRoomBadge();
   }
 
   function updatePeerPose(id, data) {
@@ -157,6 +274,11 @@
     if (!peer) return;
     if (peer.el && peer.el.parentNode) peer.el.parentNode.removeChild(peer.el);
     state.peers.delete(id);
+    // Liberar objetos que llevara en la mano si se desconecta
+    state.remoteHeld.forEach((info, uid) => {
+      if (info.peerId === id) state.remoteHeld.delete(uid);
+    });
+    updateRoomBadge();
   }
 
   /* ---------- Haz visual cuando otro jugador interactúa con un módulo ---------- */
@@ -183,64 +305,86 @@
     ring.lookAt(from);
     state.avatarsRoot.object3D.add(ring);
 
-    state.remoteBeams.push({ line, geo, mat, ring, ringGeo, ringMat, life: 0.42, maxLife: 0.42 });
+    state.remoteBeams.push({ line, geo, mat, ring, ringGeo, ringMat, life: 0.45, maxLife: 0.45 });
   }
 
-  /* ---------- Detección universal de cámara activa ---------- */
-  function getActiveCameraObject() {
-    const s = state.sceneEl;
-    if (!s) return null;
-    if (s.renderer && s.renderer.xr && s.renderer.xr.isPresenting) {
-      return s.renderer.xr.getCamera();
-    }
-    if (s.camera) return s.camera;
-    const camEl = document.querySelector('[camera], a-camera');
-    return camEl ? camEl.getObject3D('camera') : null;
+  /* ---------- Serialización y aplicación de estado de cualquier entidad ---------- */
+  function captureEntityState(el) {
+    if (!el || !el.object3D) return null;
+    const p = el.object3D.position;
+    const r = el.object3D.rotation;
+    const s = el.object3D.scale;
+    const snap = {
+      p: [+p.x.toFixed(3), +p.y.toFixed(3), +p.z.toFixed(3)],
+      r: [+THREE.MathUtils.radToDeg(r.x).toFixed(1), +THREE.MathUtils.radToDeg(r.y).toFixed(1), +THREE.MathUtils.radToDeg(r.z).toFixed(1)],
+      s: [+s.x.toFixed(3), +s.y.toFixed(3), +s.z.toFixed(3)],
+      v: el.object3D.visible !== false
+    };
+    const col = el.getAttribute('color');
+    if (col) snap.c = String(col);
+    const mat = el.getAttribute('material');
+    if (mat && typeof mat === 'object' && mat.color) snap.mc = String(mat.color);
+    const val = el.getAttribute('value');
+    if (val !== null && val !== undefined) snap.val = String(val);
+    const txt = el.getAttribute('text');
+    if (txt && typeof txt === 'object' && txt.value !== undefined) snap.tval = String(txt.value);
+    return snap;
   }
 
-  /* ---------- Identificación determinista de cualquier módulo 3D por DOM ---------- */
-  function getElementDomPath(el) {
-    if (!el || !state.sceneEl) return '';
-    if (el.id) return 'id:' + el.id;
-    const parts = [];
-    let cur = el;
-    while (cur && cur !== state.sceneEl && cur.parentElement) {
-      const siblings = Array.from(cur.parentElement.children).filter(
-        (c) => c.id !== 'mp-avatars-root'
-      );
-      const idx = siblings.indexOf(cur);
-      if (idx < 0) break;
-      parts.unshift(idx);
-      cur = cur.parentElement;
+  function applyEntityState(uid, snap) {
+    const el = state.uidMap.get(uid);
+    if (!el || !snap || !el.object3D) return;
+    if (state.localHeldUid === uid) return; // Yo lo tengo en mi mano ahora mismo
+
+    el._mpRemoteLock = Date.now() + 450;
+
+    // Si estaba dentro de la cámara local por algún motivo, devolverlo a la escena
+    if (isInsideLocalPlayer(el) && el._mpOrigParent) {
+      el._mpOrigParent.appendChild(el);
     }
-    return parts.length ? 'path:' + parts.join('>') : '';
+
+    if (Array.isArray(snap.p)) {
+      el.object3D.position.set(snap.p[0], snap.p[1], snap.p[2]);
+      el.setAttribute('position', `${snap.p[0]} ${snap.p[1]} ${snap.p[2]}`);
+    }
+    if (Array.isArray(snap.r)) {
+      el.setAttribute('rotation', `${snap.r[0]} ${snap.r[1]} ${snap.r[2]}`);
+    }
+    if (Array.isArray(snap.s)) {
+      el.object3D.scale.set(snap.s[0], snap.s[1], snap.s[2]);
+    }
+    if (typeof snap.v === 'boolean') {
+      el.object3D.visible = snap.v;
+      el.setAttribute('visible', snap.v ? 'true' : 'false');
+    }
+    if (snap.c) el.setAttribute('color', snap.c);
+    if (snap.mc) el.setAttribute('material', 'color', snap.mc);
+    if (snap.val !== undefined) el.setAttribute('value', snap.val);
+    if (snap.tval !== undefined) el.setAttribute('text', 'value', snap.tval);
   }
 
-  function findElementByDomPath(domPath) {
-    if (!domPath || !state.sceneEl) return null;
-    if (domPath.startsWith('id:')) {
-      return document.getElementById(domPath.slice(3));
-    }
-    if (domPath.startsWith('path:')) {
-      const indices = domPath.slice(5).split('>').map(Number);
-      let cur = state.sceneEl;
-      for (const idx of indices) {
-        const children = Array.from(cur.children).filter(
-          (c) => c.id !== 'mp-avatars-root'
-        );
-        cur = children[idx];
-        if (!cur) return null;
-      }
-      return cur;
-    }
-    return null;
+  function broadcastEntityState(el) {
+    if (!state.stateRef || !el || !el.dataset || !el.dataset.mpUid) return;
+    if (el._mpRemoteLock && Date.now() < el._mpRemoteLock) return;
+    const uid = el.dataset.mpUid;
+    const snap = captureEntityState(el);
+    if (!snap) return;
+    const sig = JSON.stringify(snap);
+    if (el._mpLastSnapSig === sig) return;
+    el._mpLastSnapSig = sig;
+    state.stateRef.child(uid).set({
+      actor: state.myId,
+      snap,
+      ts: Date.now()
+    }).catch(() => {});
   }
 
-  /* ---------- Bucle de interpolación suave a 60 fps ---------- */
+  /* ---------- Bucle de interpolación + objetos cogidos en mano (60 fps) ---------- */
   function startRenderLoop() {
     if (state.rafStarted) return;
     state.rafStarted = true;
     const camWorldPos = new THREE.Vector3();
+    const handWorldPos = new THREE.Vector3();
     let last = performance.now();
 
     function step(now) {
@@ -256,7 +400,6 @@
       }
 
       state.peers.forEach((peer, id) => {
-        // Limpiar avatares inactivos si una pestaña móvil se congeló sin avisar
         if (Date.now() - peer.lastSeen > 25000) {
           removePeerAvatar(id);
           return;
@@ -265,6 +408,18 @@
         peer.headEl.object3D.rotation.y += (peer.targetYaw - peer.headEl.object3D.rotation.y) * alpha;
         peer.headEl.object3D.rotation.x += (peer.targetPitch - peer.headEl.object3D.rotation.x) * alpha;
         peer.tagMesh.lookAt(camWorldPos);
+      });
+
+      // Posicionar en la mano del avatar remoto los objetos que otro jugador lleve cogidos
+      state.remoteHeld.forEach((info, uid) => {
+        const peer = state.peers.get(info.peerId);
+        const el = state.uidMap.get(uid);
+        if (!peer || !el || !el.object3D) return;
+        peer.handEl.object3D.updateMatrixWorld(true);
+        peer.handEl.object3D.getWorldPosition(handWorldPos);
+        el.object3D.visible = true;
+        el.object3D.position.lerp(handWorldPos, 0.45);
+        el.object3D.rotation.y = peer.targetYaw;
       });
 
       for (let i = state.remoteBeams.length - 1; i >= 0; i--) {
@@ -290,13 +445,15 @@
     requestAnimationFrame(step);
   }
 
-  /* ---------- Envío de posición y mirada ---------- */
-  function startPoseLoop() {
+  /* ---------- Bucle de pose + detección de objetos cogidos por el jugador local ---------- */
+  function startPoseAndHoldLoop() {
     if (state.poseTimer) clearInterval(state.poseTimer);
     const wp = new THREE.Vector3();
     const wq = new THREE.Quaternion();
     const euler = new THREE.Euler(0, 0, 0, 'YXZ');
+    const objWp = new THREE.Vector3();
     let lastHeartbeat = 0;
+    let lastCheckedObjPos = new THREE.Vector3();
 
     state.poseTimer = setInterval(() => {
       if (!state.myPlayerRef) return;
@@ -309,15 +466,54 @@
       camObj.getWorldQuaternion(wq);
       euler.setFromQuaternion(wq, 'YXZ');
 
-      // Si estamos solos, solo enviamos un latido cada 6s para mantener la presencia
+      // 1. Comprobar si el jugador local tiene algún objeto cogido en la mano/cámara
+      let foundHeldEl = null;
+      state.uidMap.forEach((el) => {
+        if (isInsideLocalPlayer(el)) foundHeldEl = el;
+      });
+
+      // También detectar objetos que se mueven pegados a la cámara sin reparenting
+      if (!foundHeldEl && state.lastInteractedEl && state.lastInteractedEl.object3D) {
+        const cand = state.lastInteractedEl;
+        if (!cand._mpRemoteLock || now > cand._mpRemoteLock) {
+          cand.object3D.getWorldPosition(objWp);
+          const distToCam = objWp.distanceTo(wp);
+          const moved = objWp.distanceTo(lastCheckedObjPos);
+          lastCheckedObjPos.copy(objWp);
+          if (distToCam < 2.3 && moved > 0.04) {
+            foundHeldEl = cand;
+          }
+        }
+      }
+
+      const newHeldUid = foundHeldEl ? foundHeldEl.dataset.mpUid : null;
+      if (newHeldUid !== state.localHeldUid) {
+        // Si solté el objeto anterior, publicar su posición final en el mundo
+        if (state.localHeldUid) {
+          const prevEl = state.uidMap.get(state.localHeldUid);
+          if (prevEl) broadcastEntityState(prevEl);
+          if (state.heldRef) {
+            state.heldRef.child(state.localHeldUid).remove().catch(() => {});
+          }
+        }
+        state.localHeldUid = newHeldUid;
+        if (newHeldUid && state.heldRef && state.peers.size > 0) {
+          state.heldRef.child(newHeldUid).set({
+            holder: state.myId,
+            ts: now
+          }).catch(() => {});
+        }
+      }
+
       if (state.peers.size === 0) {
-        if (now - lastHeartbeat > 6000) {
+        if (now - lastHeartbeat > 5000) {
           lastHeartbeat = now;
           state.myPlayerRef.update({ lastSeen: now }).catch(() => {});
         }
         return;
       }
 
+      // 2. Enviar posición y mirada del jugador
       const pose = {
         x: +wp.x.toFixed(2),
         y: +wp.y.toFixed(2),
@@ -328,7 +524,7 @@
       };
 
       const sig = `${pose.x},${pose.y},${pose.z},${pose.yaw},${pose.pitch}`;
-      if (sig === state.lastPoseSent && now - lastHeartbeat < 5000) return;
+      if (sig === state.lastPoseSent && now - lastHeartbeat < 4500) return;
       state.lastPoseSent = sig;
       lastHeartbeat = now;
 
@@ -336,37 +532,86 @@
     }, 100);
   }
 
-  /* ---------- Escucha automática de clics en módulos de cualquier sala ---------- */
+  /* ---------- Observador de cambios en módulos tras interacción local ---------- */
   function attachAutoModuleSync(sceneEl) {
     const tmpPos = new THREE.Vector3();
 
-    sceneEl.addEventListener('click', (e) => {
-      if (e.detail && e.detail._fromRemote) return;
-      const target = e.target;
-      if (!target || target === sceneEl || !target.object3D) return;
+    function getRaycasterTarget() {
+      const rayEls = document.querySelectorAll('[raycaster]');
+      for (const rEl of rayEls) {
+        const comp = rEl.components && rEl.components.raycaster;
+        if (comp && comp.intersectedEls && comp.intersectedEls.length > 0) {
+          const syncEl = findSyncTarget(comp.intersectedEls[0]);
+          if (syncEl) return syncEl;
+        }
+      }
+      return null;
+    }
+
+    function recordLocalInteraction(rawTarget, eventType) {
+      let target = findSyncTarget(rawTarget);
+      if (!target) target = getRaycasterTarget();
+      if (!target) return;
       if (target._mpReplaying) return;
-      if (target.closest && target.closest('#mp-avatars-root')) return;
 
-      const tag = target.tagName ? target.tagName.toLowerCase() : '';
-      if (tag === 'a-sky' || tag === 'a-camera' || tag === 'a-scene') return;
-
-      const domPath = getElementDomPath(target);
-      if (!domPath) return;
+      const uid = target.dataset.mpUid;
+      if (!uid) return;
 
       const now = Date.now();
-      if (domPath === state.lastClickSig && now - state.lastClickTime < 140) return;
-      state.lastClickSig = domPath;
+      state.lastInteractUntil = now + 2600;
+      state.lastInteractedEl = target;
+
+      // Guardar snapshot inmediato y retardado (por si el script de la sala abre una puerta o cambia un color)
+      setTimeout(() => broadcastEntityState(target), 60);
+      setTimeout(() => broadcastEntityState(target), 450);
+
+      if (uid === state.lastClickSig && now - state.lastClickTime < 180) return;
+      state.lastClickSig = uid;
       state.lastClickTime = now;
 
       target.object3D.getWorldPosition(tmpPos);
       if (state.eventsRef && state.peers.size > 0) {
         state.eventsRef.push({
           actor: state.myId,
-          domPath,
+          uid,
+          ev: eventType,
           pos: { x: +tmpPos.x.toFixed(2), y: +tmpPos.y.toFixed(2), z: +tmpPos.z.toFixed(2) },
           ts: now
         }).catch(() => {});
       }
+    }
+
+    sceneEl.addEventListener('mousedown', (e) => {
+      if (e.detail && e.detail._fromRemote) return;
+      recordLocalInteraction(e.target, 'mousedown');
+    }, true);
+
+    sceneEl.addEventListener('click', (e) => {
+      if (e.detail && e.detail._fromRemote) return;
+      recordLocalInteraction(e.target, 'click');
+    }, true);
+
+    window.addEventListener('keydown', () => {
+      state.lastInteractUntil = Date.now() + 2200;
+    });
+
+    // Observar mutaciones en cualquier entidad de la sala justo después de interactuar
+    const observer = new MutationObserver((mutations) => {
+      if (Date.now() > state.lastInteractUntil) return;
+      const changed = new Set();
+      for (const m of mutations) {
+        const el = findSyncTarget(m.target);
+        if (el && (!el._mpRemoteLock || Date.now() > el._mpRemoteLock)) {
+          changed.add(el);
+        }
+      }
+      changed.forEach((el) => broadcastEntityState(el));
+    });
+
+    observer.observe(sceneEl, {
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['position', 'rotation', 'scale', 'visible', 'color', 'material', 'value', 'text', 'src']
     });
   }
 
@@ -383,7 +628,7 @@
       try {
         await ensureFirebase();
       } catch (err) {
-        console.warn('[EgibideMP] Sin conexión con Firebase:', err);
+        console.warn('[EgibideMP] Error cargando SDK de Firebase:', err);
         return;
       }
 
@@ -391,14 +636,22 @@
         state.initTime = Date.now();
         if (options.playerName) state.myName = options.playerName;
 
+        indexSceneEntities(sceneEl);
+
         state.avatarsRoot = document.createElement('a-entity');
         state.avatarsRoot.setAttribute('id', 'mp-avatars-root');
         sceneEl.appendChild(state.avatarsRoot);
 
-        if (!firebase.apps.length) {
-          firebase.initializeApp(FIREBASE_CONFIG);
+        try {
+          if (!firebase.apps.length) {
+            firebase.initializeApp(FIREBASE_CONFIG);
+          }
+          state.db = firebase.database();
+        } catch (err) {
+          console.error('[EgibideMP] Error inicializando Firebase:', err);
+          updateRoomBadge('⚠️ Error Firebase: ' + (err.message || err.code));
+          return;
         }
-        state.db = firebase.database();
 
         const decodedPath = decodeURIComponent(location.pathname || '');
         const parts = decodedPath.split('/').filter(Boolean);
@@ -409,11 +662,12 @@
         state.roomRef = state.db.ref(`salas/${groupParam}/${roomSlug}`);
         state.playersRef = state.roomRef.child('jugadores');
         state.eventsRef = state.roomRef.child('eventos');
+        state.stateRef = state.roomRef.child('estado');
+        state.heldRef = state.roomRef.child('mano');
         state.modulesRef = state.roomRef.child('modulos');
         state.myPlayerRef = state.playersRef.child(state.myId);
 
         state.playersRef.once('value').then((snap) => {
-          // Limpiar jugadores fantasmas viejos si la sala quedó abandonada
           let activeOthers = 0;
           const now = Date.now();
           snap.forEach((child) => {
@@ -427,6 +681,8 @@
 
           if (activeOthers === 0) {
             state.eventsRef.remove().catch(() => {});
+            state.stateRef.remove().catch(() => {});
+            state.heldRef.remove().catch(() => {});
             state.modulesRef.remove().catch(() => {});
           }
 
@@ -441,6 +697,9 @@
           connectedRef.on('value', (connSnap) => {
             if (connSnap.val() !== true) return;
             state.myPlayerRef.onDisconnect().remove();
+            if (state.localHeldUid) {
+              state.heldRef.child(state.localHeldUid).onDisconnect().remove();
+            }
             state.myPlayerRef.set({
               name: state.myName,
               color: state.myColor,
@@ -450,6 +709,8 @@
               yaw: 0,
               pitch: 0,
               lastSeen: Date.now()
+            }).catch(() => {
+              updateRoomBadge('⚠️ Revisa Reglas en Firebase');
             });
           });
 
@@ -466,8 +727,8 @@
             removePeerAvatar(child.key);
           });
 
-          // Eventos de interacción automática en cualquier módulo
-          state.eventsRef.limitToLast(25).on('child_added', (child) => {
+          // 1. Reproducir interacciones remotas (rayo visual + mousedown/mouseup/click)
+          state.eventsRef.limitToLast(30).on('child_added', (child) => {
             const val = child.val();
             if (!val || val.actor === state.myId) return;
             const peer = state.peers.get(val.actor);
@@ -475,21 +736,43 @@
             if (peer && val.pos && isRecent) {
               spawnRemoteBeam(peer, val.pos);
             }
-            if (val.domPath) {
-              const targetEl = findElementByDomPath(val.domPath);
+            if (val.uid && isRecent) {
+              const targetEl = state.uidMap.get(val.uid);
               if (targetEl) {
                 targetEl._mpReplaying = true;
-                setTimeout(() => { targetEl._mpReplaying = false; }, 120);
-                if (typeof targetEl.emit === 'function') {
-                  targetEl.emit('click', { _fromRemote: true }, true);
-                } else {
-                  targetEl.dispatchEvent(new CustomEvent('click', { bubbles: true, detail: { _fromRemote: true } }));
-                }
+                setTimeout(() => { targetEl._mpReplaying = false; }, 180);
+                ['mousedown', 'mouseup', 'click'].forEach((evName) => {
+                  if (typeof targetEl.emit === 'function') {
+                    targetEl.emit(evName, { _fromRemote: true }, true);
+                  }
+                  targetEl.dispatchEvent(new CustomEvent(evName, { bubbles: true, detail: { _fromRemote: true } }));
+                });
               }
             }
           });
 
-          // Compatibilidad con módulos personalizados (como isla-albores-vr.html)
+          // 2. Sincronizar estado de objetos/puertas/pantallas (también para quien entra tarde)
+          const handleStateSnap = (child) => {
+            const val = child.val();
+            if (!val || val.actor === state.myId || !val.snap) return;
+            applyEntityState(child.key, val.snap);
+          };
+          state.stateRef.on('child_added', handleStateSnap);
+          state.stateRef.on('child_changed', handleStateSnap);
+
+          // 3. Sincronizar objetos cogidos en la mano por otros jugadores
+          const handleHeldSnap = (child) => {
+            const val = child.val();
+            if (!val || val.holder === state.myId) return;
+            state.remoteHeld.set(child.key, { peerId: val.holder });
+          };
+          state.heldRef.on('child_added', handleHeldSnap);
+          state.heldRef.on('child_changed', handleHeldSnap);
+          state.heldRef.on('child_removed', (child) => {
+            state.remoteHeld.delete(child.key);
+          });
+
+          // 4. Compatibilidad con módulos personalizados
           const handleModuleSnap = (child) => {
             const val = child.val();
             if (!val || val.actor === state.myId) return;
@@ -504,10 +787,13 @@
 
           attachAutoModuleSync(sceneEl);
           startRenderLoop();
-          startPoseLoop();
+          startPoseAndHoldLoop();
         });
 
         window.addEventListener('beforeunload', () => {
+          if (state.localHeldUid && state.heldRef) {
+            state.heldRef.child(state.localHeldUid).remove();
+          }
           if (state.myPlayerRef) state.myPlayerRef.remove();
         });
       };
