@@ -1,7 +1,10 @@
 /**
- * egibide-run.js — Valoración de salas (1-5 ★), Modo Aleatorio con Nexo y Ranking en Firebase
- * - Se carga automáticamente desde egibide-core.js (sin editar los HTML de las salas).
- * - Pausa el temporizador mientras el alumno rellena las estrellas.
+ * egibide-run.js (v6)
+ * - Temporizador de 5 minutos en modo aleatorio (visible en todas las salas y el Nexo).
+ * - Sistema de puntos: +100 pts por sala superada, -50 pts por saltar sala con penalización.
+ * - Botón "Saltar sala (-50 pts)" en HUD 2D y en pared 3D junto a "Reiniciar objetos".
+ * - Intercepta y oculta menús de "Sala completada / Volver al menú / Siguiente sala"
+ *   para mostrar directamente la valoración de 1-5 ★ y pasar a nexo.html.
  */
 (function () {
   'use strict';
@@ -16,19 +19,16 @@
     appId: '1:520782590575:web:e89a61991b78d88d95939a'
   };
 
-  // === EDITA AQUÍ LAS RUTAS EXACTAS DE TUS SALAS (respetando mayúsculas/minúsculas) ===
-  const SALAS_ALEATORIAS = [
+  const SALAS_RESPALDO = [
     { path: 'electromecanica/Sala3.html', nombre: 'Electromecánica · Sala 3' },
     { path: 'electromecanica/Sala6.html', nombre: 'Electromecánica · Sala 6' }
-    // Añade el resto de salas aquí, por ejemplo:
-    // { path: 'automocion/Sala1.html', nombre: 'Automoción · Sala 1' },
-    // { path: 'soldadura/Sala1.html', nombre: 'Soldadura · Sala 1' },
-    // { path: 'Sostenibilidad/Sala1.html', nombre: 'Sostenibilidad · Sala 1' }
   ];
 
-  const DEFAULT_MINUTOS = 15;
-  const NEXO_CAMARAS_TRANSICION = 2;
-  const STORAGE_KEY = 'egibide_random_run_v1';
+  const DEFAULT_MINUTOS = 5;
+  const NEXO_CAMARAS_TRANSICION = 1; // 1 cámara del Nexo entre salas para partidas de 5 min
+  const PUNTOS_COMPLETAR = 100;
+  const PENALIZACION_SALTAR = 50;
+  const STORAGE_KEY = 'egibide_random_run_v2';
 
   const scriptSrc = (document.currentScript && document.currentScript.src) || '';
   const BASE_URL = scriptSrc
@@ -41,8 +41,11 @@
   let timeUpShown = false;
   let modalOpen = false;
   let pauseStartMs = 0;
+  let pageLoadedAt = Date.now();
+  let freeStartMs = Date.now();
+  let wallButtonInjected = false;
 
-  /* ---------- Utilidades de rutas y sesión ---------- */
+  /* ---------- Carga de SDKs y Autenticación Anónima ---------- */
   function loadScriptOnce(src) {
     return new Promise((resolve, reject) => {
       if (document.querySelector(`script[src="${src}"]`)) return resolve();
@@ -55,7 +58,7 @@
     });
   }
 
- async function ensureDB() {
+  async function ensureDB() {
     if (db) return db;
     if (!window.firebase || typeof window.firebase.database !== 'function' || typeof window.firebase.auth !== 'function') {
       await loadScriptOnce('https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js');
@@ -70,11 +73,18 @@
         const unsub = auth.onAuthStateChanged((user) => {
           unsub();
           if (user) resolve(user);
-          else auth.signInAnonymously().then((c) => resolve(c.user)).catch((e) => {
-            window.__egibideAuthPromise = null;
-            reject(e);
-          });
-        }, reject);
+          else {
+            auth.signInAnonymously()
+              .then((c) => resolve(c.user))
+              .catch((e) => {
+                window.__egibideAuthPromise = null;
+                reject(e);
+              });
+          }
+        }, (err) => {
+          window.__egibideAuthPromise = null;
+          reject(err);
+        });
       });
     }
     await window.__egibideAuthPromise;
@@ -83,6 +93,7 @@
     return db;
   }
 
+  /* ---------- Utilidades de rutas y estado ---------- */
   function getRelativePath() {
     let rel = location.href.split('?')[0].split('#')[0];
     if (rel.startsWith(BASE_URL)) rel = rel.slice(BASE_URL.length);
@@ -94,22 +105,76 @@
     return (getRelativePath().replace(/\.html$/i, '') || 'inicio').replace(/[.#$\[\]\/]/g, '_');
   }
 
+  function formatPathAsName(path) {
+    const parts = String(path || '').split('/');
+    if (parts.length >= 2) {
+      const carpeta = parts[0].charAt(0).toUpperCase() + parts[0].slice(1);
+      const sala = parts[parts.length - 1].replace(/\.html$/i, '').replace(/[-_]+/g, ' ');
+      return `${carpeta} · ${sala}`;
+    }
+    return String(path || 'Sala VR').replace(/\.html$/i, '');
+  }
+
   function getRoomDisplayName() {
     const rel = getRelativePath();
-    const found = SALAS_ALEATORIAS.find((s) => s.path.toLowerCase() === rel.toLowerCase());
-    if (found) return found.nombre;
+    const run = loadRun();
+    if (run && Array.isArray(run.queue)) {
+      const found = run.queue.find((s) => s.path.toLowerCase() === rel.toLowerCase());
+      if (found && found.nombre) return found.nombre;
+    }
+    const parts = rel.split('/');
+    if (parts.length >= 2) return formatPathAsName(rel);
     return (document.title || rel || 'Sala VR').split('·')[0].trim();
   }
 
   function isSpecialPage() {
     const p = getRelativePath().toLowerCase();
-    return p === '' || p === 'index.html' || p === 'nexo.html' || p === 'ranking.html';
+    return p === '' || p === 'index.html' || p === 'nexo.html' || p === 'ranking.html' || p === 'jugar.html';
+  }
+
+  function computePoints(run) {
+    const ok = (run && Array.isArray(run.completed)) ? run.completed.length : 0;
+    const skips = (run && Array.isArray(run.skipped)) ? run.skipped.length : 0;
+    return ok * PUNTOS_COMPLETAR - skips * PENALIZACION_SALTAR;
   }
 
   function loadRun() {
     try {
-      const raw = sessionStorage.getItem(STORAGE_KEY);
-      return raw ? JSON.parse(raw) : null;
+      const raw = localStorage.getItem(STORAGE_KEY) || sessionStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        // Descartar partidas abandonadas hace más de 2 minutos tras expirar
+        if (parsed && parsed.active && parsed.endAt && (Date.now() - parsed.endAt > 120000)) {
+          saveRun(null);
+          return null;
+        }
+        return parsed;
+      }
+
+      // Compatibilidad automática si un jugar.html antiguo guardó egibide_modo = aleatorio
+      if (!isSpecialPage() && localStorage.getItem('egibide_modo') === 'aleatorio') {
+        const rawCola = JSON.parse(localStorage.getItem('egibide_cola') || '[]');
+        if (Array.isArray(rawCola) && rawCola.length) {
+          const queue = rawCola.map((item) =>
+            typeof item === 'string' ? { path: item, nombre: formatPathAsName(item) } : item
+          );
+          const now = Date.now();
+          const adopted = {
+            active: true,
+            startedAt: now,
+            durationSec: DEFAULT_MINUTOS * 60,
+            endAt: now + DEFAULT_MINUTOS * 60 * 1000,
+            completed: [],
+            skipped: [],
+            queue,
+            usarNexo: true,
+            camarasNexo: NEXO_CAMARAS_TRANSICION
+          };
+          saveRun(adopted);
+          return adopted;
+        }
+      }
+      return null;
     } catch (e) {
       return null;
     }
@@ -117,8 +182,15 @@
 
   function saveRun(run) {
     try {
-      if (!run) sessionStorage.removeItem(STORAGE_KEY);
-      else sessionStorage.setItem(STORAGE_KEY, JSON.stringify(run));
+      if (!run) {
+        localStorage.removeItem(STORAGE_KEY);
+        sessionStorage.removeItem(STORAGE_KEY);
+        localStorage.removeItem('egibide_modo');
+      } else {
+        const str = JSON.stringify(run);
+        localStorage.setItem(STORAGE_KEY, str);
+        sessionStorage.setItem(STORAGE_KEY, str);
+      }
     } catch (e) {}
   }
 
@@ -131,7 +203,7 @@
     return a;
   }
 
-  function exitVRIfNeeded() {
+  function releaseControlsForUI() {
     const scene = document.querySelector('a-scene');
     if (scene && scene.is && scene.is('vr-mode') && typeof scene.exitVR === 'function') {
       try { scene.exitVR(); } catch (e) {}
@@ -139,39 +211,97 @@
     if (document.pointerLockElement && document.exitPointerLock) {
       try { document.exitPointerLock(); } catch (e) {}
     }
+    // Pausar look-controls mientras la ventana modal está abierta para no robar clics
+    document.querySelectorAll('[look-controls]').forEach((cam) => {
+      try { cam.setAttribute('look-controls', 'enabled', false); } catch (e) {}
+    });
   }
 
+  function restoreControlsAfterUI() {
+    document.querySelectorAll('[look-controls]').forEach((cam) => {
+      try { cam.setAttribute('look-controls', 'enabled', true); } catch (e) {}
+    });
+  }
+
+  function escapeHtml(str) {
+    return String(str || '').replace(/[&<>"']/g, (m) => ({
+      '&': '&', '<': '<', '>': '>', '"': '"', "'": '''
+    }[m]));
+  }
+
+  /* ---------- Anonimización RGPD: primera, central y última letra ---------- */
+  function anonimizarPalabra(w) {
+    if (/^\d+$/.test(w)) return w;
+    const chars = Array.from(w);
+    const len = chars.length;
+    if (len <= 2) return chars[0] + '*';
+    if (len === 3) return chars[0] + '*' + chars[2];
+    const mid = Math.floor(len / 2);
+    return chars
+      .map((ch, idx) => (idx === 0 || idx === mid || idx === len - 1 ? ch : '*'))
+      .join('');
+  }
+
+  function anonimizarNombre(raw) {
+    const palabras = String(raw || '').trim().split(/\s+/).filter(Boolean);
+    if (!palabras.length) return '';
+    return palabras.map(anonimizarPalabra).join(' ');
+  }
+
+  /* ---------- Estilos HUD y Modales (z-index máximo para quedar siempre clicables) ---------- */
   function injectStyles() {
     if (document.getElementById('egibide-run-styles')) return;
     const style = document.createElement('style');
     style.id = 'egibide-run-styles';
     style.textContent = `
       #eg-timer-hud {
-        position: fixed; top: 12px; right: 12px; z-index: 9990;
-        background: rgba(8, 15, 28, 0.9); color: #f8fafc;
-        border: 1.5px solid #5af5c8; border-radius: 12px;
-        padding: 8px 14px; font: 700 13px/1.3 system-ui, sans-serif;
-        display: flex; align-items: center; gap: 12px;
-        box-shadow: 0 6px 20px rgba(0,0,0,0.45); backdrop-filter: blur(5px);
+        position: fixed; top: 12px; right: 12px; z-index: 2147483640;
+        background: rgba(8, 15, 28, 0.92); color: #f8fafc;
+        border: 1.5px solid #5af5c8; border-radius: 14px;
+        padding: 9px 13px; font: 700 13px/1.35 system-ui, -apple-system, sans-serif;
+        display: flex; flex-direction: column; align-items: flex-end; gap: 6px;
+        box-shadow: 0 8px 24px rgba(0,0,0,0.5); backdrop-filter: blur(6px);
+        pointer-events: auto !important;
       }
       #eg-timer-hud.urgent { border-color: #ef4444; color: #fecaca; animation: egPulse 1s infinite; }
       @keyframes egPulse { 50% { transform: scale(1.03); } }
+      .eg-hud-row { display: flex; align-items: center; gap: 11px; white-space: nowrap; }
+      .eg-hud-clock { font-size: 16px; font-weight: 900; color: #5af5c8; }
+      #eg-timer-hud.urgent .eg-hud-clock { color: #f87171; }
+      .eg-hud-pts { color: #facc15; font-weight: 800; }
+      .eg-hud-action-btn {
+        background: rgba(239, 68, 68, 0.22); color: #fecaca;
+        border: 1px solid #ef4444; border-radius: 8px;
+        padding: 5px 10px; font-size: 11.5px; font-weight: 800;
+        cursor: pointer; pointer-events: auto !important;
+      }
+      .eg-hud-action-btn:hover { background: #ef4444; color: #fff; }
+      .eg-hud-rate-btn {
+        background: rgba(250, 204, 21, 0.2); color: #fef08a;
+        border: 1px solid #facc15; border-radius: 8px;
+        padding: 5px 10px; font-size: 11.5px; font-weight: 800;
+        cursor: pointer; pointer-events: auto !important;
+      }
+      .eg-hud-rate-btn:hover { background: #facc15; color: #1e1b04; }
+
       .eg-modal-backdrop {
-        position: fixed; inset: 0; z-index: 10000;
-        background: rgba(5, 11, 22, 0.9); backdrop-filter: blur(6px);
+        position: fixed; inset: 0; z-index: 2147483647;
+        background: rgba(5, 11, 22, 0.92); backdrop-filter: blur(6px);
         display: flex; align-items: center; justify-content: center;
         padding: 18px; font-family: system-ui, -apple-system, sans-serif; color: #f8fafc;
+        pointer-events: auto !important;
       }
       .eg-modal-card {
         background: #0f1b2e; border: 2px solid #5af5c8; border-radius: 18px;
-        padding: 24px 26px; width: 100%; max-width: 460px; max-height: 92vh;
-        overflow-y: auto; text-align: center; box-shadow: 0 16px 40px rgba(0,0,0,0.6);
+        padding: 24px 26px; width: 100%; max-width: 470px; max-height: 92vh;
+        overflow-y: auto; text-align: center; box-shadow: 0 18px 46px rgba(0,0,0,0.68);
+        pointer-events: auto !important;
       }
       .eg-modal-card h2 { margin: 0 0 6px; color: #5af5c8; font-size: 22px; }
       .eg-modal-card p { margin: 6px 0 14px; color: #cbd5e1; font-size: 14px; line-height: 1.45; }
       .eg-stars { display: flex; justify-content: center; gap: 8px; margin: 14px 0 10px; }
       .eg-star-btn {
-        background: none; border: none; font-size: 38px; cursor: pointer;
+        background: none; border: none; font-size: 40px; cursor: pointer;
         color: #334155; transition: transform 0.12s, color 0.12s; padding: 2px;
       }
       .eg-star-btn.active { color: #facc15; text-shadow: 0 0 12px rgba(250,204,21,0.55); }
@@ -188,19 +318,20 @@
       }
       .eg-btn-primary { background: #2ce8b5; color: #05261d; }
       .eg-btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+      .eg-btn-danger { background: #ef4444; color: #fff; }
       .eg-btn-secondary { background: #334155; color: #f1f5f9; }
       .eg-stat-grid {
-        display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0;
+        display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0;
       }
       .eg-stat-box {
-        background: #091322; border: 1px solid #1e3a5f; border-radius: 12px; padding: 10px;
+        background: #091322; border: 1px solid #1e3a5f; border-radius: 12px; padding: 10px 6px;
       }
-      .eg-stat-num { font-size: 26px; font-weight: 900; color: #facc15; }
-      .eg-stat-lbl { font-size: 11px; color: #94a3b8; text-transform: uppercase; }
+      .eg-stat-num { font-size: 22px; font-weight: 900; color: #facc15; }
+      .eg-stat-lbl { font-size: 10.5px; color: #94a3b8; text-transform: uppercase; margin-top: 2px; }
       .eg-rank-list {
         text-align: left; margin-top: 14px; background: #091220;
         border: 1px solid #1e293b; border-radius: 12px; padding: 10px 12px;
-        max-height: 220px; overflow-y: auto;
+        max-height: 210px; overflow-y: auto;
       }
       .eg-rank-row {
         display: flex; justify-content: space-between; align-items: center;
@@ -208,22 +339,30 @@
       }
       .eg-rank-row:last-child { border-bottom: none; }
       .eg-rank-row.me { background: rgba(90,245,200,0.14); border-radius: 6px; padding: 6px 8px; }
-      .eg-badge-rooms { color: #facc15; font-weight: 800; }
+      .eg-badge-rooms { color: #facc15; font-weight: 800; white-space: nowrap; }
     `;
     document.head.appendChild(style);
   }
 
-  /* ---------- Navegación del Modo Aleatorio a través del Nexo ---------- */
+  function isolateOverlayEvents(el) {
+    ['pointerdown', 'mousedown', 'touchstart', 'click'].forEach((ev) => {
+      el.addEventListener(ev, (e) => e.stopPropagation(), false);
+    });
+  }
+
+  /* ---------- Navegación a través del Nexo ---------- */
   function getNextRoomFromQueue(run) {
     if (!run || !Array.isArray(run.queue)) return null;
-    const completedSet = new Set((run.completed || []).map((c) => c.path.toLowerCase()));
-    return run.queue.find((item) => !completedSet.has(item.path.toLowerCase())) || null;
+    const doneSet = new Set([
+      ...(run.completed || []).map((c) => c.path.toLowerCase()),
+      ...(run.skipped || []).map((c) => c.path.toLowerCase())
+    ]);
+    return run.queue.find((item) => !doneSet.has(item.path.toLowerCase())) || null;
   }
 
   function goToNextStep(run) {
     const next = getNextRoomFromQueue(run);
     if (!next) {
-      // ¡Ha completado todas las salas antes de acabar el tiempo!
       showTimeUpModal(true);
       return;
     }
@@ -239,13 +378,13 @@
   }
 
   /* ---------- 1. CUESTIONARIO DE VALORACIÓN (1 A 5 ESTRELLAS) ---------- */
-  function showRatingModal(onDone) {
+  function showRatingModal(options, onDone) {
     if (modalOpen) return;
     modalOpen = true;
-    exitVRIfNeeded();
+    releaseControlsForUI();
     injectStyles();
 
-    // Pausar cronómetro mientras el alumno puntúa la sala
+    const wasSkipped = Boolean(options && options.skipped);
     const run = loadRun();
     if (run && run.active) pauseStartMs = Date.now();
 
@@ -253,34 +392,42 @@
     const roomSlug = getRoomSlug();
     let selectedStars = 0;
 
+    const titleHtml = wasSkipped
+      ? `⏭️ Sala saltada (-${PENALIZACION_SALTAR} pts)`
+      : `⭐ ¡Sala superada!${(run && run.active) ? ` (+${PUNTOS_COMPLETAR} pts)` : ''}`;
+    const descHtml = wasSkipped
+      ? `Has saltado <strong>${escapeHtml(roomName)}</strong>.<br>Valórala de 1 a 5 estrellas (y cuéntanos si algo falló) antes de pasar al Nexo.`
+      : `¿Qué te ha parecido <strong>${escapeHtml(roomName)}</strong>?<br>Valórala de 1 a 5 estrellas antes de continuar.`;
+
     const backdrop = document.createElement('div');
+    backdrop.id = 'eg-rating-backdrop';
     backdrop.className = 'eg-modal-backdrop';
     backdrop.innerHTML = `
       <div class="eg-modal-card">
-        <h2>⭐ ¡Sala superada!</h2>
-        <p>¿Qué te ha parecido <strong>${roomName}</strong>?<br>Valórala de 1 a 5 estrellas antes de continuar.</p>
+        <h2>${titleHtml}</h2>
+        <p>${descHtml}</p>
         <div class="eg-stars" id="eg-stars-box">
           ${[1, 2, 3, 4, 5].map((n) => `<button type="button" class="eg-star-btn" data-val="${n}" aria-label="${n} estrellas">★</button>`).join('')}
         </div>
         <div id="eg-star-text" style="font-size:13px;color:#facc15;min-height:20px;font-weight:700"></div>
-        <input id="eg-comment" class="eg-input" type="text" maxlength="120" placeholder="Comentario breve opcional (qué mejorarías o qué te gustó)" />
+        <input id="eg-comment" class="eg-input" type="text" maxlength="120"
+          placeholder="${wasSkipped ? '¿Qué falló o por qué la saltaste? (opcional)' : 'Comentario breve opcional (qué te gustó o qué mejorarías)'}" />
         <div>
           <button id="eg-send-rating" class="eg-btn eg-btn-primary" disabled>Enviar y continuar</button>
           <button id="eg-skip-rating" class="eg-btn eg-btn-secondary">Omitir</button>
         </div>
       </div>
     `;
+    isolateOverlayEvents(backdrop);
     document.body.appendChild(backdrop);
 
-    const labels = ['', '1 ★ · Muy mejorable', '2 ★ · Regular', '3 ★ · Bien', '4 ★ · Muy buena', '5 ★ · ¡Espectacular!'];
+    const labels = ['', '1 ★ · Muy mejorable / Con fallos', '2 ★ · Regular', '3 ★ · Bien', '4 ★ · Muy buena', '5 ★ · ¡Espectacular!'];
     const starBtns = backdrop.querySelectorAll('.eg-star-btn');
     const starText = backdrop.querySelector('#eg-star-text');
     const sendBtn = backdrop.querySelector('#eg-send-rating');
 
     function paintStars(n) {
-      starBtns.forEach((b) => {
-        b.classList.toggle('active', Number(b.dataset.val) <= n);
-      });
+      starBtns.forEach((b) => b.classList.toggle('active', Number(b.dataset.val) <= n));
       starText.textContent = labels[n] || '';
     }
 
@@ -293,7 +440,6 @@
     });
 
     function closeAndContinue() {
-      // Devolver el tiempo que estuvo abierta la encuesta al cronómetro
       if (pauseStartMs > 0) {
         const cur = loadRun();
         if (cur && cur.active) {
@@ -304,6 +450,7 @@
       }
       backdrop.remove();
       modalOpen = false;
+      restoreControlsAfterUI();
       if (typeof onDone === 'function') onDone();
     }
 
@@ -311,14 +458,15 @@
       if (!selectedStars) return;
       sendBtn.disabled = true;
       sendBtn.textContent = 'Guardando...';
-      const comment = (backdrop.querySelector('#eg-comment').value || '').trim();
+      const comment = (backdrop.querySelector('#eg-comment').value || '').trim().slice(0, 145);
       try {
         const database = await ensureDB();
         await database.ref(`valoraciones/${roomSlug}`).push({
-          sala: roomName,
-          ruta: getRelativePath(),
+          sala: roomName.slice(0, 78),
+          ruta: getRelativePath().slice(0, 120),
           estrellas: selectedStars,
           comentario: comment,
+          saltada: wasSkipped,
           modo: (run && run.active) ? 'aleatorio' : 'libre',
           fecha: Date.now()
         });
@@ -331,7 +479,56 @@
     backdrop.querySelector('#eg-skip-rating').addEventListener('click', closeAndContinue);
   }
 
-  /* ---------- 2. PANTALLA DE TIEMPO FINALIZADO + REGISTRO EN RANKING ---------- */
+  /* ---------- Confirmación de Saltar Sala con Penalización ---------- */
+  function askSkipWithPenalty() {
+    if (modalOpen || isSpecialPage()) return;
+    modalOpen = true;
+    releaseControlsForUI();
+    injectStyles();
+
+    const run = loadRun();
+    if (run && run.active) pauseStartMs = Date.now();
+
+    const backdrop = document.createElement('div');
+    backdrop.id = 'eg-skip-confirm';
+    backdrop.className = 'eg-modal-backdrop';
+    backdrop.innerHTML = `
+      <div class="eg-modal-card" style="border-color:#ef4444">
+        <h2 style="color:#fca5a5">⏭️ ¿Saltar esta sala?</h2>
+        <p>${(run && run.active)
+          ? `Si esta sala no funciona o prefieres pasar a la siguiente, se aplicará una <strong>penalización de -${PENALIZACION_SALTAR} puntos</strong> y cruzarás el Nexo hacia otra sala.`
+          : 'Puedes valorar esta sala ahora y volver al menú o probar otra sala.'}</p>
+        <div>
+          <button id="eg-confirm-skip" class="eg-btn eg-btn-danger">Sí, saltar (-${PENALIZACION_SALTAR} pts)</button>
+          <button id="eg-cancel-skip" class="eg-btn eg-btn-secondary">Seguir intentando</button>
+        </div>
+      </div>
+    `;
+    isolateOverlayEvents(backdrop);
+    document.body.appendChild(backdrop);
+
+    function closeConfirm() {
+      if (pauseStartMs > 0) {
+        const cur = loadRun();
+        if (cur && cur.active) {
+          cur.endAt += (Date.now() - pauseStartMs);
+          saveRun(cur);
+        }
+        pauseStartMs = 0;
+      }
+      backdrop.remove();
+      modalOpen = false;
+      restoreControlsAfterUI();
+    }
+
+    backdrop.querySelector('#eg-cancel-skip').addEventListener('click', closeConfirm);
+    backdrop.querySelector('#eg-confirm-skip').addEventListener('click', () => {
+      closeConfirm();
+      markCurrentRoomFinished({ skipped: true });
+    });
+  }
+
+  /* ---------- 2. PANTALLA DE TIEMPO FINALIZADO + RANKING ---------- */
   async function renderRankingInto(container, highlightId) {
     container.innerHTML = '<div style="text-align:center;color:#94a3b8;padding:12px;">Cargando ranking...</div>';
     try {
@@ -343,13 +540,12 @@
         if (v) items.push({ id: ch.key, ...v });
       });
 
-      // Ordenar por más salas superadas, y a empate por menos tiempo empleado
-      items.sort((a, b) => {
-        if ((b.salasSuperadas || 0) !== (a.salasSuperadas || 0)) {
-          return (b.salasSuperadas || 0) - (a.salasSuperadas || 0);
-        }
-        return (a.segundosUsados || 99999) - (b.segundosUsados || 99999);
-      });
+      const getPts = (it) => (typeof it.puntos === 'number' ? it.puntos : (it.salasSuperadas || 0) * PUNTOS_COMPLETAR);
+      items.sort((a, b) =>
+        (getPts(b) - getPts(a)) ||
+        ((b.salasSuperadas || 0) - (a.salasSuperadas || 0)) ||
+        ((a.segundosUsados || 99999) - (b.segundosUsados || 99999))
+      );
 
       if (!items.length) {
         container.innerHTML = '<div style="text-align:center;color:#94a3b8;padding:10px;">Sé el primero en aparecer en el ranking.</div>';
@@ -359,12 +555,11 @@
       container.innerHTML = items.slice(0, 15).map((item, idx) => {
         const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`;
         const grp = item.grupo ? ` <span style="color:#94a3b8;font-size:11px">(${escapeHtml(item.grupo)})</span>` : '';
-        const mins = Math.floor((item.segundosUsados || 0) / 60);
-        const secs = String((item.segundosUsados || 0) % 60).padStart(2, '0');
+        const pts = getPts(item);
         return `
           <div class="eg-rank-row ${item.id === highlightId ? 'me' : ''}">
-            <span><strong>${medal}</strong> ${escapeHtml(item.nombre || 'Anónimo')}${grp}</span>
-            <span class="eg-badge-rooms">🏆 ${item.salasSuperadas || 0} salas · ${mins}:${secs}</span>
+            <span><strong>${medal}</strong> ${escapeHtml(item.nombre || 'A*****')}${grp}</span>
+            <span class="eg-badge-rooms">⭐ ${pts} pts · ${item.salasSuperadas || 0} salas</span>
           </div>
         `;
       }).join('');
@@ -373,51 +568,64 @@
     }
   }
 
-  function escapeHtml(str) {
-    return String(str).replace(/[&<>"']/g, (m) => ({ '&': '&', '<': '<', '>': '>', '"': '"', "'": ''' }[m]));
-  }
-
   function showTimeUpModal(allCleared = false) {
     if (timeUpShown) return;
     timeUpShown = true;
     modalOpen = true;
-    exitVRIfNeeded();
+    releaseControlsForUI();
     injectStyles();
 
     if (timerInterval) clearInterval(timerInterval);
 
-    const run = loadRun() || { completed: [], startedAt: Date.now(), durationSec: DEFAULT_MINUTOS * 60 };
+    const run = loadRun() || { completed: [], skipped: [], startedAt: Date.now(), durationSec: DEFAULT_MINUTOS * 60 };
     const segundosUsados = Math.min(
       run.durationSec || DEFAULT_MINUTOS * 60,
       Math.max(1, Math.round((Date.now() - (run.startedAt || Date.now())) / 1000))
     );
     const totalSalas = (run.completed || []).length;
+    const totalSaltadas = (run.skipped || []).length;
+    const puntosTotales = computePoints(run);
     const nombresSalas = (run.completed || []).map((c) => c.nombre);
 
-    run.active = false;
-    saveRun(null); // Limpiar partida para que la próxima empiece de cero
+    saveRun(null);
 
     const backdrop = document.createElement('div');
+    backdrop.id = 'eg-timeup-backdrop';
     backdrop.className = 'eg-modal-backdrop';
     backdrop.innerHTML = `
       <div class="eg-modal-card">
-        <h2>${allCleared ? '🎉 ¡Has completado todas las salas!' : '⏱️ ¡Tiempo finalizado!'}</h2>
-        <p>${allCleared ? '¡Enhorabuena! Has superado el circuito completo.' : 'Se acabó el tiempo de la partida aleatoria. Guarda tu puntuación en el ranking.'}</p>
+        <h2>${allCleared ? '🎉 ¡Circuito completado!' : '⏱️ ¡Tiempo finalizado!'}</h2>
+        <p>${allCleared ? 'Has recorrido todas las salas disponibles.' : 'Se agotaron los 5 minutos de la partida aleatoria. Guarda tu puntuación en el ranking.'}</p>
 
         <div class="eg-stat-grid">
           <div class="eg-stat-box">
-            <div class="eg-stat-num">${totalSalas}</div>
-            <div class="eg-stat-lbl">Salas superadas</div>
+            <div class="eg-stat-num">${puntosTotales}</div>
+            <div class="eg-stat-lbl">Puntos</div>
           </div>
           <div class="eg-stat-box">
-            <div class="eg-stat-num">${Math.floor(segundosUsados / 60)}:${String(segundosUsados % 60).padStart(2, '0')}</div>
-            <div class="eg-stat-lbl">Tiempo total</div>
+            <div class="eg-stat-num">${totalSalas}</div>
+            <div class="eg-stat-lbl">Superadas</div>
+          </div>
+          <div class="eg-stat-box">
+            <div class="eg-stat-num">${totalSaltadas}</div>
+            <div class="eg-stat-lbl">Saltadas</div>
           </div>
         </div>
 
         <div id="eg-form-box">
-          <input id="eg-player-name" class="eg-input" type="text" maxlength="32" placeholder="Escribe tu nombre o nombre del equipo" />
-          <input id="eg-player-group" class="eg-input" type="text" maxlength="32" placeholder="Clase / Ciclo (opcional, ej: 1º Electromecánica)" />
+          <input id="eg-player-name" class="eg-input" type="text" maxlength="32" placeholder="Escribe tu nombre o alias del equipo" />
+          <div id="eg-privacy-preview" style="font-size:12px;color:#5af5c8;margin:-2px 0 6px;min-height:18px;">
+            🔒 Por privacidad, solo se guardarán 3 letras por palabra (primera, central y última).
+          </div>
+          <select id="eg-player-group" class="eg-input">
+            <option value="">Selecciona tu ciclo / departamento (opcional)</option>
+            <option value="Electromecánica">Electromecánica</option>
+            <option value="Automoción">Automoción</option>
+            <option value="Soldadura">Soldadura</option>
+            <option value="Pintura">Pintura</option>
+            <option value="Sostenibilidad">Sostenibilidad</option>
+            <option value="Otro grupo">Otro grupo</option>
+          </select>
           <button id="eg-save-rank" class="eg-btn eg-btn-primary" style="width:100%;">🏆 Guardar en el Ranking</button>
         </div>
 
@@ -429,19 +637,31 @@
         </div>
       </div>
     `;
+    isolateOverlayEvents(backdrop);
     document.body.appendChild(backdrop);
 
     const rankListEl = backdrop.querySelector('#eg-rank-list');
     renderRankingInto(rankListEl, null);
 
+    const nameInput = backdrop.querySelector('#eg-player-name');
+    const previewEl = backdrop.querySelector('#eg-privacy-preview');
+    nameInput.addEventListener('input', () => {
+      const oculto = anonimizarNombre(nameInput.value);
+      previewEl.textContent = oculto
+        ? `🔒 En el ranking aparecerás como: ${oculto}`
+        : '🔒 Por privacidad, solo se guardarán 3 letras por palabra (primera, central y última).';
+    });
+
     const saveBtn = backdrop.querySelector('#eg-save-rank');
     saveBtn.addEventListener('click', async () => {
-      const nombre = (backdrop.querySelector('#eg-player-name').value || '').trim();
-      if (!nombre) {
-        backdrop.querySelector('#eg-player-name').focus();
+      const nombreReal = (nameInput.value || '').trim();
+      const grupo = (backdrop.querySelector('#eg-player-group').value || '').trim().slice(0, 38);
+      if (!nombreReal) {
+        nameInput.focus();
         return;
       }
-      const grupo = (backdrop.querySelector('#eg-player-group').value || '').trim();
+
+      const nombreOculto = anonimizarNombre(nombreReal).slice(0, 38);
       saveBtn.disabled = true;
       saveBtn.textContent = 'Guardando...';
 
@@ -449,9 +669,11 @@
       try {
         const database = await ensureDB();
         const ref = await database.ref('ranking').push({
-          nombre,
+          nombre: nombreOculto,
           grupo,
+          puntos: puntosTotales,
           salasSuperadas: totalSalas,
+          salasSaltadas: totalSaltadas,
           salas: nombresSalas,
           segundosUsados,
           completadoTodo: allCleared,
@@ -459,7 +681,7 @@
         });
         savedId = ref.key;
         backdrop.querySelector('#eg-form-box').innerHTML =
-          `<div style="color:#5af5c8;font-weight:800;padding:8px;">✅ Puntuación guardada para ${escapeHtml(nombre)}</div>`;
+          `<div style="color:#5af5c8;font-weight:800;padding:8px;">✅ Guardado como <strong>${escapeHtml(nombreOculto)}</strong> (${puntosTotales} pts)</div>`;
       } catch (err) {
         saveBtn.disabled = false;
         saveBtn.textContent = 'Reintentar guardar';
@@ -469,38 +691,76 @@
     });
 
     backdrop.querySelector('#eg-play-again').addEventListener('click', () => {
-      window.EgibideRun.iniciarModoAleatorio({ minutos: Math.round((run.durationSec || DEFAULT_MINUTOS * 60) / 60) });
+      location.href = new URL('jugar.html', BASE_URL).href;
     });
     backdrop.querySelector('#eg-go-menu').addEventListener('click', () => {
       location.href = new URL('index.html', BASE_URL).href;
     });
   }
 
-  /* ---------- 3. CRONÓMETRO PERSISTENTE ENTRE SALAS ---------- */
+  /* ---------- 3. CRONÓMETRO PERSISTENTE Y BOTÓN HUD ---------- */
   function startTimerHUD() {
     const run = loadRun();
-    if (!run || !run.active) return;
+    const isRoom = !isSpecialPage();
+    if ((!run || !run.active) && !isRoom) return;
 
     injectStyles();
     let hud = document.getElementById('eg-timer-hud');
     if (!hud) {
       hud = document.createElement('div');
       hud.id = 'eg-timer-hud';
+      isolateOverlayEvents(hud);
       document.body.appendChild(hud);
     }
 
-    function updateClock() {
-      if (modalOpen) return; // Pausado durante la encuesta de estrellas
-      const cur = loadRun();
-      if (!cur || !cur.active) return;
-      const remSec = Math.max(0, Math.ceil((cur.endAt - Date.now()) / 1000));
-      const m = Math.floor(remSec / 60);
-      const s = String(remSec % 60).padStart(2, '0');
-      hud.innerHTML = `<span>⏱️ ${m}:${s}</span><span>🏆 ${(cur.completed || []).length} salas</span>`;
-      hud.classList.toggle('urgent', remSec <= 60);
+    if (run && run.active) {
+      hud.innerHTML = `
+        <div class="eg-hud-row">
+          <span class="eg-hud-clock" id="eg-hud-clock">⏱️ 5:00</span>
+          <span class="eg-hud-pts" id="eg-hud-pts">⭐ 0 pts</span>
+          <span id="eg-hud-rooms">🏆 0</span>
+        </div>
+        ${isRoom ? `<button type="button" id="eg-hud-skip" class="eg-hud-action-btn">⏭️ Saltar sala (-${PENALIZACION_SALTAR} pts)</button>` : ''}
+      `;
+      const skipBtn = hud.querySelector('#eg-hud-skip');
+      if (skipBtn) skipBtn.addEventListener('click', askSkipWithPenalty);
+    } else {
+      // Modo libre (sala suelta abierta desde el menú)
+      hud.innerHTML = `
+        <div class="eg-hud-row">
+          <span class="eg-hud-clock" id="eg-hud-clock">⏱️ 0:00</span>
+          <button type="button" id="eg-hud-rate" class="eg-hud-rate-btn">⭐ Valorar sala</button>
+        </div>
+      `;
+      const rateBtn = hud.querySelector('#eg-hud-rate');
+      if (rateBtn) rateBtn.addEventListener('click', () => markCurrentRoomFinished({ skipped: false }));
+    }
 
-      if (remSec <= 0) {
-        showTimeUpModal(false);
+    function updateClock() {
+      if (modalOpen) return;
+      const clockEl = document.getElementById('eg-hud-clock');
+      if (!clockEl) return;
+
+      const cur = loadRun();
+      if (cur && cur.active) {
+        const remSec = Math.max(0, Math.ceil((cur.endAt - Date.now()) / 1000));
+        const m = Math.floor(remSec / 60);
+        const s = String(remSec % 60).padStart(2, '0');
+        clockEl.textContent = `⏱️ ${m}:${s}`;
+        const ptsEl = document.getElementById('eg-hud-pts');
+        const roomsEl = document.getElementById('eg-hud-rooms');
+        if (ptsEl) ptsEl.textContent = `⭐ ${computePoints(cur)} pts`;
+        if (roomsEl) roomsEl.textContent = `🏆 ${(cur.completed || []).length}`;
+        hud.classList.toggle('urgent', remSec <= 60);
+
+        if (remSec <= 0) {
+          showTimeUpModal(false);
+        }
+      } else {
+        const elapSec = Math.max(0, Math.floor((Date.now() - freeStartMs) / 1000));
+        const m = Math.floor(elapSec / 60);
+        const s = String(elapSec % 60).padStart(2, '0');
+        clockEl.textContent = `⏱️ ${m}:${s}`;
       }
     }
 
@@ -509,20 +769,137 @@
     timerInterval = setInterval(updateClock, 500);
   }
 
-  /* ---------- 4. REGISTRO AUTOMÁTICO DE VICTORIA EN CUALQUIER SALA ---------- */
-  function markCurrentRoomCompletedAndAskRating(afterCallback) {
+  /* ---------- 4. BOTÓN 3D EN LA PARED JUNTO A "REINICIAR OBJETOS" ---------- */
+  function makeWallButtonTexture() {
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#2a0b12';
+    ctx.fillRect(0, 0, 512, 256);
+    ctx.strokeStyle = '#ef4444';
+    ctx.lineWidth = 14;
+    ctx.strokeRect(10, 10, 492, 236);
+
+    ctx.fillStyle = '#fecaca';
+    ctx.font = '900 44px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('SALTAR SALA', 256, 95);
+
+    ctx.fillStyle = '#facc15';
+    ctx.font = '800 30px system-ui, sans-serif';
+    ctx.fillText(`Penalización: -${PENALIZACION_SALTAR} pts`, 256, 168);
+
+    const tex = new THREE.CanvasTexture(c);
+    if ('SRGBColorSpace' in THREE) tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  function inject3DWallSkipButton() {
+    if (wallButtonInjected || isSpecialPage()) return;
+    const scene = document.querySelector('a-scene');
+    if (!scene || !window.THREE) return;
+    wallButtonInjected = true;
+
+    const placeButton = () => {
+      if (document.getElementById('eg-wall-skip-btn')) return;
+
+      // Buscar un botón existente de "Reiniciar objetos" o "Reset" en la escena
+      let anchorEl = null;
+      const candidates = scene.querySelectorAll('a-entity, a-box, a-plane, a-text');
+      for (const el of candidates) {
+        const meta = [
+          el.id || '',
+          el.className || '',
+          el.getAttribute('value') || '',
+          typeof el.getAttribute('text') === 'string'
+            ? el.getAttribute('text')
+            : (el.getAttribute('text') && el.getAttribute('text').value) || ''
+        ].join(' ').toLowerCase();
+        if (meta.includes('reiniciar') || meta.includes('reset')) {
+          anchorEl = el;
+          break;
+        }
+      }
+
+      const btn = document.createElement('a-box');
+      btn.id = 'eg-wall-skip-btn';
+      btn.setAttribute('class', 'clickable interactable collidable');
+      btn.setAttribute('width', '1.1');
+      btn.setAttribute('height', '0.56');
+      btn.setAttribute('depth', '0.08');
+      btn.setAttribute('color', '#ffffff');
+
+      if (anchorEl && anchorEl.object3D) {
+        anchorEl.object3D.updateMatrixWorld(true);
+        const wp = new THREE.Vector3();
+        const wq = new THREE.Quaternion();
+        anchorEl.object3D.getWorldPosition(wp);
+        anchorEl.object3D.getWorldQuaternion(wq);
+        const rightOffset = new THREE.Vector3(1.25, 0, 0).applyQuaternion(wq);
+        wp.add(rightOffset);
+        btn.object3D.position.copy(wp);
+        btn.object3D.quaternion.copy(wq);
+      } else {
+        // Si no hay botón de reinicio detectable, colocarlo a un lado del punto de inicio
+        const rig = document.getElementById('rig') || document.querySelector('[camera], a-camera');
+        const rp = new THREE.Vector3(0, 0, 0);
+        if (rig && rig.object3D) {
+          rig.object3D.updateMatrixWorld(true);
+          rig.object3D.getWorldPosition(rp);
+        }
+        btn.setAttribute('position', `${(rp.x - 1.9).toFixed(2)} 1.55 ${(rp.z - 1.6).toFixed(2)}`);
+        btn.setAttribute('rotation', '0 38 0');
+      }
+
+      const applyTex = () => {
+        const mesh = btn.getObject3D('mesh');
+        if (!mesh) return;
+        const tex = makeWallButtonTexture();
+        const sideMat = new THREE.MeshBasicMaterial({ color: '#7f1d1d' });
+        const faceMat = new THREE.MeshBasicMaterial({ map: tex });
+        mesh.material = [sideMat, sideMat, sideMat, sideMat, faceMat, faceMat];
+      };
+      btn.addEventListener('object3dset', applyTex);
+
+      let lastTap = 0;
+      const onHit = (e) => {
+        if (e && e.stopPropagation) e.stopPropagation();
+        const now = Date.now();
+        if (now - lastTap < 400) return;
+        lastTap = now;
+        askSkipWithPenalty();
+      };
+      btn.addEventListener('click', onHit);
+      btn.addEventListener('mousedown', onHit);
+
+      scene.appendChild(btn);
+      setTimeout(applyTex, 150);
+    };
+
+    if (scene.hasLoaded) setTimeout(placeButton, 650);
+    else scene.addEventListener('loaded', () => setTimeout(placeButton, 650), { once: true });
+  }
+
+  /* ---------- 5. REGISTRO DE SALA COMPLETADA / SALTADA ---------- */
+  function markCurrentRoomFinished(opts, afterCallback) {
     if (isSpecialPage()) {
       if (typeof afterCallback === 'function') afterCallback();
       return;
     }
 
+    const skipped = Boolean(opts && opts.skipped);
     const run = loadRun();
     if (run && run.active) {
       const rel = getRelativePath();
-      const already = (run.completed || []).some((c) => c.path.toLowerCase() === rel.toLowerCase());
-      if (!already) {
-        run.completed = run.completed || [];
-        run.completed.push({ path: rel, nombre: getRoomDisplayName(), ts: Date.now() });
+      run.completed = run.completed || [];
+      run.skipped = run.skipped || [];
+      const inCompleted = run.completed.some((c) => c.path.toLowerCase() === rel.toLowerCase());
+      const inSkipped = run.skipped.some((c) => c.path.toLowerCase() === rel.toLowerCase());
+      if (!inCompleted && !inSkipped) {
+        const entry = { path: rel, nombre: getRoomDisplayName(), ts: Date.now() };
+        if (skipped) run.skipped.push(entry);
+        else run.completed.push(entry);
         saveRun(run);
       }
     }
@@ -534,7 +911,7 @@
     }
 
     ratedThisPage = true;
-    showRatingModal(() => {
+    showRatingModal({ skipped }, () => {
       const updatedRun = loadRun();
       if (updatedRun && updatedRun.active) {
         goToNextStep(updatedRun);
@@ -544,7 +921,85 @@
     });
   }
 
-  /* ---------- Interceptar EgibideVR.registrarVictoria e irSiguiente automáticamente ---------- */
+  /* ---------- 6. DETECTOR UNIVERSAL DE PANTALLAS DE VICTORIA EN CUALQUIER SALA ---------- */
+  function hideRoomVictoryOverlay(el) {
+    if (!el || el === document.body || el === document.documentElement) return;
+    let target = el;
+    let cur = el;
+    while (cur && cur !== document.body) {
+      const st = window.getComputedStyle(cur);
+      const idCls = ((cur.id || '') + ' ' + (cur.className || '')).toLowerCase();
+      if (st.position === 'fixed' || /modal|overlay|victoria|victory|win|complet|finish|end/i.test(idCls)) {
+        target = cur;
+        if (st.position === 'fixed') break;
+      }
+      cur = cur.parentElement;
+    }
+    target.style.setProperty('display', 'none', 'important');
+    target.style.setProperty('pointer-events', 'none', 'important');
+  }
+
+  function scanForVictoryScreen() {
+    if (ratedThisPage || modalOpen || timeUpShown || isSpecialPage()) return;
+    if (Date.now() - pageLoadedAt < 1400) return;
+
+    const nodes = document.querySelectorAll('div, section, dialog, aside');
+    for (const el of nodes) {
+      if (!el.isConnected) continue;
+      const idStr = String(el.id || '');
+      const clsStr = typeof el.className === 'string' ? el.className : '';
+      if (/^(eg-|egibide-)/i.test(idStr) || /\beg-/.test(clsStr)) continue;
+      if (el.closest && (el.closest('#eg-timer-hud') || el.closest('.eg-modal-backdrop'))) continue;
+
+      const st = window.getComputedStyle(el);
+      if (st.display === 'none' || st.visibility === 'hidden' || parseFloat(st.opacity) < 0.08) continue;
+      const rect = el.getBoundingClientRect();
+      if (rect.width < 110 || rect.height < 60) continue;
+
+      const txt = (el.innerText || '').trim().toLowerCase();
+      if (!txt || txt.length > 750) continue;
+
+      const hasBrokenButtons = txt.includes('volver al men') && txt.includes('siguiente sala');
+      const hasWinPhrase =
+        /sala\s+completada|men[uú]\s+completado|misi[oó]n\s+completada|escape\s+completado|has\s+escapado|prueba\s+superada|¡enhorabuena|enhorabuena!|taller\s+completado/i.test(txt);
+
+      if (hasBrokenButtons || hasWinPhrase) {
+        hideRoomVictoryOverlay(el);
+        markCurrentRoomFinished({ skipped: false });
+        return;
+      }
+    }
+  }
+
+  function startVictoryWatchers() {
+    if (isSpecialPage()) return;
+
+    // 1. Interceptar clics si alguien pulsa "Siguiente sala" o "Volver al menú"
+    document.addEventListener('click', (e) => {
+      if (modalOpen) return;
+      const btn = e.target && e.target.closest ? e.target.closest('button, a') : null;
+      if (!btn || btn.closest('#eg-timer-hud') || btn.closest('.eg-modal-backdrop')) return;
+      const label = (btn.innerText || btn.textContent || '').trim().toLowerCase();
+      if (/siguiente\s+sala|volver\s+al\s+men/i.test(label)) {
+        const run = loadRun();
+        if (run && run.active) {
+          e.preventDefault();
+          e.stopPropagation();
+          hideRoomVictoryOverlay(btn);
+          markCurrentRoomFinished({ skipped: false });
+        }
+      }
+    }, true);
+
+    // 2. Vigilar cambios en el DOM + escaneo ligero cada 650 ms
+    const mo = new MutationObserver(() => scanForVictoryScreen());
+    if (document.body) {
+      mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class', 'hidden'] });
+    }
+    setInterval(scanForVictoryScreen, 650);
+  }
+
+  /* ---------- Hook de EgibideVR (con reintentos por orden de carga) ---------- */
   function hookEgibideVR() {
     if (!window.EgibideVR || window.EgibideVR.__egRunHooked) return;
     window.EgibideVR.__egRunHooked = true;
@@ -553,8 +1008,10 @@
       const origWin = window.EgibideVR.registrarVictoria.bind(window.EgibideVR);
       window.EgibideVR.registrarVictoria = function () {
         const res = origWin.apply(this, arguments);
-        // Esperar un segundo a que suene la fanfarria de victoria y mostrar estrellas
-        setTimeout(() => markCurrentRoomCompletedAndAskRating(), 900);
+        setTimeout(() => {
+          scanForVictoryScreen();
+          markCurrentRoomFinished({ skipped: false });
+        }, 450);
         return res;
       };
     }
@@ -564,11 +1021,11 @@
       window.EgibideVR.irSiguiente = function () {
         const run = loadRun();
         if (run && run.active) {
-          markCurrentRoomCompletedAndAskRating();
+          markCurrentRoomFinished({ skipped: false });
           return;
         }
         if (!ratedThisPage && !isSpecialPage()) {
-          markCurrentRoomCompletedAndAskRating(() => origNext.apply(this, arguments));
+          markCurrentRoomFinished({ skipped: false }, () => origNext.apply(this, arguments));
           return;
         }
         return origNext.apply(this, arguments);
@@ -580,11 +1037,7 @@
   window.EgibideRun = {
     iniciarModoAleatorio(opciones = {}) {
       const minutos = Number(opciones.minutos) || DEFAULT_MINUTOS;
-      const lista = Array.isArray(opciones.salas) && opciones.salas.length ? opciones.salas : SALAS_ALEATORIAS;
-      if (!lista.length) {
-        alert('Añade las rutas de tus salas en SALAS_ALEATORIAS dentro de egibide-run.js');
-        return;
-      }
+      const lista = Array.isArray(opciones.salas) && opciones.salas.length ? opciones.salas : SALAS_RESPALDO;
       const cola = shuffle(lista);
       const now = Date.now();
       const run = {
@@ -593,6 +1046,7 @@
         durationSec: minutos * 60,
         endAt: now + minutos * 60 * 1000,
         completed: [],
+        skipped: [],
         queue: cola,
         usarNexo: opciones.usarNexo !== false,
         camarasNexo: opciones.camarasNexo || NEXO_CAMARAS_TRANSICION
@@ -602,7 +1056,11 @@
     },
 
     completarSala() {
-      markCurrentRoomCompletedAndAskRating();
+      markCurrentRoomFinished({ skipped: false });
+    },
+
+    saltarSalaConPenalizacion() {
+      askSkipWithPenalty();
     },
 
     terminarAhora() {
@@ -612,10 +1070,22 @@
 
   /* ---------- Auto-arranque ---------- */
   function boot() {
+    pageLoadedAt = Date.now();
+    freeStartMs = Date.now();
     hookEgibideVR();
     startTimerHUD();
+    startVictoryWatchers();
+    inject3DWallSkipButton();
 
-    // Si llegan con ?modo=aleatorio en la URL, iniciar automáticamente
+    // Reintentar enganchar EgibideVR unos segundos por si carga después
+    let tries = 0;
+    const hookTimer = setInterval(() => {
+      hookEgibideVR();
+      if (++tries > 15 || (window.EgibideVR && window.EgibideVR.__egRunHooked)) {
+        clearInterval(hookTimer);
+      }
+    }, 300);
+
     const params = new URLSearchParams(location.search);
     if (params.get('modo') === 'aleatorio') {
       const mins = Number(params.get('minutos')) || DEFAULT_MINUTOS;
@@ -630,13 +1100,3 @@
   }
   window.addEventListener('load', hookEgibideVR);
 })();
-function bootExtras() {
-    loadExtra('egibide-run.js?v=2');
-    if (document.querySelector('a-scene')) {
-      if (window.EgibideMP) window.EgibideMP.init();
-      else loadExtra('egibide-mp.js?v=5', () => window.EgibideMP && window.EgibideMP.init());
-    }
-  }
-backdrop.querySelector('#eg-play-again').addEventListener('click', () => {
-      location.href = new URL('jugar.html', BASE_URL).href;
-    });
