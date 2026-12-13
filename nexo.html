@@ -2,2651 +2,1683 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>El Nexo · Laberinto Imposible VR · Egibide</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nexo Dimensional · Escape Room VR Egibide</title>
   <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
-  <script src="./egibide-core.js"></script>
+  <script src="https://dani-mar-mar.github.io/egibide-vr/egibide-core.js"></script>
   <style>
-    html, body {
-      margin: 0; padding: 0; width: 100%; height: 100%;
-      overflow: hidden; background: #070d18;
-      font-family: system-ui, -apple-system, sans-serif;
-      touch-action: none; user-select: none; -webkit-user-select: none;
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #050a14; font-family: system-ui, -apple-system, sans-serif; }
+    #pc-hud {
+      position: fixed; left: 14px; bottom: 14px; z-index: 900;
+      background: rgba(8, 16, 30, 0.86); color: #e2e8f0;
+      border: 1.5px solid #38bdf8; border-radius: 12px;
+      padding: 10px 14px; font-size: 12.5px; line-height: 1.5;
+      max-width: 340px; pointer-events: none; backdrop-filter: blur(5px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
     }
-    #hud {
-      position: fixed; top: 12px; left: 12px; z-index: 900;
-      background: rgba(8, 15, 28, 0.86); color: #ecfff8;
-      border: 1px solid rgba(90, 245, 200, 0.45); border-radius: 12px;
-      padding: 9px 14px; font-size: 12px; line-height: 1.45;
-      max-width: 335px; backdrop-filter: blur(5px);
-      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+    #pc-hud strong { color: #5af5c8; }
+    #pc-crosshair {
+      position: fixed; left: 50%; top: 50%; width: 10px; height: 10px;
+      margin: -5px 0 0 -5px; border-radius: 50%; z-index: 890;
+      border: 2px solid rgba(90, 245, 200, 0.9); pointer-events: none;
+      transition: transform 0.1s, border-color 0.1s, background 0.1s;
     }
-    .hud-top {
-      display: flex; justify-content: space-between; align-items: center; gap: 10px;
-      font-weight: 800; color: #facc15; font-size: 13px;
+    #pc-crosshair.hover {
+      transform: scale(1.55); border-color: #facc15; background: rgba(250, 204, 21, 0.35);
     }
-    #hud-chamber { color: #5af5c8; font-weight: 700; margin-top: 3px; font-size: 12px; }
-    .hud-controls {
-      margin-top: 5px; padding-top: 5px;
-      border-top: 1px solid rgba(255, 255, 255, 0.12);
-      color: #cbd5e1; font-size: 11px;
+    #pc-prompt {
+      position: fixed; left: 50%; top: calc(50% + 22px); transform: translateX(-50%);
+      z-index: 895; background: rgba(6, 13, 24, 0.9); color: #f8fafc;
+      border: 1px solid #5af5c8; border-radius: 8px; padding: 5px 11px;
+      font-size: 12px; font-weight: 700; display: none; pointer-events: none; white-space: nowrap;
     }
-    .hud-btns {
-      margin-top: 6px; display: flex; gap: 6px;
-    }
-    .hud-btns button {
-      background: rgba(30, 41, 59, 0.9); color: #e2e8f0;
-      border: 1px solid rgba(90, 245, 200, 0.35); border-radius: 7px;
-      padding: 4px 9px; font-size: 11px; font-weight: 700; cursor: pointer;
-    }
-    .hud-btns button:hover { background: rgba(90, 245, 200, 0.2); color: #fff; }
-
-    #gaze-pill {
-      position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
-      z-index: 905; background: rgba(8, 15, 28, 0.88); color: #fff;
-      border: 2px solid #5af5c8; border-radius: 999px;
-      padding: 8px 18px; font-size: 13px; font-weight: 800;
-      pointer-events: none; white-space: nowrap;
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
-    }
-    #toast-banner {
-      display: none; position: fixed; top: 18%; left: 50%; transform: translateX(-50%);
-      z-index: 930; background: rgba(8, 15, 28, 0.94); color: #fef08a;
-      border: 2px solid #5af5c8; border-radius: 14px; padding: 11px 24px;
-      text-align: center; pointer-events: none;
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
-    }
-    #toast-sub { font-size: 11px; color: #5af5c8; text-transform: uppercase; letter-spacing: 1.2px; }
-    #toast-title { font-size: 17px; font-weight: 800; margin-top: 2px; }
-    #transition-veil {
-      position: fixed; inset: 0; z-index: 950; pointer-events: none;
-      background: radial-gradient(circle, #e0fff7 0%, #091322 100%);
-      opacity: 0; transition: opacity 0.24s ease;
+    #debug-badge {
+      position: fixed; left: 14px; top: 14px; z-index: 950;
+      background: rgba(9, 17, 30, 0.92); color: #5af5c8;
+      border: 1.5px solid #5af5c8; border-radius: 10px;
+      padding: 8px 12px; font-size: 12px; font-weight: 700; display: none;
+      max-width: 380px; white-space: pre-wrap;
     }
   </style>
 </head>
-<body tabindex="0">
-
-  <div id="transition-veil"></div>
-
-  <div id="toast-banner">
-    <div id="toast-sub">CÁMARA DEL NEXO</div>
-    <div id="toast-title">El Pilar del Péndulo</div>
+<body>
+  <div id="pc-crosshair"></div>
+  <div id="pc-prompt"></div>
+  <div id="pc-hud">
+    <strong>NEXO VR · CONTROLES PC</strong><br>
+    <b>WASD / Flechas:</b> Mover (+Shift despacio) · <b>Ratón:</b> Mirar<br>
+    <b>Clic izq.:</b> Coger/soltar o pulsar botón (máx. 2,2 m)<br>
+    <b>E / Clic der.:</b> Lanzar objeto · <b>R:</b> Reiniciar cámara
   </div>
-
-  <div id="hud">
-    <div class="hud-top">
-      <span>🌀 EL NEXO</span>
-      <span id="hud-progress">ATRIO</span>
-    </div>
-    <div id="hud-chamber">Observa las paredes y cuestiona lo evidente</div>
-    <div class="hud-controls">
-      <strong>PC:</strong> W/A/S/D + Ratón (Shift: paso lento) · <strong>Móvil/VR:</strong> Mira y toca · <strong>R:</strong> Reiniciar
-    </div>
-    <div class="hud-btns">
-      <button id="btn-retry" type="button">🔄 Reiniciar cámara</button>
-      <button id="btn-skip" type="button">⏭️ Otra cámara</button>
-    </div>
-  </div>
-
-  <div id="gaze-pill">🌀 EXPLORA EL ESPACIO</div>
+  <div id="debug-badge"></div>
 
   <a-scene
-    renderer="antialias: true; colorManagement: true; physicallyCorrectLights: false; maxCanvasWidth: 1920; maxCanvasHeight: 1920"
+    id="nexo-scene"
+    renderer="antialias: true; colorManagement: true; physicallyCorrectLights: false; highRefreshRate: true"
+    background="color: #060d19"
+    fog="type: exponential; color: #060d19; density: 0.032"
     vr-mode-ui="enabled: true"
-    background="color: #070d18"
-    fog="type: linear; color: #070d18; near: 26; far: 78"
-  >
-    <a-light type="hemisphere" color="#e2f6ff" ground-color="#1e293b" intensity="0.92"></a-light>
-    <a-light type="ambient" color="#93c5fd" intensity="0.34"></a-light>
-    <a-light id="follow-light" type="point" color="#e0f2fe" intensity="0.55" distance="22" position="-120 4 4"></a-light>
+    webxr="referenceSpaceType: local-floor; optionalFeatures: local-floor, bounded-floor">
 
-    <a-entity id="chambers-root"></a-entity>
-    <a-entity id="teleport-visual"></a-entity>
-    <a-entity id="fx-layer"></a-entity>
+    <!-- Iluminación optimizada para 72+ FPS en Pico Neo 3 Pro (máx 1 hemi + 2 puntuales) -->
+    <a-entity light="type: hemisphere; color: #b9e4ff; groundColor: #142238; intensity: 0.92"></a-entity>
+    <a-entity id="light-main" light="type: point; color: #9be8ff; intensity: 0.95; distance: 16; decay: 1.5" position="0 3.7 0.5"></a-entity>
+    <a-entity id="light-portal" light="type: point; color: #ef4444; intensity: 0.85; distance: 10; decay: 1.8" position="0 2.2 -3.9"></a-entity>
 
-    <a-entity id="rig" position="-120 0 6">
-      <a-camera id="cam" position="0 1.62 0"
-        look-controls="magicWindowTrackingEnabled: false; touchEnabled: true; mouseEnabled: true"
-        wasd-controls="enabled: false">
-        <a-entity id="reticle-3d" position="0 0 -1.0">
-          <a-ring id="reticle-ring" radius-inner="0.0095" radius-outer="0.0175" segments-theta="24"
-            material="shader: flat; color: #5af5c8; opacity: 0.95; transparent: true; depthTest: false"></a-ring>
-          <a-circle id="reticle-dot" radius="0.0036" segments-theta="12"
-            material="shader: flat; color: #ffffff; opacity: 0.95; transparent: true; depthTest: false"></a-circle>
-        </a-entity>
-        <a-plane id="vr-veil" position="0 0 -0.75" width="1.8" height="1.4" visible="false"
-          material="shader: flat; color: #0b1526; opacity: 0.0; transparent: true; depthTest: false"></a-plane>
+    <!-- RIG DEL JUGADOR (sin teletransporte por clic) -->
+    <a-entity id="rig" position="0 0 3.6" player-locomotion>
+      <a-camera id="cam" position="0 1.6 0" look-controls="pointerLockEnabled: false; reverseMouseDrag: false" wasd-controls="enabled: false">
+        <!-- Velo 3D de transición pegado a la cámara -->
+        <a-plane id="vr-veil" position="0 0 -0.22" width="1.6" height="1.6"
+          material="color: #020610; opacity: 0; transparent: true; shader: flat; depthTest: false; depthWrite: false"
+          visible="false"></a-plane>
       </a-camera>
+
+      <!-- Mando Izquierdo VR como mano 3D + rayo corto (2.2 m) -->
+      <a-entity id="left-hand"
+        hand-controls="hand: left; handModelStyle: lowPoly; color: #38bdf8"
+        vr-hand-interactor="hand: left"
+        raycaster="objects: .clickable; far: 2.2; showLine: true; lineColor: #5af5c8; lineOpacity: 0.7; enabled: false">
+        <a-sphere class="hand-grab-dot" position="0 -0.02 -0.05" radius="0.022"
+          material="color: #5af5c8; emissive: #5af5c8; emissiveIntensity: 0.7; opacity: 0.55; transparent: true"
+          visible="false"></a-sphere>
+      </a-entity>
+
+      <!-- Mando Derecho VR como mano 3D + rayo corto (2.2 m) -->
+      <a-entity id="right-hand"
+        hand-controls="hand: right; handModelStyle: lowPoly; color: #38bdf8"
+        vr-hand-interactor="hand: right"
+        raycaster="objects: .clickable; far: 2.2; showLine: true; lineColor: #5af5c8; lineOpacity: 0.7; enabled: false">
+        <a-sphere class="hand-grab-dot" position="0 -0.02 -0.05" radius="0.022"
+          material="color: #5af5c8; emissive: #5af5c8; emissiveIntensity: 0.7; opacity: 0.55; transparent: true"
+          visible="false"></a-sphere>
+      </a-entity>
+    </a-entity>
+
+    <!-- ARQUITECTURA BASE DEL NEXO (10m x 10m x 4.2m) -->
+    <a-entity id="nexo-shell">
+      <!-- Suelo y techo -->
+      <a-plane id="nexo-floor" position="0 0 0" rotation="-90 0 0" width="10" height="10" material="roughness: 0.7; metalness: 0.25"></a-plane>
+      <a-plane position="0 4.2 0" rotation="90 0 0" width="10" height="10" material="color: #0a1526; roughness: 0.9"></a-plane>
+
+      <!-- Paredes sólidas -->
+      <a-box position="0 2.1 -5" width="10" height="4.2" depth="0.2" material="color: #0f1f36; roughness: 0.8"></a-box>
+      <a-box position="0 2.1 5" width="10" height="4.2" depth="0.2" material="color: #0f1f36; roughness: 0.8"></a-box>
+      <a-box position="-5 2.1 0" width="0.2" height="4.2" depth="10" material="color: #0d1b30; roughness: 0.8"></a-box>
+      <a-box position="5 2.1 0" width="0.2" height="4.2" depth="10" material="color: #0d1b30; roughness: 0.8"></a-box>
+
+      <!-- Columnas arquitectónicas en esquinas + tiras LED -->
+      <a-box position="-4.65 2.1 -4.65" width="0.55" height="4.2" depth="0.55" material="color: #162a47"></a-box>
+      <a-box position="4.65 2.1 -4.65" width="0.55" height="4.2" depth="0.55" material="color: #162a47"></a-box>
+      <a-box position="-4.65 2.1 4.65" width="0.55" height="4.2" depth="0.55" material="color: #162a47"></a-box>
+      <a-box position="4.65 2.1 4.65" width="0.55" height="4.2" depth="0.55" material="color: #162a47"></a-box>
+      <a-box position="0 0.015 -0.8" width="0.16" height="0.02" depth="7.4" material="color: #5af5c8; emissive: #5af5c8; emissiveIntensity: 0.65"></a-box>
+      <a-box position="-4.88 3.92 0" width="0.06" height="0.08" depth="9.2" material="color: #38bdf8; emissive: #38bdf8; emissiveIntensity: 0.8"></a-box>
+      <a-box position="4.88 3.92 0" width="0.06" height="0.08" depth="9.2" material="color: #38bdf8; emissive: #38bdf8; emissiveIntensity: 0.8"></a-box>
+
+      <!-- Cartel Corporativo Iluminado EGIBIDE (logo + respaldo canvas) -->
+      <a-entity id="egibide-sign" position="-4.86 2.45 0.6" rotation="0 90 0">
+        <a-box width="2.4" height="1.15" depth="0.08" material="color: #081222; emissive: #0c2240; emissiveIntensity: 0.45"></a-box>
+        <a-plane id="egibide-sign-fallback" position="0 0 0.048" width="2.24" height="0.98"></a-plane>
+        <a-image src="https://dani-mar-mar.github.io/egibide-vr/logo-egibide.png" crossorigin="anonymous"
+          position="0 0.06 0.056" width="1.75" height="0.52"></a-image>
+      </a-entity>
+
+      <!-- Monitor Industrial Dinámico (título, objetivo, progreso y cronómetro) -->
+      <a-entity id="nexo-monitor" position="-2.85 2.45 -4.84">
+        <a-box width="2.65" height="1.45" depth="0.08" material="color: #0b1628"></a-box>
+        <a-plane id="monitor-screen" position="0 0 0.05" width="2.48" height="1.28"></a-plane>
+      </a-entity>
+
+      <!-- Árbol de Navidad Tecnológico/Industrial EGIBIDE -->
+      <a-entity id="xmas-tree" position="3.65 0 3.45">
+        <a-cylinder position="0 0.2 0" radius="0.46" height="0.4" material="color: #1e293b; metalness: 0.6"></a-cylinder>
+        <a-cylinder position="0 0.62 0" radius="0.12" height="0.5" material="color: #78350f"></a-cylinder>
+        <a-cone position="0 1.2 0" radius-bottom="0.72" radius-top="0.22" height="0.9" material="color: #0f5132; roughness: 0.65"></a-cone>
+        <a-cone position="0 1.85 0" radius-bottom="0.54" radius-top="0.16" height="0.78" material="color: #157347; roughness: 0.65"></a-cone>
+        <a-cone position="0 2.42 0" radius-bottom="0.34" radius-top="0.02" height="0.65" material="color: #198754; roughness: 0.65"></a-cone>
+        <a-torus position="0 1.15 0" rotation="90 0 0" radius="0.56" radius-tubular="0.022" material="color: #facc15; emissive: #facc15; emissiveIntensity: 0.85"></a-torus>
+        <a-torus position="0 1.78 0" rotation="90 0 0" radius="0.4" radius-tubular="0.02" material="color: #38bdf8; emissive: #38bdf8; emissiveIntensity: 0.85"></a-torus>
+        <a-octahedron position="0 2.86 0" radius="0.14" material="color: #fde047; emissive: #facc15; emissiveIntensity: 1.0"
+          animation="property: rotation; to: 0 360 0; loop: true; dur: 5000; easing: linear"></a-octahedron>
+        <!-- Esferas LED navideñas -->
+        <a-sphere position="0.48 1.02 0.2" radius="0.055" material="color: #ef4444; emissive: #ef4444; emissiveIntensity: 0.9"></a-sphere>
+        <a-sphere position="-0.45 1.1 -0.22" radius="0.055" material="color: #38bdf8; emissive: #38bdf8; emissiveIntensity: 0.9"></a-sphere>
+        <a-sphere position="0.26 1.7 -0.32" radius="0.05" material="color: #facc15; emissive: #facc15; emissiveIntensity: 0.9"></a-sphere>
+        <a-sphere position="-0.3 1.75 0.26" radius="0.05" material="color: #f472b6; emissive: #f472b6; emissiveIntensity: 0.9"></a-sphere>
+      </a-entity>
+
+      <!-- Panel de Control 3D accesible cerca del inicio: REINICIAR + SALTAR CÁMARA -->
+      <a-entity id="control-panel" position="2.35 0 2.35" rotation="0 -38 0">
+        <a-box position="0 0.56 0" width="1.25" height="1.12" depth="0.46" material="color: #16253b; metalness: 0.4"></a-box>
+        <a-box position="0 1.24 -0.02" rotation="-24 0 0" width="1.32" height="0.58" depth="0.09" material="color: #0b1424"></a-box>
+        <!-- Botón 3D: Reiniciar Cámara -->
+        <a-box id="btn-reset-3d" class="clickable" data-action="reset-chamber" data-label="Reiniciar cámara actual"
+          position="-0.32 1.24 0.05" rotation="-24 0 0" width="0.54" height="0.34" depth="0.07"
+          material="color: #0284c7; emissive: #0369a1; emissiveIntensity: 0.35">
+          <a-plane id="btn-reset-label" position="0 0 0.038" width="0.5" height="0.3"></a-plane>
+        </a-box>
+        <!-- Botón 3D: Saltar Cámara (con bloqueo + doble confirmación) -->
+        <a-box id="btn-skip-3d" class="clickable" data-action="skip-chamber" data-label="Saltar cámara del Nexo"
+          position="0.32 1.24 0.05" rotation="-24 0 0" width="0.54" height="0.34" depth="0.07"
+          material="color: #7f1d1d; emissive: #991b1b; emissiveIntensity: 0.35">
+          <a-plane id="btn-skip-label" position="0 0 0.038" width="0.5" height="0.3"></a-plane>
+        </a-box>
+      </a-entity>
+
+      <!-- PORTAL DIMENSIONAL DE SALIDA (Pared Norte) -->
+      <a-entity id="exit-portal" position="0 0 -4.78">
+        <a-box position="-1.15 1.4 0" width="0.26" height="2.8" depth="0.34" material="color: #1e293b; metalness: 0.5"></a-box>
+        <a-box position="1.15 1.4 0" width="0.26" height="2.8" depth="0.34" material="color: #1e293b; metalness: 0.5"></a-box>
+        <a-box position="0 2.86 0" width="2.56" height="0.28" depth="0.36" material="color: #1e293b; metalness: 0.5"></a-box>
+        <a-ring id="portal-ring" position="0 1.4 0.04" radius-inner="0.88" radius-outer="1.02"
+          material="color: #ef4444; emissive: #ef4444; emissiveIntensity: 0.85; side: double"></a-ring>
+        <a-circle id="portal-core" class="clickable" data-action="enter-portal" data-label="Cruzar portal dimensional"
+          position="0 1.4 0.02" radius="0.86"
+          material="color: #1e293b; opacity: 0.65; transparent: true; side: double"></a-circle>
+        <a-plane id="portal-sign" position="0 2.86 0.2" width="2.1" height="0.22"></a-plane>
+      </a-entity>
+    </a-entity>
+
+    <!-- ========================================================== -->
+    <!-- CÁMARA 0: NÚCLEO DE ENLACE (2 Núcleos físicos + Activador) -->
+    <!-- ========================================================== -->
+    <a-entity id="chamber-0" visible="false">
+      <!-- Pedestal Izquierdo -->
+      <a-box position="-2.6 0.475 0.6" width="0.72" height="0.95" depth="0.72" material="color: #182b44; metalness: 0.35"></a-box>
+      <a-box position="-2.6 0.97 0.6" width="0.76" height="0.04" depth="0.76" material="color: #06b6d4; emissive: #06b6d4; emissiveIntensity: 0.5"></a-box>
+
+      <!-- Pedestal Derecho -->
+      <a-box position="2.6 0.475 0.6" width="0.72" height="0.95" depth="0.72" material="color: #182b44; metalness: 0.35"></a-box>
+      <a-box position="2.6 0.97 0.6" width="0.76" height="0.04" depth="0.76" material="color: #f59e0b; emissive: #f59e0b; emissiveIntensity: 0.5"></a-box>
+
+      <!-- Consola Reactor Central -->
+      <a-box position="0 0.5 -1.8" width="1.9" height="1.0" depth="0.8" material="color: #122136; metalness: 0.45"></a-box>
+      <!-- Encaje Cian -->
+      <a-cylinder id="c0-slot-cyan" position="-0.56 1.03 -1.8" radius="0.21" height="0.08"
+        material="color: #083344; emissive: #06b6d4; emissiveIntensity: 0.45"></a-cylinder>
+      <!-- Encaje Dorado -->
+      <a-cylinder id="c0-slot-gold" position="0.56 1.03 -1.8" radius="0.21" height="0.08"
+        material="color: #451a03; emissive: #f59e0b; emissiveIntensity: 0.45"></a-cylinder>
+      <!-- Botón Activador Central -->
+      <a-box id="c0-btn-activate" class="clickable" data-action="c0-activate" data-label="Activar Reactor del Portal"
+        position="0 1.08 -1.46" rotation="-18 0 0" width="0.46" height="0.22" depth="0.12"
+        material="color: #475569; emissive: #334155; emissiveIntensity: 0.4">
+        <a-plane id="c0-btn-tex" position="0 0 0.065" width="0.42" height="0.18"></a-plane>
+      </a-box>
+
+      <!-- Objetos Físicos Agarrables: Núcleo Cian y Núcleo Dorado -->
+      <a-entity id="c0-core-cyan" class="grabbable" data-grab-id="c0-core-cyan" data-label="Núcleo Cian" position="-2.6 1.18 0.6">
+        <a-octahedron radius="0.16" material="color: #22d3ee; emissive: #06b6d4; emissiveIntensity: 0.75; metalness: 0.3; roughness: 0.2"></a-octahedron>
+        <a-torus radius="0.19" radius-tubular="0.015" rotation="90 0 0" material="color: #cffafe; emissive: #22d3ee; emissiveIntensity: 0.6"></a-torus>
+      </a-entity>
+      <a-entity id="c0-core-gold" class="grabbable" data-grab-id="c0-core-gold" data-label="Núcleo Dorado" position="2.6 1.18 0.6">
+        <a-octahedron radius="0.16" material="color: #fbbf24; emissive: #f59e0b; emissiveIntensity: 0.75; metalness: 0.35; roughness: 0.2"></a-octahedron>
+        <a-torus radius="0.19" radius-tubular="0.015" rotation="90 0 0" material="color: #fef3c7; emissive: #fbbf24; emissiveIntensity: 0.6"></a-torus>
+      </a-entity>
+    </a-entity>
+
+    <!-- ========================================================== -->
+    <!-- CÁMARA 1: CALIBRACIÓN DE FRECUENCIA (3 Interruptores + Tarjeta) -->
+    <!-- ========================================================== -->
+    <a-entity id="chamber-1" visible="false">
+      <!-- Consola de Frecuencia -->
+      <a-box position="-1.55 0.55 -1.6" width="2.0" height="1.1" depth="0.72" material="color: #132238; metalness: 0.45"></a-box>
+      <a-plane id="c1-screen" position="-1.55 1.48 -1.88" width="1.75" height="0.58"></a-plane>
+      <!-- 3 Interruptores físicos -->
+      <a-entity position="-2.15 1.15 -1.38">
+        <a-box id="c1-sw-0" class="clickable" data-action="c1-toggle-0" data-label="Interruptor A"
+          width="0.26" height="0.22" depth="0.18" material="color: #ef4444; emissive: #dc2626; emissiveIntensity: 0.5"></a-box>
+      </a-entity>
+      <a-entity position="-1.55 1.15 -1.38">
+        <a-box id="c1-sw-1" class="clickable" data-action="c1-toggle-1" data-label="Interruptor B"
+          width="0.26" height="0.22" depth="0.18" material="color: #ef4444; emissive: #dc2626; emissiveIntensity: 0.5"></a-box>
+      </a-entity>
+      <a-entity position="-0.95 1.15 -1.38">
+        <a-box id="c1-sw-2" class="clickable" data-action="c1-toggle-2" data-label="Interruptor C"
+          width="0.26" height="0.22" depth="0.18" material="color: #ef4444; emissive: #dc2626; emissiveIntensity: 0.5"></a-box>
+      </a-entity>
+
+      <!-- Mesa de la Tarjeta -->
+      <a-box position="2.55 0.475 0.2" width="0.82" height="0.95" depth="0.82" material="color: #182b44; metalness: 0.35"></a-box>
+      <!-- Tarjeta de Acceso Agarrable -->
+      <a-entity id="c1-card" class="grabbable" data-grab-id="c1-card" data-label="Tarjeta de Acceso EGIBIDE" position="2.55 1.04 0.2">
+        <a-box width="0.28" height="0.045" depth="0.18" material="color: #10b981; emissive: #059669; emissiveIntensity: 0.6"></a-box>
+        <a-box position="0 0.025 0.04" width="0.24" height="0.01" depth="0.035" material="color: #facc15; emissive: #facc15; emissiveIntensity: 0.5"></a-box>
+      </a-entity>
+
+      <!-- Lector de Tarjeta junto al portal -->
+      <a-box position="1.75 0.65 -3.35" width="0.56" height="1.3" depth="0.48" material="color: #15253d; metalness: 0.4"></a-box>
+      <a-box id="c1-reader-led" position="1.75 1.32 -3.1" width="0.38" height="0.24" depth="0.06"
+        material="color: #f59e0b; emissive: #d97706; emissiveIntensity: 0.7"></a-box>
+    </a-entity>
+
+    <!-- ========================================================== -->
+    <!-- CÁMARA 2: PUENTE DE ESTABILIZACIÓN (2 Baterías + Placas + Disyuntor) -->
+    <!-- ========================================================== -->
+    <a-entity id="chamber-2" visible="false">
+      <!-- Banco central de baterías -->
+      <a-box position="0 0.45 0.85" width="1.8" height="0.9" depth="0.76" material="color: #182b44; metalness: 0.35"></a-box>
+      <!-- 2 Baterías Calibradas Agarrables -->
+      <a-entity id="c2-bat-0" class="grabbable" data-grab-id="c2-bat-0" data-label="Batería Estabilizadora 1" position="-0.46 1.08 0.85">
+        <a-box width="0.28" height="0.28" depth="0.28" material="color: #38bdf8; emissive: #0284c7; emissiveIntensity: 0.55"></a-box>
+        <a-cylinder position="0 0.16 0" radius="0.07" height="0.05" material="color: #e2e8f0"></a-cylinder>
+      </a-entity>
+      <a-entity id="c2-bat-1" class="grabbable" data-grab-id="c2-bat-1" data-label="Batería Estabilizadora 2" position="0.46 1.08 0.85">
+        <a-box width="0.28" height="0.28" depth="0.28" material="color: #a855f7; emissive: #7e22ce; emissiveIntensity: 0.55"></a-box>
+        <a-cylinder position="0 0.16 0" radius="0.07" height="0.05" material="color: #e2e8f0"></a-cylinder>
+      </a-entity>
+
+      <!-- Placa de Carga Izquierda y Derecha -->
+      <a-cylinder id="c2-pad-0" position="-2.35 0.05 -1.75" radius="0.48" height="0.1"
+        material="color: #1e293b; emissive: #f59e0b; emissiveIntensity: 0.55"></a-cylinder>
+      <a-cylinder id="c2-pad-1" position="2.35 0.05 -1.75" radius="0.48" height="0.1"
+        material="color: #1e293b; emissive: #f59e0b; emissiveIntensity: 0.55"></a-cylinder>
+
+      <!-- Disyuntor Maestro -->
+      <a-box position="0 0.6 -2.55" width="0.72" height="1.2" depth="0.62" material="color: #132238; metalness: 0.45"></a-box>
+      <a-box id="c2-breaker" class="clickable" data-action="c2-breaker" data-label="Accionar Disyuntor Maestro"
+        position="0 1.24 -2.28" rotation="-20 0 0" width="0.44" height="0.24" depth="0.12"
+        material="color: #475569; emissive: #334155; emissiveIntensity: 0.4">
+        <a-plane id="c2-breaker-tex" position="0 0 0.065" width="0.4" height="0.2"></a-plane>
+      </a-box>
+    </a-entity>
+
+    <!-- PANEL 3D DE FINALIZACIÓN (solo si se abre nexo.html sin parámetro ?next=) -->
+    <a-entity id="standalone-end-panel" position="0 1.65 0.6" visible="false">
+      <a-box width="2.5" height="1.45" depth="0.08" material="color: #0b1628; emissive: #102a47; emissiveIntensity: 0.45"></a-box>
+      <a-plane id="end-panel-screen" position="0 0.24 0.05" width="2.3" height="0.75"></a-plane>
+      <a-box id="end-btn-next" class="clickable" data-action="end-primary" data-label="Ir a siguiente sala / modo aleatorio"
+        position="-0.56 -0.38 0.07" width="0.98" height="0.32" depth="0.07"
+        material="color: #10b981; emissive: #059669; emissiveIntensity: 0.45">
+        <a-plane id="end-btn-next-tex" position="0 0 0.04" width="0.92" height="0.26"></a-plane>
+      </a-box>
+      <a-box id="end-btn-menu" class="clickable" data-action="end-menu" data-label="Volver al menú principal"
+        position="0.56 -0.38 0.07" width="0.98" height="0.32" depth="0.07"
+        material="color: #2563eb; emissive: #1d4ed8; emissiveIntensity: 0.45">
+        <a-plane id="end-btn-menu-tex" position="0 0 0.04" width="0.92" height="0.26"></a-plane>
+      </a-box>
     </a-entity>
   </a-scene>
 
   <script>
-    (function () {
-      'use strict';
+  (function () {
+    'use strict';
 
-      /* =====================================================================
-         1. AUDIO PROCEDURAL (AMBIENTE MINIMALISTA + EFECTOS ANTICHAMBER)
-         ===================================================================== */
-      const SFX = {
-        ctx: null,
-        ambientOn: false,
-        ensure() {
-          try {
-            if (!this.ctx) {
-              const AC = window.AudioContext || window.webkitAudioContext;
-              if (AC) this.ctx = new AC();
-            }
-            if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
-            if (this.ctx && !this.ambientOn) this.startAmbient();
-          } catch (e) {}
-          return this.ctx;
-        },
-        startAmbient() {
-          if (!this.ctx || this.ambientOn) return;
-          this.ambientOn = true;
-          const notes = [196, 220, 261.63, 293.66, 329.63, 392, 440];
-          setInterval(() => {
-            if (!this.ctx || this.ctx.state !== 'running') return;
-            const n = notes[Math.floor(Math.random() * notes.length)];
-            this.tone(n, n * 1.003, 2.2, 'sine', 0.022, 0);
-            if (Math.random() < 0.45) this.tone(n * 2, n * 1.995, 1.5, 'triangle', 0.01, 0.25);
-          }, 3400);
-        },
-        tone(f1, f2, dur, type = 'sine', vol = 0.11, delay = 0) {
-          const ctx = this.ensure();
-          if (!ctx) return;
-          const t = ctx.currentTime + delay;
-          const o = ctx.createOscillator();
-          const g = ctx.createGain();
-          o.type = type;
-          o.frequency.setValueAtTime(f1, t);
-          o.frequency.exponentialRampToValueAtTime(Math.max(30, f2), t + dur);
-          g.gain.setValueAtTime(0.0001, t);
-          g.gain.linearRampToValueAtTime(vol, t + 0.02);
-          g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-          o.connect(g);
-          g.connect(ctx.destination);
-          o.start(t);
-          o.stop(t + dur + 0.04);
-        },
-        step() { this.tone(240, 560, 0.11, 'sine', 0.075); },
-        shift() {
-          [329.63, 440, 587.33, 659.25].forEach((n, i) =>
-            this.tone(n, n * 1.02, 0.42, 'triangle', 0.085, i * 0.055)
-          );
-        },
-        solve() {
-          [392, 493.88, 587.33, 783.99, 987.77].forEach((n, i) =>
-            this.tone(n, n, 0.48, 'triangle', 0.11, i * 0.075)
-          );
-        },
-        portal() {
-          this.tone(220, 880, 0.32, 'sine', 0.12, 0);
-          this.tone(440, 1174, 0.36, 'triangle', 0.08, 0.06);
-        },
-        deny() { this.tone(185, 105, 0.24, 'sawtooth', 0.085); },
-        whoosh() { this.tone(520, 140, 0.42, 'sine', 0.11); },
-        tardis(open) {
-          const seq = open ? [196, 293.66, 392, 587.33, 783.99] : [587.33, 392, 293.66, 196];
-          seq.forEach((n, i) => this.tone(n, n * 1.01, 0.52, 'sine', 0.09, i * 0.07));
+    /* ================================================================
+       CONFIGURACIÓN GENERAL Y PARÁMETROS URL
+       ================================================================ */
+    const params = new URLSearchParams(location.search);
+    const NEXT_URL = params.get('next') || '';
+    const TARGET_CHAMBERS = Math.max(1, Math.min(3, parseInt(params.get('camaras') || '1', 10) || 1));
+    const DEBUG_MODE = params.get('debug') === '1';
+
+    const INTERACT_RANGE = 2.2;
+    const GRAB_RANGE_VR = 0.44;
+    const PLAYER_RADIUS = 0.34;
+    const MOVE_SPEED = 2.65;
+    const SLOW_SPEED = 1.25;
+    const SNAP_TURN_DEG = 30;
+    const SKIP_LOCK_SEC = 10; // Bloqueo inicial del botón de salto para evitar clics accidentales
+
+    const capturedErrors = [];
+    window.addEventListener('error', (e) => capturedErrors.push(e.message || 'Error JS'));
+    window.addEventListener('unhandledrejection', (e) => capturedErrors.push(String(e.reason || 'Promise rejection')));
+
+    /* ================================================================
+       AUDIO PROCEDURAL (Web Audio API)
+       ================================================================ */
+    const AudioFX = {
+      ctx: null,
+      ensure() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
         }
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+        return this.ctx;
+      },
+      tone(freq, dur, type = 'sine', vol = 0.14, endFreq = null) {
+        const c = this.ensure();
+        if (!c) return;
+        const now = c.currentTime;
+        const osc = c.createOscillator();
+        const gain = c.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, now + dur);
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc.connect(gain);
+        gain.connect(c.destination);
+        osc.start(now);
+        osc.stop(now + dur);
+      },
+      grab() { this.tone(360, 0.09, 'triangle', 0.13, 520); },
+      drop() { this.tone(180, 0.11, 'sine', 0.12, 95); },
+      click() { this.tone(540, 0.08, 'square', 0.08, 720); },
+      error() { this.tone(210, 0.22, 'sawtooth', 0.11, 130); },
+      snap() {
+        this.tone(520, 0.12, 'triangle', 0.15, 780);
+        setTimeout(() => this.tone(880, 0.16, 'sine', 0.14, 1040), 90);
+      },
+      portalOpen() {
+        [330, 440, 554, 659, 880].forEach((f, i) => {
+          setTimeout(() => this.tone(f, 0.28, 'triangle', 0.13), i * 80);
+        });
+      }
+    };
+
+    /* ================================================================
+       CACHÉ DE TEXTURAS <canvas>
+       ================================================================ */
+    const texCache = new Map();
+    function setCanvasTexture(elId, cacheKey, width, height, drawFn) {
+      const el = document.getElementById(elId);
+      if (!el || !window.THREE) return;
+      let entry = texCache.get(cacheKey);
+      if (!entry) {
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        const tex = new THREE.CanvasTexture(canvas);
+        if ('SRGBColorSpace' in THREE) tex.colorSpace = THREE.SRGBColorSpace;
+        entry = { canvas, ctx, tex };
+        texCache.set(cacheKey, entry);
+      }
+      drawFn(entry.ctx, width, height);
+      entry.tex.needsUpdate = true;
+      const apply = () => {
+        const mesh = el.getObject3D('mesh');
+        if (!mesh) return;
+        mesh.material = new THREE.MeshBasicMaterial({ map: entry.tex });
       };
+      if (el.getObject3D('mesh')) apply();
+      else el.addEventListener('object3dset', apply, { once: true });
+    }
 
-      /* =====================================================================
-         2. TEXTURAS PROCEDURALES + MURALES CON MORALEJAS EN CASTELLANO
-         ===================================================================== */
-      const TexCache = {};
-      function makeGridTexture(bg, lineCol, rx = 4, ry = 4) {
-        const key = `grid_${bg}_${lineCol}_${rx}_${ry}`;
-        if (TexCache[key]) return TexCache[key];
-        const c = document.createElement('canvas');
-        c.width = 256; c.height = 256;
-        const ctx = c.getContext('2d');
-        ctx.fillStyle = bg;
-        ctx.fillRect(0, 0, 256, 256);
-        ctx.strokeStyle = lineCol;
+    function drawFloorTexture() {
+      setCanvasTexture('nexo-floor', 'floor', 512, 512, (ctx, w, h) => {
+        ctx.fillStyle = '#0a1628';
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.24)';
         ctx.lineWidth = 3;
-        ctx.strokeRect(2, 2, 252, 252);
-        ctx.strokeStyle = 'rgba(255,255,255,0.05)';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(128, 0); ctx.lineTo(128, 256);
-        ctx.moveTo(0, 128); ctx.lineTo(256, 128);
-        ctx.stroke();
-
-        const tex = new THREE.CanvasTexture(c);
-        tex.wrapS = THREE.RepeatWrapping;
-        tex.wrapT = THREE.RepeatWrapping;
-        tex.repeat.set(rx, ry);
-        if ('SRGBColorSpace' in THREE) tex.colorSpace = THREE.SRGBColorSpace;
-        TexCache[key] = tex;
-        return tex;
-      }
-
-      function drawPictogram(ctx, iconType, cx, cy, accent) {
-        ctx.save();
-        ctx.strokeStyle = accent;
-        ctx.fillStyle = accent;
-        ctx.lineWidth = 7;
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-
-        if (iconType === 'pillar') {
-          ctx.fillStyle = 'rgba(255,255,255,0.1)';
-          ctx.fillRect(cx - 24, cy - 24, 48, 48);
-          ctx.strokeRect(cx - 24, cy - 24, 48, 48);
-          // Arco horario arriba y antihorario abajo (simboliza cambio de sentido)
-          ctx.beginPath();
-          ctx.arc(cx, cy, 58, -Math.PI * 0.85, -Math.PI * 0.15);
-          ctx.stroke();
-          ctx.beginPath();
-          ctx.moveTo(cx + 38, cy - 42); ctx.lineTo(cx + 54, cy - 26); ctx.lineTo(cx + 34, cy - 20);
-          ctx.stroke();
-          ctx.beginPath();
-          ctx.arc(cx, cy, 58, Math.PI * 0.15, Math.PI * 0.85);
-          ctx.stroke();
-          ctx.beginPath();
-          ctx.moveTo(cx - 38, cy + 42); ctx.lineTo(cx - 54, cy + 26); ctx.lineTo(cx - 34, cy + 20);
-          ctx.stroke();
-        } else if (iconType === 'backwards') {
-          ctx.strokeRect(cx + 28, cy - 46, 42, 92);
-          ctx.beginPath();
-          ctx.ellipse(cx - 32, cy - 12, 34, 18, 0, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.beginPath();
-          ctx.arc(cx - 44, cy - 12, 7, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.beginPath();
-          ctx.moveTo(cx - 54, cy + 34);
-          ctx.lineTo(cx + 16, cy + 34);
-          ctx.lineTo(cx + 2, cy + 20);
-          ctx.moveTo(cx + 16, cy + 34);
-          ctx.lineTo(cx + 2, cy + 48);
-          ctx.stroke();
-        } else if (iconType === 'eye_bridge') {
-          ctx.beginPath();
-          ctx.ellipse(cx, cy - 34, 44, 22, 0, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.beginPath();
-          ctx.arc(cx, cy - 34, 9, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.lineWidth = 4;
-          ctx.setLineDash([8, 8]);
-          ctx.beginPath();
-          ctx.moveTo(cx - 18, cy - 10); ctx.lineTo(cx - 52, cy + 36);
-          ctx.moveTo(cx + 18, cy - 10); ctx.lineTo(cx + 52, cy + 36);
-          ctx.stroke();
-          ctx.setLineDash([]);
-          ctx.lineWidth = 8;
-          ctx.beginPath();
-          ctx.moveTo(cx - 66, cy + 40);
-          ctx.lineTo(cx + 66, cy + 40);
-          ctx.stroke();
-        } else if (iconType === 'fall_up') {
-          ctx.beginPath();
-          ctx.moveTo(cx - 55, cy - 28); ctx.lineTo(cx - 12, cy - 28);
-          ctx.moveTo(cx + 12, cy - 42); ctx.lineTo(cx + 58, cy - 42);
-          ctx.stroke();
-          ctx.beginPath();
-          ctx.moveTo(cx, cy - 12); ctx.lineTo(cx, cy + 46);
-          ctx.moveTo(cx - 14, cy + 30); ctx.lineTo(cx, cy + 46); ctx.lineTo(cx + 14, cy + 30);
-          ctx.stroke();
-          ctx.setLineDash([7, 7]);
-          ctx.beginPath();
-          ctx.arc(cx + 34, cy + 8, 34, Math.PI * 0.5, -Math.PI * 0.5, true);
-          ctx.stroke();
-          ctx.setLineDash([]);
-        } else if (iconType === 'window') {
-          ctx.strokeRect(cx - 58, cy - 44, 48, 88);
-          ctx.strokeRect(cx + 10, cy - 44, 48, 88);
-          ctx.beginPath();
-          ctx.moveTo(cx - 46, cy - 20); ctx.lineTo(cx - 22, cy + 20);
-          ctx.moveTo(cx - 22, cy - 20); ctx.lineTo(cx - 46, cy + 20);
-          ctx.stroke();
-          ctx.beginPath();
-          ctx.arc(cx + 34, cy, 12, 0, Math.PI * 2);
-          ctx.fill();
-        } else if (iconType === 'calm') {
-          ctx.beginPath();
-          for (let x = -64; x <= 64; x += 6) {
-            const y = Math.sin(x * 0.08) * 18;
-            if (x === -64) ctx.moveTo(cx + x, cy + y);
-            else ctx.lineTo(cx + x, cy + y);
-          }
-          ctx.stroke();
-          ctx.lineWidth = 5;
-          [-38, 0, 38].forEach((ox) => {
-            ctx.beginPath();
-            ctx.moveTo(cx + ox, cy - 52); ctx.lineTo(cx + ox, cy - 26);
-            ctx.moveTo(cx + ox, cy + 26); ctx.lineTo(cx + ox, cy + 52);
-            ctx.stroke();
-          });
-        } else if (iconType === 'anamorph') {
-          const pts = [[-52, -32], [-34, 28], [-12, -44], [6, 36], [28, -24], [48, 16]];
-          pts.forEach(([px, py]) => {
-            ctx.beginPath();
-            ctx.arc(cx + px, cy + py, 7, 0, Math.PI * 2);
-            ctx.fill();
-          });
-          ctx.lineWidth = 4;
-          ctx.beginPath();
-          ctx.moveTo(cx - 64, cy); ctx.lineTo(cx + 64, cy);
-          ctx.moveTo(cx, cy - 52); ctx.lineTo(cx, cy + 52);
-          ctx.stroke();
-        } else if (iconType === 'tardis') {
-          ctx.strokeRect(cx - 22, cy - 26, 44, 52);
-          ctx.lineWidth = 4;
-          ctx.setLineDash([8, 8]);
-          ctx.strokeRect(cx - 58, cy - 52, 116, 104);
-          ctx.setLineDash([]);
-          ctx.beginPath();
-          ctx.moveTo(cx, cy - 12); ctx.lineTo(cx + 12, cy);
-          ctx.lineTo(cx, cy + 12); ctx.lineTo(cx - 12, cy); ctx.closePath();
-          ctx.fill();
-        } else if (iconType === 'loop') {
-          // Símbolo de infinito con flecha de retorno
-          ctx.beginPath();
-          ctx.arc(cx - 28, cy, 26, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.beginPath();
-          ctx.arc(cx + 28, cy, 26, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.beginPath();
-          ctx.moveTo(cx + 42, cy + 44);
-          ctx.lineTo(cx - 42, cy + 44);
-          ctx.lineTo(cx - 28, cy + 32);
-          ctx.moveTo(cx - 42, cy + 44);
-          ctx.lineTo(cx - 28, cy + 56);
-          ctx.stroke();
-        } else if (iconType === 'stillness') {
-          // Ondas concéntricas aquietándose en un punto central
-          ctx.lineWidth = 4;
-          ctx.setLineDash([10, 10]);
-          ctx.beginPath(); ctx.arc(cx, cy, 56, 0, Math.PI * 2); ctx.stroke();
-          ctx.setLineDash([]);
-          ctx.lineWidth = 6;
-          ctx.beginPath(); ctx.arc(cx, cy, 34, 0, Math.PI * 2); ctx.stroke();
-          ctx.beginPath(); ctx.arc(cx, cy, 10, 0, Math.PI * 2); ctx.fill();
-        } else if (iconType === 'quantum') {
-          // Ojo tachado mirando hacia otro lado
-          ctx.beginPath();
-          ctx.ellipse(cx, cy, 50, 26, 0, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.beginPath();
-          ctx.arc(cx, cy, 10, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.beginPath();
-          ctx.moveTo(cx - 46, cy + 38);
-          ctx.lineTo(cx + 46, cy - 38);
-          ctx.stroke();
-        } else if (iconType === 'shadow') {
-          // Estrella brillante tachada a la izquierda, puerta discreta a la derecha
-          ctx.beginPath();
-          ctx.moveTo(cx - 32, cy - 34); ctx.lineTo(cx - 32, cy + 34);
-          ctx.moveTo(cx - 60, cy); ctx.lineTo(cx - 4, cy);
-          ctx.stroke();
-          ctx.lineWidth = 5;
-          ctx.setLineDash([8, 8]);
-          ctx.strokeRect(cx + 16, cy - 42, 42, 84);
-          ctx.setLineDash([]);
-        } else {
-          ctx.beginPath();
-          for (let a = 0; a < Math.PI * 5; a += 0.2) {
-            const r = a * 3.4;
-            const px = cx + Math.cos(a) * r;
-            const py = cy + Math.sin(a) * r;
-            if (a === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-          }
-          ctx.stroke();
+        for (let i = 0; i <= 8; i++) {
+          const p = (i * w) / 8;
+          ctx.beginPath(); ctx.moveTo(p, 0); ctx.lineTo(p, h); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(0, p); ctx.lineTo(w, p); ctx.stroke();
         }
-        ctx.restore();
-      }
+        ctx.strokeStyle = 'rgba(90, 245, 200, 0.35)';
+        ctx.strokeRect(18, 18, w - 36, h - 36);
+      });
+    }
 
-      function wrapCanvasText(ctx, text, maxWidth) {
-        const words = String(text || '').split(/\s+/);
-        const lines = [];
-        let cur = '';
-        for (const w of words) {
-          const test = cur ? cur + ' ' + w : w;
-          if (ctx.measureText(test).width > maxWidth && cur) {
-            lines.push(cur);
-            cur = w;
-          } else {
-            cur = test;
-          }
-        }
-        if (cur) lines.push(cur);
-        return lines;
-      }
-
-      function makeMuralTexture(title, quoteText, iconType, accent = '#5af5c8', bg = '#0b1322') {
-        const c = document.createElement('canvas');
-        c.width = 1024; c.height = 512;
-        const ctx = c.getContext('2d');
-
+    function drawButtonLabel(elId, key, bg, border, line1, line2 = '', textColor = '#f8fafc') {
+      setCanvasTexture(elId, key, 384, 224, (ctx, w, h) => {
         ctx.fillStyle = bg;
-        ctx.fillRect(0, 0, c.width, c.height);
-
-        ctx.strokeStyle = 'rgba(255,255,255,0.03)';
-        ctx.lineWidth = 2;
-        for (let x = 64; x < c.width; x += 64) {
-          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, c.height); ctx.stroke();
-        }
-
-        ctx.strokeStyle = accent;
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = border;
         ctx.lineWidth = 10;
-        ctx.strokeRect(18, 18, c.width - 36, c.height - 36);
-        ctx.strokeStyle = 'rgba(255,255,255,0.16)';
-        ctx.lineWidth = 2;
-        ctx.strokeRect(34, 34, c.width - 68, c.height - 68);
-
-        drawPictogram(ctx, iconType, 182, 256, accent);
-
-        ctx.strokeStyle = accent;
-        ctx.globalAlpha = 0.45;
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.moveTo(318, 82);
-        ctx.lineTo(318, 430);
-        ctx.stroke();
-        ctx.globalAlpha = 1;
-
-        ctx.fillStyle = accent;
-        ctx.font = '800 30px system-ui, sans-serif';
-        ctx.textAlign = 'left';
+        ctx.strokeRect(8, 8, w - 16, h - 16);
+        ctx.fillStyle = textColor;
+        ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(title.toUpperCase(), 356, 120);
+        if (line2) {
+          ctx.font = '900 36px system-ui, sans-serif';
+          ctx.fillText(line1, w / 2, h * 0.38);
+          ctx.font = '700 24px system-ui, sans-serif';
+          ctx.fillStyle = '#facc15';
+          ctx.fillText(line2, w / 2, h * 0.72);
+        } else {
+          ctx.font = '900 36px system-ui, sans-serif';
+          ctx.fillText(line1, w / 2, h / 2);
+        }
+      });
+    }
 
-        ctx.fillStyle = '#f8fafc';
-        ctx.font = '600 35px system-ui, sans-serif';
-        const rawParagraphs = Array.isArray(quoteText) ? quoteText : [quoteText];
-        const wrapped = [];
-        rawParagraphs.forEach((p) => {
-          wrapCanvasText(ctx, p, 610).forEach((l) => wrapped.push(l));
-        });
+    /* ================================================================
+       COLISIONADORES SÓLIDOS Y SUPERFICIES DE APOYO POR CÁMARA
+       ================================================================ */
+    const SHARED_SOLIDS = [
+      // Árbol de Navidad
+      { minX: 2.95, maxX: 4.35, minZ: 2.75, maxZ: 4.15 },
+      // Panel de Control 3D
+      { minX: 1.65, maxX: 3.05, minZ: 1.7, maxZ: 2.95 },
+      // Columnas de esquina
+      { minX: -5.0, maxX: -4.25, minZ: -5.0, maxZ: -4.25 },
+      { minX: 4.25, maxX: 5.0, minZ: -5.0, maxZ: -4.25 },
+      { minX: -5.0, maxX: -4.25, minZ: 4.25, maxZ: 5.0 },
+      { minX: 4.25, maxX: 5.0, minZ: 4.25, maxZ: 5.0 }
+    ];
 
-        const stepY = wrapped.length >= 5 ? 46 : 54;
-        const startY = 278 - ((wrapped.length - 1) * stepY) / 2;
-        wrapped.forEach((line, i) => {
-          ctx.fillText(line, 356, startY + i * stepY);
-        });
+    const CHAMBER_SOLIDS = {
+      0: [
+        { minX: -3.02, maxX: -2.18, minZ: 0.18, maxZ: 1.02, topY: 0.99 },
+        { minX: 2.18, maxX: 3.02, minZ: 0.18, maxZ: 1.02, topY: 0.99 },
+        { minX: -1.0, maxX: 1.0, minZ: -2.26, maxZ: -1.34, topY: 1.0 }
+      ],
+      1: [
+        { minX: -2.62, maxX: -0.48, minZ: -2.02, maxZ: -1.18, topY: 1.1 },
+        { minX: 2.1, maxX: 3.0, minZ: -0.25, maxZ: 0.65, topY: 0.95 },
+        { minX: 1.42, maxX: 2.08, minZ: -3.65, maxZ: -3.05, topY: 1.3 }
+      ],
+      2: [
+        { minX: -0.96, maxX: 0.96, minZ: 0.42, maxZ: 1.28, topY: 0.9 },
+        { minX: -0.42, maxX: 0.42, minZ: -2.92, maxZ: -2.18, topY: 1.2 }
+      ]
+    };
 
-        const tex = new THREE.CanvasTexture(c);
-        if ('SRGBColorSpace' in THREE) tex.colorSpace = THREE.SRGBColorSpace;
-        tex.minFilter = THREE.LinearFilter;
-        return tex;
+    const CHAMBER_META = [
+      {
+        id: 0,
+        title: 'CÁMARA 1 · NÚCLEO DE ENLACE',
+        hint: 'Coge los 2 núcleos y colócalos en el reactor central. Luego pulsa ACTIVAR.'
+      },
+      {
+        id: 1,
+        title: 'CÁMARA 2 · FRECUENCIA DE ACCESO',
+        hint: 'Ajusta los 3 interruptores al código y lleva la Tarjeta Verde al lector.'
+      },
+      {
+        id: 2,
+        title: 'CÁMARA 3 · PUENTE DE CARGA',
+        hint: 'Coloca las 2 baterías en las placas naranjas y pulsa el DISYUNTOR.'
       }
+    ];
 
-      /* =====================================================================
-         3. MOTOR DEL NEXO
-         ===================================================================== */
-      const sceneEl = document.querySelector('a-scene');
-      let started = false;
+    /* ================================================================
+       ESTADO GLOBAL DEL NEXO
+       ================================================================ */
+    const shuffle = (arr) => {
+      const a = arr.slice();
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    };
 
-      function startNexo() {
-        if (started) return;
-        started = true;
+    const State = {
+      order: shuffle([0, 1, 2]).slice(0, TARGET_CHAMBERS),
+      stepIndex: 0,
+      activeChamber: 0,
+      portalOpen: false,
+      transitioning: false,
+      finishedAll: false,
+      inVR: false,
+      chamberStartedAt: Date.now(),
+      skipArmedUntil: 0,
+      skippedCount: 0,
+      // Estados específicos de puzles
+      c0: { cyanIn: false, goldIn: false },
+      c1: { target: [1, 0, 1], switches: [0, 0, 0], cardIn: false },
+      c2: { pads: [null, null] }
+    };
 
-        const rootEl = document.getElementById('chambers-root');
-        const fxLayerEl = document.getElementById('fx-layer');
-        const rigEl = document.getElementById('rig');
-        const camEl = document.getElementById('cam');
-        const followLightEl = document.getElementById('follow-light');
-        const reticleRingEl = document.getElementById('reticle-ring');
-        const vrVeilEl = document.getElementById('vr-veil');
-        const tpVisualEl = document.getElementById('teleport-visual');
-        const hudProgressEl = document.getElementById('hud-progress');
-        const hudChamberEl = document.getElementById('hud-chamber');
-        const gazePillEl = document.getElementById('gaze-pill');
-        const veil2dEl = document.getElementById('transition-veil');
+    function getActiveSolids() {
+      return SHARED_SOLIDS.concat(CHAMBER_SOLIDS[State.activeChamber] || []);
+    }
 
-        [reticleRingEl, document.getElementById('reticle-dot'), vrVeilEl].forEach((el, idx) => {
-          if (!el) return;
-          const fn = () => {
-            const m = el.getObject3D('mesh');
-            if (m) m.renderOrder = 950 + idx;
-          };
-          fn();
-          el.addEventListener('object3dset', fn);
-        });
+    /* ================================================================
+       MOTOR FÍSICO LIGERO PARA OBJETOS AGARRABLES (.grabbable)
+       ================================================================ */
+    const PhysicsBodies = [];
 
-        const interactiveByChamber = new Map();
-        const floorsByChamber = new Map();
+    function registerBody(id, chamberIdx, homeArr, radius, halfY) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      PhysicsBodies.push({
+        id,
+        el,
+        chamberIdx,
+        home: new THREE.Vector3(homeArr[0], homeArr[1], homeArr[2]),
+        pos: new THREE.Vector3(homeArr[0], homeArr[1], homeArr[2]),
+        vel: new THREE.Vector3(),
+        radius,
+        halfY,
+        heldBy: null, // 'pc' | 'left' | 'right' | null
+        snapped: false,
+        sleeping: false
+      });
+    }
 
-        function addEl(parent, tag, attrs, html) {
-          const e = document.createElement(tag);
-          if (attrs) Object.keys(attrs).forEach((k) => e.setAttribute(k, attrs[k]));
-          if (html) e.innerHTML = html;
-          parent.appendChild(e);
-          return e;
-        }
+    function getBodyById(id) {
+      return PhysicsBodies.find((b) => b.id === id) || null;
+    }
 
-        function registerFloor(chamberId, el) {
-          if (!floorsByChamber.has(chamberId)) floorsByChamber.set(chamberId, []);
-          const arr = floorsByChamber.get(chamberId);
-          const grab = () => {
-            const m = el.getObject3D('mesh');
-            if (m && !arr.includes(m)) arr.push(m);
-          };
-          grab();
-          el.addEventListener('object3dset', grab);
-        }
+    function resetBody(body, flash = false) {
+      body.heldBy = null;
+      body.snapped = false;
+      body.sleeping = false;
+      body.vel.set(0, 0, 0);
+      body.pos.copy(body.home);
+      body.el.object3D.position.copy(body.home);
+      body.el.object3D.rotation.set(0, 0, 0);
+      if (flash) AudioFX.grab();
+    }
 
-        function registerInteractive(chamberId, el, label, onAction, accent = '#5af5c8') {
-          if (!interactiveByChamber.has(chamberId)) interactiveByChamber.set(chamberId, new Set());
-          el._nexoLabel = label;
-          el._nexoAction = onAction;
-          el._nexoAccent = accent;
-          interactiveByChamber.get(chamberId).add(el);
-          return el;
-        }
-
-        function applyGridMat(el, bg, lineCol, rx, ry) {
-          const apply = () => {
-            const m = el.getObject3D('mesh');
-            if (!m || !m.material) return;
-            m.material.map = makeGridTexture(bg, lineCol, rx, ry);
-            m.material.needsUpdate = true;
-          };
-          apply();
-          el.addEventListener('object3dset', apply);
-          el.addEventListener('loaded', apply);
-        }
-
-        function addMural(parent, x, y, z, rotY, w, h, title, quote, iconType, accent, bg) {
-          const tex = makeMuralTexture(title, quote, iconType, accent, bg);
-          const mesh = new THREE.Mesh(
-            new THREE.PlaneGeometry(w, h),
-            new THREE.MeshBasicMaterial({ map: tex })
-          );
-          mesh.position.set(x, y, z);
-          mesh.rotation.y = THREE.MathUtils.degToRad(rotY);
-          parent.object3D.add(mesh);
-          return mesh;
-        }
-
-        function buildPortal(chamberId, parent, x, y, z, accent, label, onEnter) {
-          const holder = addEl(parent, 'a-entity', { position: `${x} ${y} ${z}` }, `
-            <a-torus class="p-outer" position="0 1.65 0" radius="1.28" radius-tubular="0.11" segments-tubular="24"
-              material="color: ${accent}; emissive: ${accent}; emissiveIntensity: 0.9"></a-torus>
-            <a-torus class="p-inner" position="0 1.65 0" radius="0.98" radius-tubular="0.045" segments-tubular="20"
-              material="color: #fef08a; emissive: #facc15; emissiveIntensity: 0.85"></a-torus>
-            <a-circle position="0 1.65 0" radius="1.15"
-              material="shader: flat; color: ${accent}; opacity: 0.28; transparent: true; side: double"></a-circle>
-            <a-cylinder position="0 0.04 0" radius="1.35" height="0.08"
-              material="color: #0f172a; emissive: ${accent}; emissiveIntensity: 0.35"></a-cylinder>
-            <a-light type="point" color="${accent}" intensity="1.1" distance="11" position="0 1.8 0.6"></a-light>
-          `);
-          registerInteractive(chamberId, holder, label, onEnter, accent);
-          return {
-            el: holder,
-            outer: holder.querySelector('.p-outer'),
-            inner: holder.querySelector('.p-inner'),
-            onEnter
-          };
-        }
-
-        const activeFx = [];
-        const burstGeo = new THREE.OctahedronGeometry(0.14, 0);
-        const burstMats = {};
-        function spawnBurst(x, y, z, color = '#5af5c8', count = 16) {
-          if (!burstMats[color]) burstMats[color] = new THREE.MeshBasicMaterial({ color });
-          const mat = burstMats[color];
-          for (let i = 0; i < count; i++) {
-            const m = new THREE.Mesh(burstGeo, mat);
-            m.position.set(x, y, z);
-            fxLayerEl.object3D.add(m);
-            activeFx.push({
-              mesh: m,
-              vx: (Math.random() - 0.5) * 6.5,
-              vy: 1.5 + Math.random() * 4.5,
-              vz: (Math.random() - 0.5) * 6.5,
-              life: 0.55 + Math.random() * 0.3,
-              maxLife: 0.85
-            });
+    function getSupportY(x, z, curY, halfY) {
+      let bestY = 0;
+      const solids = getActiveSolids();
+      for (const s of solids) {
+        if (!s.topY) continue;
+        if (x >= s.minX && x <= s.maxX && z >= s.minZ && z <= s.maxZ) {
+          if (curY - halfY >= s.topY - 0.16 && s.topY > bestY) {
+            bestY = s.topY;
           }
         }
-
-        let toastTimer = null;
-        function showToast(sub, title, accent = '#5af5c8') {
-          const b = document.getElementById('toast-banner');
-          document.getElementById('toast-sub').textContent = sub;
-          document.getElementById('toast-title').textContent = title;
-          b.style.borderColor = accent;
-          b.style.display = 'block';
-          if (toastTimer) clearTimeout(toastTimer);
-          toastTimer = setTimeout(() => { b.style.display = 'none'; }, 3200);
+      }
+      // Placas de carga de cámara 2
+      if (State.activeChamber === 2) {
+        if (Math.hypot(x + 2.35, z + 1.75) < 0.5 || Math.hypot(x - 2.35, z + 1.75) < 0.5) {
+          if (curY - halfY >= 0.04) bestY = Math.max(bestY, 0.1);
         }
-
-        const MP_HANDLERS = {};
-        let mpBound = false;
-        function tryBindMP() {
-          if (mpBound || !window.EgibideMP || typeof window.EgibideMP.onAction !== 'function') return;
-          mpBound = true;
-          window.EgibideMP.onAction((modId, data) => {
-            if (typeof MP_HANDLERS[modId] === 'function') MP_HANDLERS[modId](data || {});
-          });
-        }
-        setInterval(tryBindMP, 900);
-
-        function mpSend(modId, data, pos) {
-          tryBindMP();
-          if (window.EgibideMP && typeof window.EgibideMP.emitAction === 'function') {
-            window.EgibideMP.emitAction(modId, data, pos || null);
-          }
-        }
-
-        /* =====================================================================
-           4. GESTOR DE SECUENCIA ALEATORIA (12 CÁMARAS)
-           ===================================================================== */
-        const ALL_PUZZLE_IDS = [
-          'pillar', 'backwards', 'bridge', 'fallup',
-          'window', 'calm', 'anamorph', 'tardis',
-          'penrose', 'stillness', 'quantum', 'choice'
-        ];
-        const chambers = {};
-        const urlParams = new URLSearchParams(location.search);
-        const initialCount = Number(urlParams.get('camaras')) || (urlParams.get('todas') === '1' ? ALL_PUZZLE_IDS.length : 6);
-
-        const STATE = {
-          sequence: [],
-          seqIndex: -1,
-          activeId: 'atrium',
-          targetCount: initialCount,
-          inVR: false,
-          transitioning: false,
-          backwardsGlideUntil: 0
-        };
-
-        function shuffle(arr) {
-          const a = arr.slice();
-          for (let i = a.length - 1; i > 0; i--) {
-            const j = Math.floor(Math.random() * (i + 1));
-            [a[i], a[j]] = [a[j], a[i]];
-          }
-          return a;
-        }
-
-        function generateSequence(count) {
-          STATE.targetCount = Math.min(ALL_PUZZLE_IDS.length, Math.max(1, count));
-          STATE.sequence = shuffle(ALL_PUZZLE_IDS).slice(0, STATE.targetCount);
-        }
-        generateSequence(STATE.targetCount);
-
-        function resolveNextRoomAction() {
-          const nextParam = urlParams.get('next');
-          if (nextParam) {
-            return {
-              label: '🚪 CONTINUAR HACIA LA SIGUIENTE SALA',
-              go: () => { window.location.href = nextParam; }
-            };
-          }
-          if (window.EgibideVR && typeof window.EgibideVR.irSiguiente === 'function') {
-            return {
-              label: '🚪 CONTINUAR EL ESCAPE ROOM',
-              go: () => { window.EgibideVR.irSiguiente(); }
-            };
-          }
-          return {
-            label: '🚪 VOLVER AL MENÚ PRINCIPAL',
-            go: () => { window.location.href = './index.html'; }
-          };
-        }
-
-        function updateHUD() {
-          const ch = chambers[STATE.activeId];
-          if (STATE.activeId === 'atrium') {
-            hudProgressEl.textContent = `ATRIO · ${STATE.sequence.length} DE ${ALL_PUZZLE_IDS.length}`;
-            hudChamberEl.textContent = '📍 Atrio del Nexo';
-          } else if (STATE.activeId === 'exit') {
-            hudProgressEl.textContent = '✨ COMPLETADO';
-            hudChamberEl.textContent = '📍 Santuario de Salida';
-          } else {
-            hudProgressEl.textContent = `CÁMARA ${STATE.seqIndex + 1} / ${STATE.sequence.length}`;
-            hudChamberEl.textContent = `📍 ${ch ? ch.title : ''}`;
-          }
-        }
-
-        function goToChamber(id, isRetry = false) {
-          if (STATE.transitioning) return;
-          const target = chambers[id];
-          if (!target) return;
-
-          STATE.transitioning = true;
-          STATE.backwardsGlideUntil = 0;
-          if (!isRetry) SFX.portal();
-          veil2dEl.style.opacity = '1';
-          if (STATE.inVR) {
-            vrVeilEl.setAttribute('visible', 'true');
-            vrVeilEl.setAttribute('material', 'opacity', '0.92');
-          }
-
-          setTimeout(() => {
-            Object.keys(chambers).forEach((k) => {
-              chambers[k].el.setAttribute('visible', k === id ? 'true' : 'false');
-            });
-            STATE.activeId = id;
-            if (typeof target.onEnter === 'function') target.onEnter();
-            rigEl.object3D.position.set(target.spawn.x, target.spawn.y, target.spawn.z);
-            updateHUD();
-
-            if (id !== 'atrium' && id !== 'exit') {
-              showToast(`CÁMARA ${STATE.seqIndex + 1} DE ${STATE.sequence.length}`, target.title, target.accent);
-            } else if (id === 'exit') {
-              showToast('✨ NEXO SUPERADO', 'Has atravesado el laberinto de la percepción', '#facc15');
-            }
-
-            setTimeout(() => {
-              veil2dEl.style.opacity = '0';
-              if (STATE.inVR) {
-                vrVeilEl.setAttribute('material', 'opacity', '0');
-                vrVeilEl.setAttribute('visible', 'false');
-              }
-              STATE.transitioning = false;
-            }, 220);
-          }, 230);
-        }
-
-        function advanceFromCurrentChamber() {
-          if (STATE.activeId === 'atrium') {
-            STATE.seqIndex = 0;
-            goToChamber(STATE.sequence[0]);
-            return;
-          }
-          STATE.seqIndex += 1;
-          if (STATE.seqIndex < STATE.sequence.length) {
-            goToChamber(STATE.sequence[STATE.seqIndex]);
-          } else {
-            goToChamber('exit');
-          }
-        }
-
-        document.getElementById('btn-retry').onclick = () => goToChamber(STATE.activeId, true);
-        document.getElementById('btn-skip').onclick = () => {
-          if (STATE.activeId === 'exit') {
-            generateSequence(STATE.targetCount);
-            STATE.seqIndex = 0;
-            goToChamber(STATE.sequence[0]);
-          } else {
-            advanceFromCurrentChamber();
-          }
-        };
-
-        /* =====================================================================
-           5. ATRIO INICIAL (X = -120)
-           ===================================================================== */
-        (function buildAtrium() {
-          const id = 'atrium';
-          const CX = -120;
-          const el = addEl(rootEl, 'a-entity', { position: `${CX} 0 0` });
-
-          const floor = addEl(el, 'a-box', { position: '0 -0.25 0', width: '16', height: '0.5', depth: '18', color: '#111c2d' });
-          applyGridMat(floor, '#0f1b2d', '#1e3a5f', 8, 9);
-          registerFloor(id, floor);
-
-          addEl(el, 'a-box', { position: '0 6.2 0', width: '16', height: '0.4', depth: '18', color: '#09111f' });
-          [
-            [-8, 3, 0, 0.5, 6.4, 18], [8, 3, 0, 0.5, 6.4, 18],
-            [0, 3, -9, 16, 6.4, 0.5], [0, 3, 9, 16, 6.4, 0.5]
-          ].forEach(([x, y, z, w, h, d]) => {
-            const wall = addEl(el, 'a-box', { position: `${x} ${y} ${z}`, width: w, height: h, depth: d, color: '#132035' });
-            applyGridMat(wall, '#101b2c', '#1e324d', 4, 2);
-          });
-
-          [-5.5, 5.5].forEach((px) => {
-            [-4, 2].forEach((pz) => {
-              addEl(el, 'a-cylinder', { position: `${px} 3 ${pz}`, radius: '0.28', height: '6', color: '#1e293b' });
-              addEl(el, 'a-torus', {
-                position: `${px} 4.2 ${pz}`, rotation: '90 0 0', radius: '0.42', 'radius-tubular': '0.05',
-                material: 'color: #facc15; emissive: #f59e0b; emissiveIntensity: 0.9'
-              });
-            });
-          });
-
-          addMural(el, 0, 3.85, -8.68, 0, 7.8, 3.2,
-            'EL NEXO',
-            'Aquí las reglas habituales dejan de cumplirse. Nadie te dirá qué hacer: escucha lo que sugieren las paredes y atrévete a pensar distinto.',
-            'spiral', '#5af5c8', '#091221'
-          );
-
-          const modeEl = addEl(el, 'a-entity', { position: '-4.2 1.2 -2.2', rotation: '0 32 0' }, `
-            <a-box position="0 -0.45 0" width="1.1" height="1.1" depth="1.1" color="#1e293b"></a-box>
-            <a-octahedron position="0 0.5 0" radius="0.36"
-              material="color: #facc15; emissive: #f59e0b; emissiveIntensity: 0.9"></a-octahedron>
-          `);
-          registerInteractive(id, modeEl, '🔀 ALTERNAR RUTA (6 / 12 CÁMARAS)', () => {
-            const nextCount = STATE.targetCount === 6 ? 12 : 6;
-            generateSequence(nextCount);
-            SFX.shift();
-            spawnBurst(CX - 4.2, 1.7, -2.2, '#facc15', 14);
-            updateHUD();
-            showToast('RUTA ACTUALIZADA', `Encadenarás ${nextCount} cámaras aleatorias`, '#facc15');
-          }, '#facc15');
-
-          const portal = buildPortal(id, el, 0, 0, -5.6, '#5af5c8', '🌀 ENTRAR AL NEXO', () => {
-            advanceFromCurrentChamber();
-          });
-
-          chambers[id] = {
-            id, title: 'Atrio del Nexo', accent: '#5af5c8', el,
-            spawn: { x: CX, y: 0, z: 6.0 },
-            portals: [portal],
-            clampPos(p) {
-              p.x = Math.max(CX - 7.1, Math.min(CX + 7.1, p.x));
-              p.z = Math.max(-7.8, Math.min(8.1, p.z));
-              p.y = 0;
-            },
-            update(dt, now, p) {
-              if (Math.hypot(p.x - CX, p.z + 5.6) < 1.35) advanceFromCurrentChamber();
-            }
-          };
-        })();
-
-        /* =====================================================================
-           6. CÁMARA 1: EL PILAR DEL PÉNDULO (CAMBIAR DE SENTIDO · X = 0)
-           ===================================================================== */
-        (function buildChamberPillar() {
-          const id = 'pillar';
-          const CX = 0;
-          const el = addEl(rootEl, 'a-entity', { position: `${CX} 0 0`, visible: 'false' });
-
-          const floor = addEl(el, 'a-box', { position: '0 -0.25 0', width: '14', height: '0.5', depth: '22', color: '#101b2b' });
-          applyGridMat(floor, '#0f1a2a', '#243b55', 7, 11);
-          registerFloor(id, floor);
-
-          addEl(el, 'a-box', { position: '0 5.6 0', width: '14', height: '0.4', depth: '22', color: '#09111f' });
-          [[-7, 2.8, 0, 0.5, 5.6, 14], [7, 2.8, 0, 0.5, 5.6, 14], [0, 2.8, 7, 14, 5.6, 0.5]].forEach(([x, y, z, w, h, d]) => {
-            const wEl = addEl(el, 'a-box', { position: `${x} ${y} ${z}`, width: w, height: h, depth: d, color: '#162235' });
-            applyGridMat(wEl, '#132033', '#274060', 4, 2);
-          });
-
-          const northWall = addEl(el, 'a-box', { position: '0 2.8 -7', width: '14', height: '5.6', depth: '0.5', color: '#162235' });
-          applyGridMat(northWall, '#132033', '#274060', 4, 2);
-
-          [[-3.6, 2.8, -10.2, 0.5, 5.6, 6.6], [3.6, 2.8, -10.2, 0.5, 5.6, 6.6], [0, 2.8, -13.4, 7.6, 5.6, 0.5]].forEach(([x, y, z, w, h, d]) => {
-            const wEl = addEl(el, 'a-box', { position: `${x} ${y} ${z}`, width: w, height: h, depth: d, color: '#102433' });
-            applyGridMat(wEl, '#0d202e', '#1e4e5f', 2, 2);
-          });
-
-          const pillar = addEl(el, 'a-entity', { position: '0 0 0' }, `
-            <a-box position="0 2.8 0" width="3.2" height="5.6" depth="3.2" color="#1e293b"></a-box>
-            <a-box class="p-ring" position="0 1.35 0" width="3.36" height="0.22" depth="3.36"
-              material="color: #5af5c8; emissive: #5af5c8; emissiveIntensity: 0.9"></a-box>
-            <a-box class="p-ring2" position="0 3.95 0" width="3.36" height="0.22" depth="3.36"
-              material="color: #5af5c8; emissive: #5af5c8; emissiveIntensity: 0.9"></a-box>
-          `);
-          const ring1 = pillar.querySelector('.p-ring');
-          const ring2 = pillar.querySelector('.p-ring2');
-
-          addMural(el, 0, 2.65, 1.66, 0, 3.0, 1.65,
-            'EL PÉNDULO',
-            'Insistir siempre en el mismo sentido solo profundiza el círculo.',
-            'pillar', '#5af5c8', '#0b1322'
-          );
-          addMural(el, -6.68, 2.5, 0, 90, 5.4, 2.5,
-            'MORALEJA',
-            'Si hacer siempre lo mismo no cambia nada, quizá la clave esté en desandar lo andado en sentido contrario.',
-            'pillar', '#facc15', '#0b1322'
-          );
-
-          const portal = buildPortal(id, el, 0, 0, -11.4, '#5af5c8', '🌀 CRUZAR EL UMBRAL', () => {
-            advanceFromCurrentChamber();
-          });
-
-          let prevAng = 0;
-          let accAngle = 0;
-          let phase = 0;
-          let firstDir = 0;
-          let peakAngle = 0;
-          let warnedLoop = false;
-          let unlocked = false;
-
-          function setRingColor(col) {
-            ring1.setAttribute('material', `color: ${col}; emissive: ${col}; emissiveIntensity: 0.95`);
-            ring2.setAttribute('material', `color: ${col}; emissive: ${col}; emissiveIntensity: 0.95`);
-          }
-
-          chambers[id] = {
-            id, title: 'El Pilar del Péndulo', accent: '#5af5c8', el,
-            spawn: { x: CX, y: 0, z: 5.1 },
-            portals: [portal],
-            onEnter() {
-              prevAng = Math.atan2(0, 5.1);
-              accAngle = 0;
-              phase = 0;
-              firstDir = 0;
-              peakAngle = 0;
-              warnedLoop = false;
-              unlocked = false;
-              northWall.setAttribute('visible', 'true');
-              setRingColor('#5af5c8');
-            },
-            clampPos(p) {
-              const minZ = unlocked ? -12.4 : -6.2;
-              p.x = Math.max(CX - 6.2, Math.min(CX + 6.2, p.x));
-              p.z = Math.max(minZ, Math.min(6.2, p.z));
-              if (p.z < -6.4) p.x = Math.max(CX - 2.8, Math.min(CX + 2.8, p.x));
-              const dx = p.x - CX;
-              const dz = p.z;
-              if (Math.abs(dx) < 2.05 && Math.abs(dz) < 2.05) {
-                if (Math.abs(dx) > Math.abs(dz)) p.x = CX + (dx >= 0 ? 2.05 : -2.05);
-                else p.z = dz >= 0 ? 2.05 : -2.05;
-              }
-              p.y = 0;
-            },
-            update(dt, now, p) {
-              const ang = Math.atan2(p.x - CX, p.z);
-              let diff = ang - prevAng;
-              if (diff > Math.PI) diff -= Math.PI * 2;
-              if (diff < -Math.PI) diff += Math.PI * 2;
-              prevAng = ang;
-              accAngle += diff;
-
-              if (!unlocked) {
-                if (phase === 0 && Math.abs(accAngle) >= 2.25) {
-                  phase = 1;
-                  firstDir = Math.sign(accAngle);
-                  peakAngle = accAngle;
-                  setRingColor('#facc15');
-                  SFX.tone(392, 493.88, 0.32, 'triangle', 0.09);
-                } else if (phase === 1) {
-                  // Si sigue insistiendo en la misma dirección, actualiza el pico y avisa con pulso ámbar-rojo
-                  if ((accAngle - peakAngle) * firstDir > 0) {
-                    peakAngle = accAngle;
-                    if (!warnedLoop && Math.abs(accAngle) > 5.6) {
-                      warnedLoop = true;
-                      setRingColor('#f87171');
-                      SFX.deny();
-                    }
-                  }
-                  const revDist = (peakAngle - accAngle) * firstDir;
-                  if (revDist > 1.0 && warnedLoop) {
-                    warnedLoop = false;
-                    setRingColor('#a78bfa');
-                    SFX.tone(523.25, 587.33, 0.28, 'sine', 0.08);
-                  }
-                  if (revDist >= 2.75) {
-                    unlocked = true;
-                    northWall.setAttribute('visible', 'false');
-                    setRingColor('#22c55e');
-                    SFX.solve();
-                    spawnBurst(CX, 2.5, -7, '#5af5c8', 24);
-                  }
-                }
-              } else if (Math.hypot(p.x - CX, p.z + 11.4) < 1.35) {
-                advanceFromCurrentChamber();
-              }
-            }
-          };
-        })();
-
-        /* =====================================================================
-           7. CÁMARA 2: EL PASILLO TÍMIDO (DOBLE COMPUERTA · X = 100)
-           ===================================================================== */
-        (function buildChamberBackwards() {
-          const id = 'backwards';
-          const CX = 100;
-          const el = addEl(rootEl, 'a-entity', { position: `${CX} 0 0`, visible: 'false' });
-
-          const floor = addEl(el, 'a-box', { position: '0 -0.25 -3', width: '7.4', height: '0.5', depth: '28', color: '#111b2a' });
-          applyGridMat(floor, '#0f1928', '#223650', 4, 14);
-          registerFloor(id, floor);
-
-          addEl(el, 'a-box', { position: '0 5.0 -3', width: '7.4', height: '0.4', depth: '28', color: '#09111f' });
-          [
-            [-3.7, 2.5, -3, 0.5, 5.0, 28], [3.7, 2.5, -3, 0.5, 5.0, 28],
-            [0, 2.5, 11, 7.4, 5.0, 0.5], [0, 2.5, -17, 7.4, 5.0, 0.5]
-          ].forEach(([x, y, z, w, h, d]) => {
-            const wEl = addEl(el, 'a-box', { position: `${x} ${y} ${z}`, width: w, height: h, depth: d, color: '#142033' });
-            applyGridMat(wEl, '#121d2f', '#253954', 5, 2);
-          });
-
-          const doorDefs = [-4.2, -10.4].map((dz) => {
-            const left = addEl(el, 'a-box', {
-              position: `-1.75 2.4 ${dz}`, width: '3.5', height: '4.8', depth: '0.42',
-              material: 'color: #f59e0b; emissive: #78350f; emissiveIntensity: 0.45'
-            });
-            const right = addEl(el, 'a-box', {
-              position: `1.75 2.4 ${dz}`, width: '3.5', height: '4.8', depth: '0.42',
-              material: 'color: #f59e0b; emissive: #78350f; emissiveIntensity: 0.45'
-            });
-            const bar = addEl(el, 'a-box', {
-              position: `0 4.65 ${dz + 0.3}`, width: '4.2', height: '0.22', depth: '0.15',
-              material: 'color: #ef4444; emissive: #ef4444; emissiveIntensity: 0.9'
-            });
-            return { z: dz, left, right, bar, openAmt: 0.85 };
-          });
-
-          addMural(el, -3.4, 2.4, 4.0, 90, 5.4, 2.4,
-            'EL PASILLO TÍMIDO',
-            'Hay metas que se cierran ante quien las persigue de frente.',
-            'backwards', '#facc15', '#0b1322'
-          );
-          addMural(el, 0, 3.0, 10.68, 180, 5.2, 2.2,
-            'REFLEJO',
-            'A veces el único modo de llegar es dar la espalda a lo que buscas.',
-            'backwards', '#5af5c8', '#091826'
-          );
-
-          // Glifo discreto para retroceder en móvil/VR sin dar instrucciones literales
-          const backGlyph = addEl(el, 'a-entity', { position: '0 1.25 10.42' }, `
-            <a-octahedron radius="0.32" material="color: #5af5c8; emissive: #10b981; emissiveIntensity: 0.9"></a-octahedron>
-            <a-torus radius="0.52" radius-tubular="0.04" material="color: #fef08a; emissive: #facc15; emissiveIntensity: 0.85"></a-torus>
-          `);
-          registerInteractive(id, backGlyph, '◈ DESPLAZAR', () => {
-            STATE.backwardsGlideUntil = performance.now() + 2600;
-            SFX.step();
-          }, '#5af5c8');
-
-          const portal = buildPortal(id, el, 0, 0, -14.4, '#facc15', '🌀 CRUZAR EL UMBRAL', () => {
-            advanceFromCurrentChamber();
-          });
-
-          let wasOpenSound = false;
-
-          chambers[id] = {
-            id, title: 'El Pasillo Tímido', accent: '#facc15', el,
-            spawn: { x: CX, y: 0, z: 8.4 },
-            portals: [portal],
-            onEnter() {
-              doorDefs.forEach((d) => { d.openAmt = 0.85; });
-              wasOpenSound = false;
-              STATE.backwardsGlideUntil = 0;
-            },
-            clampPos(p) {
-              p.x = Math.max(CX - 2.9, Math.min(CX + 2.9, p.x));
-              let minZ = -15.6;
-              for (const d of doorDefs) {
-                if (d.openAmt <= 0.68 && p.z > d.z - 0.6) {
-                  minZ = Math.max(minZ, d.z + 0.78);
-                }
-              }
-              p.z = Math.max(minZ, Math.min(9.9, p.z));
-              p.y = 0;
-            },
-            update(dt, now, p, camDir) {
-              backGlyph.object3D.rotation.z += dt * 1.1;
-              if (now < STATE.backwardsGlideUntil && camDir.z > 0.35) {
-                p.z -= 4.3 * dt;
-              }
-
-              const lookingNorth = -camDir.z;
-              doorDefs.forEach((d) => {
-                const dist = Math.max(0, p.z - d.z);
-                let targetOpen;
-                if (lookingNorth < -0.25) {
-                  targetOpen = 1.0;
-                } else {
-                  targetOpen = Math.max(0, Math.min(0.92, (dist - 3.2) / 12.0));
-                }
-                d.openAmt += (targetOpen - d.openAmt) * Math.min(1, dt * 6.5);
-                const off = 1.75 + d.openAmt * 1.95;
-                d.left.object3D.position.x = -off;
-                d.right.object3D.position.x = off;
-                const ok = d.openAmt > 0.68;
-                d.bar.setAttribute('material', 'color', ok ? '#22c55e' : '#ef4444');
-                d.bar.setAttribute('material', 'emissive', ok ? '#22c55e' : '#ef4444');
-              });
-
-              if (lookingNorth < -0.25 && !wasOpenSound) {
-                wasOpenSound = true;
-                SFX.shift();
-              } else if (lookingNorth > 0.25) {
-                wasOpenSound = false;
-              }
-
-              if (Math.hypot(p.x - CX, p.z + 14.4) < 1.55) advanceFromCurrentChamber();
-            }
-          };
-        })();
-
-        /* =====================================================================
-           8. CÁMARA 3: EL ABISMO DE LA MIRADA (DOS TRAMOS + OJO LATERAL · X = 200)
-           ===================================================================== */
-        (function buildChamberBridge() {
-          const id = 'bridge';
-          const CX = 200;
-          const el = addEl(rootEl, 'a-entity', { position: `${CX} 0 0`, visible: 'false' });
-
-          const startPlat = addEl(el, 'a-box', { position: '0 -0.4 9.6', width: '12', height: '0.8', depth: '6.2', color: '#101c2e' });
-          applyGridMat(startPlat, '#101c2e', '#264266', 6, 3);
-          registerFloor(id, startPlat);
-
-          const midPlat = addEl(el, 'a-box', { position: '0 -0.4 -1.4', width: '6.2', height: '0.8', depth: '4.2', color: '#13253b' });
-          applyGridMat(midPlat, '#122338', '#2c4f78', 3, 2);
-          registerFloor(id, midPlat);
-
-          const endPlat = addEl(el, 'a-box', { position: '0 -0.4 -12.6', width: '12', height: '0.8', depth: '6.4', color: '#101c2e' });
-          applyGridMat(endPlat, '#101c2e', '#264266', 6, 3);
-          registerFloor(id, endPlat);
-
-          [
-            [-6.4, 2.2, -1.5, 0.5, 11, 30], [6.4, 2.2, -1.5, 0.5, 11, 30],
-            [0, 2.2, 13.0, 13, 11, 0.5], [0, 2.2, -16.0, 13, 11, 0.5]
-          ].forEach(([x, y, z, w, h, d]) => {
-            const wEl = addEl(el, 'a-box', { position: `${x} ${y} ${z}`, width: w, height: h, depth: d, color: '#0c1626' });
-            applyGridMat(wEl, '#0b1423', '#1c2f4a', 7, 3);
-          });
-          addEl(el, 'a-plane', { position: '0 -6.5 -1.5', rotation: '-90 0 0', width: '14', height: '30', material: 'shader: flat; color: #050a14' });
-
-          // Tramo 1 (z = +5.9 a +1.1) sostenido por el Ojo Frontal
-          const tiles1 = [];
-          for (let i = 0; i < 5; i++) {
-            const tz = 5.8 - i * 1.15;
-            const tile = addEl(el, 'a-box', {
-              position: `0 -0.14 ${tz}`, width: '3.0', height: '0.24', depth: '1.0',
-              material: 'color: #38bdf8; emissive: #0ea5e9; emissiveIntensity: 0.6; transparent: true; opacity: 0.13'
-            });
-            registerFloor(id, tile);
-            tiles1.push(tile);
-          }
-
-          // Tramo 2 (z = -4.1 a -8.9) sostenido por el Ojo Lateral en la pared derecha
-          const tiles2 = [];
-          for (let i = 0; i < 5; i++) {
-            const tz = -4.2 - i * 1.15;
-            const tile = addEl(el, 'a-box', {
-              position: `0 -0.14 ${tz}`, width: '3.0', height: '0.24', depth: '1.0',
-              material: 'color: #a78bfa; emissive: #8b5cf6; emissiveIntensity: 0.6; transparent: true; opacity: 0.13'
-            });
-            registerFloor(id, tile);
-            tiles2.push(tile);
-          }
-
-          const eye1 = addEl(el, 'a-entity', { position: '0 2.4 -1.4' }, `
-            <a-torus class="eo" radius="0.82" radius-tubular="0.08"
-              material="color: #38bdf8; emissive: #38bdf8; emissiveIntensity: 0.9"></a-torus>
-            <a-sphere class="ep" radius="0.28"
-              material="color: #fef08a; emissive: #facc15; emissiveIntensity: 0.95"></a-sphere>
-          `);
-          const eye2 = addEl(el, 'a-entity', { position: '5.85 2.4 -6.6', rotation: '0 -90 0' }, `
-            <a-torus class="eo" radius="0.88" radius-tubular="0.08"
-              material="color: #a78bfa; emissive: #a78bfa; emissiveIntensity: 0.9"></a-torus>
-            <a-sphere class="ep" radius="0.30"
-              material="color: #fef08a; emissive: #facc15; emissiveIntensity: 0.95"></a-sphere>
-          `);
-
-          let lockedForever = false;
-          const lockSwitch = addEl(el, 'a-entity', { position: '3.6 0.9 -10.8' }, `
-            <a-cylinder position="0 -0.35 0" radius="0.45" height="1.1" color="#1e293b"></a-cylinder>
-            <a-octahedron position="0 0.55 0" radius="0.32"
-              material="color: #facc15; emissive: #f59e0b; emissiveIntensity: 0.85"></a-octahedron>
-          `);
-          registerInteractive(id, lockSwitch, '◈ CONSOLIDAR CRISTAL', () => {
-            lockedForever = true;
-            SFX.solve();
-            spawnBurst(CX + 3.6, 1.5, -10.8, '#5af5c8', 18);
-            mpSend('nexo_bridge_lock', { locked: true }, { x: CX + 3.6, y: 1.5, z: -10.8 });
-          }, '#facc15');
-
-          let remoteGaze1Until = 0;
-          let remoteGaze2Until = 0;
-          MP_HANDLERS.nexo_bridge_lock = (d) => { if (d.locked) lockedForever = true; };
-          MP_HANDLERS.nexo_bridge_gaze = (d) => {
-            if (d.which === 2) remoteGaze2Until = performance.now() + 2000;
-            else remoteGaze1Until = performance.now() + 2000;
-          };
-
-          addMural(el, -5.95, 2.4, 9.6, 90, 5.2, 2.3,
-            'EL ABISMO DE LA MIRADA',
-            'Solo resiste aquello que sostienes con tu atención.',
-            'eye_bridge', '#38bdf8', '#0b1322'
-          );
-          addMural(el, 5.95, 2.4, 9.6, -90, 5.2, 2.3,
-            'MORALEJA',
-            'Dos miradas sostienen con facilidad lo que una sola alcanza de reojo.',
-            'eye_bridge', '#5af5c8', '#0b1322'
-          );
-
-          const portal = buildPortal(id, el, 0, 0, -14.2, '#38bdf8', '🌀 CRUZAR EL UMBRAL', () => {
-            advanceFromCurrentChamber();
-          });
-
-          let solid1Until = 0, solid2Until = 0;
-          let solid1 = false, solid2 = false;
-          let lastEmit1 = 0, lastEmit2 = 0;
-          const v1 = new THREE.Vector3(), v2 = new THREE.Vector3();
-
-          function paintTiles(arr, isSolid, baseCol) {
-            arr.forEach((t) => {
-              t.setAttribute('material', 'opacity', isSolid ? '0.93' : '0.12');
-              t.setAttribute('material', 'color', isSolid ? '#5af5c8' : baseCol);
-              t.setAttribute('material', 'emissiveIntensity', isSolid ? '0.85' : '0.25');
-            });
-          }
-
-          chambers[id] = {
-            id, title: 'El Abismo de la Mirada', accent: '#38bdf8', el,
-            spawn: { x: CX, y: 0, z: 10.8 },
-            portals: [portal],
-            onEnter() {
-              solid1Until = 0; solid2Until = 0;
-              solid1 = false; solid2 = false;
-              paintTiles(tiles1, false, '#38bdf8');
-              paintTiles(tiles2, false, '#a78bfa');
-            },
-            clampPos(p) {
-              p.x = Math.max(CX - 5.6, Math.min(CX + 5.6, p.x));
-              p.z = Math.max(-15.2, Math.min(12.2, p.z));
-              const dx = Math.abs(p.x - CX);
-              const inGap1 = p.z < 6.45 && p.z > 0.75;
-              const onMid = p.z <= 0.75 && p.z >= -3.55;
-              const inGap2 = p.z < -3.55 && p.z > -9.35;
-
-              if (inGap1 && (dx > 1.72 || !solid1)) {
-                SFX.whoosh();
-                p.set(CX, 0, 9.2);
-              } else if (onMid && dx > 3.25) {
-                SFX.whoosh();
-                p.set(CX, 0, -1.4);
-              } else if (inGap2 && (dx > 1.72 || !solid2)) {
-                SFX.whoosh();
-                p.set(CX, 0, -1.4);
-              }
-              p.y = 0;
-            },
-            update(dt, now, p, camDir, camPos) {
-              v1.set(CX - camPos.x, 2.4 - camPos.y, -1.4 - camPos.z).normalize();
-              v2.set(CX + 5.85 - camPos.x, 2.4 - camPos.y, -6.6 - camPos.z).normalize();
-
-              if (camDir.dot(v1) > 0.56) {
-                solid1Until = now + 1150;
-                if (now - lastEmit1 > 900) {
-                  lastEmit1 = now;
-                  mpSend('nexo_bridge_gaze', { which: 1 }, { x: CX, y: 2.4, z: -1.4 });
-                }
-              }
-              if (camDir.dot(v2) > 0.52) {
-                solid2Until = now + 1350;
-                if (now - lastEmit2 > 900) {
-                  lastEmit2 = now;
-                  mpSend('nexo_bridge_gaze', { which: 2 }, { x: CX + 5.85, y: 2.4, z: -6.6 });
-                }
-              }
-
-              const ns1 = lockedForever || now < solid1Until || now < remoteGaze1Until;
-              const ns2 = lockedForever || now < solid2Until || now < remoteGaze2Until;
-
-              if (ns1 !== solid1) {
-                solid1 = ns1;
-                if (solid1) SFX.tone(440, 554.37, 0.2, 'sine', 0.08);
-                paintTiles(tiles1, solid1, '#38bdf8');
-              }
-              if (ns2 !== solid2) {
-                solid2 = ns2;
-                if (solid2) SFX.tone(523.25, 659.25, 0.2, 'sine', 0.08);
-                paintTiles(tiles2, solid2, '#a78bfa');
-              }
-
-              eye1.object3D.rotation.z += dt * (solid1 ? 1.8 : 0.45);
-              eye2.object3D.rotation.z += dt * (solid2 ? 1.8 : 0.45);
-              if (Math.hypot(p.x - CX, p.z + 14.2) < 1.5) advanceFromCurrentChamber();
-            }
-          };
-        })();
-
-        /* =====================================================================
-           9. CÁMARA 4: EL SALTO DE FE (ESCALERA FALSA + ABISMO · X = 300)
-           ===================================================================== */
-        (function buildChamberFallUp() {
-          const id = 'fallup';
-          const CX = 300;
-          const el = addEl(rootEl, 'a-entity', { position: `${CX} 0 0`, visible: 'false' });
-
-          [
-            [-6.5, 5, 0, 0.5, 22, 16], [6.5, 5, 0, 0.5, 22, 16],
-            [0, 5, 8, 13, 22, 0.5], [0, 5, -8, 13, 22, 0.5]
-          ].forEach(([x, y, z, w, h, d]) => {
-            const wEl = addEl(el, 'a-box', { position: `${x} ${y} ${z}`, width: w, height: h, depth: d, color: '#131d30' });
-            applyGridMat(wEl, '#101a2c', '#233652', 4, 6);
-          });
-
-          const lowPlat = addEl(el, 'a-box', { position: '0 -0.35 4.8', width: '13', height: '0.7', depth: '6.4', color: '#16253b' });
-          applyGridMat(lowPlat, '#132236', '#2b476b', 6, 3);
-          registerFloor(id, lowPlat);
-
-          // Escalera truncada hacia una puerta dorada sellada (distracción visual)
-          for (let i = 0; i < 6; i++) {
-            addEl(el, 'a-box', {
-              position: `${4.8} ${0.25 + i * 0.45} ${5.2 - i * 0.65}`,
-              width: '2.0', height: '0.42', depth: '0.68', color: '#334155'
-            });
-          }
-          addEl(el, 'a-box', {
-            position: '6.15 4.2 1.2', width: '0.25', height: '3.0', depth: '2.0',
-            material: 'color: #f59e0b; emissive: #78350f; emissiveIntensity: 0.4'
-          });
-
-          const highPlat = addEl(el, 'a-box', { position: '0 5.65 -4.75', width: '13', height: '0.7', depth: '6.5', color: '#132a36' });
-          applyGridMat(highPlat, '#102633', '#1d6678', 6, 3);
-          registerFloor(id, highPlat);
-
-          addEl(el, 'a-plane', { position: '0 -8.5 -2.5', rotation: '-90 0 0', width: '13', height: '12', material: 'shader: flat; color: #0ea5e9; opacity: 0.26; transparent: true' });
-          [-4.2, 0, 4.2].forEach((bx) => {
-            addEl(el, 'a-cylinder', {
-              position: `${bx} 3 -2.5`, radius: '0.14', height: '20',
-              material: 'shader: flat; color: #5af5c8; opacity: 0.14; transparent: true'
-            });
-          });
-
-          addMural(el, -6.18, 2.4, 4.6, 90, 5.2, 2.3,
-            'EL SALTO DE FE',
-            'Cuando toda subida está quebrada, tocar fondo puede ser la única manera de llegar a la cima.',
-            'fall_up', '#a78bfa', '#0b1322'
-          );
-
-          const voidTrigger = addEl(el, 'a-entity', { position: '0 0.9 1.05' }, `
-            <a-octahedron radius="0.28" material="color: #a78bfa; emissive: #8b5cf6; emissiveIntensity: 0.85"></a-octahedron>
-            <a-torus rotation="90 0 0" radius="0.48" radius-tubular="0.035" material="color: #fef08a; emissive: #facc15; emissiveIntensity: 0.8"></a-torus>
-          `);
-          let falling = false, onUpper = false, vy = 0;
-
-          registerInteractive(id, voidTrigger, '✦ ASOMARSE AL ABISMO', () => {
-            if (onUpper || falling) return;
-            rigEl.object3D.position.set(CX, -0.1, 0.2);
-            falling = true;
-            vy = -2.0;
-            SFX.whoosh();
-          }, '#a78bfa');
-
-          const portal = buildPortal(id, el, 0, 6.0, -6.1, '#a78bfa', '🌀 CRUZAR EL UMBRAL', () => {
-            advanceFromCurrentChamber();
-          });
-
-          chambers[id] = {
-            id, title: 'El Salto de Fe', accent: '#a78bfa', el,
-            spawn: { x: CX, y: 0, z: 6.1 },
-            portals: [portal],
-            onEnter() { falling = false; onUpper = false; vy = 0; },
-            clampPos(p) {
-              p.x = Math.max(CX - 5.7, Math.min(CX + 5.7, p.x));
-              if (onUpper) {
-                p.z = Math.max(-7.1, Math.min(-1.8, p.z));
-                if (!falling) p.y = 6.0;
-              } else {
-                p.z = Math.max(-6.8, Math.min(7.2, p.z));
-                if (!falling && p.z < 1.35) {
-                  falling = true;
-                  vy = -1.2;
-                  SFX.whoosh();
-                } else if (!falling) {
-                  p.y = 0;
-                }
-              }
-            },
-            update(dt, now, p) {
-              voidTrigger.object3D.rotation.y += dt * 1.3;
-              if (falling) {
-                vy -= 14.5 * dt;
-                p.y += vy * dt;
-                if (!onUpper && p.y < -3.8) {
-                  onUpper = true;
-                  p.set(CX, 12.6, -3.2);
-                  vy = -3.8;
-                  SFX.solve();
-                  spawnBurst(CX, 11.8, -3.2, '#a78bfa', 20);
-                } else if (onUpper && p.y <= 6.0) {
-                  p.y = 6.0;
-                  falling = false;
-                  vy = 0;
-                  spawnBurst(p.x, 6.2, p.z, '#5af5c8', 12);
-                }
-              } else if (onUpper && Math.hypot(p.x - CX, p.z + 6.1) < 1.45) {
-                advanceFromCurrentChamber();
-              }
-            }
-          };
-        })();
-
-        /* =====================================================================
-           10. CÁMARA 5: LOS DOS MARCOS (REALIDAD vs ESPEJISMO · X = 400)
-           ===================================================================== */
-        (function buildChamberWindow() {
-          const id = 'window';
-          const CX = 400;
-          const el = addEl(rootEl, 'a-entity', { position: `${CX} 0 0`, visible: 'false' });
-
-          const floor = addEl(el, 'a-box', { position: '0 -0.25 -2', width: '15', height: '0.5', depth: '24', color: '#101b2c' });
-          applyGridMat(floor, '#0f1a2b', '#223855', 8, 12);
-          registerFloor(id, floor);
-
-          addEl(el, 'a-box', { position: '0 5.6 -2', width: '15', height: '0.4', depth: '24', color: '#09111f' });
-          [
-            [-7.5, 2.8, -2, 0.5, 5.6, 24], [7.5, 2.8, -2, 0.5, 5.6, 24],
-            [0, 2.8, 10, 15, 5.6, 0.5], [0, 2.8, -14, 15, 5.6, 0.5]
-          ].forEach(([x, y, z, w, h, d]) => {
-            const wEl = addEl(el, 'a-box', { position: `${x} ${y} ${z}`, width: w, height: h, depth: d, color: '#142034' });
-            applyGridMat(wEl, '#121d30', '#233a57', 5, 2);
-          });
-
-          function makeFrame(fx, col) {
-            return addEl(el, 'a-entity', { position: `${fx} 0 1.0` }, `
-              <a-box position="-1.35 1.85 0" width="0.26" height="3.7" depth="0.26"
-                material="color: ${col}; emissive: ${col}; emissiveIntensity: 0.65"></a-box>
-              <a-box position="1.35 1.85 0" width="0.26" height="3.7" depth="0.26"
-                material="color: ${col}; emissive: ${col}; emissiveIntensity: 0.65"></a-box>
-              <a-box position="0 3.65 0" width="2.96" height="0.26" depth="0.26"
-                material="color: ${col}; emissive: ${col}; emissiveIntensity: 0.65"></a-box>
-              <a-plane class="f-veil" position="0 1.8 0" width="2.45" height="3.5"
-                material="shader: flat; color: ${col}; opacity: 0.14; transparent: true; side: double"></a-plane>
-            `);
-          }
-
-          const frameL = makeFrame(-3.0, '#facc15');
-          const frameR = makeFrame(3.0, '#5af5c8');
-          const veilL = frameL.querySelector('.f-veil');
-          const veilR = frameR.querySelector('.f-veil');
-
-          const illusionWall = addEl(el, 'a-box', { position: '0 2.8 -8.2', width: '15', height: '5.6', depth: '0.5', color: '#162235' });
-          applyGridMat(illusionWall, '#142033', '#274060', 5, 2);
-
-          addMural(illusionWall, 0, 0, 0.3, 0, 5.6, 2.3,
-            'MURO CIEGO',
-            'Rodeando las preguntas solo se encuentra piedra.',
-            'window', '#f87171', '#1a1118'
-          );
-
-          addMural(el, -7.18, 2.45, 5.4, 90, 5.4, 2.4,
-            'LOS DOS MARCOS',
-            'Dos umbrales parecen iguales; solo quien mira a través descubre cuál es real.',
-            'window', '#facc15', '#0b1322'
-          );
-
-          let trueSide = 1; // +1 = derecha, -1 = izquierda (aleatorio en cada visita)
-          let frameCrossed = false;
-          let prevZ = 7.6;
-
-          function triggerFrame(side) {
-            if (side === trueSide) {
-              rigEl.object3D.position.set(CX + side * 3.0, 0, -0.4);
-              frameCrossed = true;
-              SFX.solve();
-              spawnBurst(CX + side * 3.0, 1.8, 1.0, '#5af5c8', 22);
-            } else {
-              SFX.deny();
-              spawnBurst(CX + side * 3.0, 1.8, 1.0, '#f87171', 14);
-              rigEl.object3D.position.set(CX, 0, 7.6);
-            }
-          }
-
-          registerInteractive(id, veilL, '✦ ATRAVESAR UMBRAL', () => triggerFrame(-1), '#facc15');
-          registerInteractive(id, veilR, '✦ ATRAVESAR UMBRAL', () => triggerFrame(1), '#5af5c8');
-
-          const portal = buildPortal(id, el, 0, 0, -11.6, '#facc15', '🌀 CRUZAR EL UMBRAL', () => {
-            advanceFromCurrentChamber();
-          });
-
-          chambers[id] = {
-            id, title: 'Los Dos Marcos', accent: '#facc15', el,
-            spawn: { x: CX, y: 0, z: 7.6 },
-            portals: [portal],
-            onEnter() {
-              trueSide = Math.random() < 0.5 ? -1 : 1;
-              frameCrossed = false;
-              prevZ = 7.6;
-              illusionWall.setAttribute('visible', 'true');
-            },
-            clampPos(p) {
-              p.x = Math.max(CX - 6.6, Math.min(CX + 6.6, p.x));
-              const minZ = frameCrossed ? -13.0 : -7.3;
-              p.z = Math.max(minZ, Math.min(9.1, p.z));
-              p.y = 0;
-            },
-            update(dt, now, p, camDir, camPos) {
-              const trueX = CX + trueSide * 3.0;
-              const falseX = CX - trueSide * 3.0;
-
-              if (!frameCrossed && prevZ > 1.05 && p.z <= 1.05) {
-                if (Math.abs(p.x - trueX) < 1.32) {
-                  frameCrossed = true;
-                  SFX.solve();
-                  spawnBurst(trueX, 1.8, 1.0, '#5af5c8', 22);
-                } else if (Math.abs(p.x - falseX) < 1.32) {
-                  SFX.deny();
-                  spawnBurst(falseX, 1.8, 1.0, '#f87171', 14);
-                  p.set(CX, 0, 7.6);
-                }
-              }
-              prevZ = p.z;
-
-              let lookingThroughTrue = false;
-              if (!frameCrossed && camPos.z > 1.1 && camDir.z < -0.15) {
-                const t = (1.0 - camPos.z) / camDir.z;
-                if (t > 0 && t < 18) {
-                  const hitX = camPos.x + camDir.x * t;
-                  const hitY = camPos.y + camDir.y * t;
-                  if (Math.abs(hitX - trueX) < 1.35 && hitY > 0.05 && hitY < 3.65) {
-                    lookingThroughTrue = true;
-                  }
-                }
-              }
-
-              illusionWall.setAttribute('visible', !(frameCrossed || lookingThroughTrue) ? 'true' : 'false');
-              if (frameCrossed && Math.hypot(p.x - CX, p.z + 11.6) < 1.45) advanceFromCurrentChamber();
-            }
-          };
-        })();
-
-        /* =====================================================================
-           11. CÁMARA 6: EL CORREDOR DE LA CALMA (4 COMPUERTAS · X = 500)
-           ===================================================================== */
-        (function buildChamberCalm() {
-          const id = 'calm';
-          const CX = 500;
-          const el = addEl(rootEl, 'a-entity', { position: `${CX} 0 0`, visible: 'false' });
-
-          const floor = addEl(el, 'a-box', { position: '0 -0.25 -3', width: '7.6', height: '0.5', depth: '30', color: '#101c2c' });
-          applyGridMat(floor, '#0f1b2a', '#1e3a52', 4, 15);
-          registerFloor(id, floor);
-
-          addEl(el, 'a-box', { position: '0 5.0 -3', width: '7.6', height: '0.4', depth: '30', color: '#09111f' });
-          [
-            [-3.8, 2.5, -3, 0.5, 5.0, 30], [3.8, 2.5, -3, 0.5, 5.0, 30],
-            [0, 2.5, 12, 7.6, 5.0, 0.5], [0, 2.5, -18, 7.6, 5.0, 0.5]
-          ].forEach(([x, y, z, w, h, d]) => {
-            const wEl = addEl(el, 'a-box', { position: `${x} ${y} ${z}`, width: w, height: h, depth: d, color: '#122032' });
-            applyGridMat(wEl, '#101d2e', '#1f3b54', 6, 2);
-          });
-
-          addMural(el, -3.5, 2.4, 7.2, 90, 5.4, 2.4,
-            'EL CORREDOR DE LA CALMA',
-            'La prisa levanta muros que la serenidad vuelve aire.',
-            'calm', '#22c55e', '#0b1322'
-          );
-
-          const pulseStripL = addEl(el, 'a-box', { position: '-3.35 0.05 -3', width: '0.16', height: '0.06', depth: '28', material: 'color: #22c55e; emissive: #22c55e; emissiveIntensity: 0.9' });
-          const pulseStripR = addEl(el, 'a-box', { position: '3.35 0.05 -3', width: '0.16', height: '0.06', depth: '28', material: 'color: #22c55e; emissive: #22c55e; emissiveIntensity: 0.9' });
-
-          const gates = [4.0, -0.8, -5.6, -10.4].map((gz) => {
-            const gRoot = addEl(el, 'a-entity', { position: `0 0 ${gz}` });
-            const left = addEl(gRoot, 'a-box', {
-              position: '-1.75 2.4 0', width: '3.4', height: '4.6', depth: '0.28',
-              material: 'color: #22c55e; emissive: #10b981; emissiveIntensity: 0.7; transparent: true; opacity: 0.75'
-            });
-            const right = addEl(gRoot, 'a-box', {
-              position: '1.75 2.4 0', width: '3.4', height: '4.6', depth: '0.28',
-              material: 'color: #22c55e; emissive: #10b981; emissiveIntensity: 0.7; transparent: true; opacity: 0.75'
-            });
-            return { z: gz, left, right, open: 1 };
-          });
-
-          const portal = buildPortal(id, el, 0, 0, -15.0, '#22c55e', '🌀 CRUZAR EL UMBRAL', () => {
-            advanceFromCurrentChamber();
-          });
-
-          let rushMeter = 0, lockedUntil = 0;
-          let lastPos = new THREE.Vector3(CX, 0, 9.6);
-
-          chambers[id] = {
-            id, title: 'El Corredor de la Calma', accent: '#22c55e', el,
-            spawn: { x: CX, y: 0, z: 9.6 },
-            portals: [portal],
-            onEnter() {
-              rushMeter = 0; lockedUntil = 0;
-              lastPos.set(CX, 0, 9.6);
-              gates.forEach((g) => { g.open = 1; });
-            },
-            clampPos(p) {
-              p.x = Math.max(CX - 3.0, Math.min(CX + 3.0, p.x));
-              p.z = Math.max(-16.6, Math.min(10.8, p.z));
-              for (const g of gates) {
-                if (g.open < 0.65 && lastPos.z > g.z + 0.3 && p.z < g.z + 0.62) {
-                  p.z = g.z + 0.62;
-                }
-              }
-              p.y = 0;
-            },
-            update(dt, now, p) {
-              const moved = Math.hypot(p.x - lastPos.x, p.z - lastPos.z);
-              const speed = moved / Math.max(dt, 0.008);
-              lastPos.copy(p);
-
-              if (speed > 2.35) rushMeter = Math.min(1.25, rushMeter + dt * 1.35);
-              else rushMeter = Math.max(0, rushMeter - dt * 1.25);
-
-              if (rushMeter > 0.78 && now > lockedUntil) {
-                lockedUntil = now + 1350;
-                SFX.deny();
-              }
-
-              const calm = now > lockedUntil && rushMeter < 0.58;
-              const col = calm ? '#22c55e' : '#ef4444';
-              pulseStripL.setAttribute('material', 'color', col);
-              pulseStripL.setAttribute('material', 'emissive', col);
-              pulseStripR.setAttribute('material', 'color', col);
-              pulseStripR.setAttribute('material', 'emissive', col);
-
-              gates.forEach((g) => {
-                const target = calm ? 1 : 0;
-                g.open += (target - g.open) * Math.min(1, dt * 8.5);
-                const ox = 1.72 + g.open * 1.85;
-                g.left.object3D.position.x = -ox;
-                g.right.object3D.position.x = ox;
-                g.left.setAttribute('material', 'color', col);
-                g.left.setAttribute('material', 'emissive', col);
-                g.right.setAttribute('material', 'color', col);
-                g.right.setAttribute('material', 'emissive', col);
-              });
-
-              if (Math.hypot(p.x - CX, p.z + 15.0) < 1.5) advanceFromCurrentChamber();
-            }
-          };
-        })();
-
-        /* =====================================================================
-           12. CÁMARA 7: LA ESCULTURA OCULTA (ANAMORFOSIS SUTIL · X = 600)
-           ===================================================================== */
-        (function buildChamberAnamorph() {
-          const id = 'anamorph';
-          const CX = 600;
-          const el = addEl(rootEl, 'a-entity', { position: `${CX} 0 0`, visible: 'false' });
-
-          const floor = addEl(el, 'a-box', { position: '0 -0.25 0', width: '18', height: '0.5', depth: '18', color: '#101b2c' });
-          applyGridMat(floor, '#0f1a2b', '#233857', 9, 9);
-          registerFloor(id, floor);
-
-          addEl(el, 'a-box', { position: '0 6.2 0', width: '18', height: '0.4', depth: '18', color: '#09111f' });
-          [
-            [-9, 3.1, 0, 0.5, 6.2, 18], [9, 3.1, 0, 0.5, 6.2, 18],
-            [0, 3.1, 9, 18, 6.2, 0.5], [0, 3.1, -9, 18, 6.2, 0.5]
-          ].forEach(([x, y, z, w, h, d]) => {
-            const wEl = addEl(el, 'a-box', { position: `${x} ${y} ${z}`, width: w, height: h, depth: d, color: '#142034' });
-            applyGridMat(wEl, '#121d2f', '#243a59', 5, 2);
-          });
-
-          // Grabado discreto en el suelo (sin círculo chillón ni pista literal)
-          const focalLocal = new THREE.Vector3(-5.8, 1.62, 4.6);
-          const targetLocal = new THREE.Vector3(2.2, 2.65, -3.0);
-
-          const spotEl = addEl(el, 'a-entity', { position: `${focalLocal.x} 0.03 ${focalLocal.z}` }, `
-            <a-ring rotation="-90 0 0" radius-inner="0.46" radius-outer="0.54"
-              material="shader: flat; color: #64748b; opacity: 0.75; transparent: true; side: double"></a-ring>
-            <a-circle rotation="-90 0 0" radius="0.14"
-              material="shader: flat; color: #f472b6; opacity: 0.55; transparent: true; side: double"></a-circle>
-          `);
-          registerInteractive(id, spotEl, '✦ OBSERVAR DESDE AQUÍ', () => {
-            rigEl.object3D.position.set(CX + focalLocal.x, 0, focalLocal.z);
-            SFX.step();
-          }, '#f472b6');
-
-          const dir = targetLocal.clone().sub(focalLocal).normalize();
-          const right = new THREE.Vector3().crossVectors(dir, new THREE.Vector3(0, 1, 0)).normalize();
-          const up = new THREE.Vector3().crossVectors(right, dir).normalize();
-
-          const keyPts = [];
-          for (let i = 0; i < 10; i++) {
-            const a = (i / 10) * Math.PI * 2;
-            keyPts.push([-1.35 + Math.cos(a) * 0.56, Math.sin(a) * 0.56]);
-          }
-          for (let i = 0; i < 8; i++) keyPts.push([-0.68 + i * 0.31, 0]);
-          keyPts.push([0.92, -0.32], [0.92, -0.64], [1.48, -0.32], [1.48, -0.64], [1.2, -0.32], [1.48, -0.92]);
-
-          const depthFactors = [0.42, 1.28, 0.62, 1.08, 0.52, 1.32, 0.74, 0.96, 0.46, 1.22,
-                                0.58, 1.18, 0.48, 1.3, 0.68, 1.05, 0.54, 1.24, 0.64, 1.12, 0.5, 1.26, 0.78, 0.94];
-          const cubes = [];
-          keyPts.forEach(([u, v], idx) => {
-            const planePt = targetLocal.clone().addScaledVector(right, u).addScaledVector(up, v);
-            const ray = planePt.sub(focalLocal);
-            const k = depthFactors[idx % depthFactors.length];
-            const pos = focalLocal.clone().addScaledVector(ray, k);
-            const sz = (0.25 * k).toFixed(3);
-            const col = idx < 10 ? '#facc15' : '#5af5c8';
-            const cube = addEl(el, 'a-box', {
-              position: `${pos.x.toFixed(3)} ${pos.y.toFixed(3)} ${pos.z.toFixed(3)}`,
-              width: sz, height: sz, depth: sz,
-              material: `color: ${col}; emissive: ${col}; emissiveIntensity: 0.45`
-            });
-            cubes.push({ el: cube, baseCol: col });
-          });
-
-          const barrier = addEl(el, 'a-box', {
-            position: '0 2.0 -5.6', width: '4.4', height: '4.0', depth: '0.25',
-            material: 'color: #f472b6; emissive: #db2777; emissiveIntensity: 0.65; transparent: true; opacity: 0.65'
-          });
-
-          addMural(el, 8.68, 2.5, 3.0, -90, 5.4, 2.4,
-            'LA ESCULTURA OCULTA',
-            'El caos no es ausencia de orden, sino un punto de vista incompleto.',
-            'anamorph', '#f472b6', '#0b1322'
-          );
-
-          const portal = buildPortal(id, el, 0, 0, -7.2, '#f472b6', '🌀 CRUZAR EL UMBRAL', () => {
-            advanceFromCurrentChamber();
-          });
-
-          let solved = false, alignProg = 0;
-          const lookVec = new THREE.Vector3();
-
-          function unlockAnamorph(fromRemote) {
-            if (solved) return;
-            solved = true;
-            barrier.setAttribute('visible', 'false');
-            cubes.forEach((c) => c.el.setAttribute('material', 'color: #fef08a; emissive: #facc15; emissiveIntensity: 1.0'));
-            SFX.solve();
-            spawnBurst(CX, 2.1, -5.6, '#facc15', 26);
-            if (!fromRemote) mpSend('nexo_anamorph_done', { done: true }, { x: CX, y: 2.1, z: -5.6 });
-          }
-          MP_HANDLERS.nexo_anamorph_done = (d) => { if (d.done) unlockAnamorph(true); };
-
-          chambers[id] = {
-            id, title: 'La Escultura Oculta', accent: '#f472b6', el,
-            spawn: { x: CX + 2.8, y: 0, z: 6.8 },
-            portals: [portal],
-            onEnter() {
-              solved = false; alignProg = 0;
-              barrier.setAttribute('visible', 'true');
-              cubes.forEach((c) => c.el.setAttribute('material', `color: ${c.baseCol}; emissive: ${c.baseCol}; emissiveIntensity: 0.45`));
-            },
-            clampPos(p) {
-              p.x = Math.max(CX - 8.1, Math.min(CX + 8.1, p.x));
-              const minZ = (!solved && Math.abs(p.x - CX) < 2.6) ? -4.9 : -8.0;
-              p.z = Math.max(minZ, Math.min(8.1, p.z));
-              p.y = 0;
-            },
-            update(dt, now, p, camDir, camPos) {
-              if (!solved) {
-                const distSpot = Math.hypot(p.x - (CX + focalLocal.x), p.z - focalLocal.z);
-                lookVec.set(CX + targetLocal.x - camPos.x, targetLocal.y - camPos.y, targetLocal.z - camPos.z).normalize();
-                const aligned = distSpot < 1.35 && camDir.dot(lookVec) > 0.82;
-                if (aligned) {
-                  alignProg = Math.min(1, alignProg + dt * 0.9);
-                  const glow = (0.45 + alignProg * 0.55).toFixed(2);
-                  cubes.forEach((c) => c.el.setAttribute('material', 'emissiveIntensity', glow));
-                  if (alignProg >= 1) unlockAnamorph(false);
-                } else {
-                  alignProg = Math.max(0, alignProg - dt * 0.8);
-                }
-              } else if (Math.hypot(p.x - CX, p.z + 7.2) < 1.5) {
-                advanceFromCurrentChamber();
-              }
-            }
-          };
-        })();
-
-        /* =====================================================================
-           13. CÁMARA 8: LA CAJA INFINITA (ENTRADA OCULTA + TARDIS · X = 700)
-           ===================================================================== */
-        (function buildChamberTardis() {
-          const id = 'tardis';
-          const CX = 700;
-          const el = addEl(rootEl, 'a-entity', { position: `${CX} 0 0`, visible: 'false' });
-
-          const extGroup = addEl(el, 'a-entity');
-          const extFloor = addEl(extGroup, 'a-box', { position: '0 -0.25 0', width: '12', height: '0.5', depth: '12', color: '#131f33' });
-          applyGridMat(extFloor, '#111d30', '#263d5e', 6, 6);
-          registerFloor(id, extFloor);
-
-          addEl(extGroup, 'a-box', { position: '0 4.6 0', width: '12', height: '0.4', depth: '12', color: '#09111f' });
-          [
-            [-6, 2.3, 0, 0.5, 4.6, 12], [6, 2.3, 0, 0.5, 4.6, 12],
-            [0, 2.3, 6, 12, 4.6, 0.5], [0, 2.3, -6, 12, 4.6, 0.5]
-          ].forEach(([x, y, z, w, h, d]) => {
-            const wEl = addEl(extGroup, 'a-box', { position: `${x} ${y} ${z}`, width: w, height: h, depth: d, color: '#16243a' });
-            applyGridMat(wEl, '#132033', '#274060', 4, 2);
-          });
-
-          // Caseta cerrada de frente (+Z) con la puerta escondida en la cara trasera (-Z)
-          addEl(extGroup, 'a-entity', { position: '0 0 0' }, `
-            <a-box position="-1.2 1.4 0" width="0.18" height="2.8" depth="2.4" color="#1e3a8a"></a-box>
-            <a-box position="1.2 1.4 0" width="0.18" height="2.8" depth="2.4" color="#1e3a8a"></a-box>
-            <a-box position="0 1.4 1.2" width="2.4" height="2.8" depth="0.18" color="#1e3a8a"></a-box>
-            <a-box position="0 2.85 0" width="2.7" height="0.22" depth="2.7"
-              material="color: #facc15; emissive: #f59e0b; emissiveIntensity: 0.65"></a-box>
-            <a-box position="-0.85 1.4 -1.2" width="0.7" height="2.8" depth="0.18" color="#1d4ed8"></a-box>
-            <a-box position="0.85 1.4 -1.2" width="0.7" height="2.8" depth="0.18" color="#1d4ed8"></a-box>
-            <a-plane position="0 1.35 -1.1" width="1.05" height="2.6"
-              material="shader: flat; color: #38bdf8; opacity: 0.24; transparent: true; side: double"></a-plane>
-          `);
-
-          addMural(extGroup, -5.68, 2.25, 0.6, 90, 4.8, 2.2,
-            'LA CAJA INFINITA',
-            'Quien juzga por la fachada nunca descubre el universo que guarda detrás.',
-            'tardis', '#38bdf8', '#0b1322'
-          );
-
-          const doorTrigger = addEl(extGroup, 'a-box', {
-            position: '0 1.35 -1.15', width: '1.1', height: '2.5', depth: '0.2',
-            material: 'opacity: 0.01; transparent: true'
-          });
-          registerInteractive(id, doorTrigger, '✦ ENTRAR', () => {
-            rigEl.object3D.position.set(CX, 0, 0.2);
-          }, '#38bdf8');
-
-          // Catedral interior expandida hacia +Z (siguiendo la dirección natural al cruzar la puerta trasera)
-          const intGroup = addEl(el, 'a-entity', { visible: 'false' });
-          const intFloor = addEl(intGroup, 'a-box', { position: '0 -0.25 10.5', width: '24', height: '0.5', depth: '26', color: '#091224' });
-          applyGridMat(intFloor, '#091324', '#1d4ed8', 12, 13);
-          registerFloor(id, intFloor);
-
-          [
-            [-12, 6, 10.5, 0.5, 13, 26], [12, 6, 10.5, 0.5, 13, 26],
-            [0, 6, 23.5, 24, 13, 0.5], [0, 12.6, 10.5, 24, 0.5, 26]
-          ].forEach(([x, y, z, w, h, d]) => {
-            addEl(intGroup, 'a-box', { position: `${x} ${y} ${z}`, width: w, height: h, depth: d, color: '#060c1a' });
-          });
-
-          for (let i = 0; i < 5; i++) {
-            const az = 2.6 + i * 4.2;
-            const col = i % 2 === 0 ? '#5af5c8' : '#facc15';
-            addEl(intGroup, 'a-torus', {
-              position: `0 4.5 ${az}`, radius: '5.8', 'radius-tubular': '0.16', arc: '180',
-              material: `color: ${col}; emissive: ${col}; emissiveIntensity: 0.85`
-            });
-            addEl(intGroup, 'a-octahedron', {
-              position: `${i % 2 === 0 ? -4.5 : 4.5} ${3.2 + (i % 3)} ${az}`, radius: '0.45',
-              material: `color: ${col}; emissive: ${col}; emissiveIntensity: 1`
-            });
-          }
-
-          addEl(intGroup, 'a-box', { position: '-6.5 6 -2.4', width: '11', height: '13', depth: '0.5', color: '#060c1a' });
-          addEl(intGroup, 'a-box', { position: '6.5 6 -2.4', width: '11', height: '13', depth: '0.5', color: '#060c1a' });
-          addEl(intGroup, 'a-box', { position: '0 7.8 -2.4', width: '2.4', height: '9.5', depth: '0.5', color: '#060c1a' });
-
-          addMural(intGroup, 0, 5.2, 23.0, 180, 7.2, 2.8,
-            'ESPACIO IMPOSIBLE',
-            'Lo pequeño en apariencia puede albergar horizontes enteros.',
-            'tardis', '#5af5c8', '#081224'
-          );
-
-          const portal = buildPortal(id, intGroup, 0, 0, 19.6, '#5af5c8', '🌀 CRUZAR EL UMBRAL', () => {
-            advanceFromCurrentChamber();
-          });
-          portal.el.setAttribute('rotation', '0 180 0');
-
-          let inside = false;
-
-          chambers[id] = {
-            id, title: 'La Caja Infinita', accent: '#38bdf8', el,
-            spawn: { x: CX, y: 0, z: 4.5 },
-            portals: [portal],
-            onEnter() {
-              inside = false;
-              extGroup.setAttribute('visible', 'true');
-              intGroup.setAttribute('visible', 'false');
-            },
-            clampPos(p) {
-              if (!inside) {
-                p.x = Math.max(CX - 5.1, Math.min(CX + 5.1, p.x));
-                p.z = Math.max(-5.1, Math.min(5.1, p.z));
-                const dx = p.x - CX;
-                const inBoxX = Math.abs(dx) < 1.5;
-                const inBoxZ = p.z > -1.45 && p.z < 1.5;
-                if (inBoxX && inBoxZ) {
-                  if (Math.abs(dx) < 0.72 && p.z < 0.35) {
-                    // Entrada por cara trasera (-Z) permitida
-                  } else if (p.z > 0.75) {
-                    p.z = 1.54;
-                  } else if (Math.abs(dx) >= 0.72 && p.z < -0.75) {
-                    p.z = -1.5;
-                  } else {
-                    p.x = CX + (dx >= 0 ? 1.55 : -1.55);
-                  }
-                }
-              } else {
-                p.x = Math.max(CX - 10.8, Math.min(CX + 10.8, p.x));
-                p.z = Math.max(-2.0, Math.min(22.2, p.z));
-              }
-              p.y = 0;
-            },
-            update(dt, now, p) {
-              if (!inside && Math.abs(p.x - CX) < 0.92 && p.z > -0.75 && p.z < 0.95) {
-                inside = true;
-                extGroup.setAttribute('visible', 'false');
-                intGroup.setAttribute('visible', 'true');
-                SFX.tardis(true);
-                spawnBurst(CX, 2.2, 2.8, '#5af5c8', 24);
-              } else if (inside && p.z < -1.5 && Math.abs(p.x - CX) < 1.4) {
-                inside = false;
-                extGroup.setAttribute('visible', 'true');
-                intGroup.setAttribute('visible', 'false');
-                p.set(CX, 0, -2.3);
-                SFX.tardis(false);
-              }
-              if (inside && Math.hypot(p.x - CX, p.z - 19.6) < 1.65) advanceFromCurrentChamber();
-            }
-          };
-        })();
-
-        /* =====================================================================
-           14. CÁMARA 9 (NUEVA): EL SENDERO SIN FIN (BUCLE INFINITO · X = 800)
-           ===================================================================== */
-        (function buildChamberPenrose() {
-          const id = 'penrose';
-          const CX = 800;
-          const el = addEl(rootEl, 'a-entity', { position: `${CX} 0 0`, visible: 'false' });
-
-          const floor = addEl(el, 'a-box', { position: '0 -0.25 -5', width: '6.8', height: '0.5', depth: '48', color: '#101b2d' });
-          applyGridMat(floor, '#0f1a2b', '#233b59', 4, 24);
-          registerFloor(id, floor);
-
-          addEl(el, 'a-box', { position: '0 5.2 -5', width: '6.8', height: '0.4', depth: '48', color: '#09111f' });
-          [
-            [-3.4, 2.6, -5, 0.5, 5.2, 48], [3.4, 2.6, -5, 0.5, 5.2, 48],
-            [0, 2.6, -29, 6.8, 5.2, 0.5], [0, 2.6, 18.5, 6.8, 5.2, 0.5]
-          ].forEach(([x, y, z, w, h, d]) => {
-            const wEl = addEl(el, 'a-box', { position: `${x} ${y} ${z}`, width: w, height: h, depth: d, color: '#142236' });
-            applyGridMat(wEl, '#111e30', '#233957', 8, 2);
-          });
-
-          // Costillas repetitivas exactas cada 4.0m para que el bucle sea imperceptible
-          for (let rz = 8; rz >= -24; rz -= 4) {
-            addEl(el, 'a-box', { position: `-3.1 2.6 ${rz}`, width: '0.28', height: '5.0', depth: '0.32', color: '#1e293b' });
-            addEl(el, 'a-box', { position: `3.1 2.6 ${rz}`, width: '0.28', height: '5.0', depth: '0.32', color: '#1e293b' });
-            addEl(el, 'a-box', {
-              position: `0 4.88 ${rz}`, width: '6.2', height: '0.16', depth: '0.24',
-              material: 'color: #38bdf8; emissive: #0ea5e9; emissiveIntensity: 0.7'
-            });
-          }
-
-          // Señuelo luminoso lejano al Norte
-          addEl(el, 'a-torus', {
-            position: '0 2.1 -27.5', radius: '1.5', 'radius-tubular': '0.12',
-            material: 'color: #facc15; emissive: #f59e0b; emissiveIntensity: 0.9'
-          });
-
-          // Pared Sur cerrada inicialmente en z = +10.2 (se abre al desistir y volver atrás)
-          const southWall = addEl(el, 'a-box', { position: '0 2.6 10.2', width: '6.8', height: '5.2', depth: '0.45', color: '#142236' });
-          applyGridMat(southWall, '#111e30', '#233957', 3, 2);
-
-          addMural(el, -3.12, 2.35, 2.0, 90, 4.8, 2.2,
-            'EL SENDERO SIN FIN',
-            'Avanzar sin descanso por el mismo camino no siempre acerca al destino.',
-            'loop', '#38bdf8', '#0b1322'
-          );
-          addMural(el, 3.12, 2.35, -10.0, -90, 4.8, 2.2,
-            'MORALEJA',
-            'Saber dar media vuelta a tiempo es otra forma de avanzar.',
-            'loop', '#facc15', '#0b1322'
-          );
-
-          const portal = buildPortal(id, el, 0, 0, 15.2, '#5af5c8', '🌀 CRUZAR EL UMBRAL', () => {
-            advanceFromCurrentChamber();
-          });
-          portal.el.setAttribute('rotation', '0 180 0');
-
-          let exploredForward = false;
-          let unlocked = false;
-
-          chambers[id] = {
-            id, title: 'El Sendero sin Fin', accent: '#38bdf8', el,
-            spawn: { x: CX, y: 0, z: 6.8 },
-            portals: [portal],
-            onEnter() {
-              exploredForward = false;
-              unlocked = false;
-              southWall.setAttribute('visible', 'true');
-            },
-            clampPos(p) {
-              p.x = Math.max(CX - 2.6, Math.min(CX + 2.6, p.x));
-              const maxZ = unlocked ? 17.2 : 9.4;
-              p.z = Math.max(-24, Math.min(maxZ, p.z));
-              p.y = 0;
-            },
-            update(dt, now, p) {
-              if (p.z < 0.8) exploredForward = true;
-
-              // Bucle sin costuras al insistir hacia adelante
-              if (p.z < -8.0) {
-                p.z += 12.0; // Múltiplo exacto de 4.0m
-                SFX.tone(240, 220, 0.22, 'sine', 0.055);
-              }
-
-              // Si decide volver hacia la entrada tras haber avanzado, se revela la salida atrás
-              if (exploredForward && !unlocked && p.z > 6.6) {
-                unlocked = true;
-                southWall.setAttribute('visible', 'false');
-                SFX.solve();
-                spawnBurst(CX, 2.3, 10.2, '#5af5c8', 22);
-              }
-
-              if (unlocked && Math.hypot(p.x - CX, p.z - 15.2) < 1.55) {
-                advanceFromCurrentChamber();
-              }
-            }
-          };
-        })();
-
-        /* =====================================================================
-           15. CÁMARA 10 (NUEVA): EL SANTUARIO DE LA QUIETUD (INMOVILIDAD · X = 900)
-           ===================================================================== */
-        (function buildChamberStillness() {
-          const id = 'stillness';
-          const CX = 900;
-          const el = addEl(rootEl, 'a-entity', { position: `${CX} 0 0`, visible: 'false' });
-
-          const floor = addEl(el, 'a-box', { position: '0 -0.25 0', width: '16', height: '0.5', depth: '16', color: '#0f1a2b' });
-          applyGridMat(floor, '#0d1726', '#223854', 8, 8);
-          registerFloor(id, floor);
-
-          addEl(el, 'a-box', { position: '0 6.2 0', width: '16', height: '0.4', depth: '16', color: '#09111f' });
-          [
-            [-8, 3.1, 0, 0.5, 6.2, 16], [8, 3.1, 0, 0.5, 6.2, 16],
-            [0, 3.1, 8, 16, 6.2, 0.5], [0, 3.1, -8, 16, 6.2, 0.5]
-          ].forEach(([x, y, z, w, h, d]) => {
-            const wEl = addEl(el, 'a-box', { position: `${x} ${y} ${z}`, width: w, height: h, depth: d, color: '#132033' });
-            applyGridMat(wEl, '#111d2f', '#243a56', 4, 2);
-          });
-
-          // Círculo de calma en el centro
-          addEl(el, 'a-ring', {
-            position: '0 0.04 -1.4', rotation: '-90 0 0', 'radius-inner': '4.7', 'radius-outer': '4.9',
-            material: 'shader: flat; color: #5af5c8; opacity: 0.4; transparent: true; side: double'
-          });
-
-          // Jaula de energía giratoria alrededor del portal central
-          const cageGroup = addEl(el, 'a-entity', { position: '0 0 -1.4' });
-          const cageRings = [];
-          [1.1, 2.0, 2.9].forEach((ry) => {
-            const r = addEl(cageGroup, 'a-torus', {
-              position: `0 ${ry} 0`, rotation: '90 0 0', radius: '2.15', 'radius-tubular': '0.075',
-              material: 'color: #f87171; emissive: #ef4444; emissiveIntensity: 0.85'
-            });
-            cageRings.push(r);
-          });
-
-          const pillars = [];
-          for (let i = 0; i < 6; i++) {
-            const a = (i / 6) * Math.PI * 2;
-            const px = Math.cos(a) * 4.8;
-            const pz = -1.4 + Math.sin(a) * 4.8;
-            const bar = addEl(el, 'a-cylinder', {
-              position: `${px.toFixed(2)} 2.8 ${pz.toFixed(2)}`, radius: '0.18', height: '5.6',
-              material: 'color: #334155; emissive: #ef4444; emissiveIntensity: 0.35'
-            });
-            pillars.push(bar);
-          }
-
-          addMural(el, -7.68, 2.6, 0.5, 90, 5.4, 2.4,
-            'EL SANTUARIO DE LA QUIETUD',
-            'Quien no deja de agitarse nunca permite que el agua se aclare.',
-            'stillness', '#5af5c8', '#0b1322'
-          );
-
-          const portal = buildPortal(id, el, 0, 0, -1.4, '#5af5c8', '🌀 CRUZAR EL UMBRAL', () => {
-            if (unlocked) advanceFromCurrentChamber();
-          });
-
-          let unlocked = false;
-          let stillSec = 0;
-          let lastChimeSec = 0;
-          let lastPos = new THREE.Vector3(CX, 0, 6.2);
-
-          function setCageTint(col, intensity) {
-            cageRings.forEach((r) => {
-              r.setAttribute('material', 'color', col);
-              r.setAttribute('material', 'emissive', col);
-              r.setAttribute('material', 'emissiveIntensity', intensity);
-            });
-            pillars.forEach((b) => {
-              b.setAttribute('material', 'emissive', col);
-              b.setAttribute('material', 'emissiveIntensity', intensity * 0.65);
-            });
-          }
-
-          chambers[id] = {
-            id, title: 'El Santuario de la Quietud', accent: '#5af5c8', el,
-            spawn: { x: CX, y: 0, z: 6.2 },
-            portals: [portal],
-            onEnter() {
-              unlocked = false;
-              stillSec = 0;
-              lastChimeSec = 0;
-              lastPos.set(CX, 0, 6.2);
-              cageGroup.setAttribute('visible', 'true');
-              setCageTint('#f87171', 0.85);
-            },
-            clampPos(p) {
-              p.x = Math.max(CX - 7.1, Math.min(CX + 7.1, p.x));
-              p.z = Math.max(-7.1, Math.min(7.1, p.z));
-              if (!unlocked) {
-                const dx = p.x - CX;
-                const dz = p.z + 1.4;
-                const dist = Math.hypot(dx, dz);
-                if (dist < 2.65 && dist > 0.001) {
-                  p.x = CX + (dx / dist) * 2.65;
-                  p.z = -1.4 + (dz / dist) * 2.65;
-                }
-              }
-              p.y = 0;
-            },
-            update(dt, now, p) {
-              const moved = Math.hypot(p.x - lastPos.x, p.z - lastPos.z);
-              const speed = moved / Math.max(dt, 0.008);
-              lastPos.copy(p);
-
-              if (!unlocked) {
-                const insideCircle = Math.hypot(p.x - CX, p.z + 1.4) < 5.2;
-                if (insideCircle && speed < 0.14) {
-                  stillSec += dt;
-                  const stepIdx = Math.floor(stillSec);
-                  if (stepIdx > lastChimeSec && stepIdx <= 3) {
-                    lastChimeSec = stepIdx;
-                    const freqs = [0, 329.63, 440, 587.33];
-                    SFX.tone(freqs[stepIdx], freqs[stepIdx] * 1.02, 0.45, 'sine', 0.085);
-                  }
-                  const k = Math.min(1, stillSec / 4.0);
-                  setCageTint(k > 0.55 ? '#5af5c8' : '#facc15', 0.55 + k * 0.45);
-                  cageGroup.object3D.rotation.y += dt * (2.6 * (1 - k * 0.85));
-                  if (stillSec >= 4.0) {
-                    unlocked = true;
-                    cageGroup.setAttribute('visible', 'false');
-                    setCageTint('#5af5c8', 0.9);
-                    SFX.solve();
-                    spawnBurst(CX, 2.0, -1.4, '#5af5c8', 26);
-                  }
-                } else {
-                  if (stillSec > 0.6 && speed > 0.45) SFX.tone(190, 150, 0.14, 'sine', 0.05);
-                  stillSec = Math.max(0, stillSec - dt * 2.2);
-                  lastChimeSec = Math.floor(stillSec);
-                  setCageTint('#f87171', 0.85);
-                  cageGroup.object3D.rotation.y += dt * 3.0;
-                }
-              } else if (Math.hypot(p.x - CX, p.z + 1.4) < 1.35) {
-                advanceFromCurrentChamber();
-              }
-            }
-          };
-        })();
-
-        /* =====================================================================
-           16. CÁMARA 11 (NUEVA): EL ESPEJO DE LO INVISIBLE (A TUS ESPALDAS · X = 1000)
-           ===================================================================== */
-        (function buildChamberQuantum() {
-          const id = 'quantum';
-          const CX = 1000;
-          const el = addEl(rootEl, 'a-entity', { position: `${CX} 0 0`, visible: 'false' });
-
-          const floor = addEl(el, 'a-box', { position: '0 -0.25 -2', width: '14', height: '0.5', depth: '22', color: '#101b2c' });
-          applyGridMat(floor, '#0f1a2a', '#243c5c', 7, 11);
-          registerFloor(id, floor);
-
-          addEl(el, 'a-box', { position: '0 5.6 -2', width: '14', height: '0.4', depth: '22', color: '#09111f' });
-          [
-            [-7, 2.8, 0, 0.5, 5.6, 14], [7, 2.8, 0, 0.5, 5.6, 14], [0, 2.8, 7, 14, 5.6, 0.5],
-            [-3.5, 2.8, -10.2, 0.5, 5.6, 6.6], [3.5, 2.8, -10.2, 0.5, 5.6, 6.6], [0, 2.8, -13.4, 7.5, 5.6, 0.5]
-          ].forEach(([x, y, z, w, h, d]) => {
-            const wEl = addEl(el, 'a-box', { position: `${x} ${y} ${z}`, width: w, height: h, depth: d, color: '#142034' });
-            applyGridMat(wEl, '#121d2f', '#253c59', 4, 2);
-          });
-
-          // Pared Norte que desaparece cuando apartas la mirada completamente
-          const northWall = addEl(el, 'a-box', { position: '0 2.8 -7', width: '14', height: '5.6', depth: '0.5', color: '#16243a' });
-          applyGridMat(northWall, '#142136', '#2a4668', 4, 2);
-
-          addMural(northWall, 0, 0, 0.3, 0, 5.8, 2.5,
-            'EL ESPEJO DE LO INVISIBLE',
-            'Hay transformaciones que solo ocurren cuando dejas de vigilarlas.',
-            'quantum', '#a78bfa', '#0c1324'
-          );
-
-          addMural(el, 0, 2.6, 6.68, 180, 5.6, 2.4,
-            'MORALEJA',
-            'A veces basta con apartar la vista para que el mundo cambie a tus espaldas.',
-            'quantum', '#5af5c8', '#0b1624'
-          );
-
-          // Prisma central decorativo
-          const prism = addEl(el, 'a-octahedron', {
-            position: '0 1.9 0', radius: '0.52',
-            material: 'color: #a78bfa; emissive: #8b5cf6; emissiveIntensity: 0.75; wireframe: true'
-          });
-
-          const portal = buildPortal(id, el, 0, 0, -11.3, '#a78bfa', '🌀 CRUZAR EL UMBRAL', () => {
-            advanceFromCurrentChamber();
-          });
-
-          let sawNorth = false;
-          let awaySec = 0;
-          let unlocked = false;
-
-          chambers[id] = {
-            id, title: 'El Espejo de lo Invisible', accent: '#a78bfa', el,
-            spawn: { x: CX, y: 0, z: 4.8 },
-            portals: [portal],
-            onEnter() {
-              sawNorth = false;
-              awaySec = 0;
-              unlocked = false;
-              northWall.setAttribute('visible', 'true');
-            },
-            clampPos(p) {
-              p.x = Math.max(CX - 6.1, Math.min(CX + 6.1, p.x));
-              const minZ = unlocked ? -12.4 : -6.2;
-              p.z = Math.max(minZ, Math.min(6.1, p.z));
-              if (p.z < -6.5) p.x = Math.max(CX - 2.7, Math.min(CX + 2.7, p.x));
-              p.y = 0;
-            },
-            update(dt, now, p, camDir) {
-              prism.object3D.rotation.y += dt * 0.9;
-              prism.object3D.rotation.x += dt * 0.45;
-
-              if (!unlocked) {
-                if (camDir.z < -0.55) {
-                  sawNorth = true;
-                  awaySec = 0;
-                } else if (sawNorth && camDir.z > 0.68) {
-                  awaySec += dt;
-                  if (awaySec >= 1.15) {
-                    unlocked = true;
-                    northWall.setAttribute('visible', 'false');
-                    SFX.solve();
-                    spawnBurst(CX, 2.4, -7.0, '#a78bfa', 24);
-                  }
-                }
-              } else if (Math.hypot(p.x - CX, p.z + 11.3) < 1.4) {
-                advanceFromCurrentChamber();
-              }
-            }
-          };
-        })();
-
-        /* =====================================================================
-           17. CÁMARA 12 (NUEVA): EL BRILLO Y LA SOMBRA (MURO FALSO · X = 1100)
-           ===================================================================== */
-        (function buildChamberChoice() {
-          const id = 'choice';
-          const CX = 1100;
-          const el = addEl(rootEl, 'a-entity', { position: `${CX} 0 0`, visible: 'false' });
-
-          const floor = addEl(el, 'a-box', { position: '-3 -0.25 0', width: '24', height: '0.5', depth: '18', color: '#101b2c' });
-          applyGridMat(floor, '#0f1a2a', '#233854', 12, 9);
-          registerFloor(id, floor);
-
-          addEl(el, 'a-box', { position: '-3 5.8 0', width: '24', height: '0.4', depth: '18', color: '#09111f' });
-          [
-            [7, 2.9, 0, 0.5, 5.8, 18], [0, 2.9, 9, 14, 5.8, 0.5], [0, 2.9, -9, 14, 5.8, 0.5],
-            // Pared oeste dividida dejando un hueco oculto en z = -3.3 a +0.3
-            [-7, 2.9, 4.65, 0.5, 5.8, 8.7], [-7, 2.9, -6.15, 0.5, 5.8, 5.7],
-            // Pasillo oculto tras la pared oeste (x = -7 a -15)
-            [-11, 2.9, 0.5, 8.2, 5.8, 0.5], [-11, 2.9, -3.5, 8.2, 5.8, 0.5], [-15, 2.9, -1.5, 0.5, 5.8, 4.5]
-          ].forEach(([x, y, z, w, h, d]) => {
-            const wEl = addEl(el, 'a-box', { position: `${x} ${y} ${z}`, width: w, height: h, depth: d, color: '#142034' });
-            applyGridMat(wEl, '#121d2f', '#253b57', 4, 2);
-          });
-
-          // Señuelo dorado espectacular en el fondo Norte (es un espejismo en bucle)
-          const fakeArch = addEl(el, 'a-entity', { position: '0 0 -7.6' }, `
-            <a-torus position="0 1.9 0" radius="1.65" radius-tubular="0.14"
-              material="color: #facc15; emissive: #f59e0b; emissiveIntensity: 1.0"></a-torus>
-            <a-circle position="0 1.9 0" radius="1.5"
-              material="shader: flat; color: #fef08a; opacity: 0.35; transparent: true; side: double"></a-circle>
-            <a-light type="point" color="#facc15" intensity="1.2" distance="10" position="0 2.2 1"></a-light>
-          `);
-          registerInteractive(id, fakeArch, '✨ CRUZAR ARCO DORADO', () => {
-            SFX.whoosh();
-            spawnBurst(CX, 1.8, -7.2, '#facc15', 16);
-            rigEl.object3D.position.set(CX, 0, 7.2);
-          }, '#facc15');
-
-          // Muro aparentemente sólido en el lateral Oeste (es ilusorio: se atraviesa)
-          const secretWall = addEl(el, 'a-box', {
-            position: '-7.0 2.9 -1.5', width: '0.42', height: '5.8', depth: '3.6',
-            color: '#111b2b'
-          });
-          applyGridMat(secretWall, '#0e1726', '#1e3048', 1, 2);
-
-          // Marco casi imperceptible alrededor del muro falso
-          addEl(el, 'a-box', {
-            position: '-6.74 1.6 -1.5', width: '0.04', height: '3.2', depth: '3.2',
-            material: 'color: #1e293b; opacity: 0.25; transparent: true'
-          });
-
-          let revealed = false;
-          function revealSecret() {
-            if (revealed) return;
-            revealed = true;
-            secretWall.setAttribute('visible', 'false');
-            SFX.solve();
-            spawnBurst(CX - 7.0, 2.0, -1.5, '#5af5c8', 22);
-          }
-
-          registerInteractive(id, secretWall, '✦ EXPLORAR MURO', () => {
-            revealSecret();
-            rigEl.object3D.position.set(CX - 8.4, 0, -1.5);
-          }, '#5af5c8');
-
-          addMural(el, 6.68, 2.6, 1.5, -90, 5.4, 2.4,
-            'EL BRILLO Y LA SOMBRA',
-            'Lo más brillante suele prometer atajos en círculo; la verdadera salida espera donde nadie mira.',
-            'shadow', '#facc15', '#0b1322'
-          );
-
-          const portal = buildPortal(id, el, -12.6, 0, -1.5, '#5af5c8', '🌀 CRUZAR EL UMBRAL', () => {
-            advanceFromCurrentChamber();
-          });
-          portal.el.setAttribute('rotation', '0 90 0');
-
-          chambers[id] = {
-            id, title: 'El Brillo y la Sombra', accent: '#facc15', el,
-            spawn: { x: CX, y: 0, z: 7.2 },
-            portals: [portal],
-            onEnter() {
-              revealed = false;
-              secretWall.setAttribute('visible', 'true');
-            },
-            clampPos(p) {
-              const inSecretCorridorZ = p.z > -3.0 && p.z < 0.0;
-              const minX = (revealed && inSecretCorridorZ) ? (CX - 14.0) : (CX - 6.2);
-              p.x = Math.max(minX, Math.min(CX + 6.2, p.x));
-              if (p.x < CX - 6.5) {
-                p.z = Math.max(-2.9, Math.min(-0.1, p.z));
-              } else {
-                p.z = Math.max(-8.1, Math.min(8.1, p.z));
-              }
-              p.y = 0;
-            },
-            update(dt, now, p) {
-              // Tocar el espejismo dorado te devuelve al principio
-              if (Math.hypot(p.x - CX, p.z + 7.6) < 1.65) {
-                SFX.whoosh();
-                spawnBurst(CX, 1.8, -7.2, '#facc15', 16);
-                p.set(CX, 0, 7.2);
-              }
-              // Acercarte al muro oscuro lateral lo disuelve
-              if (!revealed && p.x < CX - 5.55 && Math.abs(p.z + 1.5) < 1.85) {
-                revealSecret();
-              }
-              if (revealed && Math.hypot(p.x - (CX - 12.6), p.z + 1.5) < 1.55) {
-                advanceFromCurrentChamber();
-              }
-            }
-          };
-        })();
-
-        /* =====================================================================
-           18. SANTUARIO DE SALIDA (X = 1300)
-           ===================================================================== */
-        (function buildExitSanctuary() {
-          const id = 'exit';
-          const CX = 1300;
-          const el = addEl(rootEl, 'a-entity', { position: `${CX} 0 0`, visible: 'false' });
-
-          const floor = addEl(el, 'a-box', { position: '0 -0.25 0', width: '16', height: '0.5', depth: '16', color: '#102030' });
-          applyGridMat(floor, '#0f2030', '#2b5876', 8, 8);
-          registerFloor(id, floor);
-
-          addEl(el, 'a-box', { position: '0 6.2 0', width: '16', height: '0.4', depth: '16', color: '#09111f' });
-          [
-            [-8, 3.1, 0, 0.5, 6.2, 16], [8, 3.1, 0, 0.5, 6.2, 16],
-            [0, 3.1, 8, 16, 6.2, 0.5], [0, 3.1, -8, 16, 6.2, 0.5]
-          ].forEach(([x, y, z, w, h, d]) => {
-            const wEl = addEl(el, 'a-box', { position: `${x} ${y} ${z}`, width: w, height: h, depth: d, color: '#132538' });
-            applyGridMat(wEl, '#112133', '#244766', 4, 2);
-          });
-
-          addMural(el, 0, 3.9, -7.68, 0, 7.6, 3.0,
-            'NEXO SUPERADO',
-            'Cuando cambias la manera de mirar un problema, el camino que parecía imposible aparece ante ti.',
-            'spiral', '#facc15', '#0a1626'
-          );
-
-          const nextInfo = resolveNextRoomAction();
-          const portalNext = buildPortal(id, el, 0, 0, -4.8, '#facc15', nextInfo.label, nextInfo.go);
-
-          const portalReplay = buildPortal(id, el, -4.6, 0, -1.5, '#5af5c8', '🔀 OTRA RUTA DEL NEXO', () => {
-            generateSequence(STATE.targetCount);
-            STATE.seqIndex = 0;
-            goToChamber(STATE.sequence[0]);
-          });
-          portalReplay.el.setAttribute('rotation', '0 45 0');
-
-          chambers[id] = {
-            id, title: 'Santuario de Salida', accent: '#facc15', el,
-            spawn: { x: CX, y: 0, z: 5.5 },
-            portals: [portalNext, portalReplay],
-            onEnter() {
-              SFX.solve();
-              spawnBurst(CX, 2.2, -3.5, '#facc15', 28);
-            },
-            clampPos(p) {
-              p.x = Math.max(CX - 7.1, Math.min(CX + 7.1, p.x));
-              p.z = Math.max(-7.1, Math.min(7.1, p.z));
-              p.y = 0;
-            },
-            update(dt, now, p) {
-              if (Math.hypot(p.x - CX, p.z + 4.8) < 1.35) nextInfo.go();
-            }
-          };
-        })();
-
-        /* =====================================================================
-           19. TELETRANSPORTE VR/MÓVIL + INTERACCIÓN POR MIRADA + CONTROLES PC
-           ===================================================================== */
-        const tpRing = (function () {
-          const geo = new THREE.RingGeometry(0.32, 0.52, 24);
-          geo.rotateX(-Math.PI / 2);
-          const mat = new THREE.MeshBasicMaterial({ color: '#5af5c8', side: THREE.DoubleSide, transparent: true, opacity: 0.9 });
-          const mesh = new THREE.Mesh(geo, mat);
-          mesh.visible = false;
-          tpVisualEl.setObject3D('mesh', mesh);
-          return mesh;
-        })();
-
-        const raycaster = new THREE.Raycaster();
-        const camPos = new THREE.Vector3();
-        const camDir = new THREE.Vector3();
-        const tpTarget = new THREE.Vector3();
-        let tpValid = false;
-        let dash = { active: false, from: new THREE.Vector3(), to: new THREE.Vector3(), t: 0 };
-        let lastTrigger = 0;
-
-        function readCamera() {
-          const isXR = sceneEl.renderer && sceneEl.renderer.xr && sceneEl.renderer.xr.isPresenting;
-          const cam = isXR ? sceneEl.renderer.xr.getCamera() : (sceneEl.camera || camEl.getObject3D('camera'));
-          if (!cam) return false;
-          cam.updateMatrixWorld(true);
-          cam.getWorldPosition(camPos);
-          cam.getWorldDirection(camDir);
-          camDir.normalize();
+      }
+      return bestY;
+    }
+
+    function checkSnapZones(body) {
+      if (body.snapped || body.chamberIdx !== State.activeChamber) return false;
+      const p = body.pos;
+
+      // Cámara 0: Núcleos en sockets
+      if (body.id === 'c0-core-cyan') {
+        const target = new THREE.Vector3(-0.56, 1.18, -1.8);
+        if (p.distanceTo(target) < 0.46) {
+          snapBodyTo(body, target);
+          State.c0.cyanIn = true;
+          document.getElementById('c0-slot-cyan').setAttribute('material', 'emissiveIntensity', 1.1);
+          updateChamber0UI();
           return true;
         }
-
-        function findLookedInteractive() {
-          const set = interactiveByChamber.get(STATE.activeId);
-          if (!set || set.size === 0 || !readCamera()) return null;
-          const objs = [];
-          set.forEach((e) => {
-            if (e.object3D && e.object3D.visible) {
-              let vis = true;
-              let p = e.object3D;
-              while (p) { if (p.visible === false) { vis = false; break; } p = p.parent; }
-              if (vis) objs.push(e.object3D);
-            }
-          });
-          if (objs.length === 0) return null;
-          raycaster.set(camPos, camDir);
-          raycaster.far = 14;
-          const hits = raycaster.intersectObjects(objs, true);
-          if (hits.length > 0) {
-            let cur = hits[0].object;
-            while (cur && (!cur.el || !set.has(cur.el))) cur = cur.parent;
-            if (cur && cur.el) return cur.el;
-          }
-          return null;
+      }
+      if (body.id === 'c0-core-gold') {
+        const target = new THREE.Vector3(0.56, 1.18, -1.8);
+        if (p.distanceTo(target) < 0.46) {
+          snapBodyTo(body, target);
+          State.c0.goldIn = true;
+          document.getElementById('c0-slot-gold').setAttribute('material', 'emissiveIntensity', 1.1);
+          updateChamber0UI();
+          return true;
         }
-
-        function updateFloorTarget() {
-          const floors = floorsByChamber.get(STATE.activeId) || [];
-          if (!floors.length || !readCamera()) {
-            tpValid = false;
-            tpRing.visible = false;
-            return;
-          }
-          const visibleFloors = floors.filter((m) => {
-            let p = m;
-            while (p) { if (p.visible === false) return false; p = p.parent; }
-            return true;
-          });
-          raycaster.set(camPos, camDir);
-          raycaster.far = 14;
-          const hits = raycaster.intersectObjects(visibleFloors, false);
-          if (hits.length > 0 && hits[0].face && hits[0].face.normal.y > 0.5) {
-            tpValid = true;
-            tpTarget.copy(hits[0].point);
-            tpRing.visible = true;
-            tpRing.position.set(tpTarget.x, tpTarget.y + 0.06, tpTarget.z);
-          } else {
-            tpValid = false;
-            tpRing.visible = false;
-          }
-        }
-
-        function triggerAction() {
-          const now = performance.now();
-          if (now - lastTrigger < 220 || STATE.transitioning) return;
-          lastTrigger = now;
-          SFX.ensure();
-
-          const inter = findLookedInteractive();
-          if (inter && typeof inter._nexoAction === 'function') {
-            inter._nexoAction();
-            return;
-          }
-
-          updateFloorTarget();
-          if (tpValid) {
-            dash.active = true;
-            dash.from.copy(rigEl.object3D.position);
-            dash.to.set(tpTarget.x, rigEl.object3D.position.y, tpTarget.z);
-            dash.t = 0;
-            SFX.step();
-          }
-        }
-
-        let downPos = null, movedDrag = false;
-        window.addEventListener('pointerdown', (e) => {
-          if (e.target.closest && (e.target.closest('#hud') || e.target.closest('.a-enter-vr'))) return;
-          SFX.ensure();
-          downPos = { x: e.clientX, y: e.clientY };
-          movedDrag = false;
-        });
-        window.addEventListener('pointermove', (e) => {
-          if (!downPos) return;
-          if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 14) movedDrag = true;
-        });
-        window.addEventListener('pointerup', (e) => {
-          if (e.target.closest && (e.target.closest('#hud') || e.target.closest('.a-enter-vr'))) return;
-          if (downPos && !movedDrag) triggerAction();
-          downPos = null;
-        });
-
-        const keys = {};
-        window.addEventListener('keydown', (e) => {
-          keys[e.code] = true;
-          if (e.code === 'KeyR') goToChamber(STATE.activeId, true);
-          if (e.code === 'Space' && !e.repeat) triggerAction();
-        });
-        window.addEventListener('keyup', (e) => { keys[e.code] = false; });
-
-        let boundXR = null;
-        function attachXR(sess) {
-          if (!sess || boundXR === sess) return;
-          boundXR = sess;
-          sess.addEventListener('select', triggerAction);
-        }
-        sceneEl.addEventListener('enter-vr', () => {
-          STATE.inVR = true;
-          document.getElementById('hud').style.display = 'none';
-          gazePillEl.style.display = 'none';
-          const sess = sceneEl.xrSession || (sceneEl.renderer && sceneEl.renderer.xr && sceneEl.renderer.xr.getSession());
-          attachXR(sess);
-        });
-        sceneEl.addEventListener('exit-vr', () => {
-          STATE.inVR = false;
-          boundXR = null;
-          document.getElementById('hud').style.display = 'block';
-          gazePillEl.style.display = 'block';
-        });
-
-        /* =====================================================================
-           20. BUCLE PRINCIPAL (60 FPS)
-           ===================================================================== */
-        updateHUD();
-        let lastTime = performance.now();
-
-        function tick(now) {
-          requestAnimationFrame(tick);
-          const dt = Math.min((now - lastTime) / 1000, 0.05);
-          lastTime = now;
-
-          const ch = chambers[STATE.activeId];
-          const p = rigEl.object3D.position;
-
-          if (!STATE.transitioning && readCamera()) {
-            let mf = 0, mr = 0;
-            if (keys['KeyW'] || keys['ArrowUp']) mf += 1;
-            if (keys['KeyS'] || keys['ArrowDown']) mf -= 1;
-            if (keys['KeyD'] || keys['ArrowRight']) mr += 1;
-            if (keys['KeyA'] || keys['ArrowLeft']) mr -= 1;
-            if (mf !== 0 || mr !== 0) {
-              const speed = (keys['ShiftLeft'] || keys['ShiftRight']) ? 1.85 : 5.1;
-              const fl = Math.hypot(camDir.x, camDir.z) || 1;
-              const fx = camDir.x / fl;
-              const fz = camDir.z / fl;
-              p.x += (fx * mf - fz * mr) * speed * dt;
-              p.z += (fz * mf + fx * mr) * speed * dt;
-            }
-          }
-
-          if (dash.active) {
-            dash.t = Math.min(1, dash.t + dt / 0.16);
-            const ease = 1 - Math.pow(1 - dash.t, 3);
-            p.x = dash.from.x + (dash.to.x - dash.from.x) * ease;
-            p.z = dash.from.z + (dash.to.z - dash.from.z) * ease;
-            if (dash.t >= 1) dash.active = false;
-          }
-
-          if (ch) {
-            if (typeof ch.clampPos === 'function') ch.clampPos(p);
-            if (!STATE.transitioning && typeof ch.update === 'function') {
-              ch.update(dt, now, p, camDir, camPos);
-            }
-            if (ch.portals) {
-              ch.portals.forEach((pt) => {
-                if (pt.outer) pt.outer.object3D.rotation.z += dt * 0.9;
-                if (pt.inner) pt.inner.object3D.rotation.z -= dt * 1.6;
-              });
-            }
-          }
-
-          followLightEl.object3D.position.set(p.x, p.y + 3.6, p.z);
-
-          const inter = findLookedInteractive();
-          if (inter) {
-            tpRing.visible = false;
-            reticleRingEl.setAttribute('material', 'color', inter._nexoAccent || '#facc15');
-            gazePillEl.textContent = inter._nexoLabel || '✦ INTERACTUAR';
-            gazePillEl.style.borderColor = inter._nexoAccent || '#facc15';
-          } else {
-            updateFloorTarget();
-            reticleRingEl.setAttribute('material', 'color', tpValid ? '#5af5c8' : '#64748b');
-            gazePillEl.textContent = tpValid ? '🌀 TOCA PARA AVANZAR AQUÍ' : '👀 OBSERVA LAS PAREDES Y CUESTIONA EL ESPACIO';
-            gazePillEl.style.borderColor = tpValid ? '#5af5c8' : '#475569';
-          }
-
-          for (let i = activeFx.length - 1; i >= 0; i--) {
-            const f = activeFx[i];
-            f.life -= dt;
-            if (f.life <= 0) {
-              fxLayerEl.object3D.remove(f.mesh);
-              activeFx.splice(i, 1);
-              continue;
-            }
-            f.vy -= 9 * dt;
-            f.mesh.position.x += f.vx * dt;
-            f.mesh.position.y += f.vy * dt;
-            f.mesh.position.z += f.vz * dt;
-            const s = Math.max(0.01, f.life / f.maxLife);
-            f.mesh.scale.set(s, s, s);
-          }
-        }
-        requestAnimationFrame(tick);
       }
 
-      if (sceneEl.hasLoaded) startNexo();
-      else sceneEl.addEventListener('loaded', startNexo);
-    })();
+      // Cámara 1: Tarjeta en lector
+      if (body.id === 'c1-card') {
+        const target = new THREE.Vector3(1.75, 1.32, -3.02);
+        if (p.distanceTo(target) < 0.5) {
+          snapBodyTo(body, target);
+          body.el.object3D.rotation.set(Math.PI / 2, 0, 0);
+          State.c1.cardIn = true;
+          document.getElementById('c1-reader-led').setAttribute('material', 'color: #10b981; emissive: #10b981; emissiveIntensity: 1.0');
+          checkChamber1Complete();
+          return true;
+        }
+      }
+
+      // Cámara 2: Baterías en cualquiera de las 2 placas
+      if (body.id === 'c2-bat-0' || body.id === 'c2-bat-1') {
+        const pads = [
+          { idx: 0, pos: new THREE.Vector3(-2.35, 0.24, -1.75), elId: 'c2-pad-0' },
+          { idx: 1, pos: new THREE.Vector3(2.35, 0.24, -1.75), elId: 'c2-pad-1' }
+        ];
+        for (const pad of pads) {
+          if (!State.c2.pads[pad.idx] && p.distanceTo(pad.pos) < 0.58) {
+            snapBodyTo(body, pad.pos);
+            State.c2.pads[pad.idx] = body.id;
+            document.getElementById(pad.elId).setAttribute('material', 'emissive: #10b981; emissiveIntensity: 1.0');
+            updateChamber2UI();
+            return true;
+          }
+        }
+      }
+      return false;
+    }
+
+    function snapBodyTo(body, target) {
+      releaseIfHeld(body);
+      body.snapped = true;
+      body.sleeping = true;
+      body.vel.set(0, 0, 0);
+      body.pos.copy(target);
+      body.el.object3D.position.copy(target);
+      body.el.object3D.rotation.set(0, 0, 0);
+      AudioFX.snap();
+      updateMainMonitor();
+    }
+
+    function releaseIfHeld(body) {
+      if (body.heldBy === 'pc') PCState.heldBody = null;
+      if (body.heldBy === 'left') VRHands.left.heldBody = null;
+      if (body.heldBy === 'right') VRHands.right.heldBody = null;
+      body.heldBy = null;
+    }
+
+    function stepPhysics(dt) {
+      for (let i = 0; i < PhysicsBodies.length; i++) {
+        const b = PhysicsBodies[i];
+        if (b.chamberIdx !== State.activeChamber || b.snapped) continue;
+
+        if (b.heldBy) {
+          checkSnapZones(b);
+          continue;
+        }
+        if (b.sleeping) continue;
+
+        b.vel.y -= 9.8 * dt;
+        b.pos.addScaledVector(b.vel, dt);
+
+        // Limitar dentro de paredes de la sala
+        const wallLim = 4.72 - b.radius;
+        if (b.pos.x < -wallLim) { b.pos.x = -wallLim; b.vel.x *= -0.35; }
+        if (b.pos.x > wallLim) { b.pos.x = wallLim; b.vel.x *= -0.35; }
+        if (b.pos.z < -wallLim) { b.pos.z = -wallLim; b.vel.z *= -0.35; }
+        if (b.pos.z > wallLim) { b.pos.z = wallLim; b.vel.z *= -0.35; }
+
+        // Colisión lateral con bloques sólidos si está por debajo de su tapa
+        const solids = getActiveSolids();
+        for (const s of solids) {
+          const topY = s.topY || 3.5;
+          if (b.pos.y - b.halfY < topY - 0.08) {
+            const cx = Math.max(s.minX, Math.min(b.pos.x, s.maxX));
+            const cz = Math.max(s.minZ, Math.min(b.pos.z, s.maxZ));
+            const dx = b.pos.x - cx;
+            const dz = b.pos.z - cz;
+            const d2 = dx * dx + dz * dz;
+            if (d2 < b.radius * b.radius) {
+              const d = Math.sqrt(d2) || 0.001;
+              const push = b.radius - d;
+              b.pos.x += (dx / d) * push;
+              b.pos.z += (dz / d) * push;
+              b.vel.x *= -0.25;
+              b.vel.z *= -0.25;
+            }
+          }
+        }
+
+        // Suelo y superficies de apoyo
+        const floorY = getSupportY(b.pos.x, b.pos.z, b.pos.y, b.halfY) + b.halfY;
+        if (b.pos.y <= floorY) {
+          b.pos.y = floorY;
+          if (Math.abs(b.vel.y) > 0.7) AudioFX.drop();
+          b.vel.y = Math.abs(b.vel.y) > 0.45 ? -b.vel.y * 0.24 : 0;
+          b.vel.x *= 0.82;
+          b.vel.z *= 0.82;
+          if (b.vel.lengthSq() < 0.004) {
+            b.vel.set(0, 0, 0);
+            b.sleeping = true;
+          }
+        }
+
+        // Separación simple entre objetos dinámicos activos
+        for (let j = i + 1; j < PhysicsBodies.length; j++) {
+          const o = PhysicsBodies[j];
+          if (o.chamberIdx !== State.activeChamber || o.heldBy || o.snapped) continue;
+          const diff = new THREE.Vector3().subVectors(b.pos, o.pos);
+          const minD = b.radius + o.radius;
+          const dist = diff.length();
+          if (dist > 0.0001 && dist < minD) {
+            diff.multiplyScalar((minD - dist) * 0.5 / dist);
+            b.pos.add(diff);
+            o.pos.sub(diff);
+            o.sleeping = false;
+          }
+        }
+
+        // Protección Anti-Softlock
+        if (b.pos.y < -0.5 || Math.abs(b.pos.x) > 5.2 || Math.abs(b.pos.z) > 5.2) {
+          resetBody(b, true);
+          continue;
+        }
+
+        b.el.object3D.position.copy(b.pos);
+        checkSnapZones(b);
+      }
+    }
+
+    /* ================================================================
+       LÓGICA DE CÁMARAS, PUZLES Y PORTAL (COMPARTIDA VR + PC)
+       ================================================================ */
+    function readRunTimerText() {
+      try {
+        const raw = localStorage.getItem('egibide_random_run_v2') || sessionStorage.getItem('egibide_random_run_v2');
+        if (!raw) return 'MODO LIBRE';
+        const run = JSON.parse(raw);
+        if (!run || !run.active || !run.endAt) return 'MODO LIBRE';
+        const rem = Math.max(0, Math.ceil((run.endAt - Date.now()) / 1000));
+        const m = Math.floor(rem / 60);
+        const s = String(rem % 60).padStart(2, '0');
+        const pts = (run.completed ? run.completed.length * 100 : 0) - (run.skipped ? run.skipped.length * 50 : 0);
+        return `TIEMPO: ${m}:${s}   |   PUNTOS: ${pts}`;
+      } catch (e) {
+        return 'NEXO EGIBIDE';
+      }
+    }
+
+    function updateMainMonitor() {
+      const meta = CHAMBER_META[State.activeChamber];
+      let statusLine = '';
+      if (State.portalOpen) {
+        statusLine = '✅ ¡PORTAL ABIERTO! Camina hacia él o púlsalo para cruzar.';
+      } else if (State.activeChamber === 0) {
+        const n = (State.c0.cyanIn ? 1 : 0) + (State.c0.goldIn ? 1 : 0);
+        statusLine = `Núcleos insertados: ${n}/2 · ${n === 2 ? 'Pulsa el botón ACTIVAR' : 'Inserta ambos núcleos'}`;
+      } else if (State.activeChamber === 1) {
+        const swOk = State.c1.switches.every((v, i) => v === State.c1.target[i]);
+        statusLine = `Interruptores: ${swOk ? 'OK' : 'PENDIENTE'} · Tarjeta: ${State.c1.cardIn ? 'OK' : 'PENDIENTE'}`;
+      } else {
+        const p = (State.c2.pads[0] ? 1 : 0) + (State.c2.pads[1] ? 1 : 0);
+        statusLine = `Baterías en placas: ${p}/2 · ${p === 2 ? 'Pulsa el DISYUNTOR' : 'Coloca ambas baterías'}`;
+      }
+
+      setCanvasTexture('monitor-screen', 'main-monitor', 768, 384, (ctx, w, h) => {
+        ctx.fillStyle = '#071120';
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = State.portalOpen ? '#10b981' : '#38bdf8';
+        ctx.lineWidth = 8;
+        ctx.strokeRect(8, 8, w - 16, h - 16);
+
+        ctx.fillStyle = '#5af5c8';
+        ctx.font = '900 28px system-ui, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText(`NEXO · PASO ${State.stepIndex + 1} / ${State.order.length}`, 32, 56);
+
+        ctx.fillStyle = '#facc15';
+        ctx.font = '800 24px system-ui, sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillText(readRunTimerText(), w - 32, 56);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '900 32px system-ui, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText(meta.title, 32, 126);
+
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '600 24px system-ui, sans-serif';
+        wrapText(ctx, meta.hint, 32, 184, w - 64, 34);
+
+        ctx.fillStyle = State.portalOpen ? '#4ade80' : '#38bdf8';
+        ctx.font = '800 25px system-ui, sans-serif';
+        ctx.fillText(statusLine, 32, h - 42);
+      });
+    }
+
+    function wrapText(ctx, text, x, y, maxW, lineH) {
+      const words = text.split(' ');
+      let line = '';
+      for (const w of words) {
+        const test = line ? line + ' ' + w : w;
+        if (ctx.measureText(test).width > maxW && line) {
+          ctx.fillText(line, x, y);
+          line = w;
+          y += lineH;
+        } else {
+          line = test;
+        }
+      }
+      if (line) ctx.fillText(line, x, y);
+    }
+
+    function updateSkipButtonUI() {
+      const elapsed = (Date.now() - State.chamberStartedAt) / 1000;
+      const lockedLeft = Math.max(0, Math.ceil(SKIP_LOCK_SEC - elapsed));
+      const now = Date.now();
+      const btn = document.getElementById('btn-skip-3d');
+      if (lockedLeft > 0) {
+        btn.setAttribute('material', 'color: #475569; emissive: #334155; emissiveIntensity: 0.25');
+        drawButtonLabel('btn-skip-label', 'skip-lbl', '#1e293b', '#64748b', 'SALTAR', `Espera ${lockedLeft}s`, '#cbd5e1');
+      } else if (now < State.skipArmedUntil) {
+        btn.setAttribute('material', 'color: #ef4444; emissive: #dc2626; emissiveIntensity: 0.9');
+        drawButtonLabel('btn-skip-label', 'skip-lbl', '#7f1d1d', '#facc15', '¿CONFIRMAR?', 'Pulsa otra vez', '#ffffff');
+      } else {
+        btn.setAttribute('material', 'color: #991b1b; emissive: #7f1d1d; emissiveIntensity: 0.45');
+        drawButtonLabel('btn-skip-label', 'skip-lbl', '#450a0a', '#ef4444', 'SALTAR', 'Cámara Nexo', '#fecaca');
+      }
+    }
+
+    function updatePortalVisuals(open) {
+      State.portalOpen = open;
+      const ring = document.getElementById('portal-ring');
+      const core = document.getElementById('portal-core');
+      const light = document.getElementById('light-portal');
+      if (open) {
+        ring.setAttribute('material', 'color: #10b981; emissive: #10b981; emissiveIntensity: 1.1; side: double');
+        core.setAttribute('material', 'color: #22d3ee; emissive: #06b6d4; emissiveIntensity: 0.85; opacity: 0.82; transparent: true; side: double');
+        light.setAttribute('light', 'color', '#34d399');
+        drawButtonLabel('portal-sign', 'portal-sign', '#052e16', '#10b981', 'PORTAL ABIERTO · CRUZA', '', '#86efac');
+        AudioFX.portalOpen();
+      } else {
+        ring.setAttribute('material', 'color: #ef4444; emissive: #ef4444; emissiveIntensity: 0.8; side: double');
+        core.setAttribute('material', 'color: #0f172a; emissive: #000000; emissiveIntensity: 0; opacity: 0.55; transparent: true; side: double');
+        light.setAttribute('light', 'color', '#ef4444');
+        drawButtonLabel('portal-sign', 'portal-sign', '#2a0b12', '#ef4444', 'PORTAL BLOQUEADO', '', '#fca5a5');
+      }
+      updateMainMonitor();
+    }
+
+    function updateChamber0UI() {
+      const ready = State.c0.cyanIn && State.c0.goldIn;
+      const btn = document.getElementById('c0-btn-activate');
+      btn.setAttribute('material', ready
+        ? 'color: #10b981; emissive: #10b981; emissiveIntensity: 0.85'
+        : 'color: #475569; emissive: #334155; emissiveIntensity: 0.35');
+      drawButtonLabel('c0-btn-tex', 'c0-btn', ready ? '#064e3b' : '#1e293b', ready ? '#5af5c8' : '#64748b',
+        ready ? 'ACTIVAR' : 'BLOQUEADO', '', '#ffffff');
+      updateMainMonitor();
+    }
+
+    function updateChamber1UI() {
+      const t = State.c1.target;
+      const s = State.c1.switches;
+      for (let i = 0; i < 3; i++) {
+        const sw = document.getElementById(`c1-sw-${i}`);
+        const on = s[i] === 1;
+        sw.setAttribute('material', on
+          ? 'color: #10b981; emissive: #10b981; emissiveIntensity: 0.85'
+          : 'color: #ef4444; emissive: #dc2626; emissiveIntensity: 0.55');
+        sw.object3D.rotation.x = on ? -0.35 : 0.35;
+      }
+      setCanvasTexture('c1-screen', 'c1-screen', 512, 192, (ctx, w, h) => {
+        ctx.fillStyle = '#071222';
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 6;
+        ctx.strokeRect(6, 6, w - 12, h - 12);
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '800 26px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('OBJETIVO FRECUENCIA (A · B · C)', w / 2, 48);
+        ctx.fillStyle = '#5af5c8';
+        ctx.font = '900 44px system-ui, sans-serif';
+        ctx.fillText(t.map((v) => (v ? 'ON' : 'OFF')).join('   ·   '), w / 2, 114);
+        ctx.fillStyle = '#facc15';
+        ctx.font = '700 22px system-ui, sans-serif';
+        ctx.fillText(`ACTUAL: ${s.map((v) => (v ? 'ON' : 'OFF')).join(' · ')}`, w / 2, 162);
+      });
+      updateMainMonitor();
+    }
+
+    function checkChamber1Complete() {
+      updateChamber1UI();
+      const swOk = State.c1.switches.every((v, i) => v === State.c1.target[i]);
+      if (swOk && State.c1.cardIn && !State.portalOpen) {
+        updatePortalVisuals(true);
+      }
+    }
+
+    function updateChamber2UI() {
+      const ready = Boolean(State.c2.pads[0] && State.c2.pads[1]);
+      const btn = document.getElementById('c2-breaker');
+      btn.setAttribute('material', ready
+        ? 'color: #10b981; emissive: #10b981; emissiveIntensity: 0.85'
+        : 'color: #475569; emissive: #334155; emissiveIntensity: 0.35');
+      drawButtonLabel('c2-breaker-tex', 'c2-btn', ready ? '#064e3b' : '#1e293b', ready ? '#5af5c8' : '#64748b',
+        ready ? 'DISYUNTOR' : 'SIN CARGA', '', '#ffffff');
+      updateMainMonitor();
+    }
+
+    function activateChamber(chamberId) {
+      State.activeChamber = chamberId;
+      State.chamberStartedAt = Date.now();
+      State.skipArmedUntil = 0;
+
+      // Optimización por zonas: ocultar cámaras inactivas
+      [0, 1, 2].forEach((id) => {
+        const el = document.getElementById(`chamber-${id}`);
+        if (el) el.setAttribute('visible', id === chamberId);
+      });
+
+      // Reiniciar estado del puzle y objetos de la cámara activa
+      State.c0 = { cyanIn: false, goldIn: false };
+      State.c1 = { target: [1, 0, 1], switches: [0, 0, 0], cardIn: false };
+      State.c2 = { pads: [null, null] };
+
+      const sCyan = document.getElementById('c0-slot-cyan');
+      const sGold = document.getElementById('c0-slot-gold');
+      if (sCyan) sCyan.setAttribute('material', 'emissiveIntensity', 0.45);
+      if (sGold) sGold.setAttribute('material', 'emissiveIntensity', 0.45);
+      const rLed = document.getElementById('c1-reader-led');
+      if (rLed) rLed.setAttribute('material', 'color: #f59e0b; emissive: #d97706; emissiveIntensity: 0.7');
+      const p0 = document.getElementById('c2-pad-0');
+      const p1 = document.getElementById('c2-pad-1');
+      if (p0) p0.setAttribute('material', 'emissive: #f59e0b; emissiveIntensity: 0.55');
+      if (p1) p1.setAttribute('material', 'emissive: #f59e0b; emissiveIntensity: 0.55');
+
+      PhysicsBodies.forEach((b) => {
+        if (b.chamberIdx === chamberId) resetBody(b, false);
+      });
+
+      // Colocar jugador en spawn mirando hacia el portal
+      const rig = document.getElementById('rig');
+      rig.object3D.position.set(0, 0, 3.6);
+      rig.object3D.rotation.set(0, 0, 0);
+
+      updatePortalVisuals(false);
+      updateChamber0UI();
+      updateChamber1UI();
+      updateChamber2UI();
+      updateSkipButtonUI();
+    }
+
+    function runVeilTransition(midFn) {
+      if (State.transitioning) return;
+      State.transitioning = true;
+      const veil = document.getElementById('vr-veil');
+      veil.setAttribute('visible', true);
+      let t = 0;
+      const fadeIn = setInterval(() => {
+        t = Math.min(1, t + 0.14);
+        veil.setAttribute('material', 'opacity', t);
+        if (t >= 1) {
+          clearInterval(fadeIn);
+          if (typeof midFn === 'function') midFn();
+          setTimeout(() => {
+            let t2 = 1;
+            const fadeOut = setInterval(() => {
+              t2 = Math.max(0, t2 - 0.14);
+              veil.setAttribute('material', 'opacity', t2);
+              if (t2 <= 0) {
+                clearInterval(fadeOut);
+                veil.setAttribute('visible', false);
+                State.transitioning = false;
+              }
+            }, 25);
+          }, 120);
+        }
+      }, 25);
+    }
+
+    function advanceFromChamber() {
+      if (State.transitioning || State.finishedAll) return;
+      if (State.stepIndex + 1 < State.order.length) {
+        runVeilTransition(() => {
+          State.stepIndex++;
+          activateChamber(State.order[State.stepIndex]);
+        });
+      } else {
+        completeNexo();
+      }
+    }
+
+    function completeNexo() {
+      State.finishedAll = true;
+      runVeilTransition(() => {
+        if (NEXT_URL) {
+          location.href = NEXT_URL;
+          return;
+        }
+        // Si se abrió nexo.html directamente (sin ?next=), mostrar panel 3D final
+        [0, 1, 2].forEach((id) => {
+          const el = document.getElementById(`chamber-${id}`);
+          if (el) el.setAttribute('visible', false);
+        });
+        const info = window.EgibideVR && typeof window.EgibideVR.registrarVictoria === 'function'
+          ? window.EgibideVR.registrarVictoria()
+          : { haySiguiente: false };
+
+        const panel = document.getElementById('standalone-end-panel');
+        panel.setAttribute('visible', true);
+        setCanvasTexture('end-panel-screen', 'end-screen', 640, 220, (ctx, w, h) => {
+          ctx.fillStyle = '#071222';
+          ctx.fillRect(0, 0, w, h);
+          ctx.fillStyle = '#5af5c8';
+          ctx.font = '900 38px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('¡NEXO COMPLETADO!', w / 2, 74);
+          ctx.fillStyle = '#e2e8f0';
+          ctx.font = '600 24px system-ui, sans-serif';
+          ctx.fillText(`Cámaras superadas: ${State.order.length} · Saltos: ${State.skippedCount}`, w / 2, 148);
+        });
+        drawButtonLabel('end-btn-next-tex', 'end-next', '#064e3b', '#10b981',
+          info && info.haySiguiente ? 'SIGUIENTE SALA' : 'MODO ALEATORIO', '', '#ffffff');
+        drawButtonLabel('end-btn-menu-tex', 'end-menu', '#1e3a8a', '#60a5fa',
+          'VOLVER AL MENÚ', '', '#ffffff');
+      });
+    }
+
+    /* Acción unificada para cualquier elemento .clickable (VR y PC) */
+    function triggerClickableAction(el) {
+      if (!el || State.transitioning) return;
+      const action = el.getAttribute('data-action');
+      if (!action) return;
+
+      if (action === 'reset-chamber') {
+        AudioFX.click();
+        activateChamber(State.activeChamber);
+        return;
+      }
+
+      if (action === 'skip-chamber') {
+        const elapsed = (Date.now() - State.chamberStartedAt) / 1000;
+        if (elapsed < SKIP_LOCK_SEC) {
+          AudioFX.error();
+          updateSkipButtonUI();
+          return;
+        }
+        const now = Date.now();
+        if (now < State.skipArmedUntil) {
+          AudioFX.click();
+          State.skippedCount++;
+          State.skipArmedUntil = 0;
+          advanceFromChamber();
+        } else {
+          AudioFX.click();
+          State.skipArmedUntil = now + 5000;
+          updateSkipButtonUI();
+        }
+        return;
+      }
+
+      if (action === 'enter-portal') {
+        if (State.portalOpen) {
+          AudioFX.click();
+          advanceFromChamber();
+        } else {
+          AudioFX.error();
+        }
+        return;
+      }
+
+      if (action === 'c0-activate') {
+        if (State.c0.cyanIn && State.c0.goldIn) {
+          if (!State.portalOpen) updatePortalVisuals(true);
+        } else {
+          AudioFX.error();
+        }
+        return;
+      }
+
+      if (action.startsWith('c1-toggle-')) {
+        const idx = parseInt(action.slice(-1), 10);
+        State.c1.switches[idx] = State.c1.switches[idx] ? 0 : 1;
+        AudioFX.click();
+        checkChamber1Complete();
+        return;
+      }
+
+      if (action === 'c2-breaker') {
+        if (State.c2.pads[0] && State.c2.pads[1]) {
+          if (!State.portalOpen) updatePortalVisuals(true);
+        } else {
+          AudioFX.error();
+        }
+        return;
+      }
+
+      if (action === 'end-primary') {
+        AudioFX.click();
+        if (window.EgibideVR && typeof window.EgibideVR.irSiguiente === 'function' && NEXT_URL) {
+          window.EgibideVR.irSiguiente();
+        } else {
+          location.href = './jugar.html';
+        }
+        return;
+      }
+
+      if (action === 'end-menu') {
+        AudioFX.click();
+        if (window.EgibideVR && typeof window.EgibideVR.volverMenu === 'function') {
+          window.EgibideVR.volverMenu();
+        } else {
+          location.href = './index.html';
+        }
+      }
+    }
+
+    /* ================================================================
+       DESPLAZAMIENTO VR + PC CON COLISIÓN SÓLIDA 6DoF (SIN CLICK-TO-MOVE)
+       ================================================================ */
+    const Keys = {};
+    const VRStick = { lx: 0, ly: 0, rx: 0, ry: 0, snapReady: true };
+
+    window.addEventListener('keydown', (e) => {
+      Keys[e.code] = true;
+      if (e.code === 'KeyR' && !State.inVR) {
+        AudioFX.click();
+        activateChamber(State.activeChamber);
+      }
+      if (e.code === 'KeyE' && !State.inVR) {
+        throwPCHeldObject();
+      }
+    });
+    window.addEventListener('keyup', (e) => { Keys[e.code] = false; });
+
+    function readWebXRSticks(sceneEl) {
+      let lx = VRStick.lx, ly = VRStick.ly, rx = VRStick.rx;
+      const renderer = sceneEl && sceneEl.renderer;
+      const session = renderer && renderer.xr && renderer.xr.getSession ? renderer.xr.getSession() : null;
+      if (session && session.inputSources) {
+        for (const src of session.inputSources) {
+          if (!src.gamepad || !src.gamepad.axes || src.gamepad.axes.length < 2) continue;
+          const ax = src.gamepad.axes;
+          const x = ax.length >= 4 && (Math.abs(ax[2]) > 0.05 || Math.abs(ax[3]) > 0.05) ? ax[2] : ax[0];
+          const y = ax.length >= 4 && (Math.abs(ax[2]) > 0.05 || Math.abs(ax[3]) > 0.05) ? ax[3] : ax[1];
+          if (src.handedness === 'left') { lx = x; ly = y; }
+          if (src.handedness === 'right') { rx = x; }
+        }
+      }
+      return { lx, ly, rx };
+    }
+
+    function resolvePlayerCollision(rigObj, camObj) {
+      // Posición real en mundo incluyendo desplazamiento físico 6DoF del visor dentro del rig
+      const headLocal = new THREE.Vector3(camObj.position.x, 0, camObj.position.z);
+      const rigQuat = rigObj.quaternion;
+      const headOffsetWorld = headLocal.clone().applyQuaternion(rigQuat);
+      let wx = rigObj.position.x + headOffsetWorld.x;
+      let wz = rigObj.position.z + headOffsetWorld.z;
+
+      const limit = 4.9 - PLAYER_RADIUS;
+      wx = Math.max(-limit, Math.min(limit, wx));
+      wz = Math.max(-limit, Math.min(limit, wz));
+
+      const solids = getActiveSolids();
+      for (let iter = 0; iter < 2; iter++) {
+        for (const s of solids) {
+          const cx = Math.max(s.minX, Math.min(wx, s.maxX));
+          const cz = Math.max(s.minZ, Math.min(wz, s.maxZ));
+          const dx = wx - cx;
+          const dz = wz - cz;
+          const d2 = dx * dx + dz * dz;
+          if (d2 < PLAYER_RADIUS * PLAYER_RADIUS) {
+            if (d2 < 1e-6) {
+              // Empujar hacia el borde más cercano si el centro cayó dentro
+              const dl = Math.abs(wx - s.minX), dr = Math.abs(s.maxX - wx);
+              const dt = Math.abs(wz - s.minZ), db = Math.abs(s.maxZ - wz);
+              const m = Math.min(dl, dr, dt, db);
+              if (m === dl) wx = s.minX - PLAYER_RADIUS;
+              else if (m === dr) wx = s.maxX + PLAYER_RADIUS;
+              else if (m === dt) wz = s.minZ - PLAYER_RADIUS;
+              else wz = s.maxZ + PLAYER_RADIUS;
+            } else {
+              const d = Math.sqrt(d2);
+              const push = PLAYER_RADIUS - d;
+              wx += (dx / d) * push;
+              wz += (dz / d) * push;
+            }
+          }
+        }
+      }
+
+      rigObj.position.x = wx - headOffsetWorld.x;
+      rigObj.position.z = wz - headOffsetWorld.z;
+      return { wx, wz };
+    }
+
+    AFRAME.registerComponent('player-locomotion', {
+      init() {
+        this.camEl = document.getElementById('cam');
+        this.forward = new THREE.Vector3();
+        this.right = new THREE.Vector3();
+        this.lastMonitorTick = 0;
+      },
+      tick(time, delta) {
+        const dt = Math.min((delta || 16) / 1000, 1 / 30);
+        const rigObj = this.el.object3D;
+        const camObj = this.camEl.object3D;
+
+        let moveX = 0;
+        let moveZ = 0;
+
+        // Entrada PC (WASD / Flechas)
+        if (!State.inVR) {
+          if (Keys.KeyW || Keys.ArrowUp) moveZ -= 1;
+          if (Keys.KeyS || Keys.ArrowDown) moveZ += 1;
+          if (Keys.KeyA || Keys.ArrowLeft) moveX -= 1;
+          if (Keys.KeyD || Keys.ArrowRight) moveX += 1;
+        }
+
+        // Entrada VR (Joystick izquierdo = movimiento, derecho = giro 30°)
+        const sticks = readWebXRSticks(this.el.sceneEl);
+        if (Math.abs(sticks.lx) > 0.18) moveX += sticks.lx;
+        if (Math.abs(sticks.ly) > 0.18) moveZ += sticks.ly;
+
+        if (Math.abs(sticks.rx) > 0.65 && VRStick.snapReady) {
+          VRStick.snapReady = false;
+          const dir = sticks.rx > 0 ? -1 : 1;
+          const rad = THREE.MathUtils.degToRad(SNAP_TURN_DEG * dir);
+          // Girar alrededor de la posición real de la cabeza para evitar desplazamientos laterales
+          const headWorldBefore = new THREE.Vector3();
+          camObj.getWorldPosition(headWorldBefore);
+          rigObj.rotation.y += rad;
+          rigObj.updateMatrixWorld(true);
+          const headWorldAfter = new THREE.Vector3();
+          camObj.getWorldPosition(headWorldAfter);
+          rigObj.position.x += (headWorldBefore.x - headWorldAfter.x);
+          rigObj.position.z += (headWorldBefore.z - headWorldAfter.z);
+        } else if (Math.abs(sticks.rx) < 0.28) {
+          VRStick.snapReady = true;
+        }
+
+        if (moveX !== 0 || moveZ !== 0) {
+          const len = Math.hypot(moveX, moveZ);
+          if (len > 1) { moveX /= len; moveZ /= len; }
+          const speed = (Keys.ShiftLeft || Keys.ShiftRight) ? SLOW_SPEED : MOVE_SPEED;
+
+          camObj.getWorldDirection(this.forward);
+          this.forward.y = 0;
+          if (this.forward.lengthSq() < 0.0001) this.forward.set(0, 0, -1);
+          this.forward.normalize();
+          // En Three.js getWorldDirection en cámara mira hacia -Z (hacia delante)
+          this.right.crossVectors(this.forward, THREE.Object3D.DEFAULT_UP).normalize();
+
+          rigObj.position.addScaledVector(this.right, moveX * speed * dt);
+          rigObj.position.addScaledVector(this.forward, -moveZ * speed * dt);
+        }
+
+        const { wx, wz } = resolvePlayerCollision(rigObj, camObj);
+
+        // Cruce físico al caminar dentro del portal abierto
+        if (State.portalOpen && !State.transitioning && !State.finishedAll) {
+          if (Math.hypot(wx - 0, wz - (-4.25)) < 1.05) {
+            advanceFromChamber();
+          }
+        }
+
+        // Actualizar física y objeto sostenido en PC
+        updatePCHeldObject(dt);
+        stepPhysics(dt);
+
+        // Refrescar temporizador en monitor 3D y bloqueo botón salto cada 500 ms
+        if (time - this.lastMonitorTick > 500) {
+          this.lastMonitorTick = time;
+          updateMainMonitor();
+          updateSkipButtonUI();
+        }
+      }
+    });
+
+    /* ================================================================
+       INTERACCIÓN VR CON MANDOS COMO MANOS (AGARRE + RAYO CORTO 2.2m)
+       ================================================================ */
+    const VRHands = {
+      left: { heldBody: null, prevPos: new THREE.Vector3(), vel: new THREE.Vector3() },
+      right: { heldBody: null, prevPos: new THREE.Vector3(), vel: new THREE.Vector3() }
+    };
+
+    AFRAME.registerComponent('vr-hand-interactor', {
+      schema: { hand: { type: 'string', default: 'right' } },
+      init() {
+        const side = this.data.hand;
+        this.state = VRHands[side];
+        this.worldPos = new THREE.Vector3();
+        this.worldQuat = new THREE.Quaternion();
+        this.dot = this.el.querySelector('.hand-grab-dot');
+
+        // Escuchar eventos de joystick por si el navegador los dispara vía evento
+        const onStick = (e) => {
+          const x = e.detail.x !== undefined ? e.detail.x : (e.detail.axis ? (e.detail.axis[2] || e.detail.axis[0] || 0) : 0);
+          const y = e.detail.y !== undefined ? e.detail.y : (e.detail.axis ? (e.detail.axis[3] || e.detail.axis[1] || 0) : 0);
+          if (side === 'left') { VRStick.lx = x; VRStick.ly = y; }
+          else { VRStick.rx = x; VRStick.ry = y; }
+        };
+        this.el.addEventListener('thumbstickmoved', onStick);
+        this.el.addEventListener('axismove', onStick);
+
+        // Grip: agarrar / soltar objeto cercano
+        this.el.addEventListener('gripdown', () => this.tryGrab());
+        this.el.addEventListener('gripup', () => this.releaseGrab());
+
+        // Trigger: accionar botón clickable bajo el rayo corto o agarrar si hay un objeto en la mano
+        this.el.addEventListener('triggerdown', () => {
+          if (this.state.heldBody) return;
+          const hit = this.getRayClickable();
+          if (hit) {
+            triggerClickableAction(hit);
+            return;
+          }
+          this.tryGrab();
+        });
+        this.el.addEventListener('triggerup', () => {
+          if (this.state.heldBody) this.releaseGrab();
+        });
+      },
+      getRayClickable() {
+        const rc = this.el.components.raycaster;
+        if (!rc || !rc.intersections || !rc.intersections.length) return null;
+        for (const inter of rc.intersections) {
+          if (inter.distance > INTERACT_RANGE) continue;
+          const el = inter.object && inter.object.el;
+          if (!el) continue;
+          const clickable = el.classList.contains('clickable') ? el : el.closest('.clickable');
+          if (clickable && isEntityVisibleInTree(clickable)) return clickable;
+        }
+        return null;
+      },
+      findNearestGrabbable() {
+        this.el.object3D.getWorldPosition(this.worldPos);
+        let best = null;
+        let bestDist = GRAB_RANGE_VR;
+        for (const b of PhysicsBodies) {
+          if (b.chamberIdx !== State.activeChamber || b.snapped || b.heldBy) continue;
+          const d = b.pos.distanceTo(this.worldPos);
+          if (d < bestDist) { bestDist = d; best = b; }
+        }
+        return best;
+      },
+      tryGrab() {
+        if (this.state.heldBody) return;
+        const target = this.findNearestGrabbable();
+        if (!target) return;
+        target.heldBy = this.data.hand;
+        target.sleeping = false;
+        this.state.heldBody = target;
+        AudioFX.grab();
+      },
+      releaseGrab() {
+        const b = this.state.heldBody;
+        if (!b) return;
+        b.heldBy = null;
+        b.sleeping = false;
+        b.vel.copy(this.state.vel).clampLength(0, 7.5);
+        this.state.heldBody = null;
+        AudioFX.drop();
+      },
+      tick(time, delta) {
+        if (!State.inVR) return;
+        const dt = Math.max(0.008, Math.min((delta || 16) / 1000, 1 / 30));
+        this.el.object3D.getWorldPosition(this.worldPos);
+        this.el.object3D.getWorldQuaternion(this.worldQuat);
+
+        this.state.vel.subVectors(this.worldPos, this.state.prevPos).divideScalar(dt);
+        this.state.prevPos.copy(this.worldPos);
+
+        if (this.state.heldBody) {
+          const b = this.state.heldBody;
+          b.pos.copy(this.worldPos);
+          b.el.object3D.position.copy(this.worldPos);
+          b.el.object3D.quaternion.copy(this.worldQuat);
+        }
+
+        if (this.dot) {
+          const near = !this.state.heldBody && Boolean(this.findNearestGrabbable());
+          this.dot.setAttribute('visible', true);
+          this.dot.setAttribute('material', near
+            ? 'color: #facc15; emissive: #facc15; emissiveIntensity: 1.0; opacity: 0.9; transparent: true'
+            : 'color: #5af5c8; emissive: #5af5c8; emissiveIntensity: 0.6; opacity: 0.45; transparent: true');
+        }
+      }
+    });
+
+    /* ================================================================
+       PARIDAD COMPLETA EN PC (RAYO CENTRAL 2.2m, CLIC IZQ/DER, E)
+       ================================================================ */
+    const PCState = {
+      heldBody: null,
+      raycaster: new THREE.Raycaster(),
+      downX: 0,
+      downY: 0
+    };
+    PCState.raycaster.far = INTERACT_RANGE;
+
+    function isEntityVisibleInTree(el) {
+      let cur = el;
+      while (cur && cur.tagName && cur.tagName.toLowerCase() !== 'a-scene') {
+        if (cur.getAttribute && cur.getAttribute('visible') === 'false') return false;
+        if (cur.object3D && cur.object3D.visible === false) return false;
+        cur = cur.parentElement;
+      }
+      return true;
+    }
+
+    function getPCUnderReticle() {
+      const camEl = document.getElementById('cam');
+      const cam = camEl && camEl.getObject3D('camera');
+      if (!cam) return null;
+
+      PCState.raycaster.setFromCamera({ x: 0, y: 0 }, cam);
+      const targets = [];
+      document.querySelectorAll('.clickable, .grabbable').forEach((el) => {
+        if (!isEntityVisibleInTree(el)) return;
+        const obj = el.object3D;
+        if (obj) targets.push(obj);
+      });
+
+      const hits = PCState.raycaster.intersectObjects(targets, true);
+      for (const h of hits) {
+        if (h.distance > INTERACT_RANGE) continue;
+        let cur = h.object;
+        while (cur && !cur.el) cur = cur.parent;
+        if (!cur || !cur.el) continue;
+        const root = cur.el.closest('.clickable, .grabbable');
+        if (root) return root;
+      }
+      return null;
+    }
+
+    function updatePCHeldObject() {
+      if (State.inVR) return;
+      const cross = document.getElementById('pc-crosshair');
+      const prompt = document.getElementById('pc-prompt');
+
+      if (PCState.heldBody) {
+        const camEl = document.getElementById('cam');
+        const camObj = camEl.object3D;
+        const fwd = new THREE.Vector3();
+        const pos = new THREE.Vector3();
+        camObj.getWorldPosition(pos);
+        camObj.getWorldDirection(fwd);
+        // En A-Frame, la cámara apunta en -Z local -> fwd ya apunta hacia delante en Three r150+?
+        // getWorldDirection en PerspectiveCamera apunta hacia delante (-Z local)
+        const holdPos = pos.addScaledVector(fwd, 0.92);
+        holdPos.y = Math.max(0.25, holdPos.y - 0.12);
+        PCState.heldBody.pos.copy(holdPos);
+        PCState.heldBody.el.object3D.position.copy(holdPos);
+        cross.classList.add('hover');
+        prompt.style.display = 'block';
+        prompt.textContent = `Sosteniendo: ${PCState.heldBody.el.getAttribute('data-label')} · Clic: soltar · E: lanzar`;
+        return;
+      }
+
+      const hit = getPCUnderReticle();
+      if (hit) {
+        cross.classList.add('hover');
+        prompt.style.display = 'block';
+        const lbl = hit.getAttribute('data-label') || 'Interactuar';
+        prompt.textContent = hit.classList.contains('grabbable') ? `[Clic] Coger: ${lbl}` : `[Clic] ${lbl}`;
+      } else {
+        cross.classList.remove('hover');
+        prompt.style.display = 'none';
+      }
+    }
+
+    function throwPCHeldObject() {
+      const b = PCState.heldBody;
+      if (!b) return;
+      const camObj = document.getElementById('cam').object3D;
+      const fwd = new THREE.Vector3();
+      camObj.getWorldDirection(fwd);
+      b.heldBy = null;
+      b.sleeping = false;
+      b.vel.copy(fwd).multiplyScalar(5.0);
+      b.vel.y += 1.2;
+      PCState.heldBody = null;
+      AudioFX.drop();
+    }
+
+    window.addEventListener('mousedown', (e) => {
+      if (State.inVR || e.target.closest('#eg-timer-hud, .eg-modal-backdrop')) return;
+      if (e.button === 0) {
+        PCState.downX = e.clientX;
+        PCState.downY = e.clientY;
+      }
+    });
+
+    window.addEventListener('mouseup', (e) => {
+      if (State.inVR || e.button !== 0 || e.target.closest('#eg-timer-hud, .eg-modal-backdrop')) return;
+      if (Math.hypot(e.clientX - PCState.downX, e.clientY - PCState.downY) > 7) return;
+
+      if (PCState.heldBody) {
+        const b = PCState.heldBody;
+        b.heldBy = null;
+        b.sleeping = false;
+        b.vel.set(0, -0.4, 0);
+        PCState.heldBody = null;
+        AudioFX.drop();
+        return;
+      }
+
+      const hit = getPCUnderReticle();
+      if (!hit) return;
+
+      if (hit.classList.contains('grabbable')) {
+        const b = getBodyById(hit.getAttribute('data-grab-id'));
+        if (b && !b.snapped) {
+          b.heldBy = 'pc';
+          b.sleeping = false;
+          PCState.heldBody = b;
+          AudioFX.grab();
+        }
+      } else if (hit.classList.contains('clickable')) {
+        triggerClickableAction(hit);
+      }
+    });
+
+    window.addEventListener('contextmenu', (e) => {
+      if (!State.inVR && PCState.heldBody) {
+        e.preventDefault();
+        throwPCHeldObject();
+      }
+    });
+
+    /* ================================================================
+       MODO DE AUTODIAGNÓSTICO INTEGRADO: window.EgibideRoomTest
+       ================================================================ */
+    window.EgibideRoomTest = {
+      verificar() {
+        const errores = [];
+        const rig = document.getElementById('rig');
+        const left = document.getElementById('left-hand');
+        const right = document.getElementById('right-hand');
+        const resetBtn = document.getElementById('btn-reset-3d');
+        const skipBtn = document.getElementById('btn-skip-3d');
+        const coreTag = document.querySelector('script[src*="egibide-core.js"]');
+
+        if (capturedErrors.length) errores.push('Errores JS: ' + capturedErrors.join(' | '));
+        if (!rig) errores.push('Falta #rig');
+        if (!left || !left.hasAttribute('hand-controls')) errores.push('Falta mano VR izquierda');
+        if (!right || !right.hasAttribute('hand-controls')) errores.push('Falta mano VR derecha');
+        if (!document.getElementById('pc-hud')) errores.push('Falta HUD PC');
+        if (!resetBtn || !skipBtn) errores.push('Faltan botones 3D de reinicio/salto');
+        if (!coreTag) errores.push('Falta conexión con egibide-core.js');
+
+        const fueraLimites = [];
+        document.querySelectorAll('.grabbable, .clickable').forEach((el) => {
+          const p = new THREE.Vector3();
+          el.object3D.getWorldPosition(p);
+          if (Math.abs(p.x) > 5.0 || Math.abs(p.z) > 5.0 || p.y < -0.1 || p.y > 4.0) {
+            fueraLimites.push(el.id || el.getAttribute('data-action'));
+          }
+        });
+        if (fueraLimites.length) errores.push('Elementos fuera de límites: ' + fueraLimites.join(', '));
+
+        return {
+          ok: errores.length === 0,
+          errores,
+          detalles: {
+            camaraActiva: State.activeChamber,
+            colaCamaras: State.order,
+            objetosFisicos: PhysicsBodies.length,
+            destinoNext: NEXT_URL || '(modo autónomo)',
+            egibideVRDisponible: Boolean(window.EgibideVR)
+          }
+        };
+      },
+
+      simularTodo() {
+        const log = [];
+        const c = State.activeChamber;
+        if (c === 0) {
+          snapBodyTo(getBodyById('c0-core-cyan'), new THREE.Vector3(-0.56, 1.18, -1.8));
+          State.c0.cyanIn = true;
+          snapBodyTo(getBodyById('c0-core-gold'), new THREE.Vector3(0.56, 1.18, -1.8));
+          State.c0.goldIn = true;
+          updateChamber0UI();
+          triggerClickableAction(document.getElementById('c0-btn-activate'));
+          log.push('Cámara 0 resuelta y portal abierto');
+        } else if (c === 1) {
+          State.c1.switches = State.c1.target.slice();
+          snapBodyTo(getBodyById('c1-card'), new THREE.Vector3(1.75, 1.32, -3.02));
+          State.c1.cardIn = true;
+          checkChamber1Complete();
+          log.push('Cámara 1 resuelta y portal abierto');
+        } else if (c === 2) {
+          snapBodyTo(getBodyById('c2-bat-0'), new THREE.Vector3(-2.35, 0.24, -1.75));
+          snapBodyTo(getBodyById('c2-bat-1'), new THREE.Vector3(2.35, 0.24, -1.75));
+          State.c2.pads = ['c2-bat-0', 'c2-bat-1'];
+          updateChamber2UI();
+          triggerClickableAction(document.getElementById('c2-breaker'));
+          log.push('Cámara 2 resuelta y portal abierto');
+        }
+        return { ok: State.portalOpen, portalAbierto: State.portalOpen, pasos: log };
+      }
+    };
+
+    /* ================================================================
+       ARRANQUE DE LA ESCENA
+       ================================================================ */
+    const scene = document.getElementById('nexo-scene');
+
+    scene.addEventListener('enter-vr', () => {
+      State.inVR = true;
+      document.getElementById('pc-hud').style.display = 'none';
+      document.getElementById('pc-crosshair').style.display = 'none';
+      document.getElementById('pc-prompt').style.display = 'none';
+      document.getElementById('left-hand').setAttribute('raycaster', 'enabled', true);
+      document.getElementById('right-hand').setAttribute('raycaster', 'enabled', true);
+    });
+
+    scene.addEventListener('exit-vr', () => {
+      State.inVR = false;
+      document.getElementById('pc-hud').style.display = 'block';
+      document.getElementById('pc-crosshair').style.display = 'block';
+      document.getElementById('left-hand').setAttribute('raycaster', 'enabled', false);
+      document.getElementById('right-hand').setAttribute('raycaster', 'enabled', false);
+    });
+
+    scene.addEventListener('loaded', () => {
+      drawFloorTexture();
+      drawButtonLabel('btn-reset-label', 'reset-lbl', '#082f49', '#38bdf8', 'REINICIAR', 'Objetos', '#e0f2fe');
+      setCanvasTexture('egibide-sign-fallback', 'egibide-fallback', 512, 224, (ctx, w, h) => {
+        ctx.fillStyle = '#09172b';
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = '#5af5c8';
+        ctx.lineWidth = 8;
+        ctx.strokeRect(8, 8, w - 16, h - 16);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '900 48px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('EGIBIDE VR', w / 2, 108);
+        ctx.fillStyle = '#5af5c8';
+        ctx.font = '700 24px system-ui, sans-serif';
+        ctx.fillText('NEXO DIMENSIONAL · NAVIDAD', w / 2, 168);
+      });
+
+      // Registrar cuerpos físicos dinámicos de las 3 cámaras
+      registerBody('c0-core-cyan', 0, [-2.6, 1.18, 0.6], 0.17, 0.17);
+      registerBody('c0-core-gold', 0, [2.6, 1.18, 0.6], 0.17, 0.17);
+      registerBody('c1-card', 1, [2.55, 1.04, 0.2], 0.14, 0.04);
+      registerBody('c2-bat-0', 2, [-0.46, 1.08, 0.85], 0.16, 0.14);
+      registerBody('c2-bat-1', 2, [0.46, 1.08, 0.85], 0.16, 0.14);
+
+      activateChamber(State.order[0]);
+
+      if (DEBUG_MODE) {
+        setTimeout(() => {
+          const res = window.EgibideRoomTest.verificar();
+          console.log('[EgibideRoomTest]', res);
+          const badge = document.getElementById('debug-badge');
+          badge.style.display = 'block';
+          badge.style.borderColor = res.ok ? '#5af5c8' : '#ef4444';
+          badge.style.color = res.ok ? '#5af5c8' : '#fca5a5';
+          badge.textContent = res.ok
+            ? `DEBUG PASS · Cámara ${res.detalles.camaraActiva} · ${res.detalles.objetosFisicos} cuerpos físicos`
+            : `DEBUG FAIL:\n- ${res.errores.join('\n- ')}`;
+        }, 1000);
+      }
+    });
+  })();
   </script>
 </body>
 </html>
