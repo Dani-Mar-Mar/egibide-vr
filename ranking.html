@@ -156,7 +156,7 @@
               fecha: new Date(v.fecha || 0).toLocaleString('es-ES')
             });
           });
-          if (count > 0) summary.push({ name, avg: sum / count, count, comments: comments.slice(-2) });
+          if (count > 0) summary.push({ name, avg: sum / count, count, comments: comments.slice(-3) });
         });
 
         summary.sort((a, b) => b.avg - a.avg);
@@ -187,7 +187,7 @@
         auth.signInAnonymously()
           .then(conectarPanel)
           .catch((err) => {
-            statusBar.textContent = '⚠️ Error conectando con Firebase. Comprueba que la Autenticación Anónima esté activada.';
+            statusBar.textContent = '⚠️ Activa Authentication → Sign-in method → Anónimo en Firebase Console.';
             statusBar.style.color = '#fca5a5';
             console.error(err);
           });
