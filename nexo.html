@@ -1,0 +1,2125 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>El Nexo · Laberinto Imposible VR · Egibide</title>
+  <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
+  <script src="./egibide-core.js"></script>
+  <style>
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: #070d18;
+      font-family: system-ui, -apple-system, sans-serif;
+      touch-action: none; user-select: none; -webkit-user-select: none;
+    }
+    #hud {
+      position: fixed; top: 12px; left: 12px; z-index: 900;
+      background: rgba(8, 15, 28, 0.86); color: #ecfff8;
+      border: 1px solid rgba(90, 245, 200, 0.45); border-radius: 12px;
+      padding: 9px 14px; font-size: 12px; line-height: 1.45;
+      max-width: 330px; backdrop-filter: blur(5px);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+    }
+    .hud-top {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      font-weight: 800; color: #facc15; font-size: 13px;
+    }
+    #hud-chamber { color: #5af5c8; font-weight: 700; margin-top: 3px; font-size: 12px; }
+    .hud-controls {
+      margin-top: 5px; padding-top: 5px;
+      border-top: 1px solid rgba(255, 255, 255, 0.12);
+      color: #cbd5e1; font-size: 11px;
+    }
+    .hud-btns {
+      margin-top: 6px; display: flex; gap: 6px;
+    }
+    .hud-btns button {
+      background: rgba(30, 41, 59, 0.9); color: #e2e8f0;
+      border: 1px solid rgba(90, 245, 200, 0.35); border-radius: 7px;
+      padding: 4px 9px; font-size: 11px; font-weight: 700; cursor: pointer;
+    }
+    .hud-btns button:hover { background: rgba(90, 245, 200, 0.2); color: #fff; }
+
+    #gaze-pill {
+      position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+      z-index: 905; background: rgba(8, 15, 28, 0.88); color: #fff;
+      border: 2px solid #5af5c8; border-radius: 999px;
+      padding: 8px 18px; font-size: 13px; font-weight: 800;
+      pointer-events: none; white-space: nowrap;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+    }
+    #toast-banner {
+      display: none; position: fixed; top: 18%; left: 50%; transform: translateX(-50%);
+      z-index: 930; background: rgba(8, 15, 28, 0.94); color: #fef08a;
+      border: 2px solid #5af5c8; border-radius: 14px; padding: 11px 24px;
+      text-align: center; pointer-events: none;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+    }
+    #toast-sub { font-size: 11px; color: #5af5c8; text-transform: uppercase; letter-spacing: 1.2px; }
+    #toast-title { font-size: 17px; font-weight: 800; margin-top: 2px; }
+    #transition-veil {
+      position: fixed; inset: 0; z-index: 950; pointer-events: none;
+      background: radial-gradient(circle, #e0fff7 0%, #091322 100%);
+      opacity: 0; transition: opacity 0.24s ease;
+    }
+  </style>
+</head>
+<body tabindex="0">
+
+  <div id="transition-veil"></div>
+
+  <div id="toast-banner">
+    <div id="toast-sub">CÁMARA DEL NEXO</div>
+    <div id="toast-title">El Pilar de las Cuatro Realidades</div>
+  </div>
+
+  <div id="hud">
+    <div class="hud-top">
+      <span>🌀 EL NEXO</span>
+      <span id="hud-progress">ATRIO</span>
+    </div>
+    <div id="hud-chamber">Observa las paredes y cuestiona el espacio</div>
+    <div class="hud-controls">
+      <strong>PC:</strong> W/A/S/D + Ratón · <strong>Móvil/VR:</strong> Mira el suelo o botones y toca · <strong>R:</strong> Reintentar cámara
+    </div>
+    <div class="hud-btns">
+      <button id="btn-retry" type="button">🔄 Reintentar cámara</button>
+      <button id="btn-skip" type="button">⏭️ Otra cámara</button>
+    </div>
+  </div>
+
+  <div id="gaze-pill">🌀 TOCA EL SUELO O UN PORTAL PARA AVANZAR</div>
+
+  <a-scene
+    renderer="antialias: true; colorManagement: true; physicallyCorrectLights: false; maxCanvasWidth: 1920; maxCanvasHeight: 1920"
+    vr-mode-ui="enabled: true"
+    background="color: #070d18"
+    fog="type: linear; color: #070d18; near: 26; far: 78"
+  >
+    <a-light type="hemisphere" color="#e2f6ff" ground-color="#1e293b" intensity="0.92"></a-light>
+    <a-light type="ambient" color="#93c5fd" intensity="0.34"></a-light>
+    <a-light id="follow-light" type="point" color="#e0f2fe" intensity="0.55" distance="22" position="-120 4 4"></a-light>
+
+    <a-entity id="chambers-root"></a-entity>
+    <a-entity id="teleport-visual"></a-entity>
+    <a-entity id="fx-layer"></a-entity>
+
+    <a-entity id="rig" position="-120 0 6">
+      <a-camera id="cam" position="0 1.62 0"
+        look-controls="magicWindowTrackingEnabled: false; touchEnabled: true; mouseEnabled: true"
+        wasd-controls="enabled: false">
+        <a-entity id="reticle-3d" position="0 0 -1.0">
+          <a-ring id="reticle-ring" radius-inner="0.0095" radius-outer="0.0175" segments-theta="24"
+            material="shader: flat; color: #5af5c8; opacity: 0.95; transparent: true; depthTest: false"></a-ring>
+          <a-circle id="reticle-dot" radius="0.0036" segments-theta="12"
+            material="shader: flat; color: #ffffff; opacity: 0.95; transparent: true; depthTest: false"></a-circle>
+        </a-entity>
+        <a-plane id="vr-veil" position="0 0 -0.75" width="1.8" height="1.4" visible="false"
+          material="shader: flat; color: #0b1526; opacity: 0.0; transparent: true; depthTest: false"></a-plane>
+      </a-camera>
+    </a-entity>
+  </a-scene>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* =====================================================================
+         1. AUDIO PROCEDURAL (AMBIENTE MINIMALISTA + EFECTOS ANTICHAMBER)
+         ===================================================================== */
+      const SFX = {
+        ctx: null,
+        ambientOn: false,
+        ensure() {
+          try {
+            if (!this.ctx) {
+              const AC = window.AudioContext || window.webkitAudioContext;
+              if (AC) this.ctx = new AC();
+            }
+            if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+            if (this.ctx && !this.ambientOn) this.startAmbient();
+          } catch (e) {}
+          return this.ctx;
+        },
+        startAmbient() {
+          if (!this.ctx || this.ambientOn) return;
+          this.ambientOn = true;
+          const notes = [196, 220, 261.63, 293.66, 329.63, 392, 440];
+          setInterval(() => {
+            if (!this.ctx || this.ctx.state !== 'running') return;
+            const n = notes[Math.floor(Math.random() * notes.length)];
+            this.tone(n, n * 1.003, 2.2, 'sine', 0.022, 0);
+            if (Math.random() < 0.45) this.tone(n * 2, n * 1.995, 1.5, 'triangle', 0.01, 0.25);
+          }, 3400);
+        },
+        tone(f1, f2, dur, type = 'sine', vol = 0.11, delay = 0) {
+          const ctx = this.ensure();
+          if (!ctx) return;
+          const t = ctx.currentTime + delay;
+          const o = ctx.createOscillator();
+          const g = ctx.createGain();
+          o.type = type;
+          o.frequency.setValueAtTime(f1, t);
+          o.frequency.exponentialRampToValueAtTime(Math.max(30, f2), t + dur);
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.linearRampToValueAtTime(vol, t + 0.02);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+          o.connect(g);
+          g.connect(ctx.destination);
+          o.start(t);
+          o.stop(t + dur + 0.04);
+        },
+        step() { this.tone(240, 560, 0.11, 'sine', 0.08); },
+        shift() {
+          [329.63, 440, 587.33, 659.25].forEach((n, i) =>
+            this.tone(n, n * 1.02, 0.45, 'triangle', 0.09, i * 0.06)
+          );
+        },
+        solve() {
+          [392, 493.88, 587.33, 783.99, 987.77].forEach((n, i) =>
+            this.tone(n, n, 0.48, 'triangle', 0.11, i * 0.075)
+          );
+        },
+        portal() {
+          this.tone(220, 880, 0.32, 'sine', 0.12, 0);
+          this.tone(440, 1174, 0.36, 'triangle', 0.08, 0.06);
+        },
+        deny() { this.tone(185, 110, 0.22, 'sawtooth', 0.09); },
+        whoosh() { this.tone(520, 140, 0.42, 'sine', 0.11); },
+        tardis(open) {
+          const seq = open ? [196, 293.66, 392, 587.33, 783.99] : [587.33, 392, 293.66, 196];
+          seq.forEach((n, i) => this.tone(n, n * 1.01, 0.52, 'sine', 0.09, i * 0.07));
+        }
+      };
+
+      /* =====================================================================
+         2. TEXTURAS PROCEDURALES + MURALES ESTILO ANTICHAMBER EN CASTELLANO
+         ===================================================================== */
+      const TexCache = {};
+      function makeGridTexture(bg, lineCol, rx = 4, ry = 4) {
+        const key = `grid_${bg}_${lineCol}_${rx}_${ry}`;
+        if (TexCache[key]) return TexCache[key];
+        const c = document.createElement('canvas');
+        c.width = 256; c.height = 256;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, 256, 256);
+        ctx.strokeStyle = lineCol;
+        ctx.lineWidth = 3;
+        ctx.strokeRect(2, 2, 252, 252);
+        ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(128, 0); ctx.lineTo(128, 256);
+        ctx.moveTo(0, 128); ctx.lineTo(256, 128);
+        ctx.stroke();
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(rx, ry);
+        if ('SRGBColorSpace' in THREE) tex.colorSpace = THREE.SRGBColorSpace;
+        TexCache[key] = tex;
+        return tex;
+      }
+
+      function drawPictogram(ctx, iconType, cx, cy, accent) {
+        ctx.save();
+        ctx.strokeStyle = accent;
+        ctx.fillStyle = accent;
+        ctx.lineWidth = 7;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        if (iconType === 'pillar') {
+          ctx.fillStyle = 'rgba(255,255,255,0.12)';
+          ctx.fillRect(cx - 28, cy - 28, 56, 56);
+          ctx.strokeRect(cx - 28, cy - 28, 56, 56);
+          ctx.beginPath();
+          ctx.arc(cx, cy, 62, 0.35, Math.PI * 1.85);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(cx + 42, cy - 42);
+          ctx.lineTo(cx + 58, cy - 24);
+          ctx.lineTo(cx + 35, cy - 18);
+          ctx.stroke();
+        } else if (iconType === 'backwards') {
+          // Puerta a la derecha y ojo mirando a la izquierda
+          ctx.strokeRect(cx + 28, cy - 46, 42, 92);
+          ctx.beginPath();
+          ctx.ellipse(cx - 32, cy - 12, 34, 18, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(cx - 44, cy - 12, 7, 0, Math.PI * 2);
+          ctx.fill();
+          // Flecha hacia la puerta por debajo
+          ctx.beginPath();
+          ctx.moveTo(cx - 54, cy + 34);
+          ctx.lineTo(cx + 16, cy + 34);
+          ctx.lineTo(cx + 2, cy + 20);
+          ctx.moveTo(cx + 16, cy + 34);
+          ctx.lineTo(cx + 2, cy + 48);
+          ctx.stroke();
+        } else if (iconType === 'eye_bridge') {
+          // Ojo arriba mirando puente abajo
+          ctx.beginPath();
+          ctx.ellipse(cx, cy - 34, 44, 22, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(cx, cy - 34, 9, 0, Math.PI * 2);
+          ctx.fill();
+          // Rayos de mirada
+          ctx.lineWidth = 4;
+          ctx.setLineDash([8, 8]);
+          ctx.beginPath();
+          ctx.moveTo(cx - 18, cy - 10); ctx.lineTo(cx - 52, cy + 36);
+          ctx.moveTo(cx + 18, cy - 10); ctx.lineTo(cx + 52, cy + 36);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.lineWidth = 8;
+          ctx.beginPath();
+          ctx.moveTo(cx - 66, cy + 40);
+          ctx.lineTo(cx + 66, cy + 40);
+          ctx.stroke();
+        } else if (iconType === 'fall_up') {
+          // Bucle vertical de caída al techo
+          ctx.beginPath();
+          ctx.moveTo(cx - 55, cy - 28); ctx.lineTo(cx - 12, cy - 28);
+          ctx.moveTo(cx + 12, cy - 42); ctx.lineTo(cx + 58, cy - 42);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(cx, cy - 12); ctx.lineTo(cx, cy + 46);
+          ctx.moveTo(cx - 14, cy + 30); ctx.lineTo(cx, cy + 46); ctx.lineTo(cx + 14, cy + 30);
+          ctx.stroke();
+          ctx.setLineDash([7, 7]);
+          ctx.beginPath();
+          ctx.arc(cx + 34, cy + 8, 34, Math.PI * 0.5, -Math.PI * 0.5, true);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        } else if (iconType === 'window') {
+          ctx.strokeRect(cx - 46, cy - 52, 92, 104);
+          ctx.lineWidth = 4;
+          ctx.strokeRect(cx - 24, cy - 26, 48, 76);
+          ctx.beginPath();
+          ctx.arc(cx, cy + 8, 12, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (iconType === 'calm') {
+          // Onda serena y tres barras abiertas
+          ctx.beginPath();
+          for (let x = -64; x <= 64; x += 6) {
+            const y = Math.sin(x * 0.08) * 18;
+            if (x === -64) ctx.moveTo(cx + x, cy + y);
+            else ctx.lineTo(cx + x, cy + y);
+          }
+          ctx.stroke();
+          ctx.lineWidth = 5;
+          [-38, 0, 38].forEach((ox) => {
+            ctx.beginPath();
+            ctx.moveTo(cx + ox, cy - 52); ctx.lineTo(cx + ox, cy - 26);
+            ctx.moveTo(cx + ox, cy + 26); ctx.lineTo(cx + ox, cy + 52);
+            ctx.stroke();
+          });
+        } else if (iconType === 'anamorph') {
+          // Puntos dispersos convergiendo a un ojo + estrella
+          const pts = [[-52, -32], [-34, 28], [-12, -44], [6, 36], [28, -24], [48, 16]];
+          pts.forEach(([px, py]) => {
+            ctx.beginPath();
+            ctx.arc(cx + px, cy + py, 7, 0, Math.PI * 2);
+            ctx.fill();
+          });
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(cx - 64, cy); ctx.lineTo(cx + 64, cy);
+          ctx.moveTo(cx, cy - 52); ctx.lineTo(cx, cy + 52);
+          ctx.stroke();
+        } else if (iconType === 'tardis') {
+          // Caja pequeña conteniendo un rombo/galaxia grande
+          ctx.strokeRect(cx - 22, cy - 26, 44, 52);
+          ctx.lineWidth = 4;
+          ctx.setLineDash([8, 8]);
+          ctx.strokeRect(cx - 58, cy - 52, 116, 104);
+          ctx.setLineDash([]);
+          ctx.beginPath();
+          ctx.moveTo(cx, cy - 12); ctx.lineTo(cx + 12, cy);
+          ctx.lineTo(cx, cy + 12); ctx.lineTo(cx - 12, cy); ctx.closePath();
+          ctx.fill();
+        } else {
+          // Espiral Nexo
+          ctx.beginPath();
+          for (let a = 0; a < Math.PI * 5; a += 0.2) {
+            const r = a * 3.4;
+            const px = cx + Math.cos(a) * r;
+            const py = cy + Math.sin(a) * r;
+            if (a === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          }
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function makeMuralTexture(title, quoteLines, iconType, accent = '#5af5c8', bg = '#0b1322') {
+        const c = document.createElement('canvas');
+        c.width = 1024; c.height = 512;
+        const ctx = c.getContext('2d');
+
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, c.width, c.height);
+
+        // Trama minimalista sutil
+        ctx.strokeStyle = 'rgba(255,255,255,0.03)';
+        ctx.lineWidth = 2;
+        for (let x = 64; x < c.width; x += 64) {
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, c.height); ctx.stroke();
+        }
+
+        // Marco exterior
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 10;
+        ctx.strokeRect(18, 18, c.width - 36, c.height - 36);
+        ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(34, 34, c.width - 68, c.height - 68);
+
+        // Pictograma a la izquierda
+        drawPictogram(ctx, iconType, 185, 256, accent);
+
+        // Separador vertical
+        ctx.strokeStyle = accent;
+        ctx.globalAlpha = 0.45;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(320, 82);
+        ctx.lineTo(320, 430);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+
+        // Título superior
+        ctx.fillStyle = accent;
+        ctx.font = '800 32px system-ui, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(title.toUpperCase(), 360, 126);
+
+        // Cita filosófica estilo Antichamber
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = '600 38px system-ui, sans-serif';
+        const baseY = quoteLines.length <= 2 ? 235 : 206;
+        const stepY = 58;
+        quoteLines.forEach((line, i) => {
+          if (i === quoteLines.length - 1 && quoteLines.length >= 3) {
+            ctx.fillStyle = '#fef08a';
+            ctx.font = '700 32px system-ui, sans-serif';
+          }
+          ctx.fillText(line, 360, baseY + i * stepY);
+        });
+
+        const tex = new THREE.CanvasTexture(c);
+        if ('SRGBColorSpace' in THREE) tex.colorSpace = THREE.SRGBColorSpace;
+        tex.minFilter = THREE.LinearFilter;
+        return tex;
+      }
+
+      /* =====================================================================
+         3. MOTOR DEL NEXO
+         ===================================================================== */
+      const sceneEl = document.querySelector('a-scene');
+      let started = false;
+
+      function startNexo() {
+        if (started) return;
+        started = true;
+
+        const rootEl = document.getElementById('chambers-root');
+        const fxLayerEl = document.getElementById('fx-layer');
+        const rigEl = document.getElementById('rig');
+        const camEl = document.getElementById('cam');
+        const followLightEl = document.getElementById('follow-light');
+        const reticleRingEl = document.getElementById('reticle-ring');
+        const vrVeilEl = document.getElementById('vr-veil');
+        const tpVisualEl = document.getElementById('teleport-visual');
+        const hudProgressEl = document.getElementById('hud-progress');
+        const hudChamberEl = document.getElementById('hud-chamber');
+        const gazePillEl = document.getElementById('gaze-pill');
+        const veil2dEl = document.getElementById('transition-veil');
+
+        [reticleRingEl, document.getElementById('reticle-dot'), vrVeilEl].forEach((el, idx) => {
+          if (!el) return;
+          const fn = () => {
+            const m = el.getObject3D('mesh');
+            if (m) m.renderOrder = 950 + idx;
+          };
+          fn();
+          el.addEventListener('object3dset', fn);
+        });
+
+        /* ---------- Utilidades de construcción ---------- */
+        const interactiveByChamber = new Map();
+        const floorsByChamber = new Map();
+
+        function addEl(parent, tag, attrs, html) {
+          const e = document.createElement(tag);
+          if (attrs) Object.keys(attrs).forEach((k) => e.setAttribute(k, attrs[k]));
+          if (html) e.innerHTML = html;
+          parent.appendChild(e);
+          return e;
+        }
+
+        function registerFloor(chamberId, el) {
+          if (!floorsByChamber.has(chamberId)) floorsByChamber.set(chamberId, []);
+          const arr = floorsByChamber.get(chamberId);
+          const grab = () => {
+            const m = el.getObject3D('mesh');
+            if (m && !arr.includes(m)) arr.push(m);
+          };
+          grab();
+          el.addEventListener('object3dset', grab);
+        }
+
+        function registerInteractive(chamberId, el, label, onAction, accent = '#5af5c8') {
+          if (!interactiveByChamber.has(chamberId)) interactiveByChamber.set(chamberId, new Set());
+          el._nexoLabel = label;
+          el._nexoAction = onAction;
+          el._nexoAccent = accent;
+          interactiveByChamber.get(chamberId).add(el);
+          return el;
+        }
+
+        function applyGridMat(el, bg, lineCol, rx, ry) {
+          const apply = () => {
+            const m = el.getObject3D('mesh');
+            if (!m || !m.material) return;
+            m.material.map = makeGridTexture(bg, lineCol, rx, ry);
+            m.material.needsUpdate = true;
+          };
+          apply();
+          el.addEventListener('object3dset', apply);
+          el.addEventListener('loaded', apply);
+        }
+
+        function addMural(parent, x, y, z, rotY, w, h, title, lines, iconType, accent, bg) {
+          const tex = makeMuralTexture(title, lines, iconType, accent, bg);
+          const mesh = new THREE.Mesh(
+            new THREE.PlaneGeometry(w, h),
+            new THREE.MeshBasicMaterial({ map: tex })
+          );
+          mesh.position.set(x, y, z);
+          mesh.rotation.y = THREE.MathUtils.degToRad(rotY);
+          parent.object3D.add(mesh);
+          return mesh;
+        }
+
+        function buildPortal(chamberId, parent, x, y, z, accent, label, onEnter) {
+          const holder = addEl(parent, 'a-entity', { position: `${x} ${y} ${z}` }, `
+            <a-torus class="p-outer" position="0 1.65 0" radius="1.28" radius-tubular="0.11" segments-tubular="24"
+              material="color: ${accent}; emissive: ${accent}; emissiveIntensity: 0.9"></a-torus>
+            <a-torus class="p-inner" position="0 1.65 0" radius="0.98" radius-tubular="0.045" segments-tubular="20"
+              material="color: #fef08a; emissive: #facc15; emissiveIntensity: 0.85"></a-torus>
+            <a-circle position="0 1.65 0" radius="1.15"
+              material="shader: flat; color: ${accent}; opacity: 0.28; transparent: true; side: double"></a-circle>
+            <a-cylinder position="0 0.04 0" radius="1.35" height="0.08"
+              material="color: #0f172a; emissive: ${accent}; emissiveIntensity: 0.35"></a-cylinder>
+            <a-light type="point" color="${accent}" intensity="1.1" distance="11" position="0 1.8 0.6"></a-light>
+          `);
+          registerInteractive(chamberId, holder, label, onEnter, accent);
+          return {
+            el: holder,
+            outer: holder.querySelector('.p-outer'),
+            inner: holder.querySelector('.p-inner'),
+            worldPos: new THREE.Vector3(),
+            onEnter
+          };
+        }
+
+        /* ---------- Partículas rápidas ---------- */
+        const activeFx = [];
+        const burstGeo = new THREE.OctahedronGeometry(0.14, 0);
+        const burstMats = {};
+        function spawnBurst(x, y, z, color = '#5af5c8', count = 16) {
+          if (!burstMats[color]) burstMats[color] = new THREE.MeshBasicMaterial({ color });
+          const mat = burstMats[color];
+          for (let i = 0; i < count; i++) {
+            const m = new THREE.Mesh(burstGeo, mat);
+            m.position.set(x, y, z);
+            fxLayerEl.object3D.add(m);
+            activeFx.push({
+              mesh: m,
+              vx: (Math.random() - 0.5) * 6.5,
+              vy: 1.5 + Math.random() * 4.5,
+              vz: (Math.random() - 0.5) * 6.5,
+              life: 0.55 + Math.random() * 0.3,
+              maxLife: 0.85
+            });
+          }
+        }
+
+        /* ---------- Toast visual ---------- */
+        let toastTimer = null;
+        function showToast(sub, title, accent = '#5af5c8') {
+          const b = document.getElementById('toast-banner');
+          document.getElementById('toast-sub').textContent = sub;
+          document.getElementById('toast-title').textContent = title;
+          b.style.borderColor = accent;
+          b.style.display = 'block';
+          if (toastTimer) clearTimeout(toastTimer);
+          toastTimer = setTimeout(() => { b.style.display = 'none'; }, 3400);
+        }
+
+        /* ---------- Sincronización cooperativa con EgibideMP (si ya cargó) ---------- */
+        const MP_HANDLERS = {};
+        let mpBound = false;
+        function tryBindMP() {
+          if (mpBound || !window.EgibideMP || typeof window.EgibideMP.onAction !== 'function') return;
+          mpBound = true;
+          window.EgibideMP.onAction((modId, data) => {
+            if (typeof MP_HANDLERS[modId] === 'function') MP_HANDLERS[modId](data || {});
+          });
+        }
+        setInterval(tryBindMP, 900);
+
+        function mpSend(modId, data, pos) {
+          tryBindMP();
+          if (window.EgibideMP && typeof window.EgibideMP.emitAction === 'function') {
+            window.EgibideMP.emitAction(modId, data, pos || null);
+          }
+        }
+
+        /* =====================================================================
+           4. GESTOR DE SECUENCIA ALEATORIA DE CÁMARAS
+           ===================================================================== */
+        const ALL_PUZZLE_IDS = ['pillar', 'backwards', 'bridge', 'fallup', 'window', 'calm', 'anamorph', 'tardis'];
+        const chambers = {};
+        const STATE = {
+          sequence: [],
+          seqIndex: -1, // -1 = Atrio, 0..N-1 = cámaras, N = Santuario Final
+          activeId: 'atrium',
+          targetCount: new URLSearchParams(location.search).get('todas') === '1' ? 8 : 6,
+          inVR: false,
+          transitioning: false,
+          backwardsGlideUntil: 0
+        };
+
+        function shuffle(arr) {
+          const a = arr.slice();
+          for (let i = a.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [a[i], a[j]] = [a[j], a[i]];
+          }
+          return a;
+        }
+
+        function generateSequence(count) {
+          STATE.targetCount = Math.min(ALL_PUZZLE_IDS.length, Math.max(1, count));
+          STATE.sequence = shuffle(ALL_PUZZLE_IDS).slice(0, STATE.targetCount);
+        }
+        generateSequence(STATE.targetCount);
+
+        function resolveNextRoomAction() {
+          const nextParam = new URLSearchParams(location.search).get('next');
+          if (nextParam) {
+            return {
+              label: '🚪 ENTRAR A LA SIGUIENTE SALA',
+              go: () => { window.location.href = nextParam; }
+            };
+          }
+          if (window.EgibideVR && typeof window.EgibideVR.irSiguiente === 'function') {
+            return {
+              label: '🚪 IR A LA SIGUIENTE SALA DEL ESCAPE ROOM',
+              go: () => { window.EgibideVR.irSiguiente(); }
+            };
+          }
+          return {
+            label: '🚪 VOLVER AL MENÚ DE SALAS',
+            go: () => { window.location.href = './index.html'; }
+          };
+        }
+
+        function updateHUD() {
+          const ch = chambers[STATE.activeId];
+          if (STATE.activeId === 'atrium') {
+            hudProgressEl.textContent = `ATRIO · ${STATE.sequence.length} CÁMARAS`;
+            hudChamberEl.textContent = '📍 Atrio del Nexo';
+          } else if (STATE.activeId === 'exit') {
+            hudProgressEl.textContent = '✨ COMPLETADO';
+            hudChamberEl.textContent = '📍 Santuario de Salida';
+          } else {
+            hudProgressEl.textContent = `CÁMARA ${STATE.seqIndex + 1} / ${STATE.sequence.length}`;
+            hudChamberEl.textContent = `📍 ${ch ? ch.title : ''}`;
+          }
+        }
+
+        function goToChamber(id, isRetry = false) {
+          if (STATE.transitioning) return;
+          const target = chambers[id];
+          if (!target) return;
+
+          STATE.transitioning = true;
+          STATE.backwardsGlideUntil = 0;
+          if (!isRetry) SFX.portal();
+          veil2dEl.style.opacity = '1';
+          if (STATE.inVR) {
+            vrVeilEl.setAttribute('visible', 'true');
+            vrVeilEl.setAttribute('material', 'opacity', '0.92');
+          }
+
+          setTimeout(() => {
+            Object.keys(chambers).forEach((k) => {
+              chambers[k].el.setAttribute('visible', k === id ? 'true' : 'false');
+            });
+            STATE.activeId = id;
+            if (typeof target.onEnter === 'function') target.onEnter();
+            rigEl.object3D.position.set(target.spawn.x, target.spawn.y, target.spawn.z);
+            updateHUD();
+
+            if (id !== 'atrium' && id !== 'exit') {
+              showToast(`CÁMARA ${STATE.seqIndex + 1} DE ${STATE.sequence.length}`, target.title, target.accent);
+            } else if (id === 'exit') {
+              showToast('✨ NEXO SUPERADO', 'El portal hacia tu siguiente sala está abierto', '#facc15');
+            }
+
+            setTimeout(() => {
+              veil2dEl.style.opacity = '0';
+              if (STATE.inVR) {
+                vrVeilEl.setAttribute('material', 'opacity', '0');
+                vrVeilEl.setAttribute('visible', 'false');
+              }
+              STATE.transitioning = false;
+            }, 220);
+          }, 230);
+        }
+
+        function advanceFromCurrentChamber() {
+          if (STATE.activeId === 'atrium') {
+            STATE.seqIndex = 0;
+            goToChamber(STATE.sequence[0]);
+            return;
+          }
+          STATE.seqIndex += 1;
+          if (STATE.seqIndex < STATE.sequence.length) {
+            goToChamber(STATE.sequence[STATE.seqIndex]);
+          } else {
+            goToChamber('exit');
+          }
+        }
+
+        document.getElementById('btn-retry').onclick = () => {
+          goToChamber(STATE.activeId, true);
+        };
+        document.getElementById('btn-skip').onclick = () => {
+          if (STATE.activeId === 'exit') {
+            generateSequence(STATE.targetCount);
+            STATE.seqIndex = 0;
+            goToChamber(STATE.sequence[0]);
+          } else {
+            advanceFromCurrentChamber();
+          }
+        };
+
+        /* =====================================================================
+           5. CONSTRUCCIÓN DEL ATRIO INICIAL (X = -120)
+           ===================================================================== */
+        (function buildAtrium() {
+          const id = 'atrium';
+          const CX = -120;
+          const el = addEl(rootEl, 'a-entity', { position: `${CX} 0 0` });
+
+          const floor = addEl(el, 'a-box', { position: '0 -0.25 0', width: '16', height: '0.5', depth: '18', color: '#111c2d' });
+          applyGridMat(floor, '#0f1b2d', '#1e3a5f', 8, 9);
+          registerFloor(id, floor);
+
+          addEl(el, 'a-box', { position: '0 6.2 0', width: '16', height: '0.4', depth: '18', color: '#09111f' });
+          [
+            [-8, 3, 0, 0.5, 6.4, 18], [8, 3, 0, 0.5, 6.4, 18],
+            [0, 3, -9, 16, 6.4, 0.5], [0, 3, 9, 16, 6.4, 0.5]
+          ].forEach(([x, y, z, w, h, d]) => {
+            const wall = addEl(el, 'a-box', { position: `${x} ${y} ${z}`, width: w, height: h, depth: d, color: '#132035' });
+            applyGridMat(wall, '#101b2c', '#1e324d', 4, 2);
+          });
+
+          // Decoración luminosa festivo-geométrica
+          [-5.5, 5.5].forEach((px) => {
+            [-4, 2].forEach((pz) => {
+              addEl(el, 'a-cylinder', { position: `${px} 3 ${pz}`, radius: '0.28', height: '6', color: '#1e293b' });
+              addEl(el, 'a-torus', {
+                position: `${px} 4.2 ${pz}`, rotation: '90 0 0', radius: '0.42', 'radius-tubular': '0.05',
+                material: 'color: #facc15; emissive: #f59e0b; emissiveIntensity: 0.9'
+              });
+            });
+          });
+
+          addMural(el, 0, 3.85, -8.68, 0, 7.6, 3.2,
+            'EL NEXO ENTRE SALAS',
+            [
+              'Cada cámara rompe una regla del espacio.',
+              'Lee las pistas en las paredes y cuestiona lo evidente.',
+              'Cruza el portal para iniciar tu ruta aleatoria'
+            ], 'spiral', '#5af5c8', '#091221'
+          );
+
+          // Botón para cambiar entre 6 cámaras o las 8 completas
+          let modeBtn = null;
+          const modeLabelEl = addEl(el, 'a-entity', { position: '-4.2 1.2 -2.2', rotation: '0 32 0' }, `
+            <a-box position="0 -0.45 0" width="1.1" height="1.1" depth="1.1" color="#1e293b"></a-box>
+            <a-octahedron class="mode-gem" position="0 0.5 0" radius="0.36"
+              material="color: #facc15; emissive: #f59e0b; emissiveIntensity: 0.9"></a-octahedron>
+          `);
+          modeBtn = registerInteractive(id, modeLabelEl, '🔀 ALTERNAR RUTA (6 / 8 CÁMARAS)', () => {
+            const nextCount = STATE.targetCount === 6 ? 8 : 6;
+            generateSequence(nextCount);
+            SFX.shift();
+            spawnBurst(CX - 4.2, 1.7, -2.2, '#facc15', 14);
+            updateHUD();
+            showToast('RUTA ACTUALIZADA', `Encadenarás ${nextCount} cámaras aleatorias`, '#facc15');
+          }, '#facc15');
+
+          const portal = buildPortal(id, el, 0, 0, -5.6, '#5af5c8', '🌀 ENTRAR AL LABERINTO DEL NEXO', () => {
+            advanceFromCurrentChamber();
+          });
+
+          chambers[id] = {
+            id, title: 'Atrio del Nexo', accent: '#5af5c8', el,
+            spawn: { x: CX, y: 0, z: 6.0 },
+            portals: [portal],
+            clampPos(p) {
+              p.x = Math.max(CX - 7.1, Math.min(CX + 7.1, p.x));
+              p.z = Math.max(-7.8, Math.min(8.1, p.z));
+              p.y = 0;
+            },
+            update(dt, now, p) {
+              if (Math.hypot(p.x - CX, p.z + 5.6) < 1.35) advanceFromCurrentChamber();
+            }
+          };
+        })();
+
+        /* =====================================================================
+           6. CÁMARA 1: EL PILAR DE LAS CUATRO REALIDADES (X = 0)
+           ===================================================================== */
+        (function buildChamberPillar() {
+          const id = 'pillar';
+          const CX = 0;
+          const el = addEl(rootEl, 'a-entity', { position: `${CX} 0 0`, visible: 'false' });
+
+          const floor = addEl(el, 'a-box', { position: '0 -0.25 0', width: '14', height: '0.5', depth: '22', color: '#101b2b' });
+          applyGridMat(floor, '#0f1a2a', '#243b55', 7, 11);
+          registerFloor(id, floor);
+
+          addEl(el, 'a-box', { position: '0 5.6 0', width: '14', height: '0.4', depth: '22', color: '#09111f' });
+          // Paredes fijas: Oeste, Este, Sur
+          [[-7, 2.8, 0, 0.5, 5.6, 14], [7, 2.8, 0, 0.5, 5.6, 14], [0, 2.8, 7, 14, 5.6, 0.5]].forEach(([x, y, z, w, h, d]) => {
+            const wEl = addEl(el, 'a-box', { position: `${x} ${y} ${z}`, width: w, height: h, depth: d, color: '#162235' });
+            applyGridMat(wEl, '#132033', '#274060', 4, 2);
+          });
+
+          // Pared Norte que desaparece al completar la órbita
+          const northWall = addEl(el, 'a-box', { position: '0 2.8 -7', width: '14', height: '5.6', depth: '0.5', color: '#162235' });
+          applyGridMat(northWall, '#132033', '#274060', 4, 2);
+
+          // Alcoba secreta detrás de la pared Norte (z = -7 a -13)
+          [[-3.6, 2.8, -10.2, 0.5, 5.6, 6.6], [3.6, 2.8, -10.2, 0.5, 5.6, 6.6], [0, 2.8, -13.4, 7.6, 5.6, 0.5]].forEach(([x, y, z, w, h, d]) => {
+            const wEl = addEl(el, 'a-box', { position: `${x} ${y} ${z}`, width: w, height: h, depth: d, color: '#102433' });
+            applyGridMat(wEl, '#0d202e', '#1e4e5f', 2, 2);
+          });
+
+          // Pilar central con 4 caras luminosas
+          const pillar = addEl(el, 'a-entity', { position: '0 0 0' }, `
+            <a-box position="0 2.8 0" width="3.2" height="5.6" depth="3.2" color="#1e293b"></a-box>
+            <a-box class="p-ring" position="0 1.4 0" width="3.35" height="0.22" depth="3.35"
+              material="color: #5af5c8; emissive: #5af5c8; emissiveIntensity: 0.9"></a-box>
+            <a-box class="p-ring2" position="0 3.9 0" width="3.35" height="0.22" depth="3.35"
+              material="color: #5af5c8; emissive: #5af5c8; emissiveIntensity: 0.9"></a-box>
+          `);
+          const ring1 = pillar.querySelector('.p-ring');
+          const ring2 = pillar.querySelector('.p-ring2');
+
+          // Murales en 2 caras del pilar + pared izquierda
+          addMural(el, 0, 2.65, 1.66, 0, 3.0, 1.65,
+            'EL PILAR DE LAS 4 CARAS',
+            ['Dar vueltas en círculo', 'nunca lleva al mismo sitio', 'si rodeas el centro por completo.'],
+            'pillar', '#5af5c8', '#0b1322'
+          );
+          addMural(el, -6.68, 2.5, 0, 90, 5.4, 2.5,
+            'PERSPECTIVA',
+            ['¿Seguro que esa pared', 'estaba cerrada hace un segundo?'],
+            'pillar', '#facc15', '#0b1322'
+          );
+
+          const portal = buildPortal(id, el, 0, 0, -11.4, '#5af5c8', '🌀 CRUZAR AL SIGUIENTE ESPACIO', () => {
+            advanceFromCurrentChamber();
+          });
+
+          let prevAng = 0;
+          let accAngle = 0;
+          let stage = 0;
+          let unlocked = false;
+
+          chambers[id] = {
+            id, title: 'El Pilar de las Cuatro Realidades', accent: '#5af5c8', el,
+            spawn: { x: CX, y: 0, z: 5.1 },
+            portals: [portal],
+            onEnter() {
+              prevAng = Math.atan2(0, 5.1);
+              accAngle = 0;
+              stage = 0;
+              unlocked = false;
+              northWall.setAttribute('visible', 'true');
+              ring1.setAttribute('material', 'color: #5af5c8; emissive: #5af5c8; emissiveIntensity: 0.9');
+              ring2.setAttribute('material', 'color: #5af5c8; emissive: #5af5c8; emissiveIntensity: 0.9');
+            },
+            clampPos(p) {
+              const minZ = unlocked ? -12.4 : -6.2;
+              p.x = Math.max(CX - 6.2, Math.min(CX + 6.2, p.x));
+              p.z = Math.max(minZ, Math.min(6.2, p.z));
+              if (p.z < -6.4) p.x = Math.max(CX - 2.8, Math.min(CX + 2.8, p.x));
+              // Colisión con el pilar central (3.2 x 3.2 -> radio colisión 2.05)
+              const dx = p.x - CX;
+              const dz = p.z;
+              if (Math.abs(dx) < 2.05 && Math.abs(dz) < 2.05) {
+                if (Math.abs(dx) > Math.abs(dz)) p.x = CX + (dx >= 0 ? 2.05 : -2.05);
+                else p.z = dz >= 0 ? 2.05 : -2.05;
+              }
+              p.y = 0;
+            },
+            update(dt, now, p) {
+              const ang = Math.atan2(p.x - CX, p.z);
+              let diff = ang - prevAng;
+              if (diff > Math.PI) diff -= Math.PI * 2;
+              if (diff < -Math.PI) diff += Math.PI * 2;
+              prevAng = ang;
+              accAngle += diff;
+
+              const absA = Math.abs(accAngle);
+              if (!unlocked) {
+                if (absA > 1.7 && stage < 1) {
+                  stage = 1;
+                  SFX.tone(392, 440, 0.3, 'sine', 0.08);
+                  ring1.setAttribute('material', 'color: #facc15; emissive: #f59e0b; emissiveIntensity: 0.95');
+                  ring2.setAttribute('material', 'color: #facc15; emissive: #f59e0b; emissiveIntensity: 0.95');
+                } else if (absA > 3.5 && stage < 2) {
+                  stage = 2;
+                  SFX.tone(523.25, 587.33, 0.3, 'sine', 0.09);
+                  ring1.setAttribute('material', 'color: #a78bfa; emissive: #8b5cf6; emissiveIntensity: 1.0');
+                  ring2.setAttribute('material', 'color: #a78bfa; emissive: #8b5cf6; emissiveIntensity: 1.0');
+                } else if (absA > 5.35) {
+                  unlocked = true;
+                  northWall.setAttribute('visible', 'false');
+                  SFX.solve();
+                  spawnBurst(CX, 2.5, -7, '#5af5c8', 22);
+                  ring1.setAttribute('material', 'color: #22c55e; emissive: #22c55e; emissiveIntensity: 1.0');
+                  ring2.setAttribute('material', 'color: #22c55e; emissive: #22c55e; emissiveIntensity: 1.0');
+                  showToast('✨ REALIDAD ALTERADA', 'Un nuevo pasillo se ha abierto tras el pilar', '#5af5c8');
+                }
+              } else if (Math.hypot(p.x - CX, p.z + 11.4) < 1.35) {
+                advanceFromCurrentChamber();
+              }
+            }
+          };
+        })();
+
+        /* =====================================================================
+           7. CÁMARA 2: EL PASILLO TÍMIDO (CAMINAR DE ESPALDAS · X = 100)
+           ===================================================================== */
+        (function buildChamberBackwards() {
+          const id = 'backwards';
+          const CX = 100;
+          const el = addEl(rootEl, 'a-entity', { position: `${CX} 0 0`, visible: 'false' });
+
+          const floor = addEl(el, 'a-box', { position: '0 -0.25 -2', width: '7.4', height: '0.5', depth: '26', color: '#111b2a' });
+          applyGridMat(floor, '#0f1928', '#223650', 4, 13);
+          registerFloor(id, floor);
+
+          addEl(el, 'a-box', { position: '0 5.0 -2', width: '7.4', height: '0.4', depth: '26', color: '#09111f' });
+          [
+            [-3.7, 2.5, -2, 0.5, 5.0, 26], [3.7, 2.5, -2, 0.5, 5.0, 26],
+            [0, 2.5, 11, 7.4, 5.0, 0.5], [0, 2.5, -15, 7.4, 5.0, 0.5]
+          ].forEach(([x, y, z, w, h, d]) => {
+            const wEl = addEl(el, 'a-box', { position: `${x} ${y} ${z}`, width: w, height: h, depth: d, color: '#142033' });
+            applyGridMat(wEl, '#121d2f', '#253954', 5, 2);
+          });
+
+          // Puerta corredera doble en z = -9.5
+          const doorL = addEl(el, 'a-box', {
+            position: '-1.75 2.4 -9.5', width: '3.5', height: '4.8', depth: '0.45',
+            material: 'color: #f59e0b; emissive: #78350f; emissiveIntensity: 0.45'
+          });
+          const doorR = addEl(el, 'a-box', {
+            position: '1.75 2.4 -9.5', width: '3.5', height: '4.8', depth: '0.45',
+            material: 'color: #f59e0b; emissive: #78350f; emissiveIntensity: 0.45'
+          });
+          const statusBar = addEl(el, 'a-box', {
+            position: '0 4.65 -9.15', width: '4.2', height: '0.24', depth: '0.15',
+            material: 'color: #ef4444; emissive: #ef4444; emissiveIntensity: 0.9'
+          });
+
+          // Mural lateral izquierdo
+          addMural(el, -3.4, 2.4, 2.0, 90, 5.4, 2.4,
+            'EL PASILLO TÍMIDO',
+            ['A veces, para alcanzar la meta', 'hay que darle la espalda.', 'Retrocede sin mirar la puerta.'],
+            'backwards', '#facc15', '#0b1322'
+          );
+
+          // Panel interactivo en la pared SUR (para que móvil/VR puedan caminar de espaldas mirando aquí!)
+          addMural(el, 0, 3.0, 10.68, 180, 5.2, 2.2,
+            'ESPEJO DE RETROCESO',
+            ['¡Bien! Estás de espaldas a la salida.', 'Camina atrás (S) o toca el botón inferior.'],
+            'backwards', '#5af5c8', '#091826'
+          );
+          const backBtn = addEl(el, 'a-entity', { position: '0 1.25 10.4' }, `
+            <a-box width="3.2" height="0.72" depth="0.22"
+              material="color: #10b981; emissive: #059669; emissiveIntensity: 0.75"></a-box>
+            <a-octahedron position="-1.25 0 -0.22" radius="0.16" material="color: #fef08a; emissive: #facc15; emissiveIntensity: 1"></a-octahedron>
+            <a-octahedron position="1.25 0 -0.22" radius="0.16" material="color: #fef08a; emissive: #facc15; emissiveIntensity: 1"></a-octahedron>
+          `);
+          registerInteractive(id, backBtn, '👣 RETROCEDER DE ESPALDAS HACIA LA PUERTA', () => {
+            STATE.backwardsGlideUntil = performance.now() + 2600;
+            SFX.step();
+          }, '#5af5c8');
+
+          const portal = buildPortal(id, el, 0, 0, -12.8, '#facc15', '🌀 CRUZAR PORTAL DORADO', () => {
+            advanceFromCurrentChamber();
+          });
+
+          let openAmt = 0.85;
+          let wasOpenSound = false;
+
+          chambers[id] = {
+            id, title: 'El Pasillo Tímido', accent: '#facc15', el,
+            spawn: { x: CX, y: 0, z: 8.2 },
+            portals: [portal],
+            onEnter() {
+              openAmt = 0.85;
+              wasOpenSound = false;
+              STATE.backwardsGlideUntil = 0;
+            },
+            clampPos(p) {
+              p.x = Math.max(CX - 2.9, Math.min(CX + 2.9, p.x));
+              const minZ = openAmt > 0.68 ? -13.8 : -8.7;
+              p.z = Math.max(minZ, Math.min(9.9, p.z));
+              p.y = 0;
+            },
+            update(dt, now, p, camDir) {
+              // Si el usuario tocó el botón de retroceso en móvil/VR mientras mira hacia +Z
+              if (now < STATE.backwardsGlideUntil && camDir.z > 0.35) {
+                p.z -= 4.2 * dt;
+              }
+
+              const lookingAtDoor = -camDir.z;
+              const distToDoor = Math.max(0, p.z - (-9.5));
+              let targetOpen;
+              if (lookingAtDoor < -0.22) {
+                targetOpen = 1.0;
+              } else {
+                // Cuanto más te acercas mirando, más se cierra
+                targetOpen = Math.max(0, Math.min(0.95, (distToDoor - 3.6) / 15.0));
+              }
+
+              openAmt += (targetOpen - openAmt) * Math.min(1, dt * 6.5);
+              const offset = 1.75 + openAmt * 1.95;
+              doorL.object3D.position.x = -offset;
+              doorR.object3D.position.x = offset;
+
+              const isPassable = openAmt > 0.68;
+              statusBar.setAttribute('material', 'color', isPassable ? '#22c55e' : '#ef4444');
+              statusBar.setAttribute('material', 'emissive', isPassable ? '#22c55e' : '#ef4444');
+
+              if (lookingAtDoor < -0.22 && !wasOpenSound) {
+                wasOpenSound = true;
+                SFX.shift();
+              } else if (lookingAtDoor > 0.25) {
+                wasOpenSound = false;
+              }
+
+              if (Math.hypot(p.x - CX, p.z + 12.8) < 1.55) {
+                advanceFromCurrentChamber();
+              }
+            }
+          };
+        })();
+
+        /* =====================================================================
+           8. CÁMARA 3: EL ABISMO DE LA MIRADA (PUENTE COOPERATIVO · X = 200)
+           ===================================================================== */
+        (function buildChamberBridge() {
+          const id = 'bridge';
+          const CX = 200;
+          const el = addEl(rootEl, 'a-entity', { position: `${CX} 0 0`, visible: 'false' });
+
+          // Plataforma inicio y plataforma destino
+          const startPlat = addEl(el, 'a-box', { position: '0 -0.4 8.5', width: '12', height: '0.8', depth: '7.2', color: '#101c2e' });
+          applyGridMat(startPlat, '#101c2e', '#264266', 6, 4);
+          registerFloor(id, startPlat);
+
+          const endPlat = addEl(el, 'a-box', { position: '0 -0.4 -9.5', width: '12', height: '0.8', depth: '7.5', color: '#101c2e' });
+          applyGridMat(endPlat, '#101c2e', '#264266', 6, 4);
+          registerFloor(id, endPlat);
+
+          // Paredes laterales lejanas + fondo estrellado inferior
+          [[-6.4, 2.2, 0, 0.5, 11, 27], [6.4, 2.2, 0, 0.5, 11, 27], [0, 2.2, 12.2, 13, 11, 0.5], [0, 2.2, -13.4, 13, 11, 0.5]].forEach(([x, y, z, w, h, d]) => {
+            const wEl = addEl(el, 'a-box', { position: `${x} ${y} ${z}`, width: w, height: h, depth: d, color: '#0c1626' });
+            applyGridMat(wEl, '#0b1423', '#1c2f4a', 6, 3);
+          });
+          addEl(el, 'a-plane', { position: '0 -6.5 0', rotation: '-90 0 0', width: '14', height: '26', material: 'shader: flat; color: #050a14' });
+
+          // 8 losas del puente de mirada (z = +4.4 hasta -5.4)
+          const tiles = [];
+          for (let i = 0; i < 8; i++) {
+            const tz = 4.2 - i * 1.32;
+            const tile = addEl(el, 'a-box', {
+              position: `0 -0.14 ${tz}`, width: '3.2', height: '0.24', depth: '1.15',
+              material: 'color: #38bdf8; emissive: #0ea5e9; emissiveIntensity: 0.7; transparent: true; opacity: 0.14'
+            });
+            registerFloor(id, tile);
+            tiles.push(tile);
+          }
+
+          // Ojo Ancla gigante al otro lado del puente (mirarlo sostiene el puente)
+          const eyeAnchor = addEl(el, 'a-entity', { position: '0 2.35 -5.8' }, `
+            <a-torus class="eye-outer" radius="0.95" radius-tubular="0.09"
+              material="color: #38bdf8; emissive: #38bdf8; emissiveIntensity: 0.9"></a-torus>
+            <a-sphere class="eye-pupil" radius="0.34"
+              material="color: #fef08a; emissive: #facc15; emissiveIntensity: 0.95"></a-sphere>
+          `);
+          const eyeOuter = eyeAnchor.querySelector('.eye-outer');
+          const eyePupil = eyeAnchor.querySelector('.eye-pupil');
+
+          // Interruptor permanente al otro lado (útil para ayudar a compañeros en multijugador)
+          let lockedForever = false;
+          const lockSwitch = addEl(el, 'a-entity', { position: '3.4 0.9 -7.2' }, `
+            <a-cylinder position="0 -0.35 0" radius="0.45" height="1.1" color="#1e293b"></a-cylinder>
+            <a-octahedron class="sw-gem" position="0 0.55 0" radius="0.32"
+              material="color: #facc15; emissive: #f59e0b; emissiveIntensity: 0.85"></a-octahedron>
+          `);
+          registerInteractive(id, lockSwitch, '🔒 FIJAR PUENTE PARA TODOS LOS JUGADORES', () => {
+            lockedForever = true;
+            SFX.solve();
+            spawnBurst(CX + 3.4, 1.5, -7.2, '#5af5c8', 18);
+            mpSend('nexo_bridge_lock', { locked: true }, { x: CX + 3.4, y: 1.5, z: -7.2 });
+            showToast('✨ PUENTE FIJADO', 'El cristal ahora es sólido para todos', '#5af5c8');
+          }, '#facc15');
+
+          let remoteGazeUntil = 0;
+          MP_HANDLERS.nexo_bridge_lock = (d) => { if (d.locked) lockedForever = true; };
+          MP_HANDLERS.nexo_bridge_gaze = () => { remoteGazeUntil = performance.now() + 1800; };
+
+          addMural(el, -5.95, 2.4, 8.2, 90, 5.2, 2.3,
+            'EL ABISMO DE LA MIRADA',
+            ['Solo existe aquello que sostienes', 'con tu mirada.', 'Fija tu vista en el Ojo para cruzar.'],
+            'eye_bridge', '#38bdf8', '#0b1322'
+          );
+          addMural(el, 5.95, 2.4, 8.2, -90, 5.2, 2.3,
+            'COOPERACIÓN',
+            ['Si viajas acompañado, una mirada', 'sostiene el puente mientras el otro cruza.'],
+            'eye_bridge', '#5af5c8', '#0b1322'
+          );
+
+          const portal = buildPortal(id, el, 0, 0, -11.4, '#38bdf8', '🌀 CRUZAR PORTAL CELESTE', () => {
+            advanceFromCurrentChamber();
+          });
+
+          let solidUntil = 0;
+          let solidState = false;
+          let lastGazeEmit = 0;
+          const toEye = new THREE.Vector3();
+          const toMid = new THREE.Vector3();
+
+          chambers[id] = {
+            id, title: 'El Abismo de la Mirada', accent: '#38bdf8', el,
+            spawn: { x: CX, y: 0, z: 9.8 },
+            portals: [portal],
+            onEnter() {
+              solidUntil = 0;
+              solidState = false;
+            },
+            clampPos(p) {
+              p.x = Math.max(CX - 5.6, Math.min(CX + 5.6, p.x));
+              p.z = Math.max(-12.5, Math.min(11.3, p.z));
+              const overChasm = p.z < 4.9 && p.z > -5.7;
+              const onBridgeX = Math.abs(p.x - CX) <= 1.78;
+              if (overChasm && (!onBridgeX || !solidState)) {
+                // Caída suave y reaparición inmediata en el borde inicial
+                SFX.whoosh();
+                spawnBurst(p.x, 0.4, p.z, '#38bdf8', 12);
+                p.set(CX, 0, 8.2);
+              }
+              p.y = 0;
+            },
+            update(dt, now, p, camDir, camPos) {
+              toEye.set(CX - camPos.x, 2.35 - camPos.y, -5.8 - camPos.z).normalize();
+              toMid.set(CX - camPos.x, 0.1 - camPos.y, -0.5 - camPos.z).normalize();
+              const looking = camDir.dot(toEye) > 0.56 || camDir.dot(toMid) > 0.58;
+
+              if (looking) {
+                solidUntil = now + 750;
+                if (now - lastGazeEmit > 900) {
+                  lastGazeEmit = now;
+                  mpSend('nexo_bridge_gaze', { on: true }, { x: CX, y: 2.35, z: -5.8 });
+                }
+              }
+
+              const nextSolid = lockedForever || now < solidUntil || now < remoteGazeUntil;
+              if (nextSolid !== solidState) {
+                solidState = nextSolid;
+                if (solidState) SFX.tone(523.25, 659.25, 0.22, 'sine', 0.08);
+                tiles.forEach((t) => {
+                  t.setAttribute('material', 'opacity', solidState ? '0.94' : '0.13');
+                  t.setAttribute('material', 'color', solidState ? '#5af5c8' : '#38bdf8');
+                  t.setAttribute('material', 'emissiveIntensity', solidState ? '0.85' : '0.25');
+                });
+                eyeOuter.setAttribute('material', 'color', solidState ? '#5af5c8' : '#38bdf8');
+                eyePupil.setAttribute('scale', solidState ? '1.3 1.3 1.3' : '0.85 0.85 0.85');
+              }
+
+              eyeAnchor.object3D.rotation.z += dt * (solidState ? 1.8 : 0.4);
+              if (Math.hypot(p.x - CX, p.z + 11.4) < 1.45) advanceFromCurrentChamber();
+            }
+          };
+        })();
+
+        /* =====================================================================
+           9. CÁMARA 4: EL SALTO DE FE (CAER HACIA ARRIBA · X = 300)
+           ===================================================================== */
+        (function buildChamberFallUp() {
+          const id = 'fallup';
+          const CX = 300;
+          const el = addEl(rootEl, 'a-entity', { position: `${CX} 0 0`, visible: 'false' });
+
+          // Torre vertical
+          [
+            [-6.5, 5, 0, 0.5, 22, 16], [6.5, 5, 0, 0.5, 22, 16],
+            [0, 5, 8, 13, 22, 0.5], [0, 5, -8, 13, 22, 0.5]
+          ].forEach(([x, y, z, w, h, d]) => {
+            const wEl = addEl(el, 'a-box', { position: `${x} ${y} ${z}`, width: w, height: h, depth: d, color: '#131d30' });
+            applyGridMat(wEl, '#101a2c', '#233652', 4, 6);
+          });
+
+          // Balcón inferior (y = 0, z = +1.6 a +8)
+          const lowPlat = addEl(el, 'a-box', { position: '0 -0.35 4.8', width: '13', height: '0.7', depth: '6.4', color: '#16253b' });
+          applyGridMat(lowPlat, '#132236', '#2b476b', 6, 3);
+          registerFloor(id, lowPlat);
+
+          // Escalera truncada (pista visual de que subir no funciona)
+          for (let i = 0; i < 6; i++) {
+            addEl(el, 'a-box', {
+              position: `${4.8} ${0.25 + i * 0.45} ${5.2 - i * 0.65}`,
+              width: '2.0', height: '0.42', depth: '0.68', color: '#334155'
+            });
+          }
+
+          // Balcón superior inalcanzable desde abajo (y = 6.0, z = -8 a -1.5)
+          const highPlat = addEl(el, 'a-box', { position: '0 5.65 -4.75', width: '13', height: '0.7', depth: '6.5', color: '#132a36' });
+          applyGridMat(highPlat, '#102633', '#1d6678', 6, 3);
+          registerFloor(id, highPlat);
+
+          // Fondo brillante del abismo
+          addEl(el, 'a-plane', { position: '0 -8.5 -2.5', rotation: '-90 0 0', width: '13', height: '12', material: 'shader: flat; color: #0ea5e9; opacity: 0.32; transparent: true' });
+          // Haces de luz verticales del abismo al techo
+          [-4.2, 0, 4.2].forEach((bx) => {
+            addEl(el, 'a-cylinder', {
+              position: `${bx} 3 -2.5`, radius: '0.16', height: '20',
+              material: 'shader: flat; color: #5af5c8; opacity: 0.16; transparent: true'
+            });
+          });
+
+          addMural(el, -6.18, 2.4, 4.6, 90, 5.2, 2.3,
+            'EL SALTO DE FE',
+            ['Cuando el camino hacia arriba', 'está roto, el abismo es una escalera.', 'Atrévete a dar un paso al vacío.'],
+            'fall_up', '#a78bfa', '#0b1322'
+          );
+
+          // Botón flotante sobre el borde del abismo para móvil/VR
+          const jumpTrigger = addEl(el, 'a-entity', { position: '0 1.25 1.1' }, `
+            <a-octahedron radius="0.34" material="color: #a78bfa; emissive: #8b5cf6; emissiveIntensity: 0.95"></a-octahedron>
+            <a-torus rotation="90 0 0" radius="0.58" radius-tubular="0.04" material="color: #fef08a; emissive: #facc15; emissiveIntensity: 0.9"></a-torus>
+          `);
+          let falling = false;
+          let onUpper = false;
+          let vy = 0;
+
+          registerInteractive(id, jumpTrigger, '🌀 DEJARSE CAER AL ABISMO', () => {
+            if (onUpper || falling) return;
+            rigEl.object3D.position.set(CX, -0.1, 0.2);
+            falling = true;
+            vy = -2.0;
+            SFX.whoosh();
+          }, '#a78bfa');
+
+          const portal = buildPortal(id, el, 0, 6.0, -6.1, '#a78bfa', '🌀 CRUZAR PORTAL SUPERIOR', () => {
+            advanceFromCurrentChamber();
+          });
+
+          chambers[id] = {
+            id, title: 'El Salto de Fe', accent: '#a78bfa', el,
+            spawn: { x: CX, y: 0, z: 6.1 },
+            portals: [portal],
+            onEnter() {
+              falling = false;
+              onUpper = false;
+              vy = 0;
+            },
+            clampPos(p) {
+              p.x = Math.max(CX - 5.7, Math.min(CX + 5.7, p.x));
+              if (onUpper) {
+                p.z = Math.max(-7.1, Math.min(-1.8, p.z));
+                if (!falling) p.y = 6.0;
+              } else {
+                p.z = Math.max(-6.8, Math.min(7.2, p.z));
+                if (!falling && p.z < 1.35) {
+                  falling = true;
+                  vy = -1.2;
+                  SFX.whoosh();
+                } else if (!falling) {
+                  p.y = 0;
+                }
+              }
+            },
+            update(dt, now, p) {
+              jumpTrigger.object3D.rotation.y += dt * 1.5;
+              if (falling) {
+                vy -= 14.5 * dt;
+                p.y += vy * dt;
+
+                if (!onUpper && p.y < -3.8) {
+                  // ¡Bucle imposible! Apareces cayendo suavemente desde el techo sobre el balcón superior
+                  onUpper = true;
+                  p.set(CX, 12.6, -3.2);
+                  vy = -3.8;
+                  SFX.solve();
+                  spawnBurst(CX, 11.8, -3.2, '#a78bfa', 20);
+                  showToast('✨ GRAVEDAD INVERTIDA', 'El fondo del abismo conecta con la cima', '#a78bfa');
+                } else if (onUpper && p.y <= 6.0) {
+                  p.y = 6.0;
+                  falling = false;
+                  vy = 0;
+                  spawnBurst(p.x, 6.2, p.z, '#5af5c8', 12);
+                }
+              } else if (onUpper && Math.hypot(p.x - CX, p.z + 6.1) < 1.45) {
+                advanceFromCurrentChamber();
+              }
+            }
+          };
+        })();
+
+        /* =====================================================================
+           10. CÁMARA 5: LA VENTANA DE LA REALIDAD (MARCO IMPOSIBLE · X = 400)
+           ===================================================================== */
+        (function buildChamberWindow() {
+          const id = 'window';
+          const CX = 400;
+          const el = addEl(rootEl, 'a-entity', { position: `${CX} 0 0`, visible: 'false' });
+
+          const floor = addEl(el, 'a-box', { position: '0 -0.25 -2', width: '14', height: '0.5', depth: '24', color: '#101b2c' });
+          applyGridMat(floor, '#0f1a2b', '#223855', 7, 12);
+          registerFloor(id, floor);
+
+          addEl(el, 'a-box', { position: '0 5.6 -2', width: '14', height: '0.4', depth: '24', color: '#09111f' });
+          [
+            [-7, 2.8, -2, 0.5, 5.6, 24], [7, 2.8, -2, 0.5, 5.6, 24],
+            [0, 2.8, 10, 14, 5.6, 0.5], [0, 2.8, -14, 14, 5.6, 0.5]
+          ].forEach(([x, y, z, w, h, d]) => {
+            const wEl = addEl(el, 'a-box', { position: `${x} ${y} ${z}`, width: w, height: h, depth: d, color: '#142034' });
+            applyGridMat(wEl, '#121d30', '#233a57', 5, 2);
+          });
+
+          // Marco independiente flotante en el centro (z = 1.0)
+          const frameGroup = addEl(el, 'a-entity', { position: '0 0 1.0' }, `
+            <a-box position="-1.45 1.85 0" width="0.28" height="3.7" depth="0.28"
+              material="color: #facc15; emissive: #f59e0b; emissiveIntensity: 0.7"></a-box>
+            <a-box position="1.45 1.85 0" width="0.28" height="3.7" depth="0.28"
+              material="color: #facc15; emissive: #f59e0b; emissiveIntensity: 0.7"></a-box>
+            <a-box position="0 3.65 0" width="3.18" height="0.28" depth="0.28"
+              material="color: #facc15; emissive: #f59e0b; emissiveIntensity: 0.7"></a-box>
+            <a-plane class="frame-veil" position="0 1.8 0" width="2.62" height="3.5"
+              material="shader: flat; color: #5af5c8; opacity: 0.14; transparent: true; side: double"></a-plane>
+          `);
+          const frameVeil = frameGroup.querySelector('.frame-veil');
+
+          // Pared Norte sólida en z = -8.2 (solo desaparece al mirar a través del marco o al cruzarlo)
+          const illusionWall = addEl(el, 'a-box', { position: '0 2.8 -8.2', width: '14', height: '5.6', depth: '0.5', color: '#162235' });
+          applyGridMat(illusionWall, '#142033', '#274060', 5, 2);
+
+          addMural(illusionWall, 0, 0, 0.3, 0, 5.6, 2.3,
+            'MURO DE REALIDAD',
+            ['Si rodeas el marco, aquí solo hay piedra.', 'Vuelve atrás y cruza por dentro del marco.'],
+            'window', '#f87171', '#1a1118'
+          );
+
+          addMural(el, -6.68, 2.45, 5.2, 90, 5.4, 2.4,
+            'LA VENTANA DE LA REALIDAD',
+            ['No depende de dónde estás,', 'sino de a través de qué miras.', 'Cruza el marco dorado por su interior.'],
+            'window', '#facc15', '#0b1322'
+          );
+
+          // Botón sutil dentro del marco para facilitar el cruce con toque en móvil/VR
+          registerInteractive(id, frameVeil, '✨ CRUZAR POR EL INTERIOR DEL MARCO', () => {
+            rigEl.object3D.position.set(CX, 0, -0.4);
+            frameCrossed = true;
+            SFX.solve();
+            spawnBurst(CX, 1.8, 1.0, '#facc15', 22);
+            showToast('✨ REALIDAD REVELADA', 'El muro se ha disuelto ante ti', '#facc15');
+          }, '#facc15');
+
+          const portal = buildPortal(id, el, 0, 0, -11.6, '#facc15', '🌀 CRUZAR PORTAL OCULTO', () => {
+            advanceFromCurrentChamber();
+          });
+
+          let frameCrossed = false;
+          let prevZ = 7.6;
+
+          chambers[id] = {
+            id, title: 'La Ventana de la Realidad', accent: '#facc15', el,
+            spawn: { x: CX, y: 0, z: 7.6 },
+            portals: [portal],
+            onEnter() {
+              frameCrossed = false;
+              prevZ = 7.6;
+              illusionWall.setAttribute('visible', 'true');
+            },
+            clampPos(p) {
+              p.x = Math.max(CX - 6.1, Math.min(CX + 6.1, p.x));
+              const minZ = frameCrossed ? -13.0 : -7.3;
+              p.z = Math.max(minZ, Math.min(9.1, p.z));
+              p.y = 0;
+            },
+            update(dt, now, p, camDir, camPos) {
+              // Detectar cruce real caminando a través del marco (z = 1.0)
+              if (!frameCrossed && prevZ > 1.05 && p.z <= 1.05 && Math.abs(p.x - CX) < 1.38) {
+                frameCrossed = true;
+                SFX.solve();
+                spawnBurst(CX, 1.8, 1.0, '#facc15', 22);
+                showToast('✨ REALIDAD REVELADA', 'Al atravesar el marco, el muro desaparece', '#facc15');
+              }
+              prevZ = p.z;
+
+              // Comprobar si la cámara mira a través del marco desde el lado Sur
+              let lookingThroughFrame = false;
+              if (!frameCrossed && camPos.z > 1.1 && camDir.z < -0.15) {
+                const t = (1.0 - camPos.z) / camDir.z;
+                if (t > 0 && t < 16) {
+                  const hitX = camPos.x + camDir.x * t;
+                  const hitY = camPos.y + camDir.y * t;
+                  if (Math.abs(hitX - CX) < 1.42 && hitY > 0.05 && hitY < 3.65) {
+                    lookingThroughFrame = true;
+                  }
+                }
+              }
+
+              const wallVisible = !(frameCrossed || lookingThroughFrame);
+              illusionWall.setAttribute('visible', wallVisible ? 'true' : 'false');
+              frameVeil.setAttribute('material', 'opacity', frameCrossed ? '0.06' : (lookingThroughFrame ? '0.26' : '0.12'));
+
+              if (frameCrossed && Math.hypot(p.x - CX, p.z + 11.6) < 1.45) {
+                advanceFromCurrentChamber();
+              }
+            }
+          };
+        })();
+
+        /* =====================================================================
+           11. CÁMARA 6: EL CORREDOR DE LA CALMA (VELOCIDAD / PAUSA · X = 500)
+           ===================================================================== */
+        (function buildChamberCalm() {
+          const id = 'calm';
+          const CX = 500;
+          const el = addEl(rootEl, 'a-entity', { position: `${CX} 0 0`, visible: 'false' });
+
+          const floor = addEl(el, 'a-box', { position: '0 -0.25 -3', width: '7.6', height: '0.5', depth: '28', color: '#101c2c' });
+          applyGridMat(floor, '#0f1b2a', '#1e3a52', 4, 14);
+          registerFloor(id, floor);
+
+          addEl(el, 'a-box', { position: '0 5.0 -3', width: '7.6', height: '0.4', depth: '28', color: '#09111f' });
+          [
+            [-3.8, 2.5, -3, 0.5, 5.0, 28], [3.8, 2.5, -3, 0.5, 5.0, 28],
+            [0, 2.5, 11, 7.6, 5.0, 0.5], [0, 2.5, -17, 7.6, 5.0, 0.5]
+          ].forEach(([x, y, z, w, h, d]) => {
+            const wEl = addEl(el, 'a-box', { position: `${x} ${y} ${z}`, width: w, height: h, depth: d, color: '#122032' });
+            applyGridMat(wEl, '#101d2e', '#1f3b54', 6, 2);
+          });
+
+          addMural(el, -3.5, 2.4, 5.5, 90, 5.4, 2.4,
+            'EL CORREDOR DE LA CALMA',
+            ['La prisa cierra las puertas', 'que la serenidad deja abiertas.', 'Detente un segundo y da pasos cortos.'],
+            'calm', '#22c55e', '#0b1322'
+          );
+
+          // 3 compuertas sensibles a la prisa en z = 2.0, -3.5, -9.0
+          const gateZs = [2.0, -3.5, -9.0];
+          const gates = gateZs.map((gz) => {
+            const gRoot = addEl(el, 'a-entity', { position: `0 0 ${gz}` });
+            const left = addEl(gRoot, 'a-box', {
+              position: '-1.75 2.4 0', width: '3.4', height: '4.6', depth: '0.28',
+              material: 'color: #22c55e; emissive: #10b981; emissiveIntensity: 0.7; transparent: true; opacity: 0.72'
+            });
+            const right = addEl(gRoot, 'a-box', {
+              position: '1.75 2.4 0', width: '3.4', height: '4.6', depth: '0.28',
+              material: 'color: #22c55e; emissive: #10b981; emissiveIntensity: 0.7; transparent: true; opacity: 0.72'
+            });
+            return { z: gz, left, right, open: 1 };
+          });
+
+          const portal = buildPortal(id, el, 0, 0, -14.2, '#22c55e', '🌀 CRUZAR PORTAL ESMERALDA', () => {
+            advanceFromCurrentChamber();
+          });
+
+          let rushMeter = 0; // 0 = calma total, 1 = prisa excesiva
+          let lockedUntil = 0;
+          let lastPos = new THREE.Vector3(CX, 0, 8.6);
+
+          chambers[id] = {
+            id, title: 'El Corredor de la Calma', accent: '#22c55e', el,
+            spawn: { x: CX, y: 0, z: 8.6 },
+            portals: [portal],
+            onEnter() {
+              rushMeter = 0;
+              lockedUntil = 0;
+              lastPos.set(CX, 0, 8.6);
+              gates.forEach((g) => { g.open = 1; });
+            },
+            clampPos(p) {
+              p.x = Math.max(CX - 3.0, Math.min(CX + 3.0, p.x));
+              p.z = Math.max(-15.8, Math.min(10.0, p.z));
+              for (const g of gates) {
+                if (g.open < 0.62 && lastPos.z > g.z + 0.35 && p.z < g.z + 0.6) {
+                  p.z = g.z + 0.6;
+                }
+              }
+              p.y = 0;
+            },
+            update(dt, now, p) {
+              const moved = Math.hypot(p.x - lastPos.x, p.z - lastPos.z);
+              const speed = moved / Math.max(dt, 0.008);
+              lastPos.copy(p);
+
+              if (speed > 2.65) {
+                rushMeter = Math.min(1.2, rushMeter + dt * 1.15);
+              } else {
+                rushMeter = Math.max(0, rushMeter - dt * 1.45);
+              }
+
+              if (rushMeter > 0.88 && now > lockedUntil) {
+                lockedUntil = now + 1100;
+                SFX.deny();
+              }
+
+              const calm = now > lockedUntil && rushMeter < 0.68;
+              gates.forEach((g) => {
+                const target = calm ? 1 : 0;
+                g.open += (target - g.open) * Math.min(1, dt * 8);
+                const ox = 1.72 + g.open * 1.85;
+                g.left.object3D.position.x = -ox;
+                g.right.object3D.position.x = ox;
+                const col = calm ? '#22c55e' : '#ef4444';
+                g.left.setAttribute('material', 'color', col);
+                g.left.setAttribute('material', 'emissive', col);
+                g.right.setAttribute('material', 'color', col);
+                g.right.setAttribute('material', 'emissive', col);
+              });
+
+              if (Math.hypot(p.x - CX, p.z + 14.2) < 1.5) advanceFromCurrentChamber();
+            }
+          };
+        })();
+
+        /* =====================================================================
+           12. CÁMARA 7: LA ESCULTURA OCULTA (ANAMORFOSIS 3D REAL · X = 600)
+           ===================================================================== */
+        (function buildChamberAnamorph() {
+          const id = 'anamorph';
+          const CX = 600;
+          const el = addEl(rootEl, 'a-entity', { position: `${CX} 0 0`, visible: 'false' });
+
+          const floor = addEl(el, 'a-box', { position: '0 -0.25 0', width: '18', height: '0.5', depth: '18', color: '#101b2c' });
+          applyGridMat(floor, '#0f1a2b', '#233857', 9, 9);
+          registerFloor(id, floor);
+
+          addEl(el, 'a-box', { position: '0 6.2 0', width: '18', height: '0.4', depth: '18', color: '#09111f' });
+          [
+            [-9, 3.1, 0, 0.5, 6.2, 18], [9, 3.1, 0, 0.5, 6.2, 18],
+            [0, 3.1, 9, 18, 6.2, 0.5], [0, 3.1, -9, 18, 6.2, 0.5]
+          ].forEach(([x, y, z, w, h, d]) => {
+            const wEl = addEl(el, 'a-box', { position: `${x} ${y} ${z}`, width: w, height: h, depth: d, color: '#142034' });
+            applyGridMat(wEl, '#121d2f', '#243a59', 5, 2);
+          });
+
+          // Punto focal exacto en el suelo (local x = -5.4, z = 4.8)
+          const focalLocal = new THREE.Vector3(-5.4, 1.62, 4.8);
+          const targetLocal = new THREE.Vector3(2.4, 2.65, -3.2);
+
+          const spotEl = addEl(el, 'a-entity', { position: `${focalLocal.x} 0.05 ${focalLocal.z}` }, `
+            <a-ring rotation="-90 0 0" radius-inner="0.65" radius-outer="0.95"
+              material="shader: flat; color: #facc15; side: double"></a-ring>
+            <a-cylinder position="0 0.02 0" radius="0.62" height="0.04"
+              material="color: #facc15; emissive: #f59e0b; emissiveIntensity: 0.6; opacity: 0.5; transparent: true"></a-cylinder>
+          `);
+          registerInteractive(id, spotEl, '👁️ SITUARSE EN EL PUNTO DE PERSPECTIVA', () => {
+            rigEl.object3D.position.set(CX + focalLocal.x, 0, focalLocal.z);
+            SFX.step();
+          }, '#facc15');
+
+          // Cálculo matemático exacto de los 24 bloques 3D que forman una LLAVE desde focalLocal
+          const dir = targetLocal.clone().sub(focalLocal).normalize();
+          const right = new THREE.Vector3().crossVectors(dir, new THREE.Vector3(0, 1, 0)).normalize();
+          const up = new THREE.Vector3().crossVectors(right, dir).normalize();
+
+          const keyPts = [];
+          // Aro circular de la llave (10 puntos)
+          for (let i = 0; i < 10; i++) {
+            const a = (i / 10) * Math.PI * 2;
+            keyPts.push([-1.35 + Math.cos(a) * 0.56, Math.sin(a) * 0.56]);
+          }
+          // Cuerpo recto de la llave (8 puntos)
+          for (let i = 0; i < 8; i++) {
+            keyPts.push([-0.68 + i * 0.31, 0]);
+          }
+          // Dientes de la llave (6 puntos)
+          keyPts.push([0.92, -0.32], [0.92, -0.64], [1.48, -0.32], [1.48, -0.64], [1.2, -0.32], [1.48, -0.92]);
+
+          const depthFactors = [0.42, 1.28, 0.62, 1.08, 0.52, 1.32, 0.74, 0.96, 0.46, 1.22,
+                                0.58, 1.18, 0.48, 1.3, 0.68, 1.05, 0.54, 1.24, 0.64, 1.12, 0.5, 1.26, 0.78, 0.94];
+          const cubes = [];
+          keyPts.forEach(([u, v], idx) => {
+            const planePt = targetLocal.clone()
+              .addScaledVector(right, u)
+              .addScaledVector(up, v);
+            const ray = planePt.sub(focalLocal);
+            const k = depthFactors[idx % depthFactors.length];
+            const pos = focalLocal.clone().addScaledVector(ray, k);
+            const sz = (0.25 * k).toFixed(3);
+            const col = idx < 10 ? '#facc15' : '#5af5c8';
+            const cube = addEl(el, 'a-box', {
+              position: `${pos.x.toFixed(3)} ${pos.y.toFixed(3)} ${pos.z.toFixed(3)}`,
+              width: sz, height: sz, depth: sz,
+              material: `color: ${col}; emissive: ${col}; emissiveIntensity: 0.45`
+            });
+            cubes.push({ el: cube, baseCol: col });
+          });
+
+          // Barrera cristalina bloqueando el portal hasta alinear la escultura
+          const barrier = addEl(el, 'a-box', {
+            position: '0 2.0 -5.6', width: '4.4', height: '4.0', depth: '0.25',
+            material: 'color: #f472b6; emissive: #db2777; emissiveIntensity: 0.65; transparent: true; opacity: 0.65'
+          });
+
+          addMural(el, 8.68, 2.5, 3.0, -90, 5.4, 2.4,
+            'LA ESCULTURA OCULTA',
+            ['El caos es solo un orden', 'visto desde el lugar equivocado.', 'Pisa el círculo dorado y mira los bloques.'],
+            'anamorph', '#f472b6', '#0b1322'
+          );
+
+          const portal = buildPortal(id, el, 0, 0, -7.2, '#f472b6', '🌀 CRUZAR PORTAL LIBERADO', () => {
+            advanceFromCurrentChamber();
+          });
+
+          let solved = false;
+          let alignProg = 0;
+          const lookVec = new THREE.Vector3();
+
+          function unlockAnamorph(fromRemote) {
+            if (solved) return;
+            solved = true;
+            barrier.setAttribute('visible', 'false');
+            cubes.forEach((c) => c.el.setAttribute('material', 'color: #fef08a; emissive: #facc15; emissiveIntensity: 1.0'));
+            SFX.solve();
+            spawnBurst(CX, 2.1, -5.6, '#facc15', 26);
+            if (!fromRemote) mpSend('nexo_anamorph_done', { done: true }, { x: CX, y: 2.1, z: -5.6 });
+            showToast('🔑 PERSPECTIVA ALINEADA', 'La llave oculta ha roto la barrera', '#facc15');
+          }
+          MP_HANDLERS.nexo_anamorph_done = (d) => { if (d.done) unlockAnamorph(true); };
+
+          chambers[id] = {
+            id, title: 'La Escultura Oculta', accent: '#f472b6', el,
+            spawn: { x: CX + 2.5, y: 0, z: 6.8 },
+            portals: [portal],
+            onEnter() {
+              solved = false;
+              alignProg = 0;
+              barrier.setAttribute('visible', 'true');
+              cubes.forEach((c) => c.el.setAttribute('material', `color: ${c.baseCol}; emissive: ${c.baseCol}; emissiveIntensity: 0.45`));
+            },
+            clampPos(p) {
+              p.x = Math.max(CX - 8.1, Math.min(CX + 8.1, p.x));
+              const minZ = (!solved && Math.abs(p.x - CX) < 2.6) ? -4.9 : -8.0;
+              p.z = Math.max(minZ, Math.min(8.1, p.z));
+              p.y = 0;
+            },
+            update(dt, now, p, camDir, camPos) {
+              if (!solved) {
+                const distSpot = Math.hypot(p.x - (CX + focalLocal.x), p.z - focalLocal.z);
+                lookVec.set(CX + targetLocal.x - camPos.x, targetLocal.y - camPos.y, targetLocal.z - camPos.z).normalize();
+                const aligned = distSpot < 1.55 && camDir.dot(lookVec) > 0.80;
+
+                if (aligned) {
+                  alignProg = Math.min(1, alignProg + dt * 0.9);
+                  const glow = (0.45 + alignProg * 0.55).toFixed(2);
+                  cubes.forEach((c) => c.el.setAttribute('material', 'emissiveIntensity', glow));
+                  if (alignProg >= 1) unlockAnamorph(false);
+                } else {
+                  alignProg = Math.max(0, alignProg - dt * 0.8);
+                }
+              } else if (Math.hypot(p.x - CX, p.z + 7.2) < 1.5) {
+                advanceFromCurrentChamber();
+              }
+            }
+          };
+        })();
+
+        /* =====================================================================
+           13. CÁMARA 8: LA CAJA INFINITA (EFECTO TARDIS · X = 700)
+           ===================================================================== */
+        (function buildChamberTardis() {
+          const id = 'tardis';
+          const CX = 700;
+          const el = addEl(rootEl, 'a-entity', { position: `${CX} 0 0`, visible: 'false' });
+
+          // --- A) CAPA EXTERIOR: Habitación diminuta con una caseta de 2.4x2.4m en el centro ---
+          const extGroup = addEl(el, 'a-entity');
+          const extFloor = addEl(extGroup, 'a-box', { position: '0 -0.25 0', width: '11', height: '0.5', depth: '11', color: '#131f33' });
+          applyGridMat(extFloor, '#111d30', '#263d5e', 6, 6);
+          registerFloor(id, extFloor);
+
+          addEl(extGroup, 'a-box', { position: '0 4.6 0', width: '11', height: '0.4', depth: '11', color: '#09111f' });
+          [
+            [-5.5, 2.3, 0, 0.5, 4.6, 11], [5.5, 2.3, 0, 0.5, 4.6, 11],
+            [0, 2.3, 5.5, 11, 4.6, 0.5], [0, 2.3, -5.5, 11, 4.6, 0.5]
+          ].forEach(([x, y, z, w, h, d]) => {
+            const wEl = addEl(extGroup, 'a-box', { position: `${x} ${y} ${z}`, width: w, height: h, depth: d, color: '#16243a' });
+            applyGridMat(wEl, '#132033', '#274060', 4, 2);
+          });
+
+          // La pequeña caja mágica (2.4m ancho x 2.8m alto x 2.4m fondo) con puerta al Sur (z = +1.2)
+          addEl(extGroup, 'a-entity', { position: '0 0 0' }, `
+            <a-box position="-1.2 1.4 0" width="0.18" height="2.8" depth="2.4" color="#1e3a8a"></a-box>
+            <a-box position="1.2 1.4 0" width="0.18" height="2.8" depth="2.4" color="#1e3a8a"></a-box>
+            <a-box position="0 1.4 -1.2" width="2.4" height="2.8" depth="0.18" color="#1e3a8a"></a-box>
+            <a-box position="0 2.85 0" width="2.7" height="0.22" depth="2.7"
+              material="color: #facc15; emissive: #f59e0b; emissiveIntensity: 0.65"></a-box>
+            <a-box position="-0.85 1.4 1.2" width="0.7" height="2.8" depth="0.18" color="#1d4ed8"></a-box>
+            <a-box position="0.85 1.4 1.2" width="0.7" height="2.8" depth="0.18" color="#1d4ed8"></a-box>
+            <a-plane position="0 1.35 1.1" width="1.05" height="2.6"
+              material="shader: flat; color: #38bdf8; opacity: 0.25; transparent: true; side: double"></a-plane>
+          `);
+
+          addMural(extGroup, -5.2, 2.2, 0.8, 90, 4.6, 2.2,
+            'LA CAJA INFINITA',
+            ['Lo pequeño por fuera puede guardar', 'mundos enteros por dentro.', 'Entra por la puerta de la caseta.'],
+            'tardis', '#38bdf8', '#0b1322'
+          );
+
+          // Botón interactivo en la puerta de la caseta para móvil/VR
+          const doorTrigger = addEl(extGroup, 'a-box', {
+            position: '0 1.35 1.15', width: '1.1', height: '2.5', depth: '0.2',
+            material: 'opacity: 0.01; transparent: true'
+          });
+          registerInteractive(id, doorTrigger, '🚪 ENTRAR DENTRO DE LA CAJA', () => {
+            rigEl.object3D.position.set(CX, 0, -0.4);
+          }, '#38bdf8');
+
+          // --- B) CAPA INTERIOR: Catedral estrellada inmensa (24m x 14m x 26m) ---
+          const intGroup = addEl(el, 'a-entity', { visible: 'false' });
+          const intFloor = addEl(intGroup, 'a-box', { position: '0 -0.25 -10', width: '24', height: '0.5', depth: '26', color: '#091224' });
+          applyGridMat(intFloor, '#091324', '#1d4ed8', 12, 13);
+          registerFloor(id, intFloor);
+
+          [
+            [-12, 6, -10, 0.5, 13, 26], [12, 6, -10, 0.5, 13, 26],
+            [0, 6, -23, 24, 13, 0.5], [0, 12.6, -10, 24, 0.5, 26]
+          ].forEach(([x, y, z, w, h, d]) => {
+            addEl(intGroup, 'a-box', { position: `${x} ${y} ${z}`, width: w, height: h, depth: d, color: '#060c1a' });
+          });
+
+          // Arcos monumentales y estrellas navideñas/cósmicas flotantes
+          for (let i = 0; i < 5; i++) {
+            const az = -2.5 - i * 4.2;
+            const col = i % 2 === 0 ? '#5af5c8' : '#facc15';
+            addEl(intGroup, 'a-torus', {
+              position: `0 4.5 ${az}`, radius: '5.8', 'radius-tubular': '0.16', arc: '180',
+              material: `color: ${col}; emissive: ${col}; emissiveIntensity: 0.85`
+            });
+            addEl(intGroup, 'a-octahedron', {
+              position: `${(i % 2 === 0 ? -4.5 : 4.5)} ${3.2 + (i % 3)} ${az}`, radius: '0.45',
+              material: `color: ${col}; emissive: ${col}; emissiveIntensity: 1`
+            });
+          }
+
+          // Puerta de salida hacia atrás (volver a la sala pequeña)
+          addEl(intGroup, 'a-box', { position: '-6.5 6 2.8', width: '11', height: '13', depth: '0.5', color: '#060c1a' });
+          addEl(intGroup, 'a-box', { position: '6.5 6 2.8', width: '11', height: '13', depth: '0.5', color: '#060c1a' });
+          addEl(intGroup, 'a-box', { position: '0 7.8 2.8', width: '2.4', height: '9.5', depth: '0.5', color: '#060c1a' });
+
+          addMural(intGroup, 0, 5.2, -22.5, 0, 7.2, 2.8,
+            'ESPACIO IMPOSIBLE',
+            ['Desde fuera medía dos metros.', 'Por dentro no conoce límites.'],
+            'tardis', '#5af5c8', '#081224'
+          );
+
+          const portal = buildPortal(id, intGroup, 0, 0, -19.2, '#5af5c8', '🌀 CRUZAR PORTAL ESTELAR', () => {
+            advanceFromCurrentChamber();
+          });
+
+          let inside = false;
+
+          chambers[id] = {
+            id, title: 'La Caja Infinita', accent: '#38bdf8', el,
+            spawn: { x: CX, y: 0, z: 4.1 },
+            portals: [portal],
+            onEnter() {
+              inside = false;
+              extGroup.setAttribute('visible', 'true');
+              intGroup.setAttribute('visible', 'false');
+            },
+            clampPos(p) {
+              if (!inside) {
+                p.x = Math.max(CX - 4.7, Math.min(CX + 4.7, p.x));
+                p.z = Math.max(-4.7, Math.min(4.7, p.z));
+                // Permitir entrar solo por el hueco frontal de la caja (|x - CX| < 0.75, z < 1.2)
+                const dx = p.x - CX;
+                const inBoxX = Math.abs(dx) < 1.5;
+                const inBoxZ = p.z < 1.45 && p.z > -1.5;
+                if (inBoxX && inBoxZ) {
+                  if (Math.abs(dx) < 0.72 && p.z > 0.2) {
+                    // Entrada frontal permitida
+                  } else if (Math.abs(dx) >= 0.72 && p.z > 0.8) {
+                    p.z = 1.48;
+                  } else if (p.z < -0.6) {
+                    p.z = -1.55;
+                  } else {
+                    p.x = CX + (dx >= 0 ? 1.55 : -1.55);
+                  }
+                }
+              } else {
+                p.x = Math.max(CX - 10.8, Math.min(CX + 10.8, p.x));
+                p.z = Math.max(-21.8, Math.min(2.2, p.z));
+              }
+              p.y = 0;
+            },
+            update(dt, now, p) {
+              if (!inside && Math.abs(p.x - CX) < 0.95 && p.z < 0.75 && p.z > -1.0) {
+                inside = true;
+                extGroup.setAttribute('visible', 'false');
+                intGroup.setAttribute('visible', 'true');
+                SFX.tardis(true);
+                spawnBurst(CX, 2.2, -2.5, '#5af5c8', 24);
+                showToast('✨ ESPACIO EXPANDIDO', 'Estás dentro de la pequeña caja de 2 metros', '#38bdf8');
+              } else if (inside && p.z > 1.7 && Math.abs(p.x - CX) < 1.4) {
+                inside = false;
+                extGroup.setAttribute('visible', 'true');
+                intGroup.setAttribute('visible', 'false');
+                p.set(CX, 0, 2.2);
+                SFX.tardis(false);
+              }
+
+              if (inside && Math.hypot(p.x - CX, p.z + 19.2) < 1.6) {
+                advanceFromCurrentChamber();
+              }
+            }
+          };
+        })();
+
+        /* =====================================================================
+           14. SANTUARIO DE SALIDA (CONEXIÓN CON LAS SALAS DE ESCAPE · X = 900)
+           ===================================================================== */
+        (function buildExitSanctuary() {
+          const id = 'exit';
+          const CX = 900;
+          const el = addEl(rootEl, 'a-entity', { position: `${CX} 0 0`, visible: 'false' });
+
+          const floor = addEl(el, 'a-box', { position: '0 -0.25 0', width: '16', height: '0.5', depth: '16', color: '#102030' });
+          applyGridMat(floor, '#0f2030', '#2b5876', 8, 8);
+          registerFloor(id, floor);
+
+          addEl(el, 'a-box', { position: '0 6.2 0', width: '16', height: '0.4', depth: '16', color: '#09111f' });
+          [
+            [-8, 3.1, 0, 0.5, 6.2, 16], [8, 3.1, 0, 0.5, 6.2, 16],
+            [0, 3.1, 8, 16, 6.2, 0.5], [0, 3.1, -8, 16, 6.2, 0.5]
+          ].forEach(([x, y, z, w, h, d]) => {
+            const wEl = addEl(el, 'a-box', { position: `${x} ${y} ${z}`, width: w, height: h, depth: d, color: '#132538' });
+            applyGridMat(wEl, '#112133', '#244766', 4, 2);
+          });
+
+          addMural(el, 0, 3.9, -7.68, 0, 7.6, 3.0,
+            'NEXO COMPLETADO',
+            [
+              'Has dominado la perspectiva y el espacio imposible.',
+              'Cruza el portal dorado para continuar tu Escape Room',
+              'o gira a la izquierda para otra ruta aleatoria.'
+            ], 'spiral', '#facc15', '#0a1626'
+          );
+
+          const nextInfo = resolveNextRoomAction();
+          const portalNext = buildPortal(id, el, 0, 0, -4.8, '#facc15', nextInfo.label, nextInfo.go);
+
+          const portalReplay = buildPortal(id, el, -4.6, 0, -1.5, '#5af5c8', '🔀 OTRA RUTA ALEATORIA DEL NEXO', () => {
+            generateSequence(STATE.targetCount);
+            STATE.seqIndex = 0;
+            goToChamber(STATE.sequence[0]);
+          });
+          portalReplay.el.setAttribute('rotation', '0 45 0');
+
+          chambers[id] = {
+            id, title: 'Santuario de Salida', accent: '#facc15', el,
+            spawn: { x: CX, y: 0, z: 5.5 },
+            portals: [portalNext, portalReplay],
+            onEnter() {
+              SFX.solve();
+              spawnBurst(CX, 2.2, -3.5, '#facc15', 28);
+            },
+            clampPos(p) {
+              p.x = Math.max(CX - 7.1, Math.min(CX + 7.1, p.x));
+              p.z = Math.max(-7.1, Math.min(7.1, p.z));
+              p.y = 0;
+            },
+            update(dt, now, p) {
+              if (Math.hypot(p.x - CX, p.z + 4.8) < 1.35) nextInfo.go();
+            }
+          };
+        })();
+
+        /* =====================================================================
+           15. TELETRANSPORTE VR/MÓVIL + INTERACCIÓN POR MIRADA + CONTROLES PC
+           ===================================================================== */
+        const tpRing = (function () {
+          const geo = new THREE.RingGeometry(0.32, 0.52, 24);
+          geo.rotateX(-Math.PI / 2);
+          const mat = new THREE.MeshBasicMaterial({ color: '#5af5c8', side: THREE.DoubleSide, transparent: true, opacity: 0.9 });
+          const mesh = new THREE.Mesh(geo, mat);
+          mesh.visible = false;
+          tpVisualEl.setObject3D('mesh', mesh);
+          return mesh;
+        })();
+
+        const raycaster = new THREE.Raycaster();
+        const camPos = new THREE.Vector3();
+        const camDir = new THREE.Vector3();
+        const tpTarget = new THREE.Vector3();
+        let tpValid = false;
+        let dash = { active: false, from: new THREE.Vector3(), to: new THREE.Vector3(), t: 0 };
+        let lastTrigger = 0;
+
+        function readCamera() {
+          const isXR = sceneEl.renderer && sceneEl.renderer.xr && sceneEl.renderer.xr.isPresenting;
+          const cam = isXR ? sceneEl.renderer.xr.getCamera() : (sceneEl.camera || camEl.getObject3D('camera'));
+          if (!cam) return false;
+          cam.updateMatrixWorld(true);
+          cam.getWorldPosition(camPos);
+          cam.getWorldDirection(camDir);
+          camDir.normalize();
+          return true;
+        }
+
+        function findLookedInteractive() {
+          const set = interactiveByChamber.get(STATE.activeId);
+          if (!set || set.size === 0 || !readCamera()) return null;
+          const objs = [];
+          set.forEach((e) => {
+            if (e.object3D && e.object3D.visible) {
+              // Verificar ancestros visibles
+              let vis = true;
+              let p = e.object3D;
+              while (p) { if (p.visible === false) { vis = false; break; } p = p.parent; }
+              if (vis) objs.push(e.object3D);
+            }
+          });
+          if (objs.length === 0) return null;
+          raycaster.set(camPos, camDir);
+          raycaster.far = 16;
+          const hits = raycaster.intersectObjects(objs, true);
+          if (hits.length > 0) {
+            let cur = hits[0].object;
+            while (cur && (!cur.el || !set.has(cur.el))) cur = cur.parent;
+            if (cur && cur.el) return cur.el;
+          }
+          return null;
+        }
+
+        function updateFloorTarget() {
+          const floors = floorsByChamber.get(STATE.activeId) || [];
+          if (!floors.length || !readCamera()) {
+            tpValid = false;
+            tpRing.visible = false;
+            return;
+          }
+          const visibleFloors = floors.filter((m) => {
+            let p = m;
+            while (p) { if (p.visible === false) return false; p = p.parent; }
+            return true;
+          });
+          raycaster.set(camPos, camDir);
+          raycaster.far = 14;
+          const hits = raycaster.intersectObjects(visibleFloors, false);
+          if (hits.length > 0 && hits[0].face && hits[0].face.normal.y > 0.5) {
+            tpValid = true;
+            tpTarget.copy(hits[0].point);
+            tpRing.visible = true;
+            tpRing.position.set(tpTarget.x, tpTarget.y + 0.06, tpTarget.z);
+          } else {
+            tpValid = false;
+            tpRing.visible = false;
+          }
+        }
+
+        function triggerAction() {
+          const now = performance.now();
+          if (now - lastTrigger < 220 || STATE.transitioning) return;
+          lastTrigger = now;
+          SFX.ensure();
+
+          const inter = findLookedInteractive();
+          if (inter && typeof inter._nexoAction === 'function') {
+            inter._nexoAction();
+            return;
+          }
+
+          updateFloorTarget();
+          if (tpValid) {
+            dash.active = true;
+            dash.from.copy(rigEl.object3D.position);
+            dash.to.set(tpTarget.x, rigEl.object3D.position.y, tpTarget.z);
+            dash.t = 0;
+            SFX.step();
+          }
+        }
+
+        // Ratón / Táctil (diferenciando arrastrar para mirar vs toque para actuar)
+        let downPos = null;
+        let movedDrag = false;
+        window.addEventListener('pointerdown', (e) => {
+          if (e.target.closest && (e.target.closest('#hud') || e.target.closest('.a-enter-vr'))) return;
+          SFX.ensure();
+          downPos = { x: e.clientX, y: e.clientY };
+          movedDrag = false;
+        });
+        window.addEventListener('pointermove', (e) => {
+          if (!downPos) return;
+          if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 14) movedDrag = true;
+        });
+        window.addEventListener('pointerup', (e) => {
+          if (e.target.closest && (e.target.closest('#hud') || e.target.closest('.a-enter-vr'))) return;
+          if (downPos && !movedDrag) triggerAction();
+          downPos = null;
+        });
+
+        // Teclado PC
+        const keys = {};
+        window.addEventListener('keydown', (e) => {
+          keys[e.code] = true;
+          if (e.code === 'KeyR') goToChamber(STATE.activeId, true);
+          if (e.code === 'Space' && !e.repeat) triggerAction();
+        });
+        window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+        // Gafas VR (WebXR)
+        let boundXR = null;
+        function attachXR(sess) {
+          if (!sess || boundXR === sess) return;
+          boundXR = sess;
+          sess.addEventListener('select', triggerAction);
+        }
+        sceneEl.addEventListener('enter-vr', () => {
+          STATE.inVR = true;
+          document.getElementById('hud').style.display = 'none';
+          gazePillEl.style.display = 'none';
+          const sess = sceneEl.xrSession || (sceneEl.renderer && sceneEl.renderer.xr && sceneEl.renderer.xr.getSession());
+          attachXR(sess);
+        });
+        sceneEl.addEventListener('exit-vr', () => {
+          STATE.inVR = false;
+          boundXR = null;
+          document.getElementById('hud').style.display = 'block';
+          gazePillEl.style.display = 'block';
+        });
+
+        /* =====================================================================
+           16. BUCLE PRINCIPAL (60 FPS)
+           ===================================================================== */
+        updateHUD();
+        let lastTime = performance.now();
+
+        function tick(now) {
+          requestAnimationFrame(tick);
+          const dt = Math.min((now - lastTime) / 1000, 0.05);
+          lastTime = now;
+
+          const ch = chambers[STATE.activeId];
+          const p = rigEl.object3D.position;
+
+          // Movimiento WASD / Flechas (Shift para paso sereno)
+          if (!STATE.transitioning && readCamera()) {
+            let mf = 0, mr = 0;
+            if (keys['KeyW'] || keys['ArrowUp']) mf += 1;
+            if (keys['KeyS'] || keys['ArrowDown']) mf -= 1;
+            if (keys['KeyD'] || keys['ArrowRight']) mr += 1;
+            if (keys['KeyA'] || keys['ArrowLeft']) mr -= 1;
+            if (mf !== 0 || mr !== 0) {
+              const speed = (keys['ShiftLeft'] || keys['ShiftRight']) ? 2.1 : 5.2;
+              const fl = Math.hypot(camDir.x, camDir.z) || 1;
+              const fx = camDir.x / fl;
+              const fz = camDir.z / fl;
+              p.x += (fx * mf - fz * mr) * speed * dt;
+              p.z += (fz * mf + fx * mr) * speed * dt;
+            }
+          }
+
+          // Desplazamiento suave de teletransporte
+          if (dash.active) {
+            dash.t = Math.min(1, dash.t + dt / 0.16);
+            const ease = 1 - Math.pow(1 - dash.t, 3);
+            p.x = dash.from.x + (dash.to.x - dash.from.x) * ease;
+            p.z = dash.from.z + (dash.to.z - dash.from.z) * ease;
+            if (dash.t >= 1) dash.active = false;
+          }
+
+          if (ch) {
+            if (typeof ch.clampPos === 'function') ch.clampPos(p);
+            if (!STATE.transitioning && typeof ch.update === 'function') {
+              ch.update(dt, now, p, camDir, camPos);
+            }
+            // Animar portales de la cámara activa
+            if (ch.portals) {
+              ch.portals.forEach((pt) => {
+                if (pt.outer) pt.outer.object3D.rotation.z += dt * 0.9;
+                if (pt.inner) pt.inner.object3D.rotation.z -= dt * 1.6;
+              });
+            }
+          }
+
+          // Luz suave siguiendo al jugador
+          followLightEl.object3D.position.set(p.x, p.y + 3.6, p.z);
+
+          // Feedback del punto de mira
+          const inter = findLookedInteractive();
+          if (inter) {
+            tpRing.visible = false;
+            reticleRingEl.setAttribute('material', 'color', inter._nexoAccent || '#facc15');
+            gazePillEl.textContent = inter._nexoLabel || '✨ INTERACTUAR';
+            gazePillEl.style.borderColor = inter._nexoAccent || '#facc15';
+          } else {
+            updateFloorTarget();
+            reticleRingEl.setAttribute('material', 'color', tpValid ? '#5af5c8' : '#64748b');
+            gazePillEl.textContent = tpValid ? '🌀 TOCA PARA AVANZAR AQUÍ' : '👀 OBSERVA LAS PAREDES Y BUSCA LA SALIDA';
+            gazePillEl.style.borderColor = tpValid ? '#5af5c8' : '#475569';
+          }
+
+          // Partículas
+          for (let i = activeFx.length - 1; i >= 0; i--) {
+            const f = activeFx[i];
+            f.life -= dt;
+            if (f.life <= 0) {
+              fxLayerEl.object3D.remove(f.mesh);
+              activeFx.splice(i, 1);
+              continue;
+            }
+            f.vy -= 9 * dt;
+            f.mesh.position.x += f.vx * dt;
+            f.mesh.position.y += f.vy * dt;
+            f.mesh.position.z += f.vz * dt;
+            const s = Math.max(0.01, f.life / f.maxLife);
+            f.mesh.scale.set(s, s, s);
+          }
+        }
+        requestAnimationFrame(tick);
+      }
+
+      if (sceneEl.hasLoaded) startNexo();
+      else sceneEl.addEventListener('loaded', startNexo);
+    })();
+  </script>
+</body>
+</html>
