@@ -630,3 +630,10 @@
   }
   window.addEventListener('load', hookEgibideVR);
 })();
+function bootExtras() {
+    loadExtra('egibide-run.js?v=2');
+    if (document.querySelector('a-scene')) {
+      if (window.EgibideMP) window.EgibideMP.init();
+      else loadExtra('egibide-mp.js?v=5', () => window.EgibideMP && window.EgibideMP.init());
+    }
+  }
