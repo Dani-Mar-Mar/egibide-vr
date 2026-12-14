@@ -6,16 +6,16 @@
   <title>EGIBIDE VR · Automoción: Rescate Navideño al Atardecer</title>
   <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
   <script>
-  window.EgibideVR = window.EgibideVR || {
-    registrarVictoria: function () {
-      console.log('[Modo Local] Victoria registrada');
-      return { haySiguiente: false };
-    },
-    irSiguiente: function () { location.reload(); },
-    volverMenu: function () { location.reload(); }
-  };
-</script>
-<script src="https://dani-mar-mar.github.io/egibide-vr/egibide-core.js" onerror="console.warn('No se pudo cargar egibide-core.js, usando modo local')"></script>
+    window.EgibideVR = window.EgibideVR || {
+      registrarVictoria: function () {
+        console.log('[Modo Local] Victoria registrada');
+        return { haySiguiente: false };
+      },
+      irSiguiente: function () { location.reload(); },
+      volverMenu: function () { location.reload(); }
+    };
+  </script>
+  <script src="https://dani-mar-mar.github.io/egibide-vr/egibide-core.js" onerror="console.warn('No se pudo cargar egibide-core.js, usando modo local')"></script>
   <style>
     * { box-sizing: border-box; user-select: none; }
     body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #1a0f1d; font-family: 'Segoe UI', system-ui, sans-serif; }
@@ -870,4 +870,120 @@
           SoundEngine.init();
           if (e.button === 0) {
             if (this.heldBody) {
-              this
+              this.heldBody.release(new THREE.Vector3(0, 0.5, -1));
+              this.heldBody = null;
+              return;
+            }
+            if (this.hoveredEl) {
+              if (this.hoveredEl.id === 'steering-wheel') {
+                this.grabbingWheelPC = true;
+                SoundEngine.grab();
+              } else if (this.hoveredEl.classList.contains('grabbable')) {
+                const pb = this.hoveredEl.components['phys-body'];
+                const cam = document.querySelector('#player-camera').object3D;
+                if (pb && pb.grab(cam, new THREE.Vector3(0, -0.06, -0.55))) {
+                  this.heldBody = pb;
+                }
+              } else if (this.hoveredEl.classList.contains('clickable')) {
+                GameActions.execute(this.hoveredEl.getAttribute('data-action'));
+              }
+            }
+          }
+        });
+
+        window.addEventListener('mouseup', () => {
+          this.grabbingWheelPC = false;
+        });
+
+        window.addEventListener('mousemove', (e) => {
+          if (this.grabbingWheelPC) {
+            CarState.steerAngle = Math.max(-1, Math.min(1, CarState.steerAngle + e.movementX * 0.008));
+          }
+        });
+
+        this.el.sceneEl.addEventListener('enter-vr', () => {
+          document.getElementById('pc-hud').style.display = 'none';
+        });
+        this.el.sceneEl.addEventListener('exit-vr', () => {
+          document.getElementById('pc-hud').style.display = 'flex';
+        });
+      },
+
+      tick(time, dtMs) {
+        const dt = Math.min(dtMs / 1000, 1 / 30);
+        const rigObj = this.el.object3D;
+        const inVR = this.el.sceneEl.is('vr-mode');
+
+        if (CarState.coolerCooldown > 0) CarState.coolerCooldown = Math.max(0, CarState.coolerCooldown - dt);
+        if (CarState.overheatCooldown > 0) CarState.overheatCooldown = Math.max(0, CarState.overheatCooldown - dt);
+        if (CarState.oilSlipTimer > 0) CarState.oilSlipTimer = Math.max(0, CarState.oilSlipTimer - dt);
+
+        const elapsed = (performance.now() - CarState.startTime) / 1000;
+        if (!CarState.victoryTriggered && elapsed >= CarState.timeLimit) {
+          SoundEngine.crash();
+          setBanner('¡TIEMPO AGOTADO! Reiniciando tramo al taller...', 2500);
+          GameActions.resetRoom();
+          return;
+        }
+
+        if (!CarState.victoryTriggered) {
+          let throttle = 0;
+          if (this.keys['KeyW'] || this.keys['ArrowUp']) throttle += 1;
+          if (this.keys['KeyS'] || this.keys['ArrowDown']) throttle -= 1;
+          if (this.vrAxisRight.y < -0.2) throttle += -this.vrAxisRight.y;
+          if (this.vrAxisLeft.y > 0.2) throttle -= this.vrAxisLeft.y;
+
+          let steerInput = 0;
+          if (this.keys['KeyA'] || this.keys['ArrowLeft']) steerInput -= 1;
+          if (this.keys['KeyD'] || this.keys['ArrowRight']) steerInput += 1;
+          if (Math.abs(this.vrAxisLeft.x) > 0.15) steerInput += this.vrAxisLeft.x;
+
+          const gasPivot = document.querySelector('#pedal-gas-pivot');
+          const brakePivot = document.querySelector('#pedal-brake-pivot');
+          if (gasPivot) gasPivot.setAttribute('rotation', `${throttle > 0 ? -42 : -28} 0 0`);
+          if (brakePivot) brakePivot.setAttribute('rotation', `${throttle < 0 ? -42 : -28} 0 0`);
+
+          const effectiveMax = CarState.overheatCooldown > 0 ? 9.5 : CarState.maxSpeed;
+          if (throttle > 0) {
+            CarState.speed += 11.5 * throttle * dt;
+          } else if (throttle < 0) {
+            CarState.speed += 17.5 * throttle * dt;
+          } else {
+            CarState.speed += (12.0 - CarState.speed) * 0.45 * dt;
+          }
+          CarState.speed = Math.max(CarState.minSpeed, Math.min(effectiveMax, CarState.speed));
+
+          if (CarState.speed > 21.5) {
+            CarState.engineTemp += (CarState.speed - 20.5) * 0.58 * dt;
+          } else {
+            CarState.engineTemp -= (22.0 - CarState.speed) * 0.26 * dt;
+          }
+          CarState.engineTemp = Math.max(68, Math.min(120, CarState.engineTemp));
+
+          const smokeEl = document.querySelector('#engine-smoke');
+          if (CarState.engineTemp >= 120 && CarState.overheatCooldown <= 0) {
+            CarState.overheatCooldown = 4.5;
+            CarState.engineTemp = 96;
+            CarState.speed = 8.5;
+            SoundEngine.crash();
+            setBanner('¡MOTOR RECALENTADO! Modo emergencia 4.5s.', 3500);
+          }
+          if (smokeEl) {
+            const showSmoke = CarState.engineTemp >= 100 || CarState.overheatCooldown > 0;
+            smokeEl.setAttribute('visible', showSmoke ? 'true' : 'false');
+            if (showSmoke) {
+              const op = Math.min(0.85, (CarState.engineTemp - 95) / 25);
+              smokeEl.setAttribute('material', 'opacity', op);
+            }
+          }
+
+          if (Math.abs(steerInput) > 0.01) {
+            CarState.steerAngle += (steerInput - CarState.steerAngle) * 8.0 * dt;
+          } else if (!this.grabbingWheelPC) {
+            CarState.steerAngle *= Math.pow(0.08, dt);
+          }
+
+          const slipOffset = CarState.oilSlipTimer > 0 ? Math.sin(time * 0.022) * 3.8 : 0;
+          CarState.laneX += (CarState.steerAngle * 5.8 + slipOffset) * dt;
+
+          if (CarState.laneX < -3.35) {
