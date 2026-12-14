@@ -987,3 +987,531 @@
           CarState.laneX += (CarState.steerAngle * 5.8 + slipOffset) * dt;
 
           if (CarState.laneX < -3.35) {
+            CarState.laneX = -3.35;
+            CarState.speed = Math.max(CarState.minSpeed, CarState.speed - 3.5 * dt);
+          } else if (CarState.laneX > 3.35) {
+            CarState.laneX = 3.35;
+            CarState.speed = Math.max(CarState.minSpeed, CarState.speed - 3.5 * dt);
+          }
+
+          rigObj.position.x = CarState.laneX;
+          rigObj.rotation.z = -CarState.steerAngle * 0.035;
+          const wheelPivot = document.querySelector('#steering-wheel-pivot');
+          if (wheelPivot) {
+            wheelPivot.object3D.rotation.z = -CarState.steerAngle * 1.45;
+          }
+
+          const stepDist = CarState.speed * dt;
+          CarState.distance += stepDist;
+
+          if (CarState.roadTexture) {
+            CarState.roadScrollOffset += stepDist * 0.116;
+            CarState.roadTexture.offset.y = -CarState.roadScrollOffset;
+          }
+
+          CarState.scenery.forEach(item => {
+            item.z += stepDist;
+            if (item.z > 10) item.z -= 104;
+            item.el.object3D.position.z = item.z;
+          });
+
+          CarState.obstacles.forEach((obs, idx) => {
+            if (obs.hitCooldown > 0) obs.hitCooldown -= dt;
+            const relSpeed = obs.type === 'car' ? Math.max(3, CarState.speed - 7.5) : CarState.speed;
+            obs.z += relSpeed * dt;
+
+            if (obs.z > 8) {
+              if (CarState.distance < CarState.goalDistance - 85) {
+                obs.z = -92 - (idx % 3) * 9;
+                const possibleLanes = [-2.2, -0.8, 0.8, 2.2];
+                obs.x = possibleLanes[(idx + Math.floor(CarState.distance)) % possibleLanes.length];
+                obs.el.object3D.position.x = obs.x;
+              }
+            }
+            obs.el.object3D.position.z = obs.z;
+
+            if (obs.hitCooldown <= 0 && obs.z + obs.halfD > -1.75 && obs.z - obs.halfD < 0.75) {
+              if (Math.abs(CarState.laneX - obs.x) < (0.86 + obs.halfW)) {
+                obs.hitCooldown = 1.6;
+                if (obs.type === 'oil') {
+                  CarState.oilSlipTimer = 1.8;
+                  SoundEngine.skid();
+                  setBanner('¡CHARCO DE ACEITE! Controla el derrape con el volante.', 2200);
+                } else if (obs.type === 'tire') {
+                  CarState.speed = Math.max(CarState.minSpeed, CarState.speed * 0.58);
+                  CarState.engineTemp = Math.min(119, CarState.engineTemp + 6);
+                  SoundEngine.crash();
+                  setBanner('¡Impacto con neumático suelto! Velocidad reducida.', 2200);
+                } else {
+                  CarState.speed = Math.max(CarState.minSpeed, CarState.speed * 0.42);
+                  CarState.engineTemp = Math.min(119, CarState.engineTemp + 10);
+                  SoundEngine.crash();
+                  setBanner('¡Colisión con vehículo! Usa claxon o ¡Aparta morenito!', 2400);
+                }
+              }
+            }
+          });
+
+          if (CarState.distance >= CarState.goalDistance - 90) {
+            const goalEl = document.querySelector('#egibide-workshop-goal');
+            if (goalEl) {
+              goalEl.setAttribute('visible', 'true');
+              const remZ = -(CarState.goalDistance - CarState.distance) - 7.5;
+              goalEl.setAttribute('position', `0 0 ${remZ.toFixed(2)}`);
+            }
+          }
+
+          if (CarState.distance >= CarState.goalDistance) {
+            GameActions.triggerVictory();
+          }
+
+          SoundEngine.updateEnginePitch(CarState.speed / CarState.maxSpeed, CarState.engineTemp / 120);
+        }
+
+        const camObj = document.querySelector('#player-camera').object3D;
+        if (inVR) {
+          camObj.position.x = Math.max(-0.62, Math.min(0.15, camObj.position.x));
+          camObj.position.z = Math.max(-0.25, Math.min(0.45, camObj.position.z));
+        }
+
+        if (time - this.lastHudUpdate > 160) {
+          this.lastHudUpdate = time;
+          updateTelemetryAndHUD();
+        }
+
+        if (!inVR) {
+          const rcEl = document.querySelector('#pc-raycaster');
+          const rc = rcEl && rcEl.components ? rcEl.components.raycaster : null;
+          const hits = rc ? rc.intersectedEls : [];
+          const target = hits && hits.length > 0 ? hits[0] : null;
+          this.hoveredEl = target;
+
+          const ch = document.getElementById('crosshair');
+          const tip = document.getElementById('hover-tip');
+          if (target && !this.heldBody) {
+            ch.classList.add('active');
+            tip.textContent = target.getAttribute('data-label') || 'Interactuar';
+            tip.classList.add('visible');
+          } else {
+            ch.classList.remove('active');
+            tip.classList.remove('visible');
+          }
+        }
+      }
+    });
+
+    AFRAME.registerComponent('vr-hand-controller', {
+      schema: { hand: { type: 'string', default: 'right' } },
+      init() {
+        this.heldBody = null;
+        this.holdingWheel = false;
+        this.prevPos = new THREE.Vector3();
+        this.handVel = new THREE.Vector3();
+
+        this.el.addEventListener('thumbstickmoved', (e) => {
+          const ctrl = document.querySelector('#rig').components['player-rig-controller'];
+          if (!ctrl) return;
+          if (this.data.hand === 'left') {
+            ctrl.vrAxisLeft.x = e.detail.x;
+            ctrl.vrAxisLeft.y = e.detail.y;
+          } else {
+            ctrl.vrAxisRight.x = e.detail.x;
+            ctrl.vrAxisRight.y = e.detail.y;
+          }
+        });
+
+        this.el.addEventListener('gripdown', () => this.tryGrab());
+        this.el.addEventListener('gripup', () => this.releaseGrab());
+
+        this.el.addEventListener('triggerdown', () => {
+          const rayEl = this.el.querySelector('.hand-ray');
+          const rc = rayEl && rayEl.components ? rayEl.components.raycaster : null;
+          const hits = rc ? rc.intersectedEls : [];
+          if (hits && hits.length > 0) {
+            const target = hits[0];
+            if (target.classList.contains('clickable')) {
+              GameActions.execute(target.getAttribute('data-action'));
+              return;
+            }
+          }
+          this.tryGrab();
+        });
+        this.el.addEventListener('triggerup', () => this.releaseGrab());
+      },
+      tryGrab() {
+        if (this.heldBody || this.holdingWheel) return;
+        const handPos = new THREE.Vector3();
+        this.el.object3D.getWorldPosition(handPos);
+
+        const wheelEl = document.querySelector('#steering-wheel');
+        if (wheelEl) {
+          const wheelPos = new THREE.Vector3();
+          wheelEl.object3D.getWorldPosition(wheelPos);
+          if (handPos.distanceTo(wheelPos) < 0.34) {
+            this.holdingWheel = true;
+            SoundEngine.grab();
+            return;
+          }
+        }
+
+        let closest = null;
+        let bestDist = 0.42;
+        CarState.bodies.forEach(b => {
+          if (b.isHeld) return;
+          const bp = new THREE.Vector3();
+          b.el.object3D.getWorldPosition(bp);
+          const d = handPos.distanceTo(bp);
+          if (d < bestDist) {
+            bestDist = d;
+            closest = b;
+          }
+        });
+
+        if (!closest) {
+          const rayEl = this.el.querySelector('.hand-ray');
+          const rc = rayEl && rayEl.components ? rayEl.components.raycaster : null;
+          const hits = rc ? rc.intersectedEls : [];
+          if (hits && hits.length > 0) {
+            if (hits[0].id === 'steering-wheel') {
+              this.holdingWheel = true;
+              SoundEngine.grab();
+              return;
+            }
+            if (hits[0].classList.contains('grabbable')) {
+              closest = hits[0].components['phys-body'];
+            }
+          }
+        }
+
+        if (closest && closest.grab(this.el.object3D, new THREE.Vector3(0, -0.02, -0.14))) {
+          this.heldBody = closest;
+        }
+      },
+      releaseGrab() {
+        if (this.holdingWheel) {
+          this.holdingWheel = false;
+          return;
+        }
+        if (!this.heldBody) return;
+        this.heldBody.release(this.handVel.clone().multiplyScalar(1.2));
+        this.heldBody = null;
+      },
+      tick(time, dtMs) {
+        const dt = Math.max(0.008, Math.min(dtMs / 1000, 1 / 30));
+        const curr = new THREE.Vector3();
+        this.el.object3D.getWorldPosition(curr);
+        this.handVel.subVectors(curr, this.prevPos).divideScalar(dt);
+        this.prevPos.copy(curr);
+
+        if (this.holdingWheel) {
+          const wheelColEl = document.querySelector('#steering-column');
+          if (wheelColEl) {
+            const wheelCol = new THREE.Vector3();
+            wheelColEl.object3D.getWorldPosition(wheelCol);
+            const dx = curr.x - wheelCol.x;
+            CarState.steerAngle = Math.max(-1, Math.min(1, dx * 4.5));
+          }
+        }
+      }
+    });
+
+    // =========================================================================
+    // 8. AUTODIAGNÓSTICO INTEGRADO (window.EgibideRoomTest)
+    // =========================================================================
+    const consoleErrors = [];
+    const origErr = console.error;
+    console.error = function (...args) {
+      consoleErrors.push(args.join(' '));
+      origErr.apply(console, args);
+    };
+
+    window.EgibideRoomTest = {
+      verificar() {
+        const errores = [];
+        const rig = document.querySelector('#rig');
+        const leftHand = document.querySelector('#left-hand');
+        const rightHand = document.querySelector('#right-hand');
+        const pcRay = document.querySelector('#pc-raycaster');
+        const btnReset = document.querySelector('#btn-reset');
+        const btnSkip = document.querySelector('#btn-skip');
+        const coreLoaded = typeof window.EgibideVR !== 'undefined' || !!document.querySelector('script[src*="egibide-core.js"]');
+
+        if (!rig) errores.push('Falta #rig de jugador');
+        if (!leftHand || !rightHand) errores.push('Faltan mandos VR con hand-controls');
+        if (!pcRay) errores.push('Falta raycaster PC');
+        if (!btnReset || !btnSkip) errores.push('Faltan botones 3D de reinicio o salto penalizado');
+        if (!coreLoaded) errores.push('No se detecta egibide-core.js');
+        if (consoleErrors.length > 0) errores.push(`Errores de consola: ${consoleErrors.join('; ')}`);
+
+        const interactables = Array.from(document.querySelectorAll('.interactable'));
+        interactables.forEach(el => {
+          const p = new THREE.Vector3();
+          el.object3D.getWorldPosition(p);
+          if (Math.abs(p.x) > 5.0 || p.y < -0.1 || p.y > 3.0 || Math.abs(p.z) > 4.0) {
+            errores.push(`Elemento interactivo fuera de alcance del habitáculo: #${el.id || 'sin-id'}`);
+          }
+        });
+
+        return {
+          ok: errores.length === 0,
+          errores,
+          detalles: {
+            interactablesCount: interactables.length,
+            grabbablesCount: CarState.bodies.length + 1,
+            egibideCorePresente: typeof window.EgibideVR !== 'undefined',
+            distanciaMeta: CarState.goalDistance
+          }
+        };
+      },
+      simularTodo() {
+        GameActions.resetRoom();
+        CarState.distance = CarState.goalDistance;
+        GameActions.triggerVictory();
+        const vp = document.querySelector('#victory-panel');
+        return {
+          ok: CarState.victoryTriggered && vp && vp.getAttribute('visible') === true,
+          distanciaFinal: CarState.distance,
+          panelVictoriaVisible: !!(vp && vp.getAttribute('visible'))
+        };
+      }
+    };
+  </script>
+</head>
+<body>
+  <div id="pc-hud">
+    <div class="hud-top">
+      <div class="hud-card">
+        <div class="hud-title">EGIBIDE · Automoción: Rescate Navideño</div>
+        <div class="hud-goal" id="hud-goal-text">Llega al Taller EGIBIDE (1000 m) sin recalentar el motor ni agotar el tiempo.</div>
+      </div>
+      <div class="hud-card" style="text-align:right;">
+        <div class="hud-title">Telemetría · Tiempo Restante</div>
+        <div class="hud-stats" id="hud-timer-text">Dist: 0/1000 m · Temp: 75°C · 01:45</div>
+      </div>
+    </div>
+    <div id="crosshair"></div>
+    <div id="hover-tip"></div>
+    <div class="hud-bottom">
+      <div class="controls-pill">
+        <span class="key">W</span> Acelerar · <span class="key">S</span> Frenar · <span class="key">A/D</span> Girar · <span class="key">H</span> Claxon · <span class="key">B</span> Burla · <span class="key">Clic Izq</span> Mandos/Objetos · <span class="key">R</span> Reiniciar
+      </div>
+    </div>
+  </div>
+  <div id="debug-banner"></div>
+
+  <a-scene id="scene" renderer="antialias: true; colorManagement: true; highRefreshRate: true; foveationLevel: 2" background="color: #2b162c" fog="type: linear; color: #3b1c32; near: 28; far: 95" vr-mode-ui="enabled: true">
+    <a-assets timeout="1500">
+      <img id="egibide-logo-img" src="https://dani-mar-mar.github.io/egibide-vr/logo-egibide.png" crossorigin="anonymous">
+    </a-assets>
+
+    <!-- ILUMINACIÓN DE ATARDECER NAVIDEÑO -->
+    <a-entity light="type: hemisphere; color: #fdba74; groundColor: #1e1b2e; intensity: 0.95"></a-entity>
+    <a-entity id="sunset-light" light="type: directional; color: #fb7185; intensity: 1.25" position="0 9 -45"></a-entity>
+    <a-entity id="cabin-light" light="type: point; color: #fef08a; intensity: 0.85; distance: 8; decay: 1.4" position="0 1.85 0.1"></a-entity>
+
+    <!-- CIELO Y SOL DE ATARDECER EN EL HORIZONTE -->
+    <a-sky id="sunset-sky"></a-sky>
+    <a-circle position="0 7.5 -88" radius="14" material="color: #fb923c; emissive: #f97316; emissiveIntensity: 0.95; shader: flat; fog: false"></a-circle>
+
+    <!-- CARRETERA CLÁSICA DE DOS CARRILES Y ENTORNO NAVIDEÑO EN MOVIMIENTO -->
+    <a-entity id="road-environment">
+      <a-plane id="road-asphalt" position="0 0 -35" rotation="-90 0 0" width="9.2" height="120" material="roughness: 0.82"></a-plane>
+      <a-plane position="-16 0.01 -35" rotation="-90 0 0" width="22.8" height="120" material="color: #e2e8f0; roughness: 0.9"></a-plane>
+      <a-plane position="16 0.01 -35" rotation="-90 0 0" width="22.8" height="120" material="color: #e2e8f0; roughness: 0.9"></a-plane>
+      <a-box position="-4.85 0.42 -35" width="0.16" height="0.45" depth="120" material="color: #94a3b8; metalness: 0.6"></a-box>
+      <a-box position="4.85 0.42 -35" width="0.16" height="0.45" depth="120" material="color: #94a3b8; metalness: 0.6"></a-box>
+
+      <a-entity id="scenery-pool"></a-entity>
+      <a-entity id="obstacles-pool"></a-entity>
+
+      <a-entity id="egibide-workshop-goal" position="0 0 -95" visible="false">
+        <a-box position="0 3.2 0" width="11.5" height="6.4" depth="8" material="color: #1e293b; roughness: 0.7"></a-box>
+        <a-box position="0 1.9 4.05" width="7.2" height="3.8" depth="0.2" material="color: #090d16"></a-box>
+        <a-box position="0 4.8 4.1" width="9.5" height="1.5" depth="0.2" material="color: #0f172a; metalness: 0.7"></a-box>
+        <a-plane id="goal-banner-plane" position="0 4.8 4.22" width="9.1" height="1.3" material="shader: flat"></a-plane>
+        <a-image id="goal-logo-img" src="#egibide-logo-img" position="-3.3 4.8 4.24" width="1.9" height="1.1" material="transparent: true; shader: flat"></a-image>
+        <a-box position="0 3.85 4.15" width="7.6" height="0.14" depth="0.16" material="color: #10b981; emissive: #059669; emissiveIntensity: 0.8"></a-box>
+      </a-entity>
+    </a-entity>
+
+    <!-- VEHÍCULO AVERIADO + RIG DEL JUGADOR (#rig) -->
+    <a-entity id="rig" position="0 0 0" player-rig-controller>
+      <a-entity id="player-camera" camera="near: 0.06; far: 120" position="-0.36 1.28 0.18" look-controls="pointerLockEnabled: true">
+        <a-sphere id="vr-veil" radius="0.2" material="color: #090d16; shader: flat; side: back; transparent: true; opacity: 0; depthTest: false" visible="false"></a-sphere>
+        <a-entity id="pc-raycaster" raycaster="objects: .interactable; far: 2.2; interval: 35"></a-entity>
+      </a-entity>
+
+      <a-entity id="left-hand" hand-controls="hand: left; handModelStyle: lowPoly; color: #38bdf8" vr-hand-controller="hand: left">
+        <a-entity class="hand-ray" raycaster="objects: .interactable; far: 2.2; showLine: true; lineColor: #38bdf8; lineOpacity: 0.75"></a-entity>
+      </a-entity>
+
+      <a-entity id="right-hand" hand-controls="hand: right; handModelStyle: lowPoly; color: #fb923c" vr-hand-controller="hand: right">
+        <a-entity class="hand-ray" raycaster="objects: .interactable; far: 2.2; showLine: true; lineColor: #fb923c; lineOpacity: 0.75"></a-entity>
+      </a-entity>
+
+      <a-entity id="car-interior">
+        <a-box position="0 0.25 0" width="1.76" height="0.1" depth="2.5" material="color: #111827; roughness: 0.85"></a-box>
+        <a-box id="car-hood" position="0 0.74 -1.45" width="1.68" height="0.22" depth="1.35" material="color: #b91c1c; metalness: 0.65; roughness: 0.3"></a-box>
+        <a-sphere id="engine-smoke" position="0 0.98 -1.55" radius="0.24" material="color: #94a3b8; transparent: true; opacity: 0; roughness: 1" visible="false"></a-sphere>
+
+        <a-box position="0 0.84 -0.68" width="1.72" height="0.34" depth="0.46" material="color: #1f2937; roughness: 0.65"></a-box>
+        <a-box position="-0.82 1.32 -0.58" width="0.07" height="0.82" depth="0.08" rotation="24 0 -8" material="color: #111827"></a-box>
+        <a-box position="0.82 1.32 -0.58" width="0.07" height="0.82" depth="0.08" rotation="24 0 8" material="color: #111827"></a-box>
+        <a-box position="0 1.68 0.12" width="1.64" height="0.06" depth="1.35" material="color: #0f172a"></a-box>
+        <a-box position="-0.86 0.62 0.05" width="0.08" height="0.68" depth="2.1" material="color: #991b1b; metalness: 0.55"></a-box>
+        <a-box position="0.86 0.62 0.05" width="0.08" height="0.68" depth="2.1" material="color: #991b1b; metalness: 0.55"></a-box>
+        <a-box position="-0.38 0.45 0.25" width="0.52" height="0.16" depth="0.52" material="color: #334155"></a-box>
+        <a-box position="-0.38 0.88 0.48" width="0.5" height="0.76" depth="0.14" rotation="-10 0 0" material="color: #334155"></a-box>
+        <a-box position="0.38 0.45 0.25" width="0.52" height="0.16" depth="0.52" material="color: #334155"></a-box>
+        <a-box position="0.38 0.88 0.48" width="0.5" height="0.76" depth="0.14" rotation="-10 0 0" material="color: #334155"></a-box>
+
+        <a-entity id="dashboard-tree" position="0.54 1.02 -0.62">
+          <a-cylinder radius="0.06" height="0.03" material="color: #334155; metalness: 0.8"></a-cylinder>
+          <a-cone position="0 0.11 0" radius-bottom="0.08" radius-top="0.01" height="0.19" material="color: #059669; roughness: 0.5"></a-cone>
+          <a-torus position="0 0.07 0" rotation="90 0 0" radius="0.07" radius-tubular="0.008" material="color: #fbbf24; metalness: 0.85"></a-torus>
+          <a-sphere position="0.04 0.11 0.04" radius="0.014" material="color: #fef08a; emissive: #f59e0b; emissiveIntensity: 0.9"></a-sphere>
+          <a-sphere position="-0.04 0.13 0.03" radius="0.014" material="color: #fca5a5; emissive: #ef4444; emissiveIntensity: 0.9"></a-sphere>
+          <a-octahedron position="0 0.22 0" radius="0.025" material="color: #fde047; emissive: #f59e0b; emissiveIntensity: 1.0" animation="property: rotation; to: 0 360 0; loop: true; dur: 5000; easing: linear"></a-octahedron>
+        </a-entity>
+
+        <a-entity id="egibide-dash-sign" position="0.05 1.54 -0.45" rotation="16 0 0">
+          <a-box width="0.56" height="0.16" depth="0.02" material="color: #0f172a; metalness: 0.7"></a-box>
+          <a-plane id="egibide-dash-fallback" position="0 0 0.012" width="0.53" height="0.13" material="shader: flat"></a-plane>
+          <a-image id="egibide-dash-logo" src="#egibide-logo-img" position="-0.16 0 0.014" width="0.18" height="0.11" material="transparent: true; shader: flat"></a-image>
+        </a-entity>
+
+        <a-entity id="telemetry-display" position="-0.36 1.02 -0.58" rotation="-18 0 0">
+          <a-box width="0.52" height="0.24" depth="0.04" material="color: #090d16; metalness: 0.8"></a-box>
+          <a-plane id="telemetry-screen" position="0 0 0.022" width="0.49" height="0.21" material="shader: flat"></a-plane>
+        </a-entity>
+
+        <a-entity id="steering-column" position="-0.36 0.88 -0.46" rotation="-22 0 0">
+          <a-cylinder radius="0.03" height="0.18" rotation="90 0 0" position="0 0 -0.06" material="color: #1e293b; metalness: 0.7"></a-cylinder>
+          <a-entity id="steering-wheel-pivot">
+            <a-torus id="steering-wheel" class="interactable grabbable" data-control="steer" data-label="Volante (Agarra y gira o usa A/D)" radius="0.17" radius-tubular="0.022" material="color: #0f172a; roughness: 0.45"></a-torus>
+            <a-box position="0 -0.03 0" width="0.31" height="0.032" depth="0.02" material="color: #334155; metalness: 0.7"></a-box>
+            <a-box position="0 -0.09 0" width="0.036" height="0.12" depth="0.02" material="color: #334155; metalness: 0.7"></a-box>
+            <a-cylinder id="btn-horn" class="interactable clickable" data-action="horn" data-label="Claxon del vehículo (H)" position="0 -0.02 0.015" rotation="90 0 0" radius="0.055" height="0.025" material="color: #dc2626; emissive: #991b1b; emissiveIntensity: 0.45"></a-cylinder>
+          </a-entity>
+        </a-entity>
+
+        <a-entity position="-0.36 0.34 -0.68">
+          <a-entity id="pedal-brake-pivot" position="-0.09 0 0" rotation="-28 0 0">
+            <a-box id="btn-brake" class="interactable clickable" data-action="pedal-brake" data-label="Pedal de Freno (S) · Enfría motor" position="0 0.08 0" width="0.09" height="0.15" depth="0.025" material="color: #ef4444; emissive: #991b1b; emissiveIntensity: 0.4"></a-box>
+          </a-entity>
+          <a-entity id="pedal-gas-pivot" position="0.07 0 0" rotation="-28 0 0">
+            <a-box id="btn-gas" class="interactable clickable" data-action="pedal-gas" data-label="Pedal Acelerador (W) · Vigila temperatura" position="0 0.09 0" width="0.07" height="0.18" depth="0.025" material="color: #10b981; emissive: #047857; emissiveIntensity: 0.4"></a-box>
+          </a-entity>
+        </a-entity>
+
+        <a-entity id="center-console" position="0.12 0.76 -0.45" rotation="-24 0 0">
+          <a-box width="0.44" height="0.28" depth="0.06" material="color: #111827; metalness: 0.65"></a-box>
+
+          <a-entity position="-0.11 0.07 0.035">
+            <a-box id="btn-taunt" class="interactable clickable" data-action="taunt" data-label="Megafonía burlona: '¡Aparta morenito!' (B)" width="0.17" height="0.09" depth="0.035" material="color: #f59e0b; emissive: #d97706; emissiveIntensity: 0.55"></a-box>
+            <a-plane id="btn-taunt-tex" position="0 0 0.02" width="0.16" height="0.08" material="shader: flat"></a-plane>
+          </a-entity>
+
+          <a-entity position="0.11 0.07 0.035">
+            <a-box id="btn-cooler" class="interactable clickable" data-action="boost-cooler" data-label="Purga rápida de radiador (-12°C)" width="0.17" height="0.09" depth="0.035" material="color: #06b6d4; emissive: #0891b2; emissiveIntensity: 0.5"></a-box>
+            <a-plane id="btn-cooler-tex" position="0 0 0.02" width="0.16" height="0.08" material="shader: flat"></a-plane>
+          </a-entity>
+
+          <a-entity position="-0.11 -0.06 0.035">
+            <a-box id="btn-reset" class="interactable clickable" data-action="reset-room" data-label="Reiniciar recorrido (R)" width="0.17" height="0.09" depth="0.035" material="color: #0284c7; emissive: #0369a1; emissiveIntensity: 0.5"></a-box>
+            <a-plane id="btn-reset-tex" position="0 0 0.02" width="0.16" height="0.08" material="shader: flat"></a-plane>
+          </a-entity>
+
+          <a-entity position="0.11 -0.06 0.035">
+            <a-box id="btn-skip" class="interactable clickable" data-action="skip-level" data-label="Saltar nivel (+120s penalización)" width="0.17" height="0.09" depth="0.035" material="color: #475569; emissive: #1e293b; emissiveIntensity: 0.4"></a-box>
+            <a-plane id="btn-skip-tex" position="0 0 0.02" width="0.16" height="0.08" material="shader: flat"></a-plane>
+          </a-entity>
+        </a-entity>
+
+        <a-entity id="obj-coolant" class="interactable grabbable" position="0.38 0.62 0.16"
+                  phys-body="mass: 1.2; shape: cylinder; radius: 0.055; height: 0.22; itemType: coolant; label: Garrafa Refrigerante G12+ (Lánzala o úsala)">
+          <a-cylinder radius="0.055" height="0.18" material="color: #ec4899; emissive: #be185d; emissiveIntensity: 0.35; roughness: 0.3"></a-cylinder>
+          <a-cylinder position="0 0.11 0" radius="0.022" height="0.04" material="color: #f8fafc"></a-cylinder>
+        </a-entity>
+
+        <a-entity id="obj-wrench" class="interactable grabbable" position="0.34 0.56 0.32" rotation="0 35 0"
+                  phys-body="mass: 0.9; shape: box; halfExtents: 0.03 0.02 0.14; itemType: tool; label: Llave Dinamométrica EGIBIDE">
+          <a-box width="0.026" height="0.016" depth="0.24" material="color: #cbd5e1; metalness: 0.85; roughness: 0.2"></a-box>
+          <a-cylinder position="0 0 0.12" radius="0.032" height="0.02" material="color: #94a3b8; metalness: 0.9"></a-cylinder>
+        </a-entity>
+
+        <a-entity id="obj-freshener" class="interactable grabbable" position="0.05 1.38 -0.46"
+                  phys-body="mass: 0.15; shape: box; halfExtents: 0.04 0.05 0.01; itemType: ornament; label: Pino Aromático Navideño">
+          <a-cone radius-bottom="0.042" radius-top="0.005" height="0.09" material="color: #16a34a; emissive: #15803d; emissiveIntensity: 0.4"></a-cone>
+        </a-entity>
+      </a-entity>
+    </a-entity>
+
+    <!-- PANEL 3D DE VICTORIA -->
+    <a-entity id="victory-panel" position="0 -10 0" visible="false">
+      <a-box position="0 0 -0.04" width="1.45" height="0.92" depth="0.05" material="color: #090f1d; metalness: 0.75; roughness: 0.25"></a-box>
+      <a-box position="0 0.47 0" width="1.48" height="0.03" depth="0.06" material="color: #34d399; emissive: #10b981; emissiveIntensity: 0.9"></a-box>
+      <a-box position="0 -0.47 0" width="1.48" height="0.03" depth="0.06" material="color: #34d399; emissive: #10b981; emissiveIntensity: 0.9"></a-box>
+      <a-plane id="victory-screen" position="0 0.12 0.01" width="1.36" height="0.54" material="shader: flat"></a-plane>
+
+      <a-entity position="-0.33 -0.29 0.02">
+        <a-box id="btn-victory-primary" class="interactable clickable" data-action="victory-primary" data-label="Continuar" width="0.58" height="0.19" depth="0.05" material="color: #059669; emissive: #047857; emissiveIntensity: 0.6"></a-box>
+        <a-plane id="btn-victory-primary-tex" position="0 0 0.03" width="0.55" height="0.17" material="shader: flat"></a-plane>
+      </a-entity>
+
+      <a-entity position="0.33 -0.29 0.02">
+        <a-box id="btn-victory-menu" class="interactable clickable" data-action="victory-menu" data-label="Volver al menú" width="0.58" height="0.19" depth="0.05" material="color: #0284c7; emissive: #0369a1; emissiveIntensity: 0.6"></a-box>
+        <a-plane id="btn-victory-menu-tex" position="0 0 0.03" width="0.55" height="0.17" material="shader: flat"></a-plane>
+      </a-entity>
+    </a-entity>
+  </a-scene>
+
+  <script>
+    (function () {
+      'use strict';
+      const sceneEl = document.querySelector('#scene');
+      let initialized = false;
+
+      function bootScene() {
+        if (initialized) return;
+        initialized = true;
+        buildRoadAndObstacles();
+        initStaticTextures();
+        updateTelemetryAndHUD();
+
+        const logoAsset = document.getElementById('egibide-logo-img');
+        if (logoAsset) {
+          logoAsset.addEventListener('error', () => {
+            ['#egibide-dash-logo', '#goal-logo-img'].forEach(sel => {
+              const el = document.querySelector(sel);
+              if (el) el.setAttribute('visible', 'false');
+            });
+          });
+        }
+
+        if (window.location.search.includes('debug=1')) {
+          setTimeout(() => {
+            const res = window.EgibideRoomTest.verificar();
+            console.log('[EgibideRoomTest.verificar]', res);
+            const banner = document.getElementById('debug-banner');
+            banner.style.display = 'block';
+            if (res.ok) {
+              banner.textContent = `AUTODIAGNÓSTICO PASS (${res.detalles.interactablesCount} interactivos OK)`;
+            } else {
+              banner.classList.add('fail');
+              banner.textContent = `AUTODIAGNÓSTICO FAIL: ${res.errores.join(' | ')}`;
+            }
+          }, 1000);
+        }
+      }
+
+      if (sceneEl.hasLoaded) {
+        bootScene();
+      } else {
+        sceneEl.addEventListener('loaded', bootScene);
+      }
+      setTimeout(bootScene, 1800);
+    })();
+  </script>
+</body>
+</html>
