@@ -1,0 +1,1761 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Escape Room VR EGIBIDE — Automoción Realista, Ventana al Callejón y Boss Fight</title>
+  <!-- A-Frame 1.6.0 compatible con WebXR y Pico Neo 3 Pro -->
+  <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #090e16;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      color: #f8fafc;
+      user-select: none;
+    }
+
+    /* Retícula central discreta para pruebas en PC */
+    #crosshair {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      width: 10px;
+      height: 10px;
+      margin: -5px 0 0 -5px;
+      border-radius: 50%;
+      border: 2px solid rgba(248, 250, 252, 0.88);
+      background: rgba(15, 23, 42, 0.45);
+      pointer-events: none;
+      z-index: 20;
+      transition: transform 0.12s ease, border-color 0.12s ease;
+    }
+    #crosshair.active {
+      transform: scale(1.45);
+      border-color: #38bdf8;
+      background: rgba(56, 189, 248, 0.35);
+    }
+
+    /* HUD superior de estado y temporizador */
+    #pcHudTop {
+      position: fixed;
+      top: 14px;
+      left: 14px;
+      z-index: 30;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      background: rgba(9, 14, 22, 0.86);
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      border-radius: 10px;
+      padding: 11px 15px;
+      max-width: 430px;
+      backdrop-filter: blur(6px);
+    }
+    #pcHudTitle {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      color: #f8fafc;
+    }
+    #pcHudMeta {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 13px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+    #pcHudStep { color: #fbbf24; }
+    #pcHudTimer { color: #4ade80; }
+    #pcHudTimer.warn { color: #fb923c; }
+    #pcHudTimer.danger { color: #f87171; }
+    #pcHudHint {
+      font-size: 12px;
+      color: #cbd5e1;
+      line-height: 1.38;
+    }
+
+    /* Barra inferior de controles PC y VR */
+    #pcHudBottom {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(9, 14, 22, 0.88);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-size: 12px;
+      color: #e2e8f0;
+      max-width: 96vw;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    #pcHudBottom button {
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    #pcHudBottom button:hover { background: #334155; }
+    #btnVrEnter {
+      background: #b91c1c !important;
+      border-color: #ef4444 !important;
+    }
+    #btnVrEnter:hover { background: #dc2626 !important; }
+
+    /* Notificaciones flotantes */
+    #toastBanner {
+      position: fixed;
+      top: 18px;
+      right: 18px;
+      z-index: 40;
+      max-width: 360px;
+      background: rgba(15, 23, 42, 0.94);
+      border: 1px solid rgba(251, 191, 36, 0.55);
+      border-left: 4px solid #fbbf24;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 12.5px;
+      line-height: 1.4;
+      color: #f8fafc;
+      opacity: 0;
+      transform: translateY(-8px);
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    #toastBanner.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Panel de ¡SALA TERMINADA! */
+    #completedOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 45;
+      background: rgba(9, 14, 22, 0.85);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    #completedOverlay.active { display: flex; }
+    #completedCard {
+      max-width: 520px;
+      width: 100%;
+      background: #111827;
+      border: 2px solid #22c55e;
+      border-radius: 14px;
+      padding: 26px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+    }
+    #completedCard h2 {
+      font-size: 28px;
+      font-weight: 800;
+      color: #4ade80;
+      margin-bottom: 10px;
+    }
+    #completedCard p {
+      font-size: 14px;
+      color: #e2e8f0;
+      line-height: 1.55;
+      margin-bottom: 18px;
+    }
+    .completed-actions {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    /* Menú de inicio */
+    #introOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: #090e16;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 24px;
+      overflow-y: auto;
+    }
+    #introCard {
+      max-width: 980px;
+      width: 100%;
+      margin: auto 0;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+    .menu-hero {
+      display: grid;
+      grid-template-columns: 1.35fr 0.9fr;
+      gap: 24px;
+      align-items: center;
+    }
+    @media (max-width: 820px) {
+      .menu-hero { grid-template-columns: 1fr; }
+    }
+    .menu-kicker {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #fbbf24;
+      margin-bottom: 8px;
+    }
+    #introCard h1 {
+      font-size: clamp(24px, 3.4vw, 38px);
+      font-weight: 800;
+      line-height: 1.14;
+      margin-bottom: 12px;
+      color: #ffffff;
+    }
+    .menu-lead {
+      font-size: 14.5px;
+      line-height: 1.58;
+      color: #cbd5e1;
+      margin-bottom: 18px;
+    }
+    .menu-panel {
+      background: #111827;
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      border-radius: 12px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .menu-panel h3 {
+      font-size: 14px;
+      color: #fbbf24;
+    }
+    .menu-panel ul {
+      padding-left: 18px;
+      font-size: 12.5px;
+      color: #cbd5e1;
+      line-height: 1.55;
+    }
+    .intro-actions {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .btn-primary {
+      background: #dc2626;
+      color: #ffffff;
+      border: none;
+      border-radius: 8px;
+      padding: 12px 20px;
+      font-size: 14.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-primary:hover { background: #b91c1c; }
+    .btn-secondary {
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 8px;
+      padding: 12px 18px;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-secondary:hover { background: #334155; }
+    .vr-hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <div id="crosshair"></div>
+  <div id="toastBanner"></div>
+
+  <!-- HUD Superior -->
+  <div id="pcHudTop">
+    <div id="pcHudTitle">EGIBIDE · Taller Estructural, Ventana al Callejón y Boss Fight</div>
+    <div id="pcHudMeta">
+      <span id="pcHudStep">Progreso: 0/6</span>
+      <span id="pcHudTimer">Tiempo: 10:00</span>
+    </div>
+    <div id="pcHudHint">Mira por la ventana al callejón o ve a la Sala de Ruedas para coger la rueda trasera derecha de Rayo McQueen (#95).</div>
+  </div>
+
+  <!-- HUD Inferior -->
+  <div id="pcHudBottom">
+    <span>WASD Mover · Arrastrar Mirar · Q/E Girar 30° · Clic Coger/Interactuar · Clic der. Lanzar</span>
+    <button id="btnVrEnter" type="button">Modo VR (Pico)</button>
+    <button id="btnResetRoom" type="button">Reiniciar</button>
+    <button id="btnMenuBack" type="button">Menú</button>
+  </div>
+
+  <!-- Modal ¡SALA TERMINADA! -->
+  <div id="completedOverlay" role="dialog" aria-modal="true" aria-labelledby="completedTitle">
+    <div id="completedCard">
+      <h2 id="completedTitle">¡SALA TERMINADA!</h2>
+      <p id="completedSummary">Has equipado la máscara de gas y encendido el carbón en el callejón navideño: el Grinch y Rayo McQueen (#95) se han ahogado y el escape ha sido un éxito.</p>
+      <div class="completed-actions">
+        <button id="btnNextRoom" class="btn-primary" type="button">SIGUIENTE SALA</button>
+        <button id="btnReplayRoom" class="btn-secondary" type="button">Jugar de nuevo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Menú Principal -->
+  <div id="introOverlay">
+    <div id="introCard">
+      <div class="menu-hero">
+        <div>
+          <div class="menu-kicker">EGIBIDE Automoción VR · 10:00 Minutos · WebXR / Pico Neo 3 Pro</div>
+          <h1>Escape Room VR: Taller Estructural, Ventana al Callejón y Boss Fight</h1>
+          <p class="menu-lead">Recorre un taller de automoción estructurado con paredes reales, ventana directa al callejón navideño, coches aparcados, elevadores y abundante herramienta decorativa. Repara a Rayo McQueen (#95) sin que te persiga antes de tiempo, limpia el agua con el único trapero, entra al foso con la escalera portátil y afronta el Boss Fight en el callejón navideño.</p>
+          <div class="intro-actions">
+            <button id="btnStartPc" class="btn-primary" type="button">Entrar al Taller VR</button>
+            <button id="btnStartVr" class="btn-secondary" type="button">Iniciar directamente en VR</button>
+          </div>
+        </div>
+        <div class="menu-panel">
+          <h3>Mecánicas Clave de la Sala</h3>
+          <ul>
+            <li><strong>Ventana al Callejón:</strong> mira desde el taller hacia el callejón navideño iluminado antes de abrir la puerta de salida.</li>
+            <li><strong>Rayo McQueen (#95) y Capó:</strong> empieza sin la rueda trasera derecha y quieto. Abre su capó para poner el refrigerante en el motor y móntale la rueda de la Sala de Ruedas. Al quedar reparado, te perseguirá.</li>
+            <li><strong>Foso y Sala del Trapero:</strong> usa la escalera portátil para bajar al foso a por el refrigerante y usa el único trapero para secar el agua (incluida la cercana a la salida).</li>
+            <li><strong>Boss Fight en el Callejón Navideño:</strong> el Grinch se sube a Rayo McQueen (#95) y lanza 10 carbones. Ponte la máscara de gas y enciende el carbón para ahogar a ambos.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Escena A-Frame 1.6.0 -->
+  <a-scene
+    id="scene"
+    renderer="antialias: true; physicallyCorrectLights: true; toneMapping: ACESFilmic; toneMappingExposure: 1.05"
+    fog="type: exponential; color: #0b111c; density: 0.012"
+    vr-mode-ui="enabled: true"
+    webxr="optionalFeatures: local-floor, bounded-floor, hand-tracking"
+  >
+    <a-assets>
+      <!-- Texturas procedurales en canvas para realismo de taller y callejón -->
+      <canvas id="texFloorConcrete" width="512" height="512"></canvas>
+      <canvas id="texWallIndustrial" width="512" height="512"></canvas>
+      <canvas id="texRoomPartition" width="512" height="512"></canvas>
+      <canvas id="texHazardStripe" width="512" height="128"></canvas>
+      <canvas id="texSnowAlley" width="512" height="512"></canvas>
+      <!-- Libreas detalladas de Rayo McQueen (#95) -->
+      <canvas id="texMcQueenSide" width="512" height="256"></canvas>
+      <canvas id="texMcQueenHood" width="512" height="512"></canvas>
+      <canvas id="texMcQueenGrille" width="512" height="192"></canvas>
+    </a-assets>
+
+    <!-- Iluminación general y puntual del taller y el callejón -->
+    <a-light type="ambient" color="#dbeafe" intensity="0.72"></a-light>
+    <a-light type="hemisphere" color="#f8fafc" ground-color="#334155" intensity="0.85"></a-light>
+    <a-light type="directional" position="10 14 8" color="#fffbeb" intensity="1.25"></a-light>
+    <a-light type="point" position="0 4.5 2" color="#fef9c3" intensity="1.1" distance="26" decay="1.4"></a-light>
+    <a-light type="point" position="-16 4.2 14" color="#fef08a" intensity="0.95" distance="18" decay="1.5"></a-light>
+    <a-light type="point" position="-16 4.2 -11" color="#bae6fd" intensity="0.95" distance="18" decay="1.5"></a-light>
+    <a-light type="point" position="12 4.5 -30" color="#fde68a" intensity="1.25" distance="24" decay="1.4"></a-light>
+
+    <!-- Suelo principal del taller (48m x 40m, de x=-24..24 y z=-18..22) -->
+    <a-plane position="0 0 2" rotation="-90 0 0" width="48" height="40" material="src: #texFloorConcrete; repeat: 12 10; roughness: 0.78; metalness: 0.15"></a-plane>
+
+    <!-- ===================================================================== -->
+    <!-- MUROS ESTRUCTURALES DEL TALLER Y VENTANA DIRECTA AL CALLEJÓN NAVIDEÑO -->
+    <!-- ===================================================================== -->
+    <a-entity id="workshopStructure">
+      <!-- Tramo Oeste del muro norte (x = -24..3.5, z = -18) -->
+      <a-box position="-10.25 3.4 -18" width="27.5" height="6.8" depth="0.6" material="src: #texWallIndustrial; repeat: 9 2; roughness: 0.68; metalness: 0.25"></a-box>
+
+      <!-- VENTANA CON MARCO DE TALLER MIRANDO AL CALLEJÓN NAVIDEÑO (x = 3.5..11.5, y = 1.15..3.55, z = -18) -->
+      <a-box position="7.5 0.575 -18" width="8.0" height="1.15" depth="0.6" material="src: #texWallIndustrial; repeat: 3 1; roughness: 0.68; metalness: 0.25"></a-box>
+      <a-box position="7.5 5.175 -18" width="8.0" height="3.25" depth="0.6" material="src: #texWallIndustrial; repeat: 3 1; roughness: 0.68; metalness: 0.25"></a-box>
+      <!-- Marco de ventana y cristal transparente para ver el callejón navideño -->
+      <a-box position="7.5 1.18 -18" width="8.1" height="0.12" depth="0.72" color="#475569" material="metalness: 0.75; roughness: 0.3"></a-box>
+      <a-box position="7.5 3.52 -18" width="8.1" height="0.12" depth="0.72" color="#475569" material="metalness: 0.75; roughness: 0.3"></a-box>
+      <a-box position="3.54 2.35 -18" width="0.12" height="2.4" depth="0.72" color="#475569" material="metalness: 0.75; roughness: 0.3"></a-box>
+      <a-box position="11.46 2.35 -18" width="0.12" height="2.4" depth="0.72" color="#475569" material="metalness: 0.75; roughness: 0.3"></a-box>
+      <a-box position="7.5 2.35 -18" width="0.08" height="2.3" depth="0.2" color="#475569" material="metalness: 0.75; roughness: 0.3"></a-box>
+      <a-plane position="7.5 2.35 -18" width="7.8" height="2.24" color="#bae6fd" opacity="0.16" material="transparent: true; roughness: 0.08; metalness: 0.2"></a-plane>
+      <a-text value="VENTANA AL CALLEJÓN NAVIDEÑO" align="center" color="#fef08a" position="7.5 3.75 -17.65" width="4.2"></a-text>
+
+      <!-- 3. FOSO DEL TALLER REAL DE 1 METRO DE PROFUNDIDAD (y = -1.0m) -->
+      <a-entity id="workshopPit" position="-3.5 0 13.5">
+        <!-- Bordes metálicos de seguridad alrededor del foso (3.0m x 3.8m) -->
+        <a-box position="0 0.04 -1.9" width="3.1" height="0.08" depth="0.16" material="src: #texHazardStripe; repeat: 3 1; roughness: 0.55"></a-box>
+        <a-box position="0 0.04 1.9" width="3.1" height="0.08" depth="0.16" material="src: #texHazardStripe; repeat: 3 1; roughness: 0.55"></a-box>
+        <a-box position="-1.52 0.04 0" width="0.16" height="0.08" depth="3.8" material="src: #texHazardStripe; repeat: 3 1; roughness: 0.55"></a-box>
+        <a-box position="1.52 0.04 0" width="0.16" height="0.08" depth="3.8" material="src: #texHazardStripe; repeat: 3 1; roughness: 0.55"></a-box>
+
+        <!-- Paredes interiores verticales de 1.0m de profundidad (de y = -1.0 a y = 0.0) -->
+        <a-box position="0 -0.5 -1.82" width="3.0" height="1.0" depth="0.12" color="#1e293b" material="roughness: 0.75; metalness: 0.35"></a-box>
+        <a-box position="0 -0.5 1.82" width="3.0" height="1.0" depth="0.12" color="#1e293b" material="roughness: 0.75; metalness: 0.35"></a-box>
+        <a-box position="-1.44 -0.5 0" width="0.12" height="1.0" depth="3.64" color="#1e293b" material="roughness: 0.75; metalness: 0.35"></a-box>
+        <a-box position="1.44 -0.5 0" width="0.12" height="1.0" depth="3.64" color="#1e293b" material="roughness: 0.75; metalness: 0.35"></a-box>
+
+        <!-- Suelo real del foso a -1.0m de profundidad -->
+        <a-plane position="0 -1.0 0" rotation="-90 0 0" width="2.88" height="3.64" material="src: #texFloorConcrete; repeat: 2 2; roughness: 0.82; metalness: 0.15"></a-plane>
+        <!-- Iluminación de inspección dentro del foso de 1m -->
+        <a-light type="point" position="0 -0.25 0" color="#fef08a" intensity="0.9" distance="5" decay="1.6"></a-light>
+
+        <!-- Zona interactiva para colocar la escalera portátil en el borde/interior del foso -->
+        <a-box id="pitLadderSlot" class="clickable" position="0.95 0.05 0" width="0.95" height="0.1" depth="1.15" color="#f59e0b" opacity="0.45" material="transparent: true"></a-box>
+
+        <!-- Escalera portátil colocada desde el borde superior (y=0.05) hasta el fondo del foso (y=-1.0) -->
+        <a-entity id="pitPlacedLadder" position="0.95 -0.46 0" visible="false">
+          <a-box position="-0.22 0 0" width="0.06" height="1.22" depth="0.06" rotation="0 0 -16" color="#eab308" material="metalness: 0.75; roughness: 0.28"></a-box>
+          <a-box position="0.22 0 0" width="0.06" height="1.22" depth="0.06" rotation="0 0 -16" color="#eab308" material="metalness: 0.75; roughness: 0.28"></a-box>
+          <a-box position="0 -0.38 -0.09" width="0.42" height="0.04" depth="0.05" color="#ca8a04"></a-box>
+          <a-box position="0 -0.05 0" width="0.42" height="0.04" depth="0.05" color="#ca8a04"></a-box>
+          <a-box position="0 0.28 0.09" width="0.42" height="0.04" depth="0.05" color="#ca8a04"></a-box>
+        </a-entity>
+
+        <!-- Bidón / garrafa de refrigerante en el fondo del foso (y = -0.78m) -->
+        <a-entity id="coolantItem" class="clickable" position="-0.35 -0.78 0">
+          <a-cylinder position="0 0 0" radius="0.17" height="0.42" color="#ec4899" material="roughness: 0.35; metalness: 0.15"></a-cylinder>
+          <a-cylinder position="0 0.24 0" radius="0.07" height="0.08" color="#f472b6"></a-cylinder>
+          <a-text value="REFRIGERANTE (FOSO -1m)\n[Baja con escalera y coge]" align="center" color="#fbcfe8" position="0 0.52 0" width="2.6"></a-text>
+        </a-entity>
+
+        <a-text id="pitStatusLabel" value="FOSO DEL TALLER (-1.0m)\n[Coloca la escalera para bajar]" align="center" color="#fbbf24" position="0 1.05 -1.98" width="4.5"></a-text>
+      </a-entity>
+
+      <!-- Objetos interactivos del taller y salas anexas -->
+      <a-entity id="spareWheelItem" class="clickable" position="-18.5 0.42 15">
+        <a-torus rotation="0 90 0" radius="0.35" radius-tubular="0.14" color="#18181b" material="roughness: 0.78"></a-torus>
+        <a-cylinder rotation="0 0 90" radius="0.22" height="0.2" color="#e2e8f0" material="metalness: 0.88; roughness: 0.18"></a-cylinder>
+        <a-text value="RUEDA TRAS. DER. (SALA RUEDAS)\n[Clic para coger]" align="center" color="#fef08a" position="0 0.65 0" width="2.8"></a-text>
+      </a-entity>
+
+      <a-entity id="singleMopItem" class="clickable" position="-15.5 0.85 -12">
+        <a-cylinder position="0 0.45 0" radius="0.022" height="1.15" color="#0284c7"></a-cylinder>
+        <a-box position="0 0.04 0" width="0.42" height="0.08" depth="0.14" color="#f8fafc"></a-box>
+        <a-text value="ÚNICO TRAPERO\n[Clic para coger]" align="center" color="#bae6fd" position="0 1.25 0" width="2.6"></a-text>
+      </a-entity>
+
+      <a-entity id="portableLadderItem" class="clickable" position="-19.5 0.72 -14">
+        <a-box position="-0.22 0 0" width="0.05" height="1.35" depth="0.05" color="#eab308"></a-box>
+        <a-box position="0.22 0 0" width="0.05" height="1.35" depth="0.05" color="#eab308"></a-box>
+        <a-box position="0 -0.35 0" width="0.42" height="0.04" depth="0.04" color="#ca8a04"></a-box>
+        <a-box position="0 0.35 0" width="0.42" height="0.04" depth="0.04" color="#ca8a04"></a-box>
+        <a-text value="ESCALERA PORTÁTIL\n[Clic para coger]" align="center" color="#fde047" position="0 0.95 0" width="2.8"></a-text>
+      </a-entity>
+
+      <a-entity id="gasMaskItem" class="clickable" position="11.5 0.95 -15.5">
+        <a-box width="0.28" height="0.16" depth="0.16" color="#1e293b" material="roughness: 0.4"></a-box>
+        <a-cylinder position="-0.08 -0.02 0.09" rotation="90 0 0" radius="0.045" height="0.05" color="#0f172a"></a-cylinder>
+        <a-cylinder position="0.08 -0.02 0.09" rotation="90 0 0" radius="0.045" height="0.05" color="#0f172a"></a-cylinder>
+        <a-text value="MÁSCARA DE GAS\n[Clic para ponerte]" align="center" color="#86efac" position="0 0.35 0" width="2.5"></a-text>
+      </a-entity>
+
+      <a-entity id="igniterItem" class="clickable" position="12.8 0.95 -15.5">
+        <a-box width="0.09" height="0.18" depth="0.06" color="#ef4444" material="roughness: 0.35"></a-box>
+        <a-box position="0 0.11 0" width="0.05" height="0.05" depth="0.05" color="#cbd5e1"></a-box>
+        <a-text value="ENCENDEDOR\n[Clic para coger]" align="center" color="#fdba74" position="0 0.35 0" width="2.4"></a-text>
+      </a-entity>
+
+      <!-- Charcos de agua en el taller y cerca de la puerta al callejón -->
+      <a-entity id="puddleWorkshop" class="clickable" position="-1.5 0.015 6.5">
+        <a-cylinder radius="1.45" height="0.02" color="#38bdf8" opacity="0.62" material="transparent: true; roughness: 0.1; metalness: 0.2"></a-cylinder>
+        <a-text id="puddle1Label" value="CHARCO DE AGUA\n[Usa el trapero]" align="center" color="#e0f2fe" position="0 0.35 0" width="2.5"></a-text>
+      </a-entity>
+
+      <a-entity id="puddleNearExit" class="clickable" position="16.5 0.015 -15.2">
+        <a-cylinder radius="1.35" height="0.02" color="#38bdf8" opacity="0.65" material="transparent: true; roughness: 0.1; metalness: 0.2"></a-cylinder>
+        <a-text id="puddle2Label" value="AGUA CERCA DE LA SALIDA\n[Seca con el trapero]" align="center" color="#e0f2fe" position="0 0.35 0" width="2.7"></a-text>
+      </a-entity>
+
+      <!-- Puerta de salida hacia el Callejón Navideño (x = 16.5, z = -18) -->
+      <a-entity id="alleyExitDoor" class="clickable" position="16.5 1.35 -18">
+        <a-box width="3.0" height="2.7" depth="0.25" color="#991b1b" opacity="0.85" material="transparent: true; roughness: 0.4; metalness: 0.5"></a-box>
+        <a-text value="SALIDA AL CALLEJÓN NAVIDEÑO\n[Clic o cruza para entrar]" align="center" color="#fef08a" position="0 1.65 0.2" width="3.4"></a-text>
+      </a-entity>
+
+      <!-- Rig de jugador con cámara, HUD de máscara de gas y manos VR -->
+      <a-entity id="playerRig" position="0 0 11" rotation="0 0 0">
+        <a-camera id="headCam" position="0 1.68 0" look-controls="pointerLockEnabled: false" wasd-controls="enabled: false">
+          <a-entity id="equippedGasMaskHud" position="0 -0.06 -0.35" visible="false">
+            <a-box width="0.22" height="0.11" depth="0.06" color="#1e293b" opacity="0.85" material="transparent: true"></a-box>
+            <a-cylinder position="-0.06 -0.02 0.04" rotation="90 0 0" radius="0.028" height="0.03" color="#0f172a"></a-cylinder>
+            <a-cylinder position="0.06 -0.02 0.04" rotation="90 0 0" radius="0.028" height="0.03" color="#0f172a"></a-cylinder>
+          </a-entity>
+
+          <!-- Anclaje de objeto sostenido en mano -->
+          <a-entity id="heldItemAnchor" position="0.34 -0.26 -0.62">
+            <a-entity id="heldVisualGroup"></a-entity>
+          </a-entity>
+        </a-camera>
+
+        <!-- Mandos WebXR / Pico Neo 3 Pro -->
+        <a-entity id="leftHand" laser-controls="hand: left; model: true" raycaster="objects: .clickable; far: 14"></a-entity>
+        <a-entity id="rightHand" laser-controls="hand: right; model: true" raycaster="objects: .clickable; far: 14"></a-entity>
+      </a-entity>
+
+    <!-- ===================================================================== -->
+    <!-- RAYO MCQUEEN (#95) ESCULPIDO REALISTA — CAPÓ ABRIBLE, FALTA RUEDA TRAS. -->
+    <!-- ===================================================================== -->
+    <a-entity id="mcQueenEntity" position="3.5 0 3.5" rotation="0 -28 0">
+      <!-- Chasis bajo esculpido y faldones laterales aerodinámicos -->
+      <a-box position="0 0.28 0" width="1.64" height="0.22" depth="3.45" color="#991b1b" material="metalness: 0.78; roughness: 0.22"></a-box>
+      <a-box position="-0.82 0.24 0" width="0.08" height="0.14" depth="2.35" color="#b91c1c" material="metalness: 0.8; roughness: 0.2"></a-box>
+      <a-box position="0.82 0.24 0" width="0.08" height="0.14" depth="2.35" color="#b91c1c" material="metalness: 0.8; roughness: 0.2"></a-box>
+
+      <!-- Carrocería aerodinámica curvada con librea lateral (#95 y rayo dorado) -->
+      <a-box position="0 0.52 -0.05" width="1.56" height="0.44" depth="3.18" material="src: #texMcQueenSide; roughness: 0.18; metalness: 0.74"></a-box>
+      <!-- Pasos de rueda / aletas contorneadas -->
+      <a-cylinder position="-0.76 0.42 1.05" rotation="0 0 90" radius="0.44" height="0.18" color="#dc2626" material="metalness: 0.76; roughness: 0.18"></a-cylinder>
+      <a-cylinder position="0.76 0.42 1.05" rotation="0 0 90" radius="0.44" height="0.18" color="#dc2626" material="metalness: 0.76; roughness: 0.18"></a-cylinder>
+      <a-cylinder position="-0.76 0.42 -1.05" rotation="0 0 90" radius="0.44" height="0.18" color="#dc2626" material="metalness: 0.76; roughness: 0.18"></a-cylinder>
+      <a-cylinder position="0.76 0.42 -1.05" rotation="0 0 90" radius="0.44" height="0.18" color="#dc2626" material="metalness: 0.76; roughness: 0.18"></a-cylinder>
+
+      <!-- Splitter frontal y parrilla de radiador con sonrisa/dientes -->
+      <a-box position="0 0.2 1.74" width="1.66" height="0.07" depth="0.24" color="#111827" material="metalness: 0.85; roughness: 0.3"></a-box>
+      <a-plane position="0 0.44 1.63" width="1.18" height="0.34" material="src: #texMcQueenGrille; roughness: 0.35; metalness: 0.5"></a-plane>
+
+      <!-- Cabina abombada y parabrisas/ventanillas oscurecidas -->
+      <a-box position="0 0.94 -0.22" width="1.32" height="0.44" depth="1.58" color="#dc2626" material="metalness: 0.75; roughness: 0.18"></a-box>
+      <a-box position="0 0.93 0.58" width="1.24" height="0.34" depth="0.1" color="#0f172a" opacity="0.82" material="transparent: true; roughness: 0.08; metalness: 0.4"></a-box>
+      <a-box position="0 0.93 -1.02" width="1.24" height="0.34" depth="0.1" color="#0f172a" opacity="0.82" material="transparent: true; roughness: 0.08; metalness: 0.4"></a-box>
+
+      <!-- Alerón trasero de competición con soportes -->
+      <a-box position="-0.48 0.92 -1.52" width="0.08" height="0.28" depth="0.22" color="#991b1b"></a-box>
+      <a-box position="0.48 0.92 -1.52" width="0.08" height="0.28" depth="0.22" color="#991b1b"></a-box>
+      <a-box position="0 1.08 -1.54" width="1.64" height="0.07" depth="0.38" color="#dc2626" material="metalness: 0.78; roughness: 0.2"></a-box>
+      <a-text value="LIGHT YEAR · 95" align="center" color="#facc15" position="0 1.13 -1.54" rotation="-90 0 0" width="2.4"></a-text>
+
+      <!-- Faros delanteros con ojos expresivos y brillo emisivo -->
+      <a-sphere position="-0.45 0.58 1.62" radius="0.17" color="#f8fafc" emissive="#fef08a" emissiveIntensity="0.45"></a-sphere>
+      <a-sphere position="-0.43 0.58 1.75" radius="0.075" color="#0284c7"></a-sphere>
+      <a-sphere position="0.45 0.58 1.62" radius="0.17" color="#f8fafc" emissive="#fef08a" emissiveIntensity="0.45"></a-sphere>
+      <a-sphere position="0.43 0.58 1.75" radius="0.075" color="#0284c7"></a-sphere>
+
+      <!-- Van motor visible cuando se abre el capó -->
+      <a-entity id="mcQueenEngineBay" position="0 0.75 0.95" visible="false">
+        <a-box position="0 0.08 0" width="1.02" height="0.28" depth="0.86" color="#334155" material="metalness: 0.82; roughness: 0.28"></a-box>
+        <a-cylinder position="0.18 0.24 -0.05" radius="0.16" height="0.22" color="#64748b" material="metalness: 0.88; roughness: 0.2"></a-cylinder>
+        <a-cylinder id="mcQueenCoolantCap" class="clickable" position="-0.32 0.25 0.14" radius="0.14" height="0.22" color="#ec4899" material="roughness: 0.3"></a-cylinder>
+        <a-text id="mcQueenEngineLabel" value="MOTOR · PONER REFRIGERANTE\n[Clic aquí con refrigerante]" align="center" color="#f9a8d4" position="0 0.55 0" width="3.0"></a-text>
+      </a-entity>
+
+      <!-- Capó abrible con librea de rayo y bisagra frontal -->
+      <a-entity id="mcQueenHoodHinge" class="clickable" position="0 0.76 1.54" rotation="0 0 0">
+        <a-box position="0 0.035 -0.46" width="1.38" height="0.07" depth="0.96" material="src: #texMcQueenHood; roughness: 0.16; metalness: 0.76"></a-box>
+        <a-text id="mcQueenHoodLabel" value="CAPÓ RAYO #95\n[Clic: Abrir/Cerrar]" align="center" color="#fef08a" position="0 0.34 -0.46" width="2.8"></a-text>
+      </a-entity>
+
+      <!-- 3 ruedas articuladas con llanta y disco de freno (delantera izq, delantera der, trasera izq) -->
+      <a-entity position="-0.85 0.35 1.05">
+        <a-torus rotation="0 90 0" radius="0.35" radius-tubular="0.14" color="#18181b" material="roughness: 0.78"></a-torus>
+        <a-cylinder rotation="0 0 90" radius="0.22" height="0.2" color="#e2e8f0" material="metalness: 0.88; roughness: 0.18"></a-cylinder>
+        <a-cylinder rotation="0 0 90" radius="0.12" height="0.22" color="#dc2626" material="metalness: 0.7; roughness: 0.3"></a-cylinder>
+      </a-entity>
+      <a-entity position="0.85 0.35 1.05">
+        <a-torus rotation="0 90 0" radius="0.35" radius-tubular="0.14" color="#18181b" material="roughness: 0.78"></a-torus>
+        <a-cylinder rotation="0 0 90" radius="0.22" height="0.2" color="#e2e8f0" material="metalness: 0.88; roughness: 0.18"></a-cylinder>
+        <a-cylinder rotation="0 0 90" radius="0.12" height="0.22" color="#dc2626" material="metalness: 0.7; roughness: 0.3"></a-cylinder>
+      </a-entity>
+      <a-entity position="-0.85 0.35 -1.05">
+        <a-torus rotation="0 90 0" radius="0.35" radius-tubular="0.14" color="#18181b" material="roughness: 0.78"></a-torus>
+        <a-cylinder rotation="0 0 90" radius="0.22" height="0.2" color="#e2e8f0" material="metalness: 0.88; roughness: 0.18"></a-cylinder>
+        <a-cylinder rotation="0 0 90" radius="0.12" height="0.22" color="#dc2626" material="metalness: 0.7; roughness: 0.3"></a-cylinder>
+      </a-entity>
+
+      <!-- Buje trasero derecho donde falta la rueda al inicio -->
+      <a-entity id="mcQueenMissingWheelSlot" class="clickable" position="0.85 0.35 -1.05">
+        <a-cylinder rotation="0 0 90" radius="0.14" height="0.18" color="#f59e0b" material="metalness: 0.7; roughness: 0.3"></a-cylinder>
+        <a-entity id="mcQueenMountedRearRightWheel" visible="false">
+          <a-torus rotation="0 90 0" radius="0.35" radius-tubular="0.14" color="#18181b" material="roughness: 0.78"></a-torus>
+          <a-cylinder rotation="0 0 90" radius="0.22" height="0.2" color="#e2e8f0" material="metalness: 0.88; roughness: 0.18"></a-cylinder>
+          <a-cylinder rotation="0 0 90" radius="0.12" height="0.22" color="#dc2626" material="metalness: 0.7; roughness: 0.3"></a-cylinder>
+        </a-entity>
+        <a-text id="mcQueenWheelLabel" value="FALTA RUEDA TRAS. DER.\n[Montar rueda]" align="center" color="#fde047" position="0.38 0.6 0" width="2.8"></a-text>
+      </a-entity>
+
+      <!-- El Grinch subido encima de Rayo McQueen (#95) cuando empieza el Boss Fight en el callejón -->
+      <a-entity id="grinchRider" position="0 1.28 -0.15" visible="false">
+        <a-cylinder position="0 0.35 0" radius="0.24" height="0.68" color="#15803d" material="roughness: 0.85"></a-cylinder>
+        <a-sphere position="0 0.84 0" radius="0.22" color="#16a34a" material="roughness: 0.8"></a-sphere>
+        <a-cone position="-0.04 1.12 -0.04" radius-bottom="0.18" radius-top="0.02" height="0.34" rotation="0 0 18" color="#dc2626"></a-cone>
+        <a-sphere position="-0.11 1.27 -0.05" radius="0.05" color="#ffffff"></a-sphere>
+        <a-sphere position="-0.08 0.87 0.19" radius="0.04" color="#facc15" emissive="#eab308" emissiveIntensity="0.8"></a-sphere>
+        <a-sphere position="0.08 0.87 0.19" radius="0.04" color="#facc15" emissive="#eab308" emissiveIntensity="0.8"></a-sphere>
+        <a-cylinder position="0.32 0.48 0.12" rotation="65 0 -25" radius="0.065" height="0.46" color="#15803d"></a-cylinder>
+        <a-text id="grinchBossLabel" value="GRINCH EN RAYO #95\n[Lanzando carbones]" align="center" color="#fca5a5" position="0 1.48 0" width="3.4"></a-text>
+      </a-entity>
+
+      <a-text id="mcQueenStatusLabel" value="RAYO MCQUEEN (#95) · INCOMPLETO" align="center" color="#fca5a5" position="0 1.55 0" width="3.6"></a-text>
+    </a-entity>
+
+    <!-- ===================================================================== -->
+    <!-- MINI CALLEJÓN NAVIDEÑO EXTERIOR (z < -18) Y ZONA DE CARBÓN BOSS FIGHT  -->
+    <!-- ===================================================================== -->
+    <a-entity id="christmasAlley" position="12 0 -31">
+      <!-- Suelo nevado / pavimentado del callejón navideño -->
+      <a-plane position="0 0.01 0" rotation="-90 0 0" width="24" height="26" material="src: #texSnowAlley; repeat: 6 6; roughness: 0.82"></a-plane>
+      <!-- Muros laterales del mini callejón -->
+      <a-box position="-12 3.2 0" width="0.6" height="6.4" depth="26" color="#1e293b" material="roughness: 0.72"></a-box>
+      <a-box position="12 3.2 0" width="0.6" height="6.4" depth="26" color="#1e293b" material="roughness: 0.72"></a-box>
+      <a-box position="0 3.2 -13" width="24.6" height="6.4" depth="0.6" color="#1e293b" material="roughness: 0.72"></a-box>
+
+      <!-- Decoración navideña: árboles de navidad, luces y regalos -->
+      <a-entity position="-7.5 0 -5">
+        <a-cylinder position="0 0.35 0" radius="0.18" height="0.7" color="#78350f"></a-cylinder>
+        <a-cone position="0 1.35 0" radius-bottom="1.15" radius-top="0.08" height="1.9" color="#15803d" material="roughness: 0.75"></a-cone>
+        <a-cone position="0 2.25 0" radius-bottom="0.82" radius-top="0.05" height="1.5" color="#166534" material="roughness: 0.75"></a-cone>
+        <a-sphere position="0 3.1 0" radius="0.14" color="#facc15" emissive="#eab308" emissiveIntensity="1.1"></a-sphere>
+        <a-sphere position="0.45 1.25 0.45" radius="0.11" color="#ef4444" emissive="#dc2626" emissiveIntensity="0.9"></a-sphere>
+        <a-sphere position="-0.42 1.65 0.35" radius="0.11" color="#38bdf8" emissive="#0284c7" emissiveIntensity="0.9"></a-sphere>
+      </a-entity>
+      <a-entity position="7.8 0 -6">
+        <a-cylinder position="0 0.35 0" radius="0.18" height="0.7" color="#78350f"></a-cylinder>
+        <a-cone position="0 1.35 0" radius-bottom="1.15" radius-top="0.08" height="1.9" color="#15803d" material="roughness: 0.75"></a-cone>
+        <a-cone position="0 2.25 0" radius-bottom="0.82" radius-top="0.05" height="1.5" color="#166534" material="roughness: 0.75"></a-cone>
+        <a-sphere position="0 3.1 0" radius="0.14" color="#facc15" emissive="#eab308" emissiveIntensity="1.1"></a-sphere>
+        <a-sphere position="-0.45 1.35 0.4" radius="0.11" color="#facc15" emissive="#eab308" emissiveIntensity="0.9"></a-sphere>
+      </a-entity>
+
+      <!-- Guirnalda navideña superior con luces -->
+      <a-box position="0 4.4 -12.6" width="22" height="0.18" depth="0.24" color="#14532d"></a-box>
+      <a-sphere position="-6 4.25 -12.4" radius="0.12" color="#ef4444" emissive="#ef4444" emissiveIntensity="1.1"></a-sphere>
+      <a-sphere position="-3 4.25 -12.4" radius="0.12" color="#facc15" emissive="#facc15" emissiveIntensity="1.1"></a-sphere>
+      <a-sphere position="0 4.25 -12.4" radius="0.12" color="#22c55e" emissive="#22c55e" emissiveIntensity="1.1"></a-sphere>
+      <a-sphere position="3 4.25 -12.4" radius="0.12" color="#38bdf8" emissive="#38bdf8" emissiveIntensity="1.1"></a-sphere>
+      <a-sphere position="6 4.25 -12.4" radius="0.12" color="#ef4444" emissive="#ef4444" emissiveIntensity="1.1"></a-sphere>
+
+      <!-- Cajas de regalo navideñas -->
+      <a-box position="-5.8 0.35 -3.5" width="0.7" height="0.7" depth="0.7" color="#dc2626"></a-box>
+      <a-box position="-5.8 0.36 -3.5" width="0.74" height="0.12" depth="0.74" color="#facc15"></a-box>
+      <a-box position="6.2 0.3 -4.2" width="0.6" height="0.6" depth="0.6" color="#16a34a"></a-box>
+      <a-box position="6.2 0.31 -4.2" width="0.64" height="0.1" depth="0.64" color="#ef4444"></a-box>
+
+      <!-- Pila de carbón acumulado en el callejón (el Grinch lanza 10 carbones; al encenderlo con máscara de gas ahoga al Grinch y a Rayo) -->
+      <a-entity id="alleyCoalPile" class="clickable" position="0 0.14 -2.5">
+        <a-dodecahedron position="0 0.08 0" radius="0.22" color="#18181b" material="roughness: 0.9"></a-dodecahedron>
+        <a-dodecahedron position="-0.22 0.06 0.12" radius="0.16" color="#27272a" material="roughness: 0.9"></a-dodecahedron>
+        <a-dodecahedron position="0.2 0.06 -0.1" radius="0.17" color="#09090b" material="roughness: 0.9"></a-dodecahedron>
+        <!-- Llama al encender el carbón -->
+        <a-cone id="coalFireEffect" position="0 0.36 0" radius-bottom="0.34" radius-top="0.04" height="0.65" color="#f97316" emissive="#ea580c" emissiveIntensity="1.4" visible="false"></a-cone>
+        <a-text id="coalPileLabel" value="CARBÓN ACUMULADO: 0/10\n[Ponte máscara y clic para encender]" align="center" color="#fde047" position="0 0.72 0" width="4.4"></a-text>
+      </a-entity>
+
+      <!-- Contenedor donde se irán apilando visualmente los 10 carbones lanzados -->
+      <a-entity id="thrownCoalsContainer" position="0 0.08 -2.5"></a-entity>
+    </a-entity>
+
+    <!-- ===================================================================== -->
+    <!-- DECORACIÓN REALISTA DE TALLER (SIN INTERACCIÓN / NO CLICABLES)        -->
+    <!-- ===================================================================== -->
+    <a-entity id="workshopDecorations">
+      <!-- Coches decorativos bien aparcados en bahías del taller -->
+      <!-- Coche decorativo 1 (Azul metálico aparcado en bahía x = -7.5, z = 4) -->
+      <a-entity position="-7.5 0 4" rotation="0 90 0">
+        <a-box position="0 0.48 0" width="1.78" height="0.54" depth="4.1" color="#1d4ed8" material="metalness: 0.75; roughness: 0.22"></a-box>
+        <a-box position="0 0.96 -0.15" width="1.52" height="0.46" depth="1.95" color="#2563eb" material="metalness: 0.7; roughness: 0.24"></a-box>
+        <a-box position="0 0.95 0.82" width="1.44" height="0.34" depth="0.08" color="#0f172a" opacity="0.78" material="transparent: true; roughness: 0.1"></a-box>
+        <a-torus position="-0.92 0.35 1.32" rotation="0 90 0" radius="0.35" radius-tubular="0.14" color="#1e293b"></a-torus>
+        <a-torus position="0.92 0.35 1.32" rotation="0 90 0" radius="0.35" radius-tubular="0.14" color="#1e293b"></a-torus>
+        <a-torus position="-0.92 0.35 -1.32" rotation="0 90 0" radius="0.35" radius-tubular="0.14" color="#1e293b"></a-torus>
+        <a-torus position="0.92 0.35 -1.32" rotation="0 90 0" radius="0.35" radius-tubular="0.14" color="#1e293b"></a-torus>
+      </a-entity>
+
+      <!-- Coche decorativo 2 (Plata / gris aparcado en bahía x = 18.5, z = 14) -->
+      <a-entity position="18.5 0 14" rotation="0 -90 0">
+        <a-box position="0 0.5 0" width="1.82" height="0.56" depth="4.2" color="#94a3b8" material="metalness: 0.82; roughness: 0.2"></a-box>
+        <a-box position="0 1.0 -0.1" width="1.56" height="0.48" depth="2.0" color="#cbd5e1" material="metalness: 0.78; roughness: 0.22"></a-box>
+        <a-torus position="-0.94 0.36 1.35" rotation="0 90 0" radius="0.36" radius-tubular="0.14" color="#1e293b"></a-torus>
+        <a-torus position="0.94 0.36 1.35" rotation="0 90 0" radius="0.36" radius-tubular="0.14" color="#1e293b"></a-torus>
+        <a-torus position="-0.94 0.36 -1.35" rotation="0 90 0" radius="0.36" radius-tubular="0.14" color="#1e293b"></a-torus>
+        <a-torus position="0.94 0.36 -1.35" rotation="0 90 0" radius="0.36" radius-tubular="0.14" color="#1e293b"></a-torus>
+      </a-entity>
+
+      <!-- Elevador hidráulico 1 (x = -5.5, z = -11) sosteniendo coche decorativo blanco a 1.65m de altura -->
+      <a-entity position="-5.5 0 -11">
+        <!-- Columnas y plataforma del elevador -->
+        <a-box position="-1.25 1.55 0" width="0.22" height="3.1" depth="0.24" color="#eab308" material="metalness: 0.72; roughness: 0.32"></a-box>
+        <a-box position="1.25 1.55 0" width="0.22" height="3.1" depth="0.24" color="#eab308" material="metalness: 0.72; roughness: 0.32"></a-box>
+        <a-box position="0 1.62 0" width="2.2" height="0.12" depth="3.6" color="#334155" material="metalness: 0.78; roughness: 0.3"></a-box>
+        <!-- Coche blanco elevado -->
+        <a-entity position="0 1.68 0">
+          <a-box position="0 0.48 0" width="1.78" height="0.54" depth="4.05" color="#f1f5f9" material="metalness: 0.65; roughness: 0.24"></a-box>
+          <a-box position="0 0.96 -0.15" width="1.52" height="0.46" depth="1.92" color="#e2e8f0" material="metalness: 0.65; roughness: 0.26"></a-box>
+          <a-torus position="-0.92 0.35 1.3" rotation="0 90 0" radius="0.35" radius-tubular="0.14" color="#1e293b"></a-torus>
+          <a-torus position="0.92 0.35 1.3" rotation="0 90 0" radius="0.35" radius-tubular="0.14" color="#1e293b"></a-torus>
+          <a-torus position="-0.92 0.35 -1.3" rotation="0 90 0" radius="0.35" radius-tubular="0.14" color="#1e293b"></a-torus>
+          <a-torus position="0.92 0.35 -1.3" rotation="0 90 0" radius="0.35" radius-tubular="0.14" color="#1e293b"></a-torus>
+        </a-entity>
+      </a-entity>
+
+      <!-- Elevador hidráulico 2 (x = 18.5, z = -7) sosteniendo coche decorativo negro/naranja a 2.1m de altura -->
+      <a-entity position="18.5 0 -7">
+        <a-box position="-1.25 1.85 0" width="0.22" height="3.7" depth="0.24" color="#f97316" material="metalness: 0.72; roughness: 0.32"></a-box>
+        <a-box position="1.25 1.85 0" width="0.22" height="3.7" depth="0.24" color="#f97316" material="metalness: 0.72; roughness: 0.32"></a-box>
+        <a-box position="0 2.05 0" width="2.2" height="0.12" depth="3.6" color="#1e293b" material="metalness: 0.8; roughness: 0.3"></a-box>
+        <a-entity position="0 2.11 0">
+          <a-box position="0 0.48 0" width="1.78" height="0.54" depth="4.05" color="#1e293b" material="metalness: 0.78; roughness: 0.22"></a-box>
+          <a-box position="0 0.96 -0.15" width="1.52" height="0.46" depth="1.92" color="#334155" material="metalness: 0.72; roughness: 0.25"></a-box>
+          <a-torus position="-0.92 0.35 1.3" rotation="0 90 0" radius="0.35" radius-tubular="0.14" color="#0f172a"></a-torus>
+          <a-torus position="0.92 0.35 1.3" rotation="0 90 0" radius="0.35" radius-tubular="0.14" color="#0f172a"></a-torus>
+          <a-torus position="-0.92 0.35 -1.3" rotation="0 90 0" radius="0.35" radius-tubular="0.14" color="#0f172a"></a-torus>
+          <a-torus position="0.92 0.35 -1.3" rotation="0 90 0" radius="0.35" radius-tubular="0.14" color="#0f172a"></a-torus>
+        </a-entity>
+      </a-entity>
+
+      <!-- Bancos de trabajo y paneles murales de herramientas decorativas (sin interacción) -->
+      <a-entity position="-4 0 -17.3">
+        <a-box position="0 0.88 0" width="4.4" height="0.08" depth="1.05" color="#78350f" material="roughness: 0.65"></a-box>
+        <a-box position="-2.0 0.44 0" width="0.12" height="0.88" depth="0.98" color="#334155"></a-box>
+        <a-box position="2.0 0.44 0" width="0.12" height="0.88" depth="0.98" color="#334155"></a-box>
+        <!-- Panel de herramientas colgadas en la pared -->
+        <a-box position="0 2.05 -0.45" width="4.2" height="1.1" depth="0.08" color="#1e293b" material="metalness: 0.6; roughness: 0.4"></a-box>
+        <!-- Llaves fijas, destornilladores y pistola neumática decorativos -->
+        <a-box position="-1.5 2.15 -0.38" width="0.06" height="0.48" depth="0.04" color="#cbd5e1"></a-box>
+        <a-box position="-1.25 2.18 -0.38" width="0.06" height="0.42" depth="0.04" color="#e2e8f0"></a-box>
+        <a-box position="-1.0 2.2 -0.38" width="0.05" height="0.36" depth="0.04" color="#94a3b8"></a-box>
+        <a-cylinder position="-0.35 2.12 -0.38" radius="0.025" height="0.38" color="#ef4444"></a-cylinder>
+        <a-cylinder position="-0.1 2.12 -0.38" radius="0.025" height="0.38" color="#f59e0b"></a-cylinder>
+        <a-cylinder position="0.15 2.12 -0.38" radius="0.025" height="0.38" color="#22c55e"></a-cylinder>
+        <!-- Pistola neumática y llave de impacto decorativa -->
+        <a-box position="1.1 2.15 -0.37" width="0.28" height="0.16" depth="0.06" color="#0284c7" material="metalness: 0.65; roughness: 0.35"></a-box>
+        <a-box position="1.05 1.98 -0.37" width="0.08" height="0.22" depth="0.06" color="#1e293b"></a-box>
+        <a-cylinder position="1.65 2.08 -0.38" rotation="0 0 90" radius="0.04" height="0.52" color="#cbd5e1"></a-cylinder>
+      </a-entity>
+
+      <!-- Bidones de aceite, neumáticos apilados y carro de diagnosis decorativos -->
+      <a-cylinder position="10.2 0.45 18.5" radius="0.32" height="0.9" color="#0284c7" material="metalness: 0.65; roughness: 0.35"></a-cylinder>
+      <a-cylinder position="11.0 0.45 18.5" radius="0.32" height="0.9" color="#eab308" material="metalness: 0.65; roughness: 0.35"></a-cylinder>
+      <a-cylinder position="10.6 0.45 19.2" radius="0.32" height="0.9" color="#dc2626" material="metalness: 0.65; roughness: 0.35"></a-cylinder>
+
+      <!-- Pilas de neumáticos en la Sala de Ruedas (decoración) -->
+      <a-torus position="-21.5 0.14 18" rotation="90 0 0" radius="0.34" radius-tubular="0.13" color="#1e293b"></a-torus>
+      <a-torus position="-21.5 0.4 18" rotation="90 0 0" radius="0.34" radius-tubular="0.13" color="#1e293b"></a-torus>
+      <a-torus position="-21.5 0.66 18" rotation="90 0 0" radius="0.34" radius-tubular="0.13" color="#1e293b"></a-torus>
+
+      <!-- Carro de diagnosis decorativo junto a Rayo McQueen -->
+      <a-entity position="0.8 0 1.2">
+        <a-box position="0 0.55 0" width="0.65" height="1.1" depth="0.52" color="#dc2626" material="metalness: 0.55; roughness: 0.35"></a-box>
+        <a-box position="0 1.18 -0.04" width="0.52" height="0.34" depth="0.06" color="#0f172a"></a-box>
+        <a-plane position="0 1.18 0" width="0.46" height="0.28" color="#22c55e" emissive="#16a34a" emissiveIntensity="0.45"></a-plane>
+      </a-entity>
+
+      <!-- Luminarias LED de techo decorativas -->
+      <a-box position="0 6.55 -6" width="3.2" height="0.1" depth="0.45" color="#f8fafc" emissive="#e2e8f0" emissiveIntensity="0.85"></a-box>
+      <a-box position="0 6.55 6" width="3.2" height="0.1" depth="0.45" color="#f8fafc" emissive="#e2e8f0" emissiveIntensity="0.85"></a-box>
+      <a-box position="-16 6.55 0" width="0.45" height="0.1" depth="3.2" color="#f8fafc" emissive="#e2e8f0" emissiveIntensity="0.85"></a-box>
+    </a-entity>
+  </a-scene>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* =====================================================================
+         GENERACIÓN DE TEXTURAS PROCEDURALES EN CANVAS
+         ===================================================================== */
+      function drawTextures() {
+        // Suelo de hormigón industrial de taller
+        const cFloor = document.getElementById('texFloorConcrete');
+        const ctxF = cFloor.getContext('2d');
+        ctxF.fillStyle = '#252f3f';
+        ctxF.fillRect(0, 0, 512, 512);
+        for (let i = 0; i < 2600; i++) {
+          const x = Math.random() * 512;
+          const y = Math.random() * 512;
+          const v = 30 + Math.floor(Math.random() * 26);
+          ctxF.fillStyle = `rgb(${v},${v + 8},${v + 18})`;
+          ctxF.fillRect(x, y, 3, 3);
+        }
+        ctxF.strokeStyle = 'rgba(15, 23, 42, 0.55)';
+        ctxF.lineWidth = 3;
+        ctxF.strokeRect(0, 0, 256, 256);
+        ctxF.strokeRect(256, 0, 256, 256);
+        ctxF.strokeRect(0, 256, 256, 256);
+        ctxF.strokeRect(256, 256, 256, 256);
+
+        // Paneles de muro industrial
+        const cWall = document.getElementById('texWallIndustrial');
+        const ctxW = cWall.getContext('2d');
+        ctxW.fillStyle = '#1b2432';
+        ctxW.fillRect(0, 0, 512, 512);
+        ctxW.fillStyle = '#263244';
+        for (let y = 0; y < 512; y += 64) {
+          ctxW.fillRect(0, y, 512, 58);
+        }
+        ctxW.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+        ctxW.lineWidth = 2;
+        for (let y = 0; y <= 512; y += 64) {
+          ctxW.beginPath();
+          ctxW.moveTo(0, y);
+          ctxW.lineTo(512, y);
+          ctxW.stroke();
+        }
+
+        // Tabiques interiores
+        const cPart = document.getElementById('texRoomPartition');
+        const ctxP = cPart.getContext('2d');
+        ctxP.fillStyle = '#2d3748';
+        ctxP.fillRect(0, 0, 512, 512);
+        ctxP.strokeStyle = 'rgba(203, 213, 225, 0.28)';
+        ctxP.lineWidth = 3;
+        ctxP.strokeRect(8, 8, 496, 496);
+        for (let x = 128; x < 512; x += 128) {
+          ctxP.beginPath();
+          ctxP.moveTo(x, 0);
+          ctxP.lineTo(x, 512);
+          ctxP.stroke();
+        }
+
+        // Franjas de seguridad amarillas y negras
+        const cHaz = document.getElementById('texHazardStripe');
+        const ctxH = cHaz.getContext('2d');
+        ctxH.fillStyle = '#eab308';
+        ctxH.fillRect(0, 0, 512, 128);
+        ctxH.fillStyle = '#111827';
+        for (let x = -128; x < 640; x += 64) {
+          ctxH.beginPath();
+          ctxH.moveTo(x, 0);
+          ctxH.lineTo(x + 32, 0);
+          ctxH.lineTo(x - 32, 128);
+          ctxH.lineTo(x - 64, 128);
+          ctxH.closePath();
+          ctxH.fill();
+        }
+
+        // Suelo nevado del callejón navideño
+        const cSnow = document.getElementById('texSnowAlley');
+        const ctxS = cSnow.getContext('2d');
+        ctxS.fillStyle = '#cbd5e1';
+        ctxS.fillRect(0, 0, 512, 512);
+        for (let i = 0; i < 1800; i++) {
+          const sx = Math.random() * 512;
+          const sy = Math.random() * 512;
+          ctxS.fillStyle = Math.random() > 0.4 ? '#f8fafc' : '#94a3b8';
+          ctxS.fillRect(sx, sy, 3, 3);
+        }
+        ctxS.strokeStyle = 'rgba(71, 85, 105, 0.35)';
+        ctxS.lineWidth = 2;
+        for (let g = 0; g <= 512; g += 128) {
+          ctxS.strokeRect(g, 0, 128, 512);
+          ctxS.strokeRect(0, g, 512, g);
+        }
+
+        // Librea lateral de Rayo McQueen (#95) con rayo dorado y número 95
+        const cSide = document.getElementById('texMcQueenSide');
+        const ctxSide = cSide.getContext('2d');
+        const gradSide = ctxSide.createLinearGradient(0, 0, 0, 256);
+        gradSide.addColorStop(0, '#ef4444');
+        gradSide.addColorStop(0.55, '#dc2626');
+        gradSide.addColorStop(1, '#991b1b');
+        ctxSide.fillStyle = gradSide;
+        ctxSide.fillRect(0, 0, 512, 256);
+        ctxSide.fillStyle = '#facc15';
+        ctxSide.beginPath();
+        ctxSide.moveTo(40, 145);
+        ctxSide.lineTo(240, 118);
+        ctxSide.lineTo(210, 148);
+        ctxSide.lineTo(470, 125);
+        ctxSide.lineTo(235, 178);
+        ctxSide.lineTo(262, 148);
+        ctxSide.closePath();
+        ctxSide.fill();
+        ctxSide.strokeStyle = '#f97316';
+        ctxSide.lineWidth = 4;
+        ctxSide.stroke();
+        ctxSide.fillStyle = '#fef08a';
+        ctxSide.font = '900 74px sans-serif';
+        ctxSide.textAlign = 'center';
+        ctxSide.fillText('95', 375, 112);
+
+        // Librea del capó de Rayo McQueen con rayo central
+        const cHood = document.getElementById('texMcQueenHood');
+        const ctxHood = cHood.getContext('2d');
+        ctxHood.fillStyle = '#dc2626';
+        ctxHood.fillRect(0, 0, 512, 512);
+        ctxHood.fillStyle = '#facc15';
+        ctxHood.beginPath();
+        ctxHood.moveTo(256, 36);
+        ctxHood.lineTo(315, 210);
+        ctxHood.lineTo(272, 210);
+        ctxHood.lineTo(320, 468);
+        ctxHood.lineTo(205, 250);
+        ctxHood.lineTo(248, 250);
+        ctxHood.closePath();
+        ctxHood.fill();
+
+        // Parrilla frontal con sonrisa y dientes característicos
+        const cGrille = document.getElementById('texMcQueenGrille');
+        const ctxGrille = cGrille.getContext('2d');
+        ctxGrille.fillStyle = '#18181b';
+        ctxGrille.fillRect(0, 0, 512, 192);
+        ctxGrille.strokeStyle = '#94a3b8';
+        ctxGrille.lineWidth = 6;
+        ctxGrille.strokeRect(12, 12, 488, 168);
+        ctxGrille.fillStyle = '#f8fafc';
+        for (let x = 84; x <= 416; x += 44) {
+          ctxGrille.fillRect(x, 108, 34, 24);
+        }
+        ctxGrille.strokeStyle = '#e2e8f0';
+        ctxGrille.lineWidth = 5;
+        ctxGrille.beginPath();
+        ctxGrille.moveTo(64, 104);
+        ctxGrille.quadraticCurveTo(256, 152, 448, 104);
+        ctxGrille.stroke();
+      }
+      drawTextures();
+
+      /* =====================================================================
+         SÍNTESIS DE AUDIO PROCEDURAL (WEB AUDIO API)
+         ===================================================================== */
+      const sfx = (() => {
+        let ctx = null;
+        function ensureCtx() {
+          if (!ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) ctx = new AudioCtx();
+          }
+          if (ctx && ctx.state === 'suspended') {
+            ctx.resume().catch(() => {});
+          }
+          return ctx;
+        }
+        function tone(freq, type, duration, gainVal = 0.08, delay = 0) {
+          try {
+            const c = ensureCtx();
+            if (!c) return;
+            const now = c.currentTime + delay;
+            const osc = c.createOscillator();
+            const gain = c.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, now);
+            gain.gain.setValueAtTime(gainVal, now);
+            gain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
+            osc.connect(gain);
+            gain.connect(c.destination);
+            osc.start(now);
+            osc.stop(now + duration + 0.01);
+          } catch (_) {}
+        }
+        return {
+          grab: () => { tone(360, 'triangle', 0.09, 0.08, 0); tone(520, 'triangle', 0.1, 0.07, 0.05); },
+          ok: () => { tone(523.25, 'sine', 0.12, 0.09, 0); tone(659.25, 'sine', 0.14, 0.09, 0.08); tone(783.99, 'sine', 0.2, 0.1, 0.16); },
+          warn: () => { tone(180, 'sawtooth', 0.18, 0.09, 0); tone(140, 'sawtooth', 0.22, 0.09, 0.14); },
+          coal: () => { tone(120, 'square', 0.09, 0.07, 0); tone(85, 'triangle', 0.12, 0.08, 0.04); },
+          win: () => { tone(523.25, 'triangle', 0.14, 0.1, 0); tone(659.25, 'triangle', 0.14, 0.1, 0.12); tone(783.99, 'triangle', 0.16, 0.1, 0.24); tone(1046.5, 'sine', 0.35, 0.12, 0.36); }
+        };
+      })();
+
+      /* =====================================================================
+         REFERENCIAS DEL DOM Y ESTADO DE LA SALA
+         ===================================================================== */
+      const sceneEl = document.getElementById('scene');
+      const introOverlayEl = document.getElementById('introOverlay');
+      const completedOverlayEl = document.getElementById('completedOverlay');
+      const completedSummaryEl = document.getElementById('completedSummary');
+      const toastEl = document.getElementById('toastBanner');
+      const hudStepEl = document.getElementById('pcHudStep');
+      const hudTimerEl = document.getElementById('pcHudTimer');
+      const hudHintEl = document.getElementById('pcHudHint');
+
+      const playerRigEl = document.getElementById('playerRig');
+      const headCamEl = document.getElementById('headCam');
+      const heldVisualGroupEl = document.getElementById('heldVisualGroup');
+      const equippedGasMaskHudEl = document.getElementById('equippedGasMaskHud');
+
+      const spareWheelItemEl = document.getElementById('spareWheelItem');
+      const singleMopItemEl = document.getElementById('singleMopItem');
+      const portableLadderItemEl = document.getElementById('portableLadderItem');
+      const gasMaskItemEl = document.getElementById('gasMaskItem');
+      const igniterItemEl = document.getElementById('igniterItem');
+      const coolantItemEl = document.getElementById('coolantItem');
+
+      const pitLadderSlotEl = document.getElementById('pitLadderSlot');
+      const pitPlacedLadderEl = document.getElementById('pitPlacedLadder');
+      const pitStatusLabelEl = document.getElementById('pitStatusLabel');
+
+      const puddleWorkshopEl = document.getElementById('puddleWorkshop');
+      const puddleNearExitEl = document.getElementById('puddleNearExit');
+      const puddle1LabelEl = document.getElementById('puddle1Label');
+      const puddle2LabelEl = document.getElementById('puddle2Label');
+
+      const mcQueenEntityEl = document.getElementById('mcQueenEntity');
+      const mcQueenHoodHingeEl = document.getElementById('mcQueenHoodHinge');
+      const mcQueenHoodLabelEl = document.getElementById('mcQueenHoodLabel');
+      const mcQueenEngineBayEl = document.getElementById('mcQueenEngineBay');
+      const mcQueenCoolantCapEl = document.getElementById('mcQueenCoolantCap');
+      const mcQueenEngineLabelEl = document.getElementById('mcQueenEngineLabel');
+      const mcQueenMissingWheelSlotEl = document.getElementById('mcQueenMissingWheelSlot');
+      const mcQueenMountedRearRightWheelEl = document.getElementById('mcQueenMountedRearRightWheel');
+      const mcQueenWheelLabelEl = document.getElementById('mcQueenWheelLabel');
+      const mcQueenStatusLabelEl = document.getElementById('mcQueenStatusLabel');
+      const grinchRiderEl = document.getElementById('grinchRider');
+      const grinchBossLabelEl = document.getElementById('grinchBossLabel');
+
+      const alleyCoalPileEl = document.getElementById('alleyCoalPile');
+      const coalFireEffectEl = document.getElementById('coalFireEffect');
+      const coalPileLabelEl = document.getElementById('coalPileLabel');
+      const thrownCoalsContainerEl = document.getElementById('thrownCoalsContainer');
+
+      const game = {
+        started: false,
+        roomNumber: 1,
+        timeLeft: 600,
+        heldItem: null, // 'wheel' | 'mop' | 'ladder' | 'coolant' | 'gasMask' | 'igniter'
+        gasMaskEquipped: false,
+        ladderInPit: false,
+        coolantCollected: false,
+        coolantInEngine: false,
+        hoodOpen: false,
+        wheelMounted: false,
+        mcQueenRepaired: false,
+        puddle1Clean: false,
+        puddle2Clean: false,
+        inAlley: false,
+        bossActive: false,
+        coalsThrown: 0,
+        coalIgnited: false,
+        completed: false,
+        lastPenaltyAt: 0,
+        lastCoalThrowAt: 0
+      };
+
+      let toastTimer = null;
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('visible');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('visible'), 3600);
+      }
+
+      function applyPenalty(seconds, reason) {
+        const now = performance.now();
+        if (now - game.lastPenaltyAt < 2500) return;
+        game.lastPenaltyAt = now;
+        game.timeLeft = Math.max(0, game.timeLeft - seconds);
+        sfx.warn();
+        showToast(`${reason} (-${seconds}s)`);
+        updateHud();
+      }
+
+      function formatTime(sec) {
+        const s = Math.max(0, Math.floor(sec));
+        const m = Math.floor(s / 60);
+        const r = s % 60;
+        return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+      }
+
+      function computeProgress() {
+        let done = 0;
+        if (game.ladderInPit) done++;
+        if (game.coolantInEngine) done++;
+        if (game.wheelMounted) done++;
+        if (game.puddle1Clean && game.puddle2Clean) done++;
+        if (game.coalsThrown >= 10) done++;
+        if (game.completed) done++;
+        return done;
+      }
+
+      function updateHud() {
+        const prog = computeProgress();
+        hudStepEl.textContent = `Progreso: ${prog}/6 · Sala ${game.roomNumber}`;
+        hudTimerEl.textContent = `Tiempo: ${formatTime(game.timeLeft)}`;
+        hudTimerEl.classList.remove('warn', 'danger');
+        if (game.timeLeft <= 60) hudTimerEl.classList.add('danger');
+        else if (game.timeLeft <= 180) hudTimerEl.classList.add('warn');
+
+        if (game.completed) {
+          hudHintEl.textContent = '¡Sala terminada! El Grinch y Rayo McQueen (#95) se han ahogado con el carbón encendido.';
+          return;
+        }
+        if (game.inAlley) {
+          if (game.coalsThrown < 10) {
+            hudHintEl.textContent = `Callejón Navideño: el Grinch en Rayo #95 ha lanzado ${game.coalsThrown}/10 carbones. Esquiva y espera los 10 carbones.`;
+          } else if (!game.gasMaskEquipped) {
+            hudHintEl.textContent = '¡10 carbones lanzados! Ponte la máscara de gas (cógela o ve al taller) antes de encender el carbón.';
+          } else if (!game.coalIgnited) {
+            hudHintEl.textContent = 'Máscara de gas puesta. Coge el encendedor y haz clic en el carbón acumulado para encenderlo y ahogar al Grinch y a Rayo.';
+          }
+          return;
+        }
+        if (!game.ladderInPit) {
+          hudHintEl.textContent = 'Ve a la Sala del Trapero (Noroeste) a por la escalera portátil y colócala en el foso del taller.';
+        } else if (!game.coolantInEngine) {
+          hudHintEl.textContent = 'Baja al foso a por el refrigerante, abre el capó de Rayo McQueen (#95) y pon el refrigerante en el motor.';
+        } else if (!game.wheelMounted) {
+          hudHintEl.textContent = 'Ve a la Sala de Ruedas (Suroeste), coge la rueda trasera derecha y móntala en Rayo McQueen (#95).';
+        } else if (!game.puddle1Clean || !game.puddle2Clean) {
+          hudHintEl.textContent = 'Usa el único trapero (Sala del Trapero) para secar el agua del taller y el agua cerca de la puerta al callejón.';
+        } else {
+          hudHintEl.textContent = '¡Rayo #95 reparado y te persigue! Cruza la puerta al Callejón Navideño para el Boss Fight contra el Grinch.';
+        }
+      }
+
+      /* =====================================================================
+         SISTEMA DE OBJETOS EN MANO Y COLISIÓN CON PAREDES
+         ===================================================================== */
+      function renderHeldVisual() {
+        while (heldVisualGroupEl.firstChild) {
+          heldVisualGroupEl.removeChild(heldVisualGroupEl.firstChild);
+        }
+        if (!game.heldItem) return;
+
+        if (game.heldItem === 'wheel') {
+          const t = document.createElement('a-torus');
+          t.setAttribute('rotation', '0 90 0');
+          t.setAttribute('radius', '0.22');
+          t.setAttribute('radius-tubular', '0.09');
+          t.setAttribute('color', '#1e293b');
+          heldVisualGroupEl.appendChild(t);
+        } else if (game.heldItem === 'mop') {
+          const stick = document.createElement('a-cylinder');
+          stick.setAttribute('radius', '0.018');
+          stick.setAttribute('height', '0.9');
+          stick.setAttribute('color', '#0284c7');
+          const head = document.createElement('a-box');
+          head.setAttribute('position', '0 -0.46 0');
+          head.setAttribute('width', '0.32');
+          head.setAttribute('height', '0.08');
+          head.setAttribute('depth', '0.12');
+          head.setAttribute('color', '#f8fafc');
+          heldVisualGroupEl.appendChild(stick);
+          heldVisualGroupEl.appendChild(head);
+        } else if (game.heldItem === 'ladder') {
+          const l1 = document.createElement('a-box');
+          l1.setAttribute('position', '-0.14 0 0');
+          l1.setAttribute('width', '0.04');
+          l1.setAttribute('height', '0.85');
+          l1.setAttribute('depth', '0.04');
+          l1.setAttribute('color', '#eab308');
+          const l2 = document.createElement('a-box');
+          l2.setAttribute('position', '0.14 0 0');
+          l2.setAttribute('width', '0.04');
+          l2.setAttribute('height', '0.85');
+          l2.setAttribute('depth', '0.04');
+          l2.setAttribute('color', '#eab308');
+          heldVisualGroupEl.appendChild(l1);
+          heldVisualGroupEl.appendChild(l2);
+        } else if (game.heldItem === 'coolant') {
+          const jug = document.createElement('a-cylinder');
+          jug.setAttribute('radius', '0.11');
+          jug.setAttribute('height', '0.26');
+          jug.setAttribute('color', '#ec4899');
+          heldVisualGroupEl.appendChild(jug);
+        } else if (game.heldItem === 'gasMask') {
+          const mask = document.createElement('a-box');
+          mask.setAttribute('width', '0.2');
+          mask.setAttribute('height', '0.12');
+          mask.setAttribute('depth', '0.12');
+          mask.setAttribute('color', '#1e293b');
+          heldVisualGroupEl.appendChild(mask);
+        } else if (game.heldItem === 'igniter') {
+          const lig = document.createElement('a-box');
+          lig.setAttribute('width', '0.06');
+          lig.setAttribute('height', '0.13');
+          lig.setAttribute('depth', '0.04');
+          lig.setAttribute('color', '#ef4444');
+          heldVisualGroupEl.appendChild(lig);
+        }
+      }
+
+      function dropHeldItemOnFloor() {
+        if (!game.heldItem) return;
+        const pos = playerRigEl.getAttribute('position');
+        const yaw = THREE.MathUtils.degToRad(playerRigEl.getAttribute('rotation').y);
+        const fx = pos.x - Math.sin(yaw) * 1.1;
+        const fz = pos.z - Math.cos(yaw) * 1.1;
+
+        if (game.heldItem === 'wheel' && !game.wheelMounted) {
+          spareWheelItemEl.setAttribute('position', `${fx.toFixed(2)} 0.42 ${fz.toFixed(2)}`);
+          spareWheelItemEl.setAttribute('visible', 'true');
+        } else if (game.heldItem === 'mop') {
+          singleMopItemEl.setAttribute('position', `${fx.toFixed(2)} 0.85 ${fz.toFixed(2)}`);
+          singleMopItemEl.setAttribute('visible', 'true');
+        } else if (game.heldItem === 'ladder' && !game.ladderInPit) {
+          portableLadderItemEl.setAttribute('position', `${fx.toFixed(2)} 0.72 ${fz.toFixed(2)}`);
+          portableLadderItemEl.setAttribute('visible', 'true');
+        } else if (game.heldItem === 'coolant' && !game.coolantInEngine) {
+          coolantItemEl.setAttribute('position', `${fx.toFixed(2)} 0.25 ${fz.toFixed(2)}`);
+          coolantItemEl.setAttribute('visible', 'true');
+        } else if (game.heldItem === 'gasMask' && !game.gasMaskEquipped) {
+          gasMaskItemEl.setAttribute('position', `${fx.toFixed(2)} 0.25 ${fz.toFixed(2)}`);
+          gasMaskItemEl.setAttribute('visible', 'true');
+        } else if (game.heldItem === 'igniter' && !game.coalIgnited) {
+          igniterItemEl.setAttribute('position', `${fx.toFixed(2)} 0.25 ${fz.toFixed(2)}`);
+          igniterItemEl.setAttribute('visible', 'true');
+        }
+        game.heldItem = null;
+        renderHeldVisual();
+        sfx.grab();
+        showToast('Objeto soltado.');
+      }
+
+      function pickUpItem(itemType) {
+        if (game.heldItem && game.heldItem !== itemType) {
+          dropHeldItemOnFloor();
+        }
+        if (itemType === 'gasMask') {
+          game.gasMaskEquipped = true;
+          game.heldItem = null;
+          gasMaskItemEl.setAttribute('visible', 'false');
+          equippedGasMaskHudEl.setAttribute('visible', 'true');
+          renderHeldVisual();
+          sfx.ok();
+          showToast('¡Máscara de gas puesta! Ya estás protegido contra el humo y el carbón.');
+          updateHud();
+          return;
+        }
+        game.heldItem = itemType;
+        renderHeldVisual();
+        sfx.grab();
+        const names = {
+          wheel: 'Rueda trasera derecha cogida. Llévala a Rayo McQueen (#95).',
+          mop: 'Único trapero cogido. Úsalo en los charcos de agua del taller y cerca de la salida.',
+          ladder: 'Escalera portátil cogida. Colócala en el foso del taller para bajar.',
+          coolant: 'Refrigerante recogido. Abre el capó de Rayo McQueen (#95) y ponlo en el motor.',
+          igniter: 'Encendedor cogido. Úsalo en el carbón del callejón cuando tengas la máscara puesta.'
+        };
+        showToast(names[itemType] || 'Objeto cogido.');
+        updateHud();
+      }
+
+      /* =====================================================================
+         EVENTOS INTERACTIVOS: FOSO, CHARCOS, RAYO MCQUEEN (#95) Y CALLEJÓN
+         ===================================================================== */
+      spareWheelItemEl.addEventListener('click', (e) => {
+        e.stopPropagation();
+        spareWheelItemEl.setAttribute('visible', 'false');
+        pickUpItem('wheel');
+      });
+
+      singleMopItemEl.addEventListener('click', (e) => {
+        e.stopPropagation();
+        singleMopItemEl.setAttribute('visible', 'false');
+        pickUpItem('mop');
+      });
+
+      portableLadderItemEl.addEventListener('click', (e) => {
+        e.stopPropagation();
+        portableLadderItemEl.setAttribute('visible', 'false');
+        pickUpItem('ladder');
+      });
+
+      gasMaskItemEl.addEventListener('click', (e) => {
+        e.stopPropagation();
+        pickUpItem('gasMask');
+      });
+
+      igniterItemEl.addEventListener('click', (e) => {
+        e.stopPropagation();
+        igniterItemEl.setAttribute('visible', 'false');
+        pickUpItem('igniter');
+      });
+
+      pitLadderSlotEl.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (game.ladderInPit) {
+          showToast('La escalera portátil ya está colocada en el foso.');
+          return;
+        }
+        if (game.heldItem === 'ladder') {
+          game.ladderInPit = true;
+          game.heldItem = null;
+          renderHeldVisual();
+          pitPlacedLadderEl.setAttribute('visible', 'true');
+          pitLadderSlotEl.setAttribute('visible', 'false');
+          pitStatusLabelEl.setAttribute('value', 'ESCALERA EN EL FOSO · COGE EL REFRIGERANTE');
+          sfx.ok();
+          showToast('Escalera portátil colocada en el foso. Ya puedes coger el refrigerante.');
+          updateHud();
+        } else {
+          showToast('Necesitas coger primero la escalera portátil de la Sala del Trapero.');
+        }
+      });
+
+      coolantItemEl.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (!game.ladderInPit) {
+          applyPenalty(20, '¡No puedes bajar al foso de 1 metro sin colocar antes la escalera portátil!');
+          return;
+        }
+        coolantItemEl.setAttribute('visible', 'false');
+        game.coolantCollected = true;
+        pickUpItem('coolant');
+      });
+
+      function toggleHood() {
+        game.hoodOpen = !game.hoodOpen;
+        mcQueenHoodHingeEl.setAttribute('rotation', game.hoodOpen ? '-60 0 0' : '0 0 0');
+        mcQueenEngineBayEl.setAttribute('visible', game.hoodOpen ? 'true' : 'false');
+        mcQueenHoodLabelEl.setAttribute('value', game.hoodOpen ? 'CAPÓ ABIERTO\n[Clic: Cerrar]' : 'CAPÓ RAYO #95\n[Clic: Abrir/Cerrar]');
+        sfx.grab();
+        showToast(game.hoodOpen ? 'Capó de Rayo McQueen (#95) abierto. Pon el refrigerante en el motor.' : 'Capó de Rayo McQueen (#95) cerrado.');
+      }
+
+      function putCoolantInEngine() {
+        if (game.coolantInEngine) {
+          showToast('El refrigerante ya está puesto en el motor de Rayo McQueen (#95).');
+          return;
+        }
+        if (!game.hoodOpen) {
+          showToast('Abre primero el capó de Rayo McQueen (#95) para poder poner el refrigerante.');
+          return;
+        }
+        if (game.heldItem === 'coolant') {
+          game.coolantInEngine = true;
+          game.heldItem = null;
+          renderHeldVisual();
+          mcQueenEngineLabelEl.setAttribute('value', 'REFRIGERANTE EN MOTOR: OK');
+          sfx.ok();
+          showToast('Refrigerante puesto dentro del motor de Rayo McQueen (#95).');
+          checkRepaired();
+          updateHud();
+        } else {
+          showToast('Coge primero el refrigerante del foso para ponerlo en el motor.');
+        }
+      }
+
+      mcQueenHoodHingeEl.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleHood();
+      });
+
+      mcQueenCoolantCapEl.addEventListener('click', (e) => {
+        e.stopPropagation();
+        putCoolantInEngine();
+      });
+
+      mcQueenMissingWheelSlotEl.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (game.wheelMounted) {
+          showToast('La rueda trasera derecha ya está montada.');
+          return;
+        }
+        if (game.heldItem === 'wheel') {
+          game.wheelMounted = true;
+          game.heldItem = null;
+          renderHeldVisual();
+          mcQueenMountedRearRightWheelEl.setAttribute('visible', 'true');
+          mcQueenWheelLabelEl.setAttribute('value', 'RUEDA TRAS. DER. OK');
+          sfx.ok();
+          showToast('Rueda trasera derecha montada en Rayo McQueen (#95).');
+          checkRepaired();
+          updateHud();
+        } else {
+          showToast('Trae la rueda trasera derecha desde la Sala de Ruedas.');
+        }
+      });
+
+      function checkRepaired() {
+        if (game.coolantInEngine && game.wheelMounted && !game.mcQueenRepaired) {
+          game.mcQueenRepaired = true;
+          mcQueenStatusLabelEl.setAttribute('value', 'RAYO MCQUEEN (#95) · REPARADO · ¡TE SIGUE!');
+          mcQueenStatusLabelEl.setAttribute('color', '#fde047');
+          sfx.warn();
+          showToast('¡Rayo McQueen (#95) está reparado y ahora te sigue por el taller!');
+        }
+      }
+
+      puddleWorkshopEl.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (game.puddle1Clean) return;
+        if (game.heldItem === 'mop') {
+          game.puddle1Clean = true;
+          puddleWorkshopEl.setAttribute('visible', 'false');
+          sfx.ok();
+          showToast('Charco del taller limpiado con el trapero.');
+          updateHud();
+        } else {
+          showToast('Coge el único trapero de la Sala del Trapero para limpiar el agua.');
+        }
+      });
+
+      puddleNearExitEl.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (game.puddle2Clean) return;
+        if (game.heldItem === 'mop') {
+          game.puddle2Clean = true;
+          puddleNearExitEl.setAttribute('visible', 'false');
+          sfx.ok();
+          showToast('Agua cerca de la puerta de salida limpiada con el trapero.');
+          updateHud();
+        } else {
+          showToast('Limpia el agua cercana a la salida con el trapero.');
+        }
+      });
+
+      /* =====================================================================
+         PUERTA AL CALLEJÓN NAVIDEÑO Y BOSS FIGHT (GRINCH + RAYO + 10 CARBONES)
+         ===================================================================== */
+      function enterChristmasAlley() {
+        if (game.inAlley) return;
+        game.inAlley = true;
+        playerRigEl.setAttribute('position', '15.5 0 -21.5');
+        playerRigEl.setAttribute('rotation', '0 165 0');
+
+        // El Grinch se sube encima de Rayo McQueen (#95) y empieza el Boss Fight en el callejón
+        game.bossActive = true;
+        mcQueenEntityEl.setAttribute('position', '12 0 -26.5');
+        grinchRiderEl.setAttribute('visible', 'true');
+        mcQueenStatusLabelEl.setAttribute('value', 'RAYO #95 CON EL GRINCH · BOSS FIGHT');
+        game.lastCoalThrowAt = performance.now() - 1600;
+        sfx.warn();
+        showToast('¡Has salido al Callejón Navideño! El Grinch se sube a Rayo McQueen (#95) y te lanza 10 carbones.');
+        updateHud();
+      }
+
+      document.getElementById('alleyExitDoor').addEventListener('click', (e) => {
+        e.stopPropagation();
+        enterChristmasAlley();
+      });
+
+      function spawnThrownCoalVisual(index) {
+        const coal = document.createElement('a-dodecahedron');
+        const angle = (index / 10) * Math.PI * 2;
+        const dist = 0.25 + (index % 3) * 0.16;
+        coal.setAttribute('position', `${(Math.cos(angle) * dist).toFixed(2)} ${(0.08 + Math.floor(index / 4) * 0.11).toFixed(2)} ${(Math.sin(angle) * dist).toFixed(2)}`);
+        coal.setAttribute('radius', '0.11');
+        coal.setAttribute('color', '#18181b');
+        coal.setAttribute('material', 'roughness: 0.9');
+        thrownCoalsContainerEl.appendChild(coal);
+      }
+
+      function throwCoalFromGrinch() {
+        if (!game.bossActive || game.completed || game.coalsThrown >= 10) return;
+        game.coalsThrown++;
+        spawnThrownCoalVisual(game.coalsThrown - 1);
+        coalPileLabelEl.setAttribute(
+          'value',
+          game.coalsThrown < 10
+            ? `CARBÓN ACUMULADO: ${game.coalsThrown}/10\n[El Grinch sigue lanzando carbón]`
+            : 'CARBÓN ACUMULADO: 10/10\n[Ponte máscara y clic para encender]'
+        );
+        sfx.coal();
+        showToast(`El Grinch lanza carbón (${game.coalsThrown}/10).`);
+        updateHud();
+      }
+
+      function igniteCoalAndSuffocateBoss() {
+        if (game.completed) return;
+        if (game.coalsThrown < 10) {
+          showToast(`Aún faltan carbones por lanzar (${game.coalsThrown}/10). Espera los 10 carbones del Grinch.`);
+          return;
+        }
+        if (!game.gasMaskEquipped) {
+          applyPenalty(45, '¡Encendiste el carbón sin ponerte la máscara de gas!');
+          return;
+        }
+        if (game.heldItem !== 'igniter') {
+          showToast('Coge el encendedor para poder encender el carbón.');
+          return;
+        }
+        game.coalIgnited = true;
+        game.bossActive = false;
+        game.completed = true;
+        coalFireEffectEl.setAttribute('visible', 'true');
+        coalPileLabelEl.setAttribute('value', '¡CARBÓN ENCENDIDO! GRINCH Y RAYO AHOGADOS');
+        grinchBossLabelEl.setAttribute('value', 'GRINCH AHOGADO POR EL HUMO');
+        mcQueenStatusLabelEl.setAttribute('value', 'RAYO #95 AHOGADO POR EL HUMO');
+        sfx.win();
+        showToast('¡El carbón arde con tu máscara puesta! El Grinch y Rayo McQueen se ahogan. ¡SALA TERMINADA!');
+        completedSummaryEl.textContent = `Tiempo restante: ${formatTime(game.timeLeft)}. Has reunido los 10 carbones, equipado la máscara de gas y encendido el carbón en el callejón navideño para ahogar al Grinch y a Rayo McQueen (#95).`;
+        completedOverlayEl.classList.add('active');
+        updateHud();
+      }
+
+      alleyCoalPileEl.addEventListener('click', (e) => {
+        e.stopPropagation();
+        igniteCoalAndSuffocateBoss();
+      });
+
+      /* =====================================================================
+         COLISIÓN CON PAREDES ESTRUCTURALES DEL TALLER Y CALLEJÓN
+         ===================================================================== */
+      const wallBoxes = [
+        // Muro Norte (z = -18), dejando hueco de ventana (x: 3.5..11.5) y puerta (x: 14.5..18.5)
+        { minX: -24.3, maxX: 3.5, minZ: -18.3, maxZ: -17.7 },
+        { minX: 11.5, maxX: 14.5, minZ: -18.3, maxZ: -17.7 },
+        { minX: 18.5, maxX: 24.3, minZ: -18.3, maxZ: -17.7 },
+        // Muro Sur, Oeste y Este
+        { minX: -24.3, maxX: 24.3, minZ: 21.7, maxZ: 22.3 },
+        { minX: -24.3, maxX: -23.7, minZ: -18.3, maxZ: 22.3 },
+        { minX: 23.7, maxX: 24.3, minZ: -18.3, maxZ: 22.3 },
+        // Tabiques Sala de Ruedas (puerta en x=-11, z: 11..14)
+        { minX: -11.25, maxX: -10.75, minZ: 14.0, maxZ: 22.0 },
+        { minX: -11.25, maxX: -10.75, minZ: 8.0, maxZ: 11.0 },
+        { minX: -24.0, maxX: -11.0, minZ: 7.75, maxZ: 8.25 },
+        // Tabiques Sala del Trapero (puerta en x=-11, z: -10..-7)
+        { minX: -11.25, maxX: -10.75, minZ: -18.0, maxZ: -10.0 },
+        { minX: -11.25, maxX: -10.75, minZ: -7.0, maxZ: -5.0 },
+        { minX: -24.0, maxX: -11.0, minZ: -5.25, maxZ: -4.75 },
+        // Tabique ala Este
+        { minX: 11.8, maxX: 12.2, minZ: 2.0, maxZ: 14.0 },
+        // Muros del Mini Callejón Navideño (x: 0..24, z: -44..-18)
+        { minX: -0.3, maxX: 0.3, minZ: -44.3, maxZ: -18.0 },
+        { minX: 23.7, maxX: 24.3, minZ: -44.3, maxZ: -18.0 },
+        { minX: 0.0, maxX: 24.0, minZ: -44.3, maxZ: -43.7 }
+      ];
+
+      function collidesWithWall(x, z, radius = 0.42) {
+        // Foso real de 1 metro de profundidad en x: -5.0..-2.0, z: 11.6..15.4:
+        // bloquea el paso si el jugador no ha colocado la escalera portátil en el foso.
+        if (!game.ladderInPit) {
+          if (x + radius > -5.0 && x - radius < -2.0 && z + radius > 11.6 && z - radius < 15.4) {
+            return true;
+          }
+        }
+        for (let i = 0; i < wallBoxes.length; i++) {
+          const b = wallBoxes[i];
+          if (x + radius > b.minX && x - radius < b.maxX && z + radius > b.minZ && z - radius < b.maxZ) {
+            return true;
+          }
+        }
+        return false;
+      }
+
+      /* =====================================================================
+         CONTROLES DE TECLADO, RATÓN Y VR
+         ===================================================================== */
+      const keys = {};
+      window.addEventListener('keydown', (e) => {
+        const k = e.key.toLowerCase();
+        keys[k] = true;
+        if (!game.started || game.completed) return;
+        if (k === 'q') {
+          const rot = playerRigEl.getAttribute('rotation');
+          playerRigEl.setAttribute('rotation', `${rot.x} ${rot.y + 30} ${rot.z}`);
+        } else if (k === 'e') {
+          const rot = playerRigEl.getAttribute('rotation');
+          playerRigEl.setAttribute('rotation', `${rot.x} ${rot.y - 30} ${rot.z}`);
+        } else if (k === 'g') {
+          dropHeldItemOnFloor();
+        }
+      });
+      window.addEventListener('keyup', (e) => {
+        keys[e.key.toLowerCase()] = false;
+      });
+
+      // Clic derecho para soltar / lanzar objeto en mano
+      window.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        if (game.started && game.heldItem) {
+          dropHeldItemOnFloor();
+        }
+      });
+
+      // Botones del menú, HUD y modal de finalización
+      function startGame(enterVr = false) {
+        introOverlayEl.classList.add('vr-hidden');
+        game.started = true;
+        updateHud();
+        showToast('Bienvenido al taller. Mira por la ventana al callejón o ve a por la rueda y el trapero.');
+        if (enterVr && sceneEl.enterVR) {
+          sceneEl.enterVR().catch(() => {});
+        }
+      }
+
+      document.getElementById('btnStartPc').addEventListener('click', () => startGame(false));
+      document.getElementById('btnStartVr').addEventListener('click', () => startGame(true));
+      document.getElementById('btnVrEnter').addEventListener('click', () => {
+        if (sceneEl.enterVR) sceneEl.enterVR().catch(() => {});
+      });
+      document.getElementById('btnMenuBack').addEventListener('click', () => {
+        game.started = false;
+        introOverlayEl.classList.remove('vr-hidden');
+      });
+
+      function resetRoom(nextRoom = false) {
+        if (nextRoom) game.roomNumber++;
+        game.timeLeft = 600;
+        game.heldItem = null;
+        game.gasMaskEquipped = false;
+        game.ladderInPit = false;
+        game.coolantCollected = false;
+        game.coolantInEngine = false;
+        game.hoodOpen = false;
+        game.wheelMounted = false;
+        game.mcQueenRepaired = false;
+        game.puddle1Clean = false;
+        game.puddle2Clean = false;
+        game.inAlley = false;
+        game.bossActive = false;
+        game.coalsThrown = 0;
+        game.coalIgnited = false;
+        game.completed = false;
+
+        renderHeldVisual();
+        equippedGasMaskHudEl.setAttribute('visible', 'false');
+        completedOverlayEl.classList.remove('active');
+
+        playerRigEl.setAttribute('position', '0 0 11');
+        playerRigEl.setAttribute('rotation', '0 0 0');
+
+        spareWheelItemEl.setAttribute('position', '-18.5 0.42 15');
+        spareWheelItemEl.setAttribute('visible', 'true');
+        singleMopItemEl.setAttribute('position', '-15.5 0.85 -12');
+        singleMopItemEl.setAttribute('visible', 'true');
+        portableLadderItemEl.setAttribute('position', '-19.5 0.72 -14');
+        portableLadderItemEl.setAttribute('visible', 'true');
+        gasMaskItemEl.setAttribute('position', '11.5 0.95 -15.5');
+        gasMaskItemEl.setAttribute('visible', 'true');
+        igniterItemEl.setAttribute('position', '12.8 0.95 -15.5');
+        igniterItemEl.setAttribute('visible', 'true');
+
+        pitLadderSlotEl.setAttribute('visible', 'true');
+        pitPlacedLadderEl.setAttribute('visible', 'false');
+        pitStatusLabelEl.setAttribute('value', 'FOSO DEL TALLER\n[Coloca aquí la escalera portátil para bajar]');
+        coolantItemEl.setAttribute('position', '-0.35 0.26 0');
+        coolantItemEl.setAttribute('visible', 'true');
+
+        puddleWorkshopEl.setAttribute('visible', 'true');
+        puddleNearExitEl.setAttribute('visible', 'true');
+
+        mcQueenEntityEl.setAttribute('position', '3.5 0 3.5');
+        mcQueenEntityEl.setAttribute('rotation', '0 -28 0');
+        mcQueenHoodHingeEl.setAttribute('rotation', '0 0 0');
+        mcQueenHoodLabelEl.setAttribute('value', 'CAPÓ RAYO #95\n[Clic: Abrir/Cerrar]');
+        mcQueenEngineBayEl.setAttribute('visible', 'false');
+        mcQueenEngineLabelEl.setAttribute('value', 'MOTOR · PONER REFRIGERANTE\n[Clic aquí con refrigerante]');
+        mcQueenMountedRearRightWheelEl.setAttribute('visible', 'false');
+        mcQueenWheelLabelEl.setAttribute('value', 'FALTA RUEDA TRAS. DER.\n[Montar rueda]');
+        mcQueenStatusLabelEl.setAttribute('value', 'RAYO MCQUEEN (#95) · INCOMPLETO');
+        mcQueenStatusLabelEl.setAttribute('color', '#fca5a5');
+        grinchRiderEl.setAttribute('visible', 'false');
+
+        while (thrownCoalsContainerEl.firstChild) {
+          thrownCoalsContainerEl.removeChild(thrownCoalsContainerEl.firstChild);
+        }
+        coalFireEffectEl.setAttribute('visible', 'false');
+        coalPileLabelEl.setAttribute('value', 'CARBÓN ACUMULADO: 0/10\n[Ponte máscara y clic para encender]');
+
+        updateHud();
+        showToast(nextRoom ? `Cargada Sala ${game.roomNumber}.` : 'Sala reiniciada.');
+      }
+
+      document.getElementById('btnResetRoom').addEventListener('click', () => resetRoom(false));
+      document.getElementById('btnReplayRoom').addEventListener('click', () => resetRoom(false));
+      document.getElementById('btnNextRoom').addEventListener('click', () => resetRoom(true));
+
+      /* =====================================================================
+         BUCLE PRINCIPAL DE SIMULACIÓN (MOVIMIENTO, PERSECUCIÓN DE RAYO Y BOSS)
+         ===================================================================== */
+      let lastTick = performance.now();
+      let hudAcc = 0;
+
+      function tick(now) {
+        const dt = Math.min(0.08, (now - lastTick) / 1000);
+        lastTick = now;
+
+        if (game.started && !game.completed) {
+          game.timeLeft = Math.max(0, game.timeLeft - dt);
+
+          // Desplazamiento WASD en plano horizontal respetando paredes
+          let moveForward = 0;
+          let moveRight = 0;
+          if (keys['w'] || keys['arrowup']) moveForward += 1;
+          if (keys['s'] || keys['arrowdown']) moveForward -= 1;
+          if (keys['d'] || keys['arrowright']) moveRight += 1;
+          if (keys['a'] || keys['arrowleft']) moveRight -= 1;
+
+          if (moveForward !== 0 || moveRight !== 0) {
+            const camYaw = THREE.MathUtils.degToRad(headCamEl.getAttribute('rotation').y + playerRigEl.getAttribute('rotation').y);
+            const sinY = Math.sin(camYaw);
+            const cosY = Math.cos(camYaw);
+            const dx = (-sinY * moveForward + cosY * moveRight) * 5.2 * dt;
+            const dz = (-cosY * moveForward - sinY * moveRight) * 5.2 * dt;
+
+            const curPos = playerRigEl.getAttribute('position');
+            const nx = curPos.x + dx;
+            const nz = curPos.z + dz;
+            if (!collidesWithWall(nx, curPos.z)) curPos.x = nx;
+            if (!collidesWithWall(curPos.x, nz)) curPos.z = nz;
+            playerRigEl.setAttribute('position', curPos);
+
+            // Detección automática si el jugador cruza la puerta al callejón navideño
+            if (!game.inAlley && curPos.z < -18.35 && curPos.x > 14.2 && curPos.x < 18.8) {
+              enterChristmasAlley();
+            }
+          }
+
+          const pPos = playerRigEl.getAttribute('position');
+
+          // Altura real del suelo: -1.0m si el jugador ha bajado con escalera al interior del foso, 0m en el taller
+          const inPitInterior = game.ladderInPit && pPos.x > -4.8 && pPos.x < -2.2 && pPos.z > 11.8 && pPos.z < 15.2;
+          const targetRigY = inPitInterior ? -1.0 : 0.0;
+          if (Math.abs(pPos.y - targetRigY) > 0.01) {
+            pPos.y += (targetRigY - pPos.y) * Math.min(1, dt * 10);
+            playerRigEl.setAttribute('position', pPos);
+          }
+
+          // Persecución de Rayo McQueen (#95) solo tras haberlo reparado (y si no está en el Boss Fight del callejón)
+          if (game.mcQueenRepaired && !game.inAlley) {
+            const mPos = mcQueenEntityEl.getAttribute('position');
+            const toX = pPos.x - mPos.x;
+            const toZ = pPos.z - mPos.z;
+            const dist = Math.hypot(toX, toZ);
+            if (dist > 1.85) {
+              const speed = 3.35;
+              const stepX = (toX / dist) * speed * dt;
+              const stepZ = (toZ / dist) * speed * dt;
+              mPos.x += stepX;
+              mPos.z += stepZ;
+              mcQueenEntityEl.setAttribute('position', mPos);
+              const yawDeg = THREE.MathUtils.radToDeg(Math.atan2(toX, toZ));
+              mcQueenEntityEl.setAttribute('rotation', `0 ${yawDeg.toFixed(1)} 0`);
+            } else {
+              applyPenalty(15, '¡Rayo McQueen (#95) te ha alcanzado en el taller!');
+            }
+          }
+
+          // Boss Fight en el Callejón Navideño: el Grinch montado en Rayo #95 lanza 10 carbones
+          if (game.inAlley && game.bossActive) {
+            const mPos = mcQueenEntityEl.getAttribute('position');
+            const targetX = THREE.MathUtils.clamp(pPos.x, 3.0, 21.0);
+            const targetZ = THREE.MathUtils.clamp(pPos.z - 4.2, -39.0, -22.5);
+            const dx = targetX - mPos.x;
+            const dz = targetZ - mPos.z;
+            const dist = Math.hypot(dx, dz);
+            if (dist > 0.25) {
+              const bSpeed = 3.1;
+              mPos.x += (dx / dist) * bSpeed * dt;
+              mPos.z += (dz / dist) * bSpeed * dt;
+              mcQueenEntityEl.setAttribute('position', mPos);
+            }
+            const lookYaw = THREE.MathUtils.radToDeg(Math.atan2(pPos.x - mPos.x, pPos.z - mPos.z));
+            mcQueenEntityEl.setAttribute('rotation', `0 ${lookYaw.toFixed(1)} 0`);
+
+            if (game.coalsThrown < 10 && now - game.lastCoalThrowAt >= 1500) {
+              game.lastCoalThrowAt = now;
+              throwCoalFromGrinch();
+            }
+          }
+
+          hudAcc += dt;
+          if (hudAcc >= 0.25) {
+            hudAcc = 0;
+            updateHud();
+          }
+        }
+
+        requestAnimationFrame(tick);
+      }
+
+      requestAnimationFrame(tick);
+      updateHud();
+    })();
+  </script>
+</body>
+</html>
