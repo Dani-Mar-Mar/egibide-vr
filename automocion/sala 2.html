@@ -1,0 +1,1070 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>EGIBIDE VR · Taller de Automoción Navideño</title>
+  <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
+  <script src="https://dani-mar-mar.github.io/egibide-vr/egibide-core.js"></script>
+  <style>
+    body { margin: 0; overflow: hidden; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #0a0f18; }
+    #pc-hud {
+      position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      pointer-events: none; z-index: 1000; display: flex; flex-direction: column; justify-content: space-between;
+    }
+    .hud-top {
+      display: flex; justify-content: space-between; align-items: flex-start; padding: 16px 24px;
+    }
+    .hud-card {
+      background: rgba(12, 22, 36, 0.85); color: #f0f4f8; border: 1px solid rgba(56, 189, 248, 0.4);
+      border-radius: 10px; padding: 12px 18px; backdrop-filter: blur(6px); max-width: 440px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+    }
+    .hud-title { font-size: 13px; text-transform: uppercase; letter-spacing: 1px; color: #38bdf8; font-weight: 700; margin-bottom: 4px; }
+    .hud-task { font-size: 15px; font-weight: 600; color: #ffffff; line-height: 1.35; }
+    .hud-stats { text-align: right; font-variant-numeric: tabular-nums; }
+    .hud-timer { font-size: 22px; font-weight: 700; color: #34d399; }
+    .hud-penalty { font-size: 12px; color: #f87171; }
+    .hud-controls {
+      align-self: center; margin-bottom: 18px; background: rgba(12, 22, 36, 0.78);
+      color: #cbd5e1; padding: 8px 18px; border-radius: 20px; font-size: 13px;
+      border: 1px solid rgba(255,255,255,0.15);
+    }
+    .hud-controls b { color: #38bdf8; }
+    #crosshair {
+      position: fixed; top: 50%; left: 50%; width: 8px; height: 8px;
+      background: rgba(255, 255, 255, 0.85); border: 2px solid #0284c7; border-radius: 50%;
+      transform: translate(-50%, -50%); pointer-events: none; z-index: 1001; transition: transform 0.1s, background 0.1s;
+    }
+    #crosshair.active { transform: translate(-50%, -50%) scale(1.6); background: #34d399; border-color: #ffffff; }
+    #flash-overlay {
+      position: fixed; inset: 0; background: #ffffff; opacity: 0; pointer-events: none; z-index: 999; transition: opacity 0.25s;
+    }
+    #debug-badge {
+      position: fixed; bottom: 60px; right: 20px; background: #111827; color: #10b981;
+      border: 1px solid #10b981; padding: 10px 14px; border-radius: 8px; font-family: monospace;
+      font-size: 12px; z-index: 2000; display: none; max-width: 320px;
+    }
+  </style>
+</head>
+<body>
+
+<div id="flash-overlay"></div>
+<div id="crosshair"></div>
+
+<div id="pc-hud">
+  <div class="hud-top">
+    <div class="hud-card">
+      <div class="hud-title">🎄 EGIBIDE · Taller de Carrocería y Pintura</div>
+      <div class="hud-task" id="hud-objective">Cargando taller navideño...</div>
+    </div>
+    <div class="hud-card hud-stats">
+      <div class="hud-timer" id="hud-time">00:00</div>
+      <div class="hud-penalty" id="hud-pen">Penalización: 0 s</div>
+    </div>
+  </div>
+  <div class="hud-controls">
+    <b>WASD / Flechas:</b> Mover · <b>Ratón:</b> Mirar (clic para bloquear cursor) · <b>Clic Izq:</b> Coger / Usar · <b>E / Clic Der:</b> Lanzar · <b>R:</b> Reiniciar
+  </div>
+</div>
+
+<div id="debug-badge"></div>
+
+<a-scene id="scene" renderer="antialias: true; colorManagement: true; highRefreshRate: true;" background="color: #0b132b" fog="type: exponential; color: #0f172a; density: 0.016">
+
+  <!-- ILUMINACIÓN OPTIMIZADA -->
+  <a-light id="ambient-light" type="hemisphere" color="#93c5fd" ground-color="#1e293b" intensity="0.45"></a-light>
+  <a-light id="workshop-light" type="point" position="0 4.2 0" color="#fef08a" intensity="0.25" distance="26" decay="1.5"></a-light>
+  <a-light id="exterior-light" type="point" position="0 7 25" color="#60a5fa" intensity="0.95" distance="65" decay="1.2"></a-light>
+
+  <!-- JUGADOR RIG VR + PC -->
+  <a-entity id="rig" position="-3.5 0 -2">
+    <a-camera id="player-camera" position="0 1.6 0" look-controls="pointerLockEnabled: true">
+      <a-entity id="vr-veil" geometry="primitive: sphere; radius: 0.25" material="color: #000000; shader: flat; side: back; transparent: true; opacity: 0" visible="false"></a-entity>
+      <a-entity id="pc-raycaster" raycaster="objects: .clickable, .grabbable; far: 2.2; interval: 60"></a-entity>
+      <a-entity id="pc-hold-anchor" position="0.28 -0.22 -0.65"></a-entity>
+      <a-entity id="vr-toast" position="0 -0.45 -1.1" visible="false">
+        <a-plane width="0.9" height="0.16" color="#0f172a" opacity="0.88"></a-plane>
+        <a-text id="vr-toast-text" value="" align="center" color="#38bdf8" width="1.4" position="0 0 0.01"></a-text>
+      </a-entity>
+    </a-camera>
+
+    <!-- MANDOS PICO NEO 3 PRO -->
+    <a-entity id="left-hand" hand-controls="hand: left; handModelStyle: lowPoly; color: #38bdf8"
+              raycaster="objects: .clickable; far: 2.2; showLine: true; lineColor: #38bdf8"
+              vr-controller-handler="hand: left"></a-entity>
+    <a-entity id="right-hand" hand-controls="hand: right; handModelStyle: lowPoly; color: #38bdf8"
+              raycaster="objects: .clickable; far: 2.2; showLine: true; lineColor: #34d399"
+              vr-controller-handler="hand: right"></a-entity>
+  </a-entity>
+
+  <!-- ZONA 1: TALLER DE PINTURA (INTERIOR) -->
+  <a-entity id="zone-workshop">
+    <a-box id="workshop-floor" position="0 -0.1 0" width="14" height="0.2" depth="14" material="roughness: 0.65; metalness: 0.15"></a-box>
+    <a-box position="0 5.1 0" width="14" height="0.2" depth="14" color="#1e293b"></a-box>
+    <a-box position="0 2.5 -7" width="14" height="5" depth="0.3" color="#334155"></a-box>
+    <a-box position="-7 2.5 0" width="0.3" height="5" depth="14" color="#334155"></a-box>
+    <a-box position="7 2.5 0" width="0.3" height="5" depth="14" color="#334155"></a-box>
+    <a-box position="-4.6 2.5 7" width="4.8" height="5" depth="0.3" color="#334155"></a-box>
+    <a-box position="4.6 2.5 7" width="4.8" height="5" depth="0.3" color="#334155"></a-box>
+    <a-box position="0 4.3 7" width="4.4" height="1.4" depth="0.3" color="#1e293b"></a-box>
+
+    <!-- PORTÓN ELÉCTRICO -->
+    <a-box id="workshop-gate" position="0 4.9 6.95" width="4.4" height="3.6" depth="0.16" color="#0284c7" metalness="0.6" roughness="0.3">
+      <a-box position="0 -1.7 0" width="4.42" height="0.18" depth="0.2" color="#facc15"></a-box>
+    </a-box>
+
+    <!-- PALANCA CIERRE PORTÓN -->
+    <a-entity id="gate-control-box" position="2.8 1.35 6.75">
+      <a-box width="0.45" height="0.65" depth="0.18" color="#1e293b"></a-box>
+      <a-box id="gate-lever-btn" class="clickable" position="0 0.08 0.12" width="0.22" height="0.22" depth="0.12" color="#f59e0b"
+             data-action="toggle-gate"></a-box>
+      <a-text value="PORTON\nELECTRICO" align="center" width="1.1" position="0 -0.18 0.1" color="#f8fafc"></a-text>
+    </a-entity>
+
+    <!-- CABINA DE PINTURA -->
+    <a-entity id="paint-booth" position="0 0 -2.2">
+      <a-box position="-2.3 1.8 0" width="0.12" height="3.6" depth="5.6" color="#e2e8f0" opacity="0.35" transparent="true"></a-box>
+      <a-box position="2.3 1.8 0" width="0.12" height="3.6" depth="5.6" color="#e2e8f0" opacity="0.35" transparent="true"></a-box>
+      <a-box position="0 3.6 0" width="4.7" height="0.15" depth="5.6" color="#f8fafc"></a-box>
+      <a-box position="-2.15 3.45 0" width="0.1" height="0.08" depth="5.2" material="shader: flat; color: #38bdf8"></a-box>
+      <a-box position="2.15 3.45 0" width="0.1" height="0.08" depth="5.2" material="shader: flat; color: #38bdf8"></a-box>
+      <a-plane position="0 0.01 0" rotation="-90 0 0" width="4.2" height="5.2" color="#0f172a"></a-plane>
+      <a-plane position="0 0.015 0" rotation="-90 0 0" width="4.3" height="5.3" material="wireframe: true; color: #38bdf8"></a-plane>
+      <a-text value="CABINA DE PINTURA" position="0 3.4 2.75" align="center" color="#38bdf8" width="4"></a-text>
+    </a-entity>
+
+    <!-- CARTEL EGIBIDE -->
+    <a-entity position="0 4.1 -6.82">
+      <a-plane width="3.8" height="1.1" color="#0f172a"></a-plane>
+      <a-image src="https://dani-mar-mar.github.io/egibide-vr/logo-egibide.png" crossorigin="anonymous" position="0 0.12 0.02" width="2.4" height="0.65"></a-image>
+      <a-text value="EGIBIDE · AUTOMOCION & CARROCERIA" align="center" position="0 -0.34 0.02" color="#f8fafc" width="3.2"></a-text>
+    </a-entity>
+
+    <!-- MONITOR DE PROGRESO -->
+    <a-entity position="-4.4 2.1 -6.8">
+      <a-box width="3.6" height="2.1" depth="0.12" color="#0f172a"></a-box>
+      <a-plane id="monitor-screen" position="0 0 0.07" width="3.4" height="1.9"></a-plane>
+    </a-entity>
+
+    <!-- ÁRBOL DE NAVIDAD -->
+    <a-entity id="xmas-tree" position="-5.3 0 -5.2">
+      <a-cylinder position="0 0.18 0" radius="0.75" height="0.36" color="#111827" roughness="0.8"></a-cylinder>
+      <a-cylinder position="0 0.2 0" radius="0.45" height="0.38" color="#94a3b8" metalness="0.8"></a-cylinder>
+      <a-cone position="0 0.95 0" radius-bottom="0.95" radius-top="0.1" height="1.2" color="#15803d" metalness="0.3"></a-cone>
+      <a-cone position="0 1.65 0" radius-bottom="0.72" radius-top="0.08" height="1.05" color="#16a34a" metalness="0.3"></a-cone>
+      <a-cone position="0 2.25 0" radius-bottom="0.48" radius-top="0.02" height="0.9" color="#22c55e" metalness="0.3"></a-cone>
+      <a-sphere position="0.55 0.8 0.4" radius="0.08" material="shader: flat; color: #facc15"></a-sphere>
+      <a-sphere position="-0.5 1.1 0.45" radius="0.08" material="shader: flat; color: #ef4444"></a-sphere>
+      <a-sphere position="0.35 1.6 -0.35" radius="0.08" material="shader: flat; color: #38bdf8"></a-sphere>
+      <a-sphere position="-0.3 2.0 0.25" radius="0.08" material="shader: flat; color: #f472b6"></a-sphere>
+      <a-octahedron position="0 2.82 0" radius="0.2" material="shader: flat; color: #fde047"
+                    animation="property: rotation; to: 0 360 0; loop: true; dur: 4000; easing: linear"></a-octahedron>
+    </a-entity>
+
+    <!-- PANEL DE CONTROL -->
+    <a-entity id="control-pedestal" position="-5.6 0 -1.5" rotation="0 90 0">
+      <a-box position="0 0.55 0" width="1.5" height="1.1" depth="0.55" color="#1e293b"></a-box>
+      <a-box position="0 1.15 0" rotation="-25 0 0" width="1.55" height="0.1" depth="0.65" color="#334155"></a-box>
+      <a-box id="btn-reset" class="clickable" position="-0.38 1.24 0.04" rotation="-25 0 0" width="0.52" height="0.14" depth="0.32"
+             color="#0284c7" data-action="reset-room"></a-box>
+      <a-text value="REINICIAR" position="-0.38 1.33 0.02" rotation="-25 0 0" align="center" width="1.3" color="#ffffff"></a-text>
+      <a-box id="btn-skip" class="clickable" position="0.38 1.24 0.04" rotation="-25 0 0" width="0.52" height="0.14" depth="0.32"
+             color="#64748b" data-action="skip-level"></a-box>
+      <a-text id="btn-skip-label" value="BLOQUEADO\n(60s)" position="0.38 1.34 0.02" rotation="-25 0 0" align="center" width="1.05" color="#ffffff"></a-text>
+    </a-entity>
+
+    <!-- MESA DE HERRAMIENTAS -->
+    <a-entity id="workbench" position="5.2 0 -2.5">
+      <a-box position="0 0.45 0" width="1.4" height="0.9" depth="2.8" color="#475569"></a-box>
+      <a-box position="0 0.92 0" width="1.5" height="0.06" depth="2.9" color="#94a3b8" metalness="0.5"></a-box>
+      <a-text value="MESA DE PINTURA" position="-0.76 0.65 0" rotation="0 -90 0" align="center" width="2.2" color="#f8fafc"></a-text>
+    </a-entity>
+
+    <!-- PISTOLA DE PINTAR -->
+    <a-entity id="spray-gun" class="grabbable" position="5.1 1.12 -2.2" data-item="spray-gun">
+      <a-box position="0 0.04 0" width="0.06" height="0.07" depth="0.24" color="#e2e8f0" metalness="0.7"></a-box>
+      <a-box position="0 -0.05 0.04" rotation="18 0 0" width="0.05" height="0.14" depth="0.06" color="#0284c7"></a-box>
+      <a-cylinder position="0 0.13 -0.04" radius="0.055" height="0.12" color="#f8fafc"></a-cylinder>
+      <a-cylinder position="0 0.04 -0.14" rotation="90 0 0" radius="0.015" height="0.05" color="#facc15"></a-cylinder>
+    </a-entity>
+
+    <!-- ARMARIO DE LLAVES -->
+    <a-entity id="key-cabinet" position="6.65 1.45 1.5" rotation="0 -90 0">
+      <a-box width="1.1" height="0.95" depth="0.25" color="#1e293b"></a-box>
+      <a-entity id="cabinet-door-pivot" position="-0.52 0 0.13">
+        <a-box id="cabinet-door" class="clickable" position="0.52 0 0" width="1.04" height="0.88" depth="0.04"
+               color="#dc2626" data-action="open-cabinet"></a-box>
+        <a-text value="ARMARIO LLAVES\n(CERRADO)" position="0.52 0.1 0.03" align="center" width="1.5" color="#ffffff"></a-text>
+      </a-entity>
+      <a-entity id="cabinet-keys-container" position="0 0 0.05" visible="false">
+        <a-text value="ELIGE LA LLAVE DE LA MARCA PINTADA:" position="0 0.34 0.02" align="center" width="1.35" color="#fde047"></a-text>
+      </a-entity>
+    </a-entity>
+
+    <!-- LLAVE MAESTRA SUELO -->
+    <a-entity id="master-key" class="grabbable" position="3.8 0.08 -4.8" data-item="master-key">
+      <a-torus position="0 0 0.07" radius="0.04" radius-tubular="0.012" rotation="90 0 0" color="#facc15" metalness="0.8"></a-torus>
+      <a-box position="0 0 -0.02" width="0.018" height="0.012" depth="0.12" color="#facc15" metalness="0.8"></a-box>
+      <a-box position="0.015 0 -0.06" width="0.02" height="0.012" depth="0.03" color="#facc15" metalness="0.8"></a-box>
+      <a-ring position="0 0.01 0" rotation="-90 0 0" radius-inner="0.08" radius-outer="0.11" material="shader: flat; color: #fde047; opacity: 0.6"
+              animation="property: scale; to: 1.35 1.35 1.35; dir: alternate; loop: true; dur: 900"></a-ring>
+    </a-entity>
+  </a-entity>
+
+  <!-- ZONA 2: EXTERIOR NEVADO -->
+  <a-entity id="zone-exterior">
+    <a-box position="0 -0.1 33.5" width="16" height="0.2" depth="53" color="#cbd5e1" roughness="0.85"></a-box>
+    <a-box position="-8 2.5 33.5" width="0.4" height="5" depth="53" color="#1e293b"></a-box>
+    <a-box position="8 2.5 33.5" width="0.4" height="5" depth="53" color="#1e293b"></a-box>
+    <a-box position="0 2.5 60" width="16.4" height="5" depth="0.4" color="#1e293b"></a-box>
+
+    <a-entity position="-6.5 0 18">
+      <a-cylinder position="0 2.2 0" radius="0.1" height="4.4" color="#0f172a"></a-cylinder>
+      <a-sphere position="0 4.4 0" radius="0.28" material="shader: flat; color: #fef08a"></a-sphere>
+    </a-entity>
+    <a-entity position="6.5 0 36">
+      <a-cylinder position="0 2.2 0" radius="0.1" height="4.4" color="#0f172a"></a-cylinder>
+      <a-sphere position="0 4.4 0" radius="0.28" material="shader: flat; color: #fef08a"></a-sphere>
+    </a-entity>
+    <a-entity position="-6.5 0 54">
+      <a-cylinder position="0 2.2 0" radius="0.1" height="4.4" color="#0f172a"></a-cylinder>
+      <a-sphere position="0 4.4 0" radius="0.28" material="shader: flat; color: #fef08a"></a-sphere>
+    </a-entity>
+
+    <a-entity id="ice-patches">
+      <a-cylinder class="ice-patch" position="-2.2 0.01 16" radius="1.65" height="0.02" color="#7dd3fc" roughness="0.05" metalness="0.3"></a-cylinder>
+      <a-cylinder class="ice-patch" position="2.4 0.01 24" radius="1.8" height="0.02" color="#7dd3fc" roughness="0.05" metalness="0.3"></a-cylinder>
+      <a-cylinder class="ice-patch" position="-1.5 0.01 33" radius="1.9" height="0.02" color="#7dd3fc" roughness="0.05" metalness="0.3"></a-cylinder>
+      <a-cylinder class="ice-patch" position="2.1 0.01 42" radius="1.7" height="0.02" color="#7dd3fc" roughness="0.05" metalness="0.3"></a-cylinder>
+      <a-cylinder class="ice-patch" position="-2.0 0.01 50" radius="1.75" height="0.02" color="#7dd3fc" roughness="0.05" metalness="0.3"></a-cylinder>
+    </a-entity>
+
+    <!-- CUADRO DE PLOMOS -->
+    <a-entity id="fuse-box" position="0 1.45 59.65">
+      <a-box width="1.4" height="1.6" depth="0.25" color="#334155"></a-box>
+      <a-plane position="0 0.45 0.14" width="1.15" height="0.35" color="#0f172a"></a-plane>
+      <a-text id="fuse-status-text" value="CUADRO ELECTRICO TALLER\nESTADO: CORTE POR TORMENTA" align="center" position="0 0.45 0.15" width="1.9" color="#f87171"></a-text>
+      <a-box id="fuse-switch" class="clickable" position="0 -0.15 0.18" width="0.45" height="0.55" depth="0.16"
+             color="#ef4444" data-action="flip-fuses"></a-box>
+      <a-text value="SUBIR PLOMOS" align="center" position="0 -0.58 0.15" width="1.8" color="#ffffff"></a-text>
+    </a-entity>
+
+    <a-entity id="snow-container"></a-entity>
+    <a-entity id="hail-container"></a-entity>
+  </a-entity>
+
+  <!-- VEHÍCULO -->
+  <a-entity id="car-entity" position="0 0 11.5">
+    <a-box position="0 0.52 0" width="1.75" height="0.52" depth="3.8" color="#64748b" metalness="0.4" roughness="0.5"></a-box>
+    <a-box position="0 0.98 -0.15" width="1.5" height="0.48" depth="2.05" color="#475569" metalness="0.4"></a-box>
+    <a-box position="0 0.96 0.89" rotation="-22 0 0" width="1.42" height="0.44" depth="0.06" color="#0f172a" roughness="0.1"></a-box>
+    <a-box position="0 0.96 -1.19" rotation="22 0 0" width="1.42" height="0.44" depth="0.06" color="#0f172a" roughness="0.1"></a-box>
+    <a-box position="-0.62 0.56 -1.91" width="0.32" height="0.16" depth="0.05" material="shader: flat; color: #fef08a"></a-box>
+    <a-box position="0.62 0.56 -1.91" width="0.32" height="0.16" depth="0.05" material="shader: flat; color: #fef08a"></a-box>
+    <a-box position="-0.62 0.56 1.91" width="0.32" height="0.16" depth="0.05" material="shader: flat; color: #ef4444"></a-box>
+    <a-box position="0.62 0.56 1.91" width="0.32" height="0.16" depth="0.05" material="shader: flat; color: #ef4444"></a-box>
+    <a-cylinder position="-0.88 0.32 -1.2" rotation="0 0 90" radius="0.32" height="0.22" color="#111827"></a-cylinder>
+    <a-cylinder position="0.88 0.32 -1.2" rotation="0 0 90" radius="0.32" height="0.22" color="#111827"></a-cylinder>
+    <a-cylinder position="-0.88 0.32 1.2" rotation="0 0 90" radius="0.32" height="0.22" color="#111827"></a-cylinder>
+    <a-cylinder position="0.88 0.32 1.2" rotation="0 0 90" radius="0.32" height="0.22" color="#111827"></a-cylinder>
+
+    <a-box id="car-push-zone" class="clickable" position="0 0.65 1.95" width="1.6" height="0.65" depth="0.2"
+           color="#38bdf8" opacity="0.35" transparent="true" data-action="push-car">
+      <a-text value="EMPUJAR COCHE\nHACIA CABINA" align="center" position="0 0.05 0.12" width="2.2" color="#ffffff"></a-text>
+    </a-box>
+
+    <a-box id="car-ignition" class="clickable" position="-0.92 0.72 -0.2" width="0.12" height="0.28" depth="0.32"
+           color="#facc15" data-action="start-car">
+      <a-text value="CONTACTO\nARRANCAR" position="-0.08 0 0" rotation="0 -90 0" align="center" width="1.2" color="#0f172a"></a-text>
+    </a-box>
+
+    <a-entity id="car-dents-container"></a-entity>
+  </a-entity>
+
+  <!-- PANEL DE VICTORIA -->
+  <a-entity id="victory-panel" visible="false" position="0 1.65 -2">
+    <a-box width="2.6" height="1.65" depth="0.12" color="#0f172a"></a-box>
+    <a-plane position="0 0 0.065" width="2.52" height="1.57" color="#1e293b"></a-plane>
+    <a-text id="victory-title" value="🎄 ¡FELIZ NAVIDAD EN EGIBIDE! 🎄" align="center" position="0 0.56 0.08" width="3.1" color="#fde047"></a-text>
+    <a-text id="victory-desc" value="Has superado la prueba del Taller de Automoción.\n(¡Menudo susto con la marcha metida contra la pared!)" align="center" position="0 0.24 0.08" width="2.1" color="#f8fafc"></a-text>
+    <a-text id="victory-stats" value="Tiempo: 00:00 · Penalización: 0s" align="center" position="0 -0.06 0.08" width="2.2" color="#34d399"></a-text>
+
+    <a-box id="btn-victory-next" class="clickable" position="-0.62 -0.45 0.1" width="1.05" height="0.32" depth="0.1"
+           color="#16a34a" data-action="victory-next">
+      <a-text id="btn-victory-next-text" value="COMPLETADO · MENÚ" align="center" position="0 0 0.06" width="1.75" color="#ffffff"></a-text>
+    </a-box>
+
+    <a-box id="btn-victory-menu" class="clickable" position="0.62 -0.45 0.1" width="1.05" height="0.32" depth="0.1"
+           color="#0284c7" data-action="victory-menu">
+      <a-text value="VOLVER AL MENÚ" align="center" position="0 0 0.06" width="1.75" color="#ffffff"></a-text>
+    </a-box>
+  </a-entity>
+
+</a-scene>
+
+<script>
+(function() {
+  'use strict';
+
+  const SoundFX = {
+    ctx: null,
+    init() {
+      if (!this.ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) this.ctx = new AudioCtx();
+      }
+      if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+    },
+    playTone(freq, type, duration, vol = 0.15, slideTo = null) {
+      this.init();
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+      gain.gain.setValueAtTime(vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + duration);
+    },
+    grab() { this.playTone(420, 'sine', 0.12, 0.14, 680); },
+    drop() { this.playTone(260, 'triangle', 0.14, 0.14, 140); },
+    click() { this.playTone(620, 'square', 0.08, 0.1, 880); },
+    spray() {
+      this.init();
+      if (!this.ctx) return;
+      const bufferSize = this.ctx.sampleRate * 0.25;
+      const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+      const noise = this.ctx.createBufferSource();
+      noise.buffer = buffer;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = 2800;
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.18, this.ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.25);
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.ctx.destination);
+      noise.start();
+    },
+    powerUp() {
+      this.playTone(180, 'sawtooth', 0.35, 0.16, 540);
+      setTimeout(() => this.playTone(540, 'sine', 0.3, 0.15, 760), 180);
+    },
+    hailHit() { this.playTone(150, 'sawtooth', 0.28, 0.22, 65); },
+    slip() { this.playTone(520, 'sine', 0.3, 0.16, 190); },
+    crash() {
+      this.playTone(110, 'sawtooth', 0.55, 0.28, 35);
+      setTimeout(() => this.playTone(85, 'square', 0.45, 0.22, 30), 100);
+    },
+    victory() {
+      const notes = [523.25, 659.25, 783.99, 1046.50];
+      notes.forEach((n, i) => setTimeout(() => this.playTone(n, 'triangle', 0.35, 0.18), i * 140));
+    }
+  };
+
+  const BRANDS = ['SEAT', 'FORD', 'VOLVO', 'CUPRA', 'MAZDA', 'TOYOTA'];
+  const GameState = {
+    phase: 1,
+    powerRestored: false,
+    gateClosed: false,
+    carZ: 11.5,
+    targetBrand: '',
+    paintedCount: 0,
+    cabinetUnlocked: false,
+    victoryTriggered: false,
+    startTime: Date.now(),
+    penaltySeconds: 0,
+    skipArmedTime: 0,
+    heldObject: null,
+    heldByHand: null,
+    playerSlipTimer: 0,
+    playerSlipDir: { x: 0, z: 0 },
+    consoleErrors: []
+  };
+
+  window.addEventListener('error', (e) => GameState.consoleErrors.push(e.message));
+
+  const TextureCache = {};
+  function getWorkshopFloorTexture() {
+    if (TextureCache.floor) return TextureCache.floor;
+    const canvas = document.createElement('canvas');
+    canvas.width = 512; canvas.height = 512;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(0, 0, 512, 512);
+    ctx.strokeStyle = '#475569';
+    ctx.lineWidth = 4;
+    for (let i = 0; i <= 512; i += 64) {
+      ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 512); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(512, i); ctx.stroke();
+    }
+    ctx.fillStyle = '#eab308';
+    ctx.fillRect(0, 480, 512, 32);
+    ctx.fillStyle = '#0f172a';
+    for (let x = -32; x < 512; x += 48) {
+      ctx.beginPath();
+      ctx.moveTo(x, 480); ctx.lineTo(x + 24, 480); ctx.lineTo(x + 8, 512); ctx.lineTo(x - 16, 512);
+      ctx.fill();
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(4, 4);
+    TextureCache.floor = tex;
+    return tex;
+  }
+
+  const monitorCanvas = document.createElement('canvas');
+  monitorCanvas.width = 1024; monitorCanvas.height = 576;
+  const monitorCtx = monitorCanvas.getContext('2d');
+  let monitorTexture = null;
+
+  function updateMonitorAndHUD() {
+    const objectives = {
+      1: 'FASE 1: ¡Sin luz! Sal al exterior nevado (50m), esquiva el granizo y sube los plomos.',
+      2: 'FASE 2: ¡Luz restaurada! Vuelve al taller sin resbalar en el hielo y cierra el portón.',
+      3: 'FASE 3: Empuja el coche hacia el interior de la cabina de pintura.',
+      4: `FASE 4: Coge la pistola de pintar y repara los golpes del coche (${GameState.paintedCount}/${GameState.targetBrand.length}).`,
+      5: 'FASE 5: Busca la llave amarilla en el suelo, abre el armario y coge la llave de la marca.',
+      6: 'FASE 6: ¡Con la llave en mano, acércate a la puerta del conductor y arráncalo!',
+      7: '¡RETO COMPLETADO! Feliz Navidad en EGIBIDE.'
+    };
+    const currentText = objectives[GameState.phase] || '';
+    const hudObj = document.getElementById('hud-objective');
+    if (hudObj) hudObj.textContent = currentText;
+
+    const elapsed = Math.floor((Date.now() - GameState.startTime) / 1000) + GameState.penaltySeconds;
+    const mins = String(Math.floor(elapsed / 60)).padStart(2, '0');
+    const secs = String(elapsed % 60).padStart(2, '0');
+    const hudTime = document.getElementById('hud-time');
+    const hudPen = document.getElementById('hud-pen');
+    if (hudTime) hudTime.textContent = `${mins}:${secs}`;
+    if (hudPen) hudPen.textContent = `Penalización: +${GameState.penaltySeconds} s`;
+
+    const ctx = monitorCtx;
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(0, 0, 1024, 576);
+    ctx.strokeStyle = GameState.powerRestored ? '#38bdf8' : '#ef4444';
+    ctx.lineWidth = 10;
+    ctx.strokeRect(14, 14, 996, 548);
+
+    ctx.fillStyle = '#38bdf8';
+    ctx.font = 'bold 34px sans-serif';
+    ctx.fillText('EGIBIDE · TALLER DE AUTOMOCIÓN (NAVIDAD)', 44, 72);
+
+    ctx.fillStyle = GameState.powerRestored ? '#34d399' : '#f87171';
+    ctx.font = 'bold 28px sans-serif';
+    ctx.fillText(`ESTADO ELÉCTRICO: ${GameState.powerRestored ? 'OPERATIVO (230V/400V)' : 'APAGÓN POR TORMENTA'}`, 44, 130);
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '26px sans-serif';
+    wrapCanvasText(ctx, currentText, 44, 205, 930, 38);
+
+    const progressPct = Math.min(100, Math.round(((GameState.phase - 1) / 6) * 100));
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(44, 370, 936, 42);
+    ctx.fillStyle = '#22c55e';
+    ctx.fillRect(44, 370, (936 * progressPct) / 100, 42);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 24px sans-serif';
+    ctx.fillText(`PROGRESO: ${progressPct}%   |   TIEMPO: ${mins}:${secs} (+${GameState.penaltySeconds}s pen.)`, 44, 465);
+
+    if (GameState.paintedCount > 0) {
+      const revealed = GameState.targetBrand.slice(0, GameState.paintedCount);
+      ctx.fillStyle = '#fde047';
+      ctx.font = 'bold 32px sans-serif';
+      ctx.fillText(`MARCA DETECTADA EN CARROCERÍA: ${revealed}`, 44, 525);
+    }
+
+    if (monitorTexture) monitorTexture.needsUpdate = true;
+  }
+
+  function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight) {
+    const words = text.split(' ');
+    let line = '';
+    for (let n = 0; n < words.length; n++) {
+      const testLine = line + words[n] + ' ';
+      if (ctx.measureText(testLine).width > maxWidth && n > 0) {
+        ctx.fillText(line, x, y);
+        line = words[n] + ' ';
+        y += lineHeight;
+      } else {
+        line = testLine;
+      }
+    }
+    ctx.fillText(line, x, y);
+  }
+
+  function showToast(msg) {
+    const hudObj = document.getElementById('hud-objective');
+    if (hudObj) hudObj.textContent = msg;
+    const vrToast = document.getElementById('vr-toast');
+    const vrText = document.getElementById('vr-toast-text');
+    if (vrToast && vrText) {
+      vrText.setAttribute('value', msg);
+      vrToast.setAttribute('visible', true);
+      clearTimeout(vrToast._timer);
+      vrToast._timer = setTimeout(() => vrToast.setAttribute('visible', false), 3500);
+    }
+  }
+
+  function triggerScreenFlash(color = '#ffffff') {
+    const el = document.getElementById('flash-overlay');
+    if (el) {
+      el.style.background = color;
+      el.style.opacity = '0.75';
+      setTimeout(() => { el.style.opacity = '0'; }, 220);
+    }
+    const veil = document.getElementById('vr-veil');
+    if (veil) {
+      veil.setAttribute('material', 'color', color);
+      veil.setAttribute('material', 'opacity', 0.75);
+      veil.setAttribute('visible', true);
+      setTimeout(() => {
+        veil.setAttribute('material', 'opacity', 0);
+        veil.setAttribute('visible', false);
+      }, 240);
+    }
+  }
+
+  function setupPuzzle() {
+    GameState.targetBrand = BRANDS[Math.floor(Math.random() * BRANDS.length)];
+    GameState.phase = 1;
+    GameState.powerRestored = false;
+    GameState.gateClosed = false;
+    GameState.carZ = 11.5;
+    GameState.paintedCount = 0;
+    GameState.cabinetUnlocked = false;
+    GameState.victoryTriggered = false;
+    GameState.startTime = Date.now();
+    GameState.penaltySeconds = 0;
+    GameState.skipArmedTime = 0;
+
+    const keySpots = [
+      { x: 4.5, z: -5.2 },
+      { x: -4.2, z: 4.5 },
+      { x: 4.8, z: 4.2 },
+      { x: -2.6, z: -5.5 }
+    ];
+    const spot = keySpots[Math.floor(Math.random() * keySpots.length)];
+    const masterKey = document.getElementById('master-key');
+    if (masterKey) {
+      masterKey.setAttribute('position', `${spot.x} 0.08 ${spot.z}`);
+      masterKey.setAttribute('visible', true);
+      masterKey.dataset.initPos = `${spot.x} 0.08 ${spot.z}`;
+    }
+
+    const sprayGun = document.getElementById('spray-gun');
+    if (sprayGun) {
+      sprayGun.setAttribute('position', '5.1 1.12 -2.2');
+      sprayGun.dataset.initPos = '5.1 1.12 -2.2';
+    }
+
+    const dentsContainer = document.getElementById('car-dents-container');
+    dentsContainer.innerHTML = '';
+    const dentOffsets = [
+      { x: -0.9, y: 0.62, z: -0.9, rot: '0 -90 0' },
+      { x: -0.9, y: 0.62, z: 0.6, rot: '0 -90 0' },
+      { x: 0.9, y: 0.62, z: -0.9, rot: '0 90 0' },
+      { x: 0.9, y: 0.62, z: 0.6, rot: '0 90 0' },
+      { x: 0, y: 0.8, z: -1.45, rot: '-90 0 0' },
+      { x: 0, y: 1.24, z: -0.15, rot: '-90 0 0' }
+    ];
+
+    for (let i = 0; i < GameState.targetBrand.length; i++) {
+      const off = dentOffsets[i % dentOffsets.length];
+      const dent = document.createElement('a-entity');
+      dent.setAttribute('position', `${off.x} ${off.y} ${off.z}`);
+      dent.setAttribute('rotation', off.rot);
+
+      const spotBox = document.createElement('a-circle');
+      spotBox.setAttribute('class', 'clickable car-dent');
+      spotBox.setAttribute('radius', '0.22');
+      spotBox.setAttribute('color', '#334155');
+      spotBox.setAttribute('data-action', 'paint-dent');
+      spotBox.setAttribute('data-index', String(i));
+
+      const letterText = document.createElement('a-text');
+      letterText.setAttribute('value', '?');
+      letterText.setAttribute('align', 'center');
+      letterText.setAttribute('color', '#f8fafc');
+      letterText.setAttribute('width', '2.5');
+      letterText.setAttribute('position', '0 0 0.02');
+
+      dent.appendChild(spotBox);
+      dent.appendChild(letterText);
+      dentsContainer.appendChild(dent);
+    }
+
+    const keysContainer = document.getElementById('cabinet-keys-container');
+    while (keysContainer.children.length > 1) keysContainer.removeChild(keysContainer.lastChild);
+    BRANDS.forEach((brand, idx) => {
+      const col = (idx % 3) - 1;
+      const row = idx < 3 ? 0.08 : -0.22;
+      const kEl = document.createElement('a-entity');
+      kEl.setAttribute('class', 'grabbable brand-key');
+      kEl.setAttribute('position', `${col * 0.3} ${row} 0.04`);
+      kEl.setAttribute('data-item', 'car-key');
+      kEl.setAttribute('data-brand', brand);
+      kEl.dataset.initPos = `${6.61} ${1.45 + row} ${1.5 - col * 0.3}`;
+
+      const tag = document.createElement('a-box');
+      tag.setAttribute('width', '0.18');
+      tag.setAttribute('height', '0.11');
+      tag.setAttribute('depth', '0.03');
+      tag.setAttribute('color', '#0284c7');
+
+      const txt = document.createElement('a-text');
+      txt.setAttribute('value', brand);
+      txt.setAttribute('align', 'center');
+      txt.setAttribute('width', '0.95');
+      txt.setAttribute('color', '#ffffff');
+      txt.setAttribute('position', '0 0 0.02');
+
+      kEl.appendChild(tag);
+      kEl.appendChild(txt);
+      keysContainer.appendChild(kEl);
+    });
+
+    const snowCont = document.getElementById('snow-container');
+    snowCont.innerHTML = '';
+    for (let i = 0; i < 65; i++) {
+      const s = document.createElement('a-sphere');
+      s.setAttribute('radius', '0.045');
+      s.setAttribute('material', 'shader: flat; color: #ffffff');
+      s.setAttribute('position', `${(Math.random() - 0.5) * 14} ${1 + Math.random() * 6} ${8 + Math.random() * 50}`);
+      snowCont.appendChild(s);
+    }
+
+    const hailCont = document.getElementById('hail-container');
+    hailCont.innerHTML = '';
+    for (let i = 0; i < 14; i++) {
+      const h = document.createElement('a-sphere');
+      h.setAttribute('class', 'hail-stone');
+      h.setAttribute('radius', '0.24');
+      h.setAttribute('color', '#bae6fd');
+      h.setAttribute('metalness', '0.4');
+      h.setAttribute('position', `${(Math.random() - 0.5) * 12} ${4 + Math.random() * 8} ${15 + i * 3.1}`);
+      hailCont.appendChild(h);
+    }
+
+    updateMonitorAndHUD();
+  }
+
+  function grabOrDropObject(el, handSource) {
+    if (!el) return;
+    if (GameState.heldObject === el) {
+      releaseHeldObject(false);
+      return;
+    }
+    if (GameState.heldObject) releaseHeldObject(false);
+
+    GameState.heldObject = el;
+    GameState.heldByHand = handSource;
+    SoundFX.grab();
+    showToast(`Objeto cogido: ${el.dataset.brand ? 'Llave ' + el.dataset.brand : el.dataset.item}`);
+  }
+
+  function releaseHeldObject(throwForward = false) {
+    const el = GameState.heldObject;
+    if (!el) return;
+    const worldPos = new THREE.Vector3();
+    el.object3D.getWorldPosition(worldPos);
+    const safeY = Math.max(0.08, worldPos.y);
+    el.setAttribute('position', `${worldPos.x.toFixed(2)} ${safeY.toFixed(2)} ${worldPos.z.toFixed(2)}`);
+    if (throwForward) {
+      const cam = document.getElementById('player-camera').object3D;
+      const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.getWorldQuaternion(new THREE.Quaternion()));
+      el.setAttribute('position', `${(worldPos.x + dir.x * 0.9).toFixed(2)} 0.12 ${(worldPos.z + dir.z * 0.9).toFixed(2)}`);
+    }
+    GameState.heldObject = null;
+    GameState.heldByHand = null;
+    SoundFX.drop();
+  }
+
+  function executeSharedAction(targetEl, handSource = 'pc') {
+    if (!targetEl) return;
+
+    if (targetEl.classList.contains('grabbable')) {
+      grabOrDropObject(targetEl, handSource);
+      return;
+    }
+
+    const action = targetEl.dataset.action;
+    if (!action) return;
+
+    if (action === 'reset-room') {
+      SoundFX.click();
+      location.reload();
+      return;
+    }
+
+    if (action === 'skip-level') {
+      const elapsedReal = (Date.now() - GameState.startTime) / 1000;
+      if (elapsedReal < 60) {
+        SoundFX.click();
+        showToast(`Botón bloqueado durante los primeros 60s (faltan ${Math.ceil(60 - elapsedReal)}s).`);
+        return;
+      }
+      const now = Date.now();
+      if (now - GameState.skipArmedTime > 5000) {
+        GameState.skipArmedTime = now;
+        SoundFX.click();
+        targetEl.setAttribute('color', '#f59e0b');
+        document.getElementById('btn-skip-label').setAttribute('value', 'CONFIRMAR\n(+120s PEN.)');
+        showToast('¡Pulsa de nuevo en menos de 5s para saltar nivel (+120s penalización)!');
+      } else {
+        GameState.penaltySeconds += 120;
+        SoundFX.powerUp();
+        showToast('Nivel saltado con penalización de +120s.');
+        completeVictory();
+      }
+      return;
+    }
+
+    if (action === 'flip-fuses') {
+      if (GameState.powerRestored) {
+        showToast('Los plomos ya están subidos y hay corriente en el taller.');
+        return;
+      }
+      GameState.powerRestored = true;
+      GameState.phase = 2;
+      SoundFX.powerUp();
+      triggerScreenFlash('#fef08a');
+      document.getElementById('workshop-light').setAttribute('intensity', '1.15');
+      document.getElementById('fuse-switch').setAttribute('color', '#22c55e');
+      document.getElementById('fuse-status-text').setAttribute('value', 'CUADRO ELECTRICO TALLER\nESTADO: CORRIENTE ACTIVA');
+      document.getElementById('fuse-status-text').setAttribute('color', '#34d399');
+      showToast('¡Plomos subidos! Vuelve al taller esquivando los charcos de hielo.');
+      updateMonitorAndHUD();
+      return;
+    }
+
+    if (action === 'toggle-gate') {
+      if (!GameState.powerRestored) {
+        SoundFX.click();
+        showToast('No hay electricidad. Sal fuera (50m) a subir los plomos primero.');
+        return;
+      }
+      if (GameState.gateClosed) {
+        showToast('El portón eléctrico ya está cerrado y el taller aislado del frío.');
+        return;
+      }
+      const rigPos = document.getElementById('rig').object3D.position;
+      if (rigPos.z > 6.3) {
+        showToast('Entra dentro del taller antes de cerrar el portón eléctrico.');
+        return;
+      }
+      GameState.gateClosed = true;
+      GameState.phase = 3;
+      SoundFX.powerUp();
+      const gate = document.getElementById('workshop-gate');
+      gate.setAttribute('animation', 'property: position; to: 0 1.8 6.95; dur: 1200; easing: easeInOutQuad');
+      document.getElementById('gate-lever-btn').setAttribute('color', '#22c55e');
+      setTimeout(() => {
+        document.getElementById('zone-exterior').setAttribute('visible', false);
+        document.getElementById('exterior-light').setAttribute('intensity', '0');
+      }, 1300);
+      showToast('¡Portón cerrado! Ahora empuja el coche hasta la cabina de pintura.');
+      updateMonitorAndHUD();
+      return;
+    }
+
+    if (action === 'push-car') {
+      if (!GameState.gateClosed) {
+        SoundFX.click();
+        showToast('Primero restaura la luz y cierra el portón eléctrico del taller.');
+        return;
+      }
+      if (GameState.phase > 3) {
+        showToast('El coche ya está colocado dentro de la cabina de pintura.');
+        return;
+      }
+      SoundFX.drop();
+      GameState.carZ -= 4.6;
+      const car = document.getElementById('car-entity');
+      if (GameState.carZ <= -2.0) {
+        GameState.carZ = -2.2;
+        GameState.phase = 4;
+        document.getElementById('car-push-zone').setAttribute('visible', false);
+        showToast('¡Coche en cabina! Coge la pistola de pintar de la mesa y pinta cada golpe.');
+      } else {
+        showToast('Empujando coche hacia la cabina... ¡Sigue empujando!');
+      }
+      car.setAttribute('animation', `property: position; to: 0 0 ${GameState.carZ}; dur: 650; easing: easeOutQuad`);
+      updateMonitorAndHUD();
+      return;
+    }
+
+    if (action === 'paint-dent') {
+      if (GameState.phase < 4) {
+        showToast('Mete primero el coche dentro de la cabina de pintura.');
+        return;
+      }
+      if (!GameState.heldObject || GameState.heldObject.dataset.item !== 'spray-gun') {
+        SoundFX.click();
+        showToast('Necesitas tener la PISTOLA DE PINTAR en la mano para reparar los golpes.');
+        return;
+      }
+      if (targetEl.dataset.painted === '1') return;
+
+      const idx = parseInt(targetEl.dataset.index, 10);
+      const letter = GameState.targetBrand[idx];
+      targetEl.dataset.painted = '1';
+      targetEl.setAttribute('color', '#0284c7');
+      const txtEl = targetEl.parentNode.querySelector('a-text');
+      if (txtEl) {
+        txtEl.setAttribute('value', letter);
+        txtEl.setAttribute('color', '#fde047');
+      }
+      SoundFX.spray();
+      GameState.paintedCount++;
+
+      if (GameState.paintedCount >= GameState.targetBrand.length) {
+        GameState.phase = 5;
+        releaseHeldObject(false);
+        showToast(`¡Carrocería pintada! Marca revelada: ${GameState.targetBrand}. Busca la llave del armario en el suelo.`);
+      } else {
+        showToast(`Golpe pintado: aparece la letra "${letter}" (${GameState.paintedCount}/${GameState.targetBrand.length}).`);
+      }
+      updateMonitorAndHUD();
+      return;
+    }
+
+    if (action === 'open-cabinet') {
+      if (GameState.cabinetUnlocked) return;
+      if (GameState.phase < 5) {
+        showToast('Termina primero de pintar el coche en la cabina.');
+        return;
+      }
+      if (!GameState.heldObject || GameState.heldObject.dataset.item !== 'master-key') {
+        SoundFX.click();
+        showToast('El armario de llaves está cerrado. Busca la llave amarilla caída en el suelo.');
+        return;
+      }
+      GameState.cabinetUnlocked = true;
+      releaseHeldObject(false);
+      document.getElementById('master-key').setAttribute('visible', false);
+      SoundFX.powerUp();
+      document.getElementById('cabinet-door-pivot').setAttribute('animation', 'property: rotation; to: 0 -105 0; dur: 700; easing: easeOutQuad');
+      document.getElementById('cabinet-keys-container').setAttribute('visible', true);
+      showToast(`¡Armario abierto! Coge la llave correspondiente a la marca ${GameState.targetBrand}.`);
+      updateMonitorAndHUD();
+      return;
+    }
+
+    if (action === 'start-car') {
+      if (GameState.phase < 5 || !GameState.cabinetUnlocked) {
+        showToast('Aún no has abierto el armario de llaves del vehículo.');
+        return;
+      }
+      if (!GameState.heldObject || GameState.heldObject.dataset.item !== 'car-key') {
+        SoundFX.click();
+        showToast(`Coge del armario la llave de la marca ${GameState.targetBrand} para arrancar el coche.`);
+        return;
+      }
+      if (GameState.heldObject.dataset.brand !== GameState.targetBrand) {
+        SoundFX.hailHit();
+        showToast(`Esa llave es de ${GameState.heldObject.dataset.brand}, ¡no encaja! Necesitas la de ${GameState.targetBrand}.`);
+        return;
+      }
+
+      GameState.phase = 6;
+      releaseHeldObject(false);
+      SoundFX.powerUp();
+      showToast('¡Motor arrancado!... ¡CUIDADO, ESTABA LA PRIMERA MARCHA METIDA!');
+
+      const car = document.getElementById('car-entity');
+      car.setAttribute('animation', 'property: position; to: 0 0 -4.8; dur: 650; easing: easeInCubic');
+
+      setTimeout(() => {
+        SoundFX.crash();
+        triggerScreenFlash('#fde047');
+        car.setAttribute('rotation', '0 6 -3');
+        completeVictory();
+      }, 680);
+      return;
+    }
+
+    if (action === 'victory-next') {
+      SoundFX.click();
+      if (window.EgibideVR && typeof window.EgibideVR.irSiguiente === 'function') {
+        window.EgibideVR.irSiguiente();
+      } else {
+        location.reload();
+      }
+      return;
+    }
+
+    if (action === 'victory-menu') {
+      SoundFX.click();
+      if (window.EgibideVR && typeof window.EgibideVR.volverMenu === 'function') {
+        window.EgibideVR.volverMenu();
+      } else {
+        location.reload();
+      }
+    }
+  }
+
+  function completeVictory() {
+    if (GameState.victoryTriggered) return;
+    GameState.victoryTriggered = true;
+    GameState.phase = 7;
+    SoundFX.victory();
+    updateMonitorAndHUD();
+
+    const info = (window.EgibideVR && typeof window.EgibideVR.registrarVictoria === 'function')
+      ? window.EgibideVR.registrarVictoria()
+      : { haySiguiente: false };
+
+    const elapsed = Math.floor((Date.now() - GameState.startTime) / 1000) + GameState.penaltySeconds;
+    const mins = String(Math.floor(elapsed / 60)).padStart(2, '0');
+    const secs = String(elapsed % 60).padStart(2, '0');
+
+    const panel = document.getElementById('victory-panel');
+    const nextBtnText = document.getElementById('btn-victory-next-text');
+    const statsText = document.getElementById('victory-stats');
+
+    if (nextBtnText) {
+      nextBtnText.setAttribute('value', info.haySiguiente ? 'SIGUIENTE SALA' : 'COMPLETADO · MENÚ');
+    }
+    if (statsText) {
+      statsText.setAttribute('value', `Marca: ${GameState.targetBrand}  |  Tiempo: ${mins}:${secs} (+${GameState.penaltySeconds}s pen.)`);
+    }
+
+    const rigPos = document.getElementById('rig').object3D.position;
+    const targetX = Math.max(-4.5, Math.min(4.5, rigPos.x));
+    const targetZ = Math.max(-4.5, Math.min(4.5, rigPos.z - 2.2));
+    panel.setAttribute('position', `${targetX.toFixed(2)} 1.65 ${targetZ.toFixed(2)}`);
+    panel.setAttribute('visible', true);
+
+    if (window.EgibideMP && typeof window.EgibideMP.broadcastVictory === 'function') {
+      window.EgibideMP.broadcastVictory({ brand: GameState.targetBrand, time: elapsed });
+    }
+  }
+
+  AFRAME.registerComponent('vr-controller-handler', {
+    schema: { hand: { type: 'string', default: 'right' } },
+    init() {
+      this.snapCooldown = false;
+      this.el.addEventListener('triggerdown', () => {
+        const ray = this.el.components.raycaster;
+        if (ray && ray.intersectedEls && ray.intersectedEls.length > 0) {
+          executeSharedAction(ray.intersectedEls[0], this.data.hand);
+        }
+      });
+      this.el.addEventListener('gripdown', () => {
+        if (GameState.heldObject && GameState.heldByHand === this.data.hand) {
+          releaseHeldObject(true);
+          return;
+        }
+        const handPos = new THREE.Vector3();
+        this.el.object3D.getWorldPosition(handPos);
+        const grabbables = document.querySelectorAll('.grabbable');
+        let closest = null, bestDist = 0.65;
+        grabbables.forEach(g => {
+          if (!g.getAttribute('visible') && g.getAttribute('visible') !== null) return;
+          const gPos = new THREE.Vector3();
+          g.object3D.getWorldPosition(gPos);
+          const d = handPos.distanceTo(gPos);
+          if (d < bestDist) { bestDist = d; closest = g; }
+        });
+        if (closest) grabOrDropObject(closest, this.data.hand);
+      });
+      this.el.addEventListener('thumbstickmoved', (evt) => {
+        const { x, y } = evt.detail;
+        if (this.data.hand === 'left') {
+          window._vrStickMove = { x, y };
+        } else {
+          if (Math.abs(x) > 0.65 && !this.snapCooldown) {
+            this.snapCooldown = true;
+            const rig = document.getElementById('rig');
+            const rot = rig.getAttribute('rotation') || { x: 0, y: 0, z: 0 };
+            rig.setAttribute('rotation', { x: 0, y: rot.y + (x > 0 ? -30 : 30), z: 0 });
+          } else if (Math.abs(x) < 0.25) {
+            this.snapCooldown = false;
+          }
+        }
+      });
+    }
+  });
+
+  const keysPressed = {};
+  window.addEventListener('keydown', (e) => {
+    keysPressed[e.code] = true;
+    if (e.code === 'KeyR') location.reload();
+    if (e.code === 'KeyE' && GameState.heldObject) releaseHeldObject(true);
+  });
+  window.addEventListener('keyup', (e) => { keysPressed[e.code] = false; });
+
+  window.addEventListener('mousedown', (e) => {
+    SoundFX.init();
+    if (e.button === 2 && GameState.heldObject) {
+      releaseHeldObject(true);
+      return;
+    }
+    if (e.button === 0) {
+      const ray = document.getElementById('pc-raycaster').components.raycaster;
+      if (ray && ray.intersectedEls && ray.intersectedEls.length > 0) {
+        executeSharedAction(ray.intersectedEls[0], 'pc');
+      } else if (GameState.heldObject && GameState.heldByHand === 'pc') {
+        releaseHeldObject(false);
+      }
+    }
+  });
+  window.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  function resolvePlayerCollisions(nx, nz) {
+    const r = 0.42;
+    nx = Math.max(-6.4 + r, Math.min(6.4 - r, nx));
+    nz = Math.max(-6.4 + r, Math.min(59.0 - r, nz));
+
+    if (nz > 6.55 && nz < 7.45) {
+      if (GameState.gateClosed || Math.abs(nx) > 1.85) {
+        if (nz < 7.0) nz = 6.55;
+        else nz = 7.45;
+      }
+    }
+
+    const obstacles = [
+      { minX: -6.3, maxX: -4.3, minZ: -6.2, maxZ: -4.2 },
+      { minX: -6.1, maxX: -5.1, minZ: -2.4, maxZ: -0.6 },
+      { minX: 4.3, maxX: 6.1, minZ: -4.1, maxZ: -0.9 },
+      { minX: -1.15, maxX: 1.15, minZ: GameState.carZ - 2.1, maxZ: GameState.carZ + 2.1 }
+    ];
+
+    for (const box of obstacles) {
+      if (nx > box.minX - r && nx < box.maxX + r && nz > box.minZ - r && nz < box.maxZ + r) {
+        const dLeft = Math.abs(nx - (box.minX - r));
+        const dRight = Math.abs((box.maxX + r) - nx);
+        const dTop = Math.abs(nz - (box.minZ - r));
+        const dBottom = Math.abs((box.maxZ + r) - nz);
+        const minD = Math.min(dLeft, dRight, dTop, dBottom);
+        if (minD === dLeft) nx = box.minX - r;
+        else if (minD === dRight) nx = box.maxX + r;
+        else if (minD === dTop) nz = box.minZ - r;
+        else nz = box.maxZ + r;
+      }
+    }
+    return { x: nx, z: nz };
+  }
+
+  let lastFrame = performance.now();
+  let hudAccum = 0;
+
+  function mainLoop(now) {
+    const dt = Math.min(1 / 30, (now - lastFrame) / 1000);
+    lastFrame = now;
+
+    const rig = document.getElementById('rig');
+    const cam = document.getElementById('player-camera');
+    if (rig && cam) {
+      const realSec = (Date.now() - GameState.startTime) / 100
