@@ -393,119 +393,152 @@
       <a-box position="11.46 2.35 -18" width="0.12" height="2.4" depth="0.72" color="#475569" material="metalness: 0.75; roughness: 0.3"></a-box>
       <a-box position="7.5 2.35 -18" width="0.08" height="2.3" depth="0.2" color="#475569" material="metalness: 0.75; roughness: 0.3"></a-box>
       <a-plane position="7.5 2.35 -18" width="7.8" height="2.24" color="#bae6fd" opacity="0.16" material="transparent: true; roughness: 0.08; metalness: 0.2"></a-plane>
-      <a-text value="VENTANA AL CALLEJÓN NAVIDEÑO" align="center" color="#fef08a" position="7.5 3.75 -17.65" width="4.2"></a-text>
 
-      <!-- 3. FOSO DEL TALLER REAL DE 1 METRO DE PROFUNDIDAD (y = -1.0m) -->
-      <a-entity id="workshopPit" position="-3.5 0 13.5">
-        <!-- Bordes metálicos de seguridad alrededor del foso (3.0m x 3.8m) -->
-        <a-box position="0 0.04 -1.9" width="3.1" height="0.08" depth="0.16" material="src: #texHazardStripe; repeat: 3 1; roughness: 0.55"></a-box>
-        <a-box position="0 0.04 1.9" width="3.1" height="0.08" depth="0.16" material="src: #texHazardStripe; repeat: 3 1; roughness: 0.55"></a-box>
-        <a-box position="-1.52 0.04 0" width="0.16" height="0.08" depth="3.8" material="src: #texHazardStripe; repeat: 3 1; roughness: 0.55"></a-box>
-        <a-box position="1.52 0.04 0" width="0.16" height="0.08" depth="3.8" material="src: #texHazardStripe; repeat: 3 1; roughness: 0.55"></a-box>
+      <!-- Tramo Este del muro norte (x = 11.5..24, z = -18) con puerta de salida al callejón en x = 14.5..18.5 -->
+      <a-box position="13.0 3.4 -18" width="3.0" height="6.8" depth="0.6" material="src: #texWallIndustrial; repeat: 2 2; roughness: 0.68; metalness: 0.25"></a-box>
+      <a-box position="21.25 3.4 -18" width="5.5" height="6.8" depth="0.6" material="src: #texWallIndustrial; repeat: 2 2; roughness: 0.68; metalness: 0.25"></a-box>
+      <a-box position="16.5 5.2 -18" width="4.0" height="3.2" depth="0.6" material="src: #texWallIndustrial; repeat: 2 1; roughness: 0.68; metalness: 0.25"></a-box>
+      <!-- Puerta interactiva de salida al Callejón Navideño -->
+      <a-box id="alleyExitDoor" class="clickable" position="16.5 1.8 -18" width="3.6" height="3.6" depth="0.22" color="#7c2d12" opacity="0.72" material="transparent: true; metalness: 0.5; roughness: 0.35"></a-box>
 
-        <!-- Paredes interiores verticales de 1.0m de profundidad (de y = -1.0 a y = 0.0) -->
-        <a-box position="0 -0.5 -1.82" width="3.0" height="1.0" depth="0.12" color="#1e293b" material="roughness: 0.75; metalness: 0.35"></a-box>
-        <a-box position="0 -0.5 1.82" width="3.0" height="1.0" depth="0.12" color="#1e293b" material="roughness: 0.75; metalness: 0.35"></a-box>
-        <a-box position="-1.44 -0.5 0" width="0.12" height="1.0" depth="3.64" color="#1e293b" material="roughness: 0.75; metalness: 0.35"></a-box>
-        <a-box position="1.44 -0.5 0" width="0.12" height="1.0" depth="3.64" color="#1e293b" material="roughness: 0.75; metalness: 0.35"></a-box>
+      <!-- Muro Sur, Oeste y Este del gran taller -->
+      <a-box position="0 3.4 22" width="48.6" height="6.8" depth="0.6" material="src: #texWallIndustrial; repeat: 14 2; roughness: 0.68; metalness: 0.25"></a-box>
+      <a-box position="-24 3.4 2" width="0.6" height="6.8" depth="40.6" material="src: #texWallIndustrial; repeat: 12 2; roughness: 0.68; metalness: 0.25"></a-box>
+      <a-box position="24 3.4 2" width="0.6" height="6.8" depth="40.6" material="src: #texWallIndustrial; repeat: 12 2; roughness: 0.68; metalness: 0.25"></a-box>
 
-        <!-- Suelo real del foso a -1.0m de profundidad -->
-        <a-plane position="0 -1.0 0" rotation="-90 0 0" width="2.88" height="3.64" material="src: #texFloorConcrete; repeat: 2 2; roughness: 0.82; metalness: 0.15"></a-plane>
-        <!-- Iluminación de inspección dentro del foso de 1m -->
-        <a-light type="point" position="0 -0.25 0" color="#fef08a" intensity="0.9" distance="5" decay="1.6"></a-light>
+      <!-- Tabiques de la SALA DE RUEDAS (esquina suroeste: x = -24..-11, z = 8..22, puerta en z = 11..14) -->
+      <a-box position="-11 2.2 18" width="0.45" height="4.4" depth="8.0" material="src: #texRoomPartition; repeat: 2 1; roughness: 0.65"></a-box>
+      <a-box position="-11 2.2 9.5" width="0.45" height="4.4" depth="3.0" material="src: #texRoomPartition; repeat: 1 1; roughness: 0.65"></a-box>
+      <a-box position="-11 3.8 12.5" width="0.45" height="1.2" depth="3.0" material="src: #texRoomPartition; repeat: 1 1; roughness: 0.65"></a-box>
+      <a-box position="-17.5 2.2 8" width="13.0" height="4.4" depth="0.45" material="src: #texRoomPartition; repeat: 3 1; roughness: 0.65"></a-box>
 
-        <!-- Zona interactiva para colocar la escalera portátil en el borde/interior del foso -->
-        <a-box id="pitLadderSlot" class="clickable" position="0.95 0.05 0" width="0.95" height="0.1" depth="1.15" color="#f59e0b" opacity="0.45" material="transparent: true"></a-box>
+      <!-- Tabiques de la SALA DEL TRAPERO Y ESCALERA (esquina noroeste: x = -24..-11, z = -18..-5, puerta en z = -10..-7) -->
+      <a-box position="-11 2.2 -14" width="0.45" height="4.4" depth="8.0" material="src: #texRoomPartition; repeat: 2 1; roughness: 0.65"></a-box>
+      <a-box position="-11 2.2 -6.0" width="0.45" height="4.4" depth="2.0" material="src: #texRoomPartition; repeat: 1 1; roughness: 0.65"></a-box>
+      <a-box position="-11 3.8 -8.5" width="0.45" height="1.2" depth="3.0" material="src: #texRoomPartition; repeat: 1 1; roughness: 0.65"></a-box>
+      <a-box position="-17.5 2.2 -5" width="13.0" height="4.4" depth="0.45" material="src: #texRoomPartition; repeat: 3 1; roughness: 0.65"></a-box>
 
-        <!-- Escalera portátil colocada desde el borde superior (y=0.05) hasta el fondo del foso (y=-1.0) -->
-        <a-entity id="pitPlacedLadder" position="0.95 -0.46 0" visible="false">
-          <a-box position="-0.22 0 0" width="0.06" height="1.22" depth="0.06" rotation="0 0 -16" color="#eab308" material="metalness: 0.75; roughness: 0.28"></a-box>
-          <a-box position="0.22 0 0" width="0.06" height="1.22" depth="0.06" rotation="0 0 -16" color="#eab308" material="metalness: 0.75; roughness: 0.28"></a-box>
-          <a-box position="0 -0.38 -0.09" width="0.42" height="0.04" depth="0.05" color="#ca8a04"></a-box>
-          <a-box position="0 -0.05 0" width="0.42" height="0.04" depth="0.05" color="#ca8a04"></a-box>
-          <a-box position="0 0.28 0.09" width="0.42" height="0.04" depth="0.05" color="#ca8a04"></a-box>
+      <!-- Tabique divisorio parcial en el ala este -->
+      <a-box position="12 2.2 8" width="0.45" height="4.4" depth="12.0" material="src: #texRoomPartition; repeat: 3 1; roughness: 0.65"></a-box>
+    </a-entity>
+
+    <!-- ===================================================================== -->
+    <!-- OBJETOS INTERACTIVOS NECESARIOS EN SALAS, FOSO Y ZONA DE SALIDA       -->
+    <!-- ===================================================================== -->
+    <!-- Rueda trasera derecha de repuesto en la Sala de Ruedas -->
+    <a-entity id="spareWheelItem" class="clickable" position="-18.5 0.42 15">
+      <a-torus rotation="0 90 0" radius="0.35" radius-tubular="0.14" color="#18181b" material="roughness: 0.78"></a-torus>
+      <a-cylinder rotation="0 0 90" radius="0.22" height="0.2" color="#e2e8f0" material="metalness: 0.88; roughness: 0.18"></a-cylinder>
+      <a-cylinder rotation="0 0 90" radius="0.12" height="0.22" color="#dc2626" material="metalness: 0.7; roughness: 0.3"></a-cylinder>
+    </a-entity>
+
+    <!-- Único trapero en la Sala del Trapero -->
+    <a-entity id="singleMopItem" class="clickable" position="-15.5 0.85 -12">
+      <a-cylinder position="0 0.25 0" radius="0.022" height="1.45" color="#0284c7" material="metalness: 0.4; roughness: 0.4"></a-cylinder>
+      <a-box position="0 -0.46 0" width="0.42" height="0.09" depth="0.16" color="#f8fafc" material="roughness: 0.9"></a-box>
+    </a-entity>
+
+    <!-- Escalera portátil en la Sala del Trapero para bajar al foso de 1 metro -->
+    <a-entity id="portableLadderItem" class="clickable" position="-19.5 0.72 -14" rotation="0 25 0">
+      <a-box position="-0.22 0 0" width="0.055" height="1.35" depth="0.055" color="#eab308" material="metalness: 0.75; roughness: 0.3"></a-box>
+      <a-box position="0.22 0 0" width="0.055" height="1.35" depth="0.055" color="#eab308" material="metalness: 0.75; roughness: 0.3"></a-box>
+      <a-box position="0 -0.42 0" width="0.42" height="0.04" depth="0.05" color="#ca8a04"></a-box>
+      <a-box position="0 -0.14 0" width="0.42" height="0.04" depth="0.05" color="#ca8a04"></a-box>
+      <a-box position="0 0.14 0" width="0.42" height="0.04" depth="0.05" color="#ca8a04"></a-box>
+      <a-box position="0 0.42 0" width="0.42" height="0.04" depth="0.05" color="#ca8a04"></a-box>
+    </a-entity>
+
+    <!-- Charco de agua en el taller (sin texto flotante) -->
+    <a-cylinder id="puddleWorkshop" class="clickable" position="1.2 0.015 8.2" radius="1.45" height="0.02" color="#38bdf8" opacity="0.62" material="transparent: true; roughness: 0.08; metalness: 0.35"></a-cylinder>
+
+    <!-- Charco de agua cerca de la puerta de salida al callejón (sin texto flotante) -->
+    <a-cylinder id="puddleNearExit" class="clickable" position="16.5 0.015 -14.8" radius="1.55" height="0.02" color="#38bdf8" opacity="0.62" material="transparent: true; roughness: 0.08; metalness: 0.35"></a-cylinder>
+
+    <!-- Máscara de gas y encendedor cerca de la salida / callejón para el Boss Fight -->
+    <a-entity id="gasMaskItem" class="clickable" position="12.2 0.95 -16.2">
+      <a-box position="0 0 0" width="0.26" height="0.16" depth="0.16" color="#1e293b" material="roughness: 0.5"></a-box>
+      <a-cylinder position="-0.08 -0.03 0.09" rotation="90 0 0" radius="0.045" height="0.05" color="#0f172a"></a-cylinder>
+      <a-cylinder position="0.08 -0.03 0.09" rotation="90 0 0" radius="0.045" height="0.05" color="#0f172a"></a-cylinder>
+    </a-entity>
+
+    <a-entity id="igniterItem" class="clickable" position="13.2 0.95 -16.2">
+      <a-box position="0 0 0" width="0.08" height="0.16" depth="0.06" color="#ef4444" material="roughness: 0.35"></a-box>
+      <a-box position="0 0.1 0" width="0.04" height="0.05" depth="0.04" color="#cbd5e1" material="metalness: 0.85"></a-box>
+    </a-entity>
+
+    <!-- ===================================================================== -->
+    <!-- 3. FOSO DEL TALLER REAL DE 1 METRO DE PROFUNDIDAD (y = -1.0m)        -->
+    <!-- ===================================================================== -->
+    <a-entity id="workshopPit" position="-3.5 0 13.5">
+      <!-- Bordes metálicos de seguridad alrededor del foso (3.0m x 3.8m) -->
+      <a-box position="0 0.04 -1.9" width="3.1" height="0.08" depth="0.16" material="src: #texHazardStripe; repeat: 3 1; roughness: 0.55"></a-box>
+      <a-box position="0 0.04 1.9" width="3.1" height="0.08" depth="0.16" material="src: #texHazardStripe; repeat: 3 1; roughness: 0.55"></a-box>
+      <a-box position="-1.52 0.04 0" width="0.16" height="0.08" depth="3.8" material="src: #texHazardStripe; repeat: 3 1; roughness: 0.55"></a-box>
+      <a-box position="1.52 0.04 0" width="0.16" height="0.08" depth="3.8" material="src: #texHazardStripe; repeat: 3 1; roughness: 0.55"></a-box>
+
+      <!-- Paredes interiores verticales de 1.0m de profundidad (de y = -1.0 a y = 0.0) -->
+      <a-box position="0 -0.5 -1.82" width="3.0" height="1.0" depth="0.12" color="#1e293b" material="roughness: 0.75; metalness: 0.35"></a-box>
+      <a-box position="0 -0.5 1.82" width="3.0" height="1.0" depth="0.12" color="#1e293b" material="roughness: 0.75; metalness: 0.35"></a-box>
+      <a-box position="-1.44 -0.5 0" width="0.12" height="1.0" depth="3.64" color="#1e293b" material="roughness: 0.75; metalness: 0.35"></a-box>
+      <a-box position="1.44 -0.5 0" width="0.12" height="1.0" depth="3.64" color="#1e293b" material="roughness: 0.75; metalness: 0.35"></a-box>
+
+      <!-- Suelo real del foso a -1.0m de profundidad -->
+      <a-plane position="0 -1.0 0" rotation="-90 0 0" width="2.88" height="3.64" material="src: #texFloorConcrete; repeat: 2 2; roughness: 0.82; metalness: 0.15"></a-plane>
+      <!-- Iluminación de inspección dentro del foso de 1m -->
+      <a-light type="point" position="0 -0.25 0" color="#fef08a" intensity="0.9" distance="5" decay="1.6"></a-light>
+
+      <!-- Zona interactiva para colocar la escalera portátil en el foso -->
+      <a-box id="pitLadderSlot" class="clickable" position="0.95 0.05 0" width="0.95" height="0.1" depth="1.15" color="#f59e0b" opacity="0.45" material="transparent: true"></a-box>
+
+      <!-- Escalera portátil colocada desde el borde superior (y=0.05) hasta el fondo del foso (y=-1.0) -->
+      <a-entity id="pitPlacedLadder" position="0.95 -0.46 0" visible="false">
+        <a-box position="-0.22 0 0" width="0.06" height="1.22" depth="0.06" rotation="0 0 -16" color="#eab308" material="metalness: 0.75; roughness: 0.28"></a-box>
+        <a-box position="0.22 0 0" width="0.06" height="1.22" depth="0.06" rotation="0 0 -16" color="#eab308" material="metalness: 0.75; roughness: 0.28"></a-box>
+        <a-box position="0 -0.38 -0.09" width="0.42" height="0.04" depth="0.05" color="#ca8a04"></a-box>
+        <a-box position="0 -0.05 0" width="0.42" height="0.04" depth="0.05" color="#ca8a04"></a-box>
+        <a-box position="0 0.28 0.09" width="0.42" height="0.04" depth="0.05" color="#ca8a04"></a-box>
+      </a-entity>
+
+      <!-- Bidón / garrafa de refrigerante en el fondo del foso (y = -0.78m) -->
+      <a-entity id="coolantItem" class="clickable" position="-0.35 -0.78 0">
+        <a-cylinder position="0 0 0" radius="0.17" height="0.42" color="#ec4899" material="roughness: 0.35; metalness: 0.15"></a-cylinder>
+        <a-cylinder position="0 0.24 0" radius="0.07" height="0.08" color="#f472b6"></a-cylinder>
+      </a-entity>
+    </a-entity>
+
+    <!-- Rig de jugador con cámara, HUD de máscara de gas y manos Pico Neo 3 Pro -->
+    <a-entity id="playerRig" position="0 0 11" rotation="0 0 0">
+      <a-camera id="headCam" position="0 1.68 0" look-controls="pointerLockEnabled: false" wasd-controls="enabled: false">
+        <a-entity id="equippedGasMaskHud" position="0 -0.06 -0.35" visible="false">
+          <a-box width="0.22" height="0.11" depth="0.06" color="#1e293b" opacity="0.85" material="transparent: true"></a-box>
+          <a-cylinder position="-0.06 -0.02 0.04" rotation="90 0 0" radius="0.028" height="0.03" color="#0f172a"></a-cylinder>
+          <a-cylinder position="0.06 -0.02 0.04" rotation="90 0 0" radius="0.028" height="0.03" color="#0f172a"></a-cylinder>
         </a-entity>
 
-        <!-- Bidón / garrafa de refrigerante en el fondo del foso (y = -0.78m) -->
-        <a-entity id="coolantItem" class="clickable" position="-0.35 -0.78 0">
-          <a-cylinder position="0 0 0" radius="0.17" height="0.42" color="#ec4899" material="roughness: 0.35; metalness: 0.15"></a-cylinder>
-          <a-cylinder position="0 0.24 0" radius="0.07" height="0.08" color="#f472b6"></a-cylinder>
-          <a-text value="REFRIGERANTE (FOSO -1m)\n[Baja con escalera y coge]" align="center" color="#fbcfe8" position="0 0.52 0" width="2.6"></a-text>
+        <!-- Anclaje de objeto sostenido en mano -->
+        <a-entity id="heldItemAnchor" position="0.34 -0.26 -0.62">
+          <a-entity id="heldVisualGroup"></a-entity>
         </a-entity>
+      </a-camera>
 
-        <a-text id="pitStatusLabel" value="FOSO DEL TALLER (-1.0m)\n[Coloca la escalera para bajar]" align="center" color="#fbbf24" position="0 1.05 -1.98" width="4.5"></a-text>
-      </a-entity>
-
-      <!-- Objetos interactivos del taller y salas anexas -->
-      <a-entity id="spareWheelItem" class="clickable" position="-18.5 0.42 15">
-        <a-torus rotation="0 90 0" radius="0.35" radius-tubular="0.14" color="#18181b" material="roughness: 0.78"></a-torus>
-        <a-cylinder rotation="0 0 90" radius="0.22" height="0.2" color="#e2e8f0" material="metalness: 0.88; roughness: 0.18"></a-cylinder>
-        <a-text value="RUEDA TRAS. DER. (SALA RUEDAS)\n[Clic para coger]" align="center" color="#fef08a" position="0 0.65 0" width="2.8"></a-text>
-      </a-entity>
-
-      <a-entity id="singleMopItem" class="clickable" position="-15.5 0.85 -12">
-        <a-cylinder position="0 0.45 0" radius="0.022" height="1.15" color="#0284c7"></a-cylinder>
-        <a-box position="0 0.04 0" width="0.42" height="0.08" depth="0.14" color="#f8fafc"></a-box>
-        <a-text value="ÚNICO TRAPERO\n[Clic para coger]" align="center" color="#bae6fd" position="0 1.25 0" width="2.6"></a-text>
-      </a-entity>
-
-      <a-entity id="portableLadderItem" class="clickable" position="-19.5 0.72 -14">
-        <a-box position="-0.22 0 0" width="0.05" height="1.35" depth="0.05" color="#eab308"></a-box>
-        <a-box position="0.22 0 0" width="0.05" height="1.35" depth="0.05" color="#eab308"></a-box>
-        <a-box position="0 -0.35 0" width="0.42" height="0.04" depth="0.04" color="#ca8a04"></a-box>
-        <a-box position="0 0.35 0" width="0.42" height="0.04" depth="0.04" color="#ca8a04"></a-box>
-        <a-text value="ESCALERA PORTÁTIL\n[Clic para coger]" align="center" color="#fde047" position="0 0.95 0" width="2.8"></a-text>
-      </a-entity>
-
-      <a-entity id="gasMaskItem" class="clickable" position="11.5 0.95 -15.5">
-        <a-box width="0.28" height="0.16" depth="0.16" color="#1e293b" material="roughness: 0.4"></a-box>
-        <a-cylinder position="-0.08 -0.02 0.09" rotation="90 0 0" radius="0.045" height="0.05" color="#0f172a"></a-cylinder>
-        <a-cylinder position="0.08 -0.02 0.09" rotation="90 0 0" radius="0.045" height="0.05" color="#0f172a"></a-cylinder>
-        <a-text value="MÁSCARA DE GAS\n[Clic para ponerte]" align="center" color="#86efac" position="0 0.35 0" width="2.5"></a-text>
-      </a-entity>
-
-      <a-entity id="igniterItem" class="clickable" position="12.8 0.95 -15.5">
-        <a-box width="0.09" height="0.18" depth="0.06" color="#ef4444" material="roughness: 0.35"></a-box>
-        <a-box position="0 0.11 0" width="0.05" height="0.05" depth="0.05" color="#cbd5e1"></a-box>
-        <a-text value="ENCENDEDOR\n[Clic para coger]" align="center" color="#fdba74" position="0 0.35 0" width="2.4"></a-text>
-      </a-entity>
-
-      <!-- Charcos de agua en el taller y cerca de la puerta al callejón -->
-      <a-entity id="puddleWorkshop" class="clickable" position="-1.5 0.015 6.5">
-        <a-cylinder radius="1.45" height="0.02" color="#38bdf8" opacity="0.62" material="transparent: true; roughness: 0.1; metalness: 0.2"></a-cylinder>
-        <a-text id="puddle1Label" value="CHARCO DE AGUA\n[Usa el trapero]" align="center" color="#e0f2fe" position="0 0.35 0" width="2.5"></a-text>
-      </a-entity>
-
-      <a-entity id="puddleNearExit" class="clickable" position="16.5 0.015 -15.2">
-        <a-cylinder radius="1.35" height="0.02" color="#38bdf8" opacity="0.65" material="transparent: true; roughness: 0.1; metalness: 0.2"></a-cylinder>
-        <a-text id="puddle2Label" value="AGUA CERCA DE LA SALIDA\n[Seca con el trapero]" align="center" color="#e0f2fe" position="0 0.35 0" width="2.7"></a-text>
-      </a-entity>
-
-      <!-- Puerta de salida hacia el Callejón Navideño (x = 16.5, z = -18) -->
-      <a-entity id="alleyExitDoor" class="clickable" position="16.5 1.35 -18">
-        <a-box width="3.0" height="2.7" depth="0.25" color="#991b1b" opacity="0.85" material="transparent: true; roughness: 0.4; metalness: 0.5"></a-box>
-        <a-text value="SALIDA AL CALLEJÓN NAVIDEÑO\n[Clic o cruza para entrar]" align="center" color="#fef08a" position="0 1.65 0.2" width="3.4"></a-text>
-      </a-entity>
-
-      <!-- Rig de jugador con cámara, HUD de máscara de gas y manos VR -->
-      <a-entity id="playerRig" position="0 0 11" rotation="0 0 0">
-        <a-camera id="headCam" position="0 1.68 0" look-controls="pointerLockEnabled: false" wasd-controls="enabled: false">
-          <a-entity id="equippedGasMaskHud" position="0 -0.06 -0.35" visible="false">
-            <a-box width="0.22" height="0.11" depth="0.06" color="#1e293b" opacity="0.85" material="transparent: true"></a-box>
-            <a-cylinder position="-0.06 -0.02 0.04" rotation="90 0 0" radius="0.028" height="0.03" color="#0f172a"></a-cylinder>
-            <a-cylinder position="0.06 -0.02 0.04" rotation="90 0 0" radius="0.028" height="0.03" color="#0f172a"></a-cylinder>
-          </a-entity>
-
-          <!-- Anclaje de objeto sostenido en mano -->
-          <a-entity id="heldItemAnchor" position="0.34 -0.26 -0.62">
-            <a-entity id="heldVisualGroup"></a-entity>
-          </a-entity>
-        </a-camera>
-
-        <!-- Mandos WebXR / Pico Neo 3 Pro -->
-        <a-entity id="leftHand" laser-controls="hand: left; model: true" raycaster="objects: .clickable; far: 14"></a-entity>
-        <a-entity id="rightHand" laser-controls="hand: right; model: true" raycaster="objects: .clickable; far: 14"></a-entity>
-      </a-entity>
+      <!-- Mandos WebXR / Pico Neo 3 Pro con raycaster y cursor láser -->
+      <a-entity
+        id="leftHand"
+        tracked-controls="controller: 0; autoUpdate: true"
+        oculus-touch-controls="hand: left"
+        pico-controls="hand: left"
+        raycaster="objects: .clickable; far: 15; showLine: true"
+        line="color: #38bdf8; opacity: 0.85"
+      ></a-entity>
+      <a-entity
+        id="rightHand"
+        tracked-controls="controller: 1; autoUpdate: true"
+        oculus-touch-controls="hand: right"
+        pico-controls="hand: right"
+        raycaster="objects: .clickable; far: 15; showLine: true"
+        line="color: #fbbf24; opacity: 0.85"
+      ></a-entity>
+    </a-entity>
 
     <!-- ===================================================================== -->
     <!-- RAYO MCQUEEN (#95) ESCULPIDO REALISTA — CAPÓ ABRIBLE, FALTA RUEDA TRAS. -->
@@ -537,7 +570,6 @@
       <a-box position="-0.48 0.92 -1.52" width="0.08" height="0.28" depth="0.22" color="#991b1b"></a-box>
       <a-box position="0.48 0.92 -1.52" width="0.08" height="0.28" depth="0.22" color="#991b1b"></a-box>
       <a-box position="0 1.08 -1.54" width="1.64" height="0.07" depth="0.38" color="#dc2626" material="metalness: 0.78; roughness: 0.2"></a-box>
-      <a-text value="LIGHT YEAR · 95" align="center" color="#facc15" position="0 1.13 -1.54" rotation="-90 0 0" width="2.4"></a-text>
 
       <!-- Faros delanteros con ojos expresivos y brillo emisivo -->
       <a-sphere position="-0.45 0.58 1.62" radius="0.17" color="#f8fafc" emissive="#fef08a" emissiveIntensity="0.45"></a-sphere>
@@ -550,13 +582,11 @@
         <a-box position="0 0.08 0" width="1.02" height="0.28" depth="0.86" color="#334155" material="metalness: 0.82; roughness: 0.28"></a-box>
         <a-cylinder position="0.18 0.24 -0.05" radius="0.16" height="0.22" color="#64748b" material="metalness: 0.88; roughness: 0.2"></a-cylinder>
         <a-cylinder id="mcQueenCoolantCap" class="clickable" position="-0.32 0.25 0.14" radius="0.14" height="0.22" color="#ec4899" material="roughness: 0.3"></a-cylinder>
-        <a-text id="mcQueenEngineLabel" value="MOTOR · PONER REFRIGERANTE\n[Clic aquí con refrigerante]" align="center" color="#f9a8d4" position="0 0.55 0" width="3.0"></a-text>
       </a-entity>
 
       <!-- Capó abrible con librea de rayo y bisagra frontal -->
       <a-entity id="mcQueenHoodHinge" class="clickable" position="0 0.76 1.54" rotation="0 0 0">
         <a-box position="0 0.035 -0.46" width="1.38" height="0.07" depth="0.96" material="src: #texMcQueenHood; roughness: 0.16; metalness: 0.76"></a-box>
-        <a-text id="mcQueenHoodLabel" value="CAPÓ RAYO #95\n[Clic: Abrir/Cerrar]" align="center" color="#fef08a" position="0 0.34 -0.46" width="2.8"></a-text>
       </a-entity>
 
       <!-- 3 ruedas articuladas con llanta y disco de freno (delantera izq, delantera der, trasera izq) -->
@@ -584,7 +614,6 @@
           <a-cylinder rotation="0 0 90" radius="0.22" height="0.2" color="#e2e8f0" material="metalness: 0.88; roughness: 0.18"></a-cylinder>
           <a-cylinder rotation="0 0 90" radius="0.12" height="0.22" color="#dc2626" material="metalness: 0.7; roughness: 0.3"></a-cylinder>
         </a-entity>
-        <a-text id="mcQueenWheelLabel" value="FALTA RUEDA TRAS. DER.\n[Montar rueda]" align="center" color="#fde047" position="0.38 0.6 0" width="2.8"></a-text>
       </a-entity>
 
       <!-- El Grinch subido encima de Rayo McQueen (#95) cuando empieza el Boss Fight en el callejón -->
@@ -596,10 +625,7 @@
         <a-sphere position="-0.08 0.87 0.19" radius="0.04" color="#facc15" emissive="#eab308" emissiveIntensity="0.8"></a-sphere>
         <a-sphere position="0.08 0.87 0.19" radius="0.04" color="#facc15" emissive="#eab308" emissiveIntensity="0.8"></a-sphere>
         <a-cylinder position="0.32 0.48 0.12" rotation="65 0 -25" radius="0.065" height="0.46" color="#15803d"></a-cylinder>
-        <a-text id="grinchBossLabel" value="GRINCH EN RAYO #95\n[Lanzando carbones]" align="center" color="#fca5a5" position="0 1.48 0" width="3.4"></a-text>
       </a-entity>
-
-      <a-text id="mcQueenStatusLabel" value="RAYO MCQUEEN (#95) · INCOMPLETO" align="center" color="#fca5a5" position="0 1.55 0" width="3.6"></a-text>
     </a-entity>
 
     <!-- ===================================================================== -->
@@ -651,7 +677,6 @@
         <a-dodecahedron position="0.2 0.06 -0.1" radius="0.17" color="#09090b" material="roughness: 0.9"></a-dodecahedron>
         <!-- Llama al encender el carbón -->
         <a-cone id="coalFireEffect" position="0 0.36 0" radius-bottom="0.34" radius-top="0.04" height="0.65" color="#f97316" emissive="#ea580c" emissiveIntensity="1.4" visible="false"></a-cone>
-        <a-text id="coalPileLabel" value="CARBÓN ACUMULADO: 0/10\n[Ponte máscara y clic para encender]" align="center" color="#fde047" position="0 0.72 0" width="4.4"></a-text>
       </a-entity>
 
       <!-- Contenedor donde se irán apilando visualmente los 10 carbones lanzados -->
@@ -985,30 +1010,24 @@
 
       const pitLadderSlotEl = document.getElementById('pitLadderSlot');
       const pitPlacedLadderEl = document.getElementById('pitPlacedLadder');
-      const pitStatusLabelEl = document.getElementById('pitStatusLabel');
 
       const puddleWorkshopEl = document.getElementById('puddleWorkshop');
       const puddleNearExitEl = document.getElementById('puddleNearExit');
-      const puddle1LabelEl = document.getElementById('puddle1Label');
-      const puddle2LabelEl = document.getElementById('puddle2Label');
 
       const mcQueenEntityEl = document.getElementById('mcQueenEntity');
       const mcQueenHoodHingeEl = document.getElementById('mcQueenHoodHinge');
-      const mcQueenHoodLabelEl = document.getElementById('mcQueenHoodLabel');
       const mcQueenEngineBayEl = document.getElementById('mcQueenEngineBay');
       const mcQueenCoolantCapEl = document.getElementById('mcQueenCoolantCap');
-      const mcQueenEngineLabelEl = document.getElementById('mcQueenEngineLabel');
       const mcQueenMissingWheelSlotEl = document.getElementById('mcQueenMissingWheelSlot');
       const mcQueenMountedRearRightWheelEl = document.getElementById('mcQueenMountedRearRightWheel');
-      const mcQueenWheelLabelEl = document.getElementById('mcQueenWheelLabel');
-      const mcQueenStatusLabelEl = document.getElementById('mcQueenStatusLabel');
       const grinchRiderEl = document.getElementById('grinchRider');
-      const grinchBossLabelEl = document.getElementById('grinchBossLabel');
 
       const alleyCoalPileEl = document.getElementById('alleyCoalPile');
       const coalFireEffectEl = document.getElementById('coalFireEffect');
-      const coalPileLabelEl = document.getElementById('coalPileLabel');
       const thrownCoalsContainerEl = document.getElementById('thrownCoalsContainer');
+
+      const leftHandEl = document.getElementById('leftHand');
+      const rightHandEl = document.getElementById('rightHand');
 
       const game = {
         started: false,
@@ -1276,9 +1295,8 @@
           renderHeldVisual();
           pitPlacedLadderEl.setAttribute('visible', 'true');
           pitLadderSlotEl.setAttribute('visible', 'false');
-          pitStatusLabelEl.setAttribute('value', 'ESCALERA EN EL FOSO · COGE EL REFRIGERANTE');
           sfx.ok();
-          showToast('Escalera portátil colocada en el foso. Ya puedes coger el refrigerante.');
+          showToast('Escalera portátil colocada en el foso. Ya puedes bajar a por el refrigerante.');
           updateHud();
         } else {
           showToast('Necesitas coger primero la escalera portátil de la Sala del Trapero.');
@@ -1300,7 +1318,6 @@
         game.hoodOpen = !game.hoodOpen;
         mcQueenHoodHingeEl.setAttribute('rotation', game.hoodOpen ? '-60 0 0' : '0 0 0');
         mcQueenEngineBayEl.setAttribute('visible', game.hoodOpen ? 'true' : 'false');
-        mcQueenHoodLabelEl.setAttribute('value', game.hoodOpen ? 'CAPÓ ABIERTO\n[Clic: Cerrar]' : 'CAPÓ RAYO #95\n[Clic: Abrir/Cerrar]');
         sfx.grab();
         showToast(game.hoodOpen ? 'Capó de Rayo McQueen (#95) abierto. Pon el refrigerante en el motor.' : 'Capó de Rayo McQueen (#95) cerrado.');
       }
@@ -1318,7 +1335,6 @@
           game.coolantInEngine = true;
           game.heldItem = null;
           renderHeldVisual();
-          mcQueenEngineLabelEl.setAttribute('value', 'REFRIGERANTE EN MOTOR: OK');
           sfx.ok();
           showToast('Refrigerante puesto dentro del motor de Rayo McQueen (#95).');
           checkRepaired();
@@ -1349,7 +1365,6 @@
           game.heldItem = null;
           renderHeldVisual();
           mcQueenMountedRearRightWheelEl.setAttribute('visible', 'true');
-          mcQueenWheelLabelEl.setAttribute('value', 'RUEDA TRAS. DER. OK');
           sfx.ok();
           showToast('Rueda trasera derecha montada en Rayo McQueen (#95).');
           checkRepaired();
@@ -1362,8 +1377,6 @@
       function checkRepaired() {
         if (game.coolantInEngine && game.wheelMounted && !game.mcQueenRepaired) {
           game.mcQueenRepaired = true;
-          mcQueenStatusLabelEl.setAttribute('value', 'RAYO MCQUEEN (#95) · REPARADO · ¡TE SIGUE!');
-          mcQueenStatusLabelEl.setAttribute('color', '#fde047');
           sfx.warn();
           showToast('¡Rayo McQueen (#95) está reparado y ahora te sigue por el taller!');
         }
@@ -1410,7 +1423,6 @@
         game.bossActive = true;
         mcQueenEntityEl.setAttribute('position', '12 0 -26.5');
         grinchRiderEl.setAttribute('visible', 'true');
-        mcQueenStatusLabelEl.setAttribute('value', 'RAYO #95 CON EL GRINCH · BOSS FIGHT');
         game.lastCoalThrowAt = performance.now() - 1600;
         sfx.warn();
         showToast('¡Has salido al Callejón Navideño! El Grinch se sube a Rayo McQueen (#95) y te lanza 10 carbones.');
@@ -1437,12 +1449,6 @@
         if (!game.bossActive || game.completed || game.coalsThrown >= 10) return;
         game.coalsThrown++;
         spawnThrownCoalVisual(game.coalsThrown - 1);
-        coalPileLabelEl.setAttribute(
-          'value',
-          game.coalsThrown < 10
-            ? `CARBÓN ACUMULADO: ${game.coalsThrown}/10\n[El Grinch sigue lanzando carbón]`
-            : 'CARBÓN ACUMULADO: 10/10\n[Ponte máscara y clic para encender]'
-        );
         sfx.coal();
         showToast(`El Grinch lanza carbón (${game.coalsThrown}/10).`);
         updateHud();
@@ -1466,9 +1472,6 @@
         game.bossActive = false;
         game.completed = true;
         coalFireEffectEl.setAttribute('visible', 'true');
-        coalPileLabelEl.setAttribute('value', '¡CARBÓN ENCENDIDO! GRINCH Y RAYO AHOGADOS');
-        grinchBossLabelEl.setAttribute('value', 'GRINCH AHOGADO POR EL HUMO');
-        mcQueenStatusLabelEl.setAttribute('value', 'RAYO #95 AHOGADO POR EL HUMO');
         sfx.win();
         showToast('¡El carbón arde con tu máscara puesta! El Grinch y Rayo McQueen se ahogan. ¡SALA TERMINADA!');
         completedSummaryEl.textContent = `Tiempo restante: ${formatTime(game.timeLeft)}. Has reunido los 10 carbones, equipado la máscara de gas y encendido el carbón en el callejón navideño para ahogar al Grinch y a Rayo McQueen (#95).`;
@@ -1527,9 +1530,94 @@
       }
 
       /* =====================================================================
-         CONTROLES DE TECLADO, RATÓN Y VR
+         CONTROLES DE TECLADO, RATÓN Y JOYSTICK / MANDOS PICO NEO 3 PRO (WEBXR)
          ===================================================================== */
       const keys = {};
+      const vrStick = {
+        leftX: 0,
+        leftY: 0,
+        rightX: 0,
+        rightY: 0,
+        snapCooldown: 0
+      };
+
+      function bindControllerEvents(handEl, side) {
+        if (!handEl) return;
+
+        handEl.addEventListener('thumbstickmoved', (evt) => {
+          const x = evt.detail && typeof evt.detail.x === 'number' ? evt.detail.x : 0;
+          const y = evt.detail && typeof evt.detail.y === 'number' ? evt.detail.y : 0;
+          if (side === 'left') {
+            vrStick.leftX = x;
+            vrStick.leftY = y;
+          } else {
+            vrStick.rightX = x;
+            vrStick.rightY = y;
+          }
+        });
+
+        handEl.addEventListener('axismove', (evt) => {
+          const axes = evt.detail && evt.detail.axis;
+          if (!axes || axes.length < 2) return;
+          // En WebXR XRStandardGamepad los ejes 2 y 3 corresponden al thumbstick; en otros mandos son 0 y 1
+          const x = Math.abs(axes[2] || 0) > Math.abs(axes[0] || 0) ? axes[2] : (axes[0] || 0);
+          const y = Math.abs(axes[3] || 0) > Math.abs(axes[1] || 0) ? axes[3] : (axes[1] || 0);
+          if (side === 'left') {
+            vrStick.leftX = x;
+            vrStick.leftY = y;
+          } else {
+            vrStick.rightX = x;
+            vrStick.rightY = y;
+          }
+        });
+
+        function triggerIntersectedClick() {
+          if (!game.started || game.completed) return;
+          const rc = handEl.components && handEl.components.raycaster;
+          if (rc && rc.intersectedEls && rc.intersectedEls.length > 0) {
+            rc.intersectedEls[0].dispatchEvent(new CustomEvent('click', { bubbles: true }));
+          }
+        }
+
+        handEl.addEventListener('triggerdown', triggerIntersectedClick);
+        handEl.addEventListener('selectstart', triggerIntersectedClick);
+        handEl.addEventListener('abuttondown', triggerIntersectedClick);
+        handEl.addEventListener('xbuttondown', triggerIntersectedClick);
+        handEl.addEventListener('gripdown', () => {
+          if (game.started && game.heldItem) dropHeldItemOnFloor();
+        });
+      }
+
+      bindControllerEvents(leftHandEl, 'left');
+      bindControllerEvents(rightHandEl, 'right');
+
+      function pollWebXrGamepads() {
+        try {
+          const xrSession = sceneEl.renderer && sceneEl.renderer.xr && sceneEl.renderer.xr.getSession && sceneEl.renderer.xr.getSession();
+          if (!xrSession || !xrSession.inputSources) return;
+          for (let i = 0; i < xrSession.inputSources.length; i++) {
+            const src = xrSession.inputSources[i];
+            const gp = src && src.gamepad;
+            if (!gp || !gp.axes || gp.axes.length < 2) continue;
+            // En mandos Pico Neo 3 Pro / XRStandardGamepad los ejes del thumbstick suelen estar en indices 2 y 3 (o 0 y 1)
+            const x = gp.axes.length >= 4 && (Math.abs(gp.axes[2]) > 0.08 || Math.abs(gp.axes[3]) > 0.08)
+              ? gp.axes[2]
+              : gp.axes[0];
+            const y = gp.axes.length >= 4 && (Math.abs(gp.axes[2]) > 0.08 || Math.abs(gp.axes[3]) > 0.08)
+              ? gp.axes[3]
+              : gp.axes[1];
+
+            if (src.handedness === 'left') {
+              vrStick.leftX = Math.abs(x) > 0.14 ? x : 0;
+              vrStick.leftY = Math.abs(y) > 0.14 ? y : 0;
+            } else if (src.handedness === 'right') {
+              vrStick.rightX = Math.abs(x) > 0.14 ? x : 0;
+              vrStick.rightY = Math.abs(y) > 0.14 ? y : 0;
+            }
+          }
+        } catch (_) {}
+      }
+
       window.addEventListener('keydown', (e) => {
         const k = e.key.toLowerCase();
         keys[k] = true;
@@ -1616,8 +1704,7 @@
 
         pitLadderSlotEl.setAttribute('visible', 'true');
         pitPlacedLadderEl.setAttribute('visible', 'false');
-        pitStatusLabelEl.setAttribute('value', 'FOSO DEL TALLER\n[Coloca aquí la escalera portátil para bajar]');
-        coolantItemEl.setAttribute('position', '-0.35 0.26 0');
+        coolantItemEl.setAttribute('position', '-0.35 -0.78 0');
         coolantItemEl.setAttribute('visible', 'true');
 
         puddleWorkshopEl.setAttribute('visible', 'true');
@@ -1626,20 +1713,14 @@
         mcQueenEntityEl.setAttribute('position', '3.5 0 3.5');
         mcQueenEntityEl.setAttribute('rotation', '0 -28 0');
         mcQueenHoodHingeEl.setAttribute('rotation', '0 0 0');
-        mcQueenHoodLabelEl.setAttribute('value', 'CAPÓ RAYO #95\n[Clic: Abrir/Cerrar]');
         mcQueenEngineBayEl.setAttribute('visible', 'false');
-        mcQueenEngineLabelEl.setAttribute('value', 'MOTOR · PONER REFRIGERANTE\n[Clic aquí con refrigerante]');
         mcQueenMountedRearRightWheelEl.setAttribute('visible', 'false');
-        mcQueenWheelLabelEl.setAttribute('value', 'FALTA RUEDA TRAS. DER.\n[Montar rueda]');
-        mcQueenStatusLabelEl.setAttribute('value', 'RAYO MCQUEEN (#95) · INCOMPLETO');
-        mcQueenStatusLabelEl.setAttribute('color', '#fca5a5');
         grinchRiderEl.setAttribute('visible', 'false');
 
         while (thrownCoalsContainerEl.firstChild) {
           thrownCoalsContainerEl.removeChild(thrownCoalsContainerEl.firstChild);
         }
         coalFireEffectEl.setAttribute('visible', 'false');
-        coalPileLabelEl.setAttribute('value', 'CARBÓN ACUMULADO: 0/10\n[Ponte máscara y clic para encender]');
 
         updateHud();
         showToast(nextRoom ? `Cargada Sala ${game.roomNumber}.` : 'Sala reiniciada.');
@@ -1661,38 +1742,52 @@
 
         if (game.started && !game.completed) {
           game.timeLeft = Math.max(0, game.timeLeft - dt);
+          pollWebXrGamepads();
 
-          // Desplazamiento WASD en plano horizontal respetando paredes
-          let moveForward = 0;
-          let moveRight = 0;
+          // Giro con joystick derecho en Pico Neo 3 Pro (giro suave + giro a pasos de 30° al empujar a fondo)
+          if (vrStick.snapCooldown > 0) vrStick.snapCooldown = Math.max(0, vrStick.snapCooldown - dt);
+          if (Math.abs(vrStick.rightX) > 0.16) {
+            const rot = playerRigEl.getAttribute('rotation');
+            if (Math.abs(vrStick.rightX) > 0.82 && vrStick.snapCooldown <= 0) {
+              const dir = vrStick.rightX > 0 ? -1 : 1;
+              playerRigEl.setAttribute('rotation', `${rot.x} ${rot.y + dir * 30} ${rot.z}`);
+              vrStick.snapCooldown = 0.35;
+            } else {
+              playerRigEl.setAttribute('rotation', `${rot.x} ${rot.y - vrStick.rightX * 95 * dt} ${rot.z}`);
+            }
+          }
+
+          // Desplazamiento con WASD / flechas + joystick izquierdo del mando Pico Neo 3 Pro
+          let moveForward = -vrStick.leftY;
+          let moveRight = vrStick.leftX;
           if (keys['w'] || keys['arrowup']) moveForward += 1;
           if (keys['s'] || keys['arrowdown']) moveForward -= 1;
           if (keys['d'] || keys['arrowright']) moveRight += 1;
           if (keys['a'] || keys['arrowleft']) moveRight -= 1;
 
-          if (moveForward !== 0 || moveRight !== 0) {
+          moveForward = THREE.MathUtils.clamp(moveForward, -1, 1);
+          moveRight = THREE.MathUtils.clamp(moveRight, -1, 1);
+
+          if (Math.abs(moveForward) > 0.05 || Math.abs(moveRight) > 0.05) {
             const camYaw = THREE.MathUtils.degToRad(headCamEl.getAttribute('rotation').y + playerRigEl.getAttribute('rotation').y);
             const sinY = Math.sin(camYaw);
             const cosY = Math.cos(camYaw);
             const dx = (-sinY * moveForward + cosY * moveRight) * 5.2 * dt;
             const dz = (-cosY * moveForward - sinY * moveRight) * 5.2 * dt;
-
             const curPos = playerRigEl.getAttribute('position');
-            const nx = curPos.x + dx;
-            const nz = curPos.z + dz;
-            if (!collidesWithWall(nx, curPos.z)) curPos.x = nx;
-            if (!collidesWithWall(curPos.x, nz)) curPos.z = nz;
+            const nextX = curPos.x + dx;
+            const nextZ = curPos.z + dz;
+            if (!collidesWithWall(nextX, curPos.z)) curPos.x = nextX;
+            if (!collidesWithWall(curPos.x, nextZ)) curPos.z = nextZ;
             playerRigEl.setAttribute('position', curPos);
 
-            // Detección automática si el jugador cruza la puerta al callejón navideño
-            if (!game.inAlley && curPos.z < -18.35 && curPos.x > 14.2 && curPos.x < 18.8) {
+            // Paso automático al Callejón Navideño al cruzar la puerta norte (z <= -18.1, x entre 14.2 y 18.8)
+            if (!game.inAlley && curPos.z <= -18.1 && curPos.x >= 14.2 && curPos.x <= 18.8) {
               enterChristmasAlley();
             }
           }
 
           const pPos = playerRigEl.getAttribute('position');
-
-          // Altura real del suelo: -1.0m si el jugador ha bajado con escalera al interior del foso, 0m en el taller
           const inPitInterior = game.ladderInPit && pPos.x > -4.8 && pPos.x < -2.2 && pPos.z > 11.8 && pPos.z < 15.2;
           const targetRigY = inPitInterior ? -1.0 : 0.0;
           if (Math.abs(pPos.y - targetRigY) > 0.01) {
