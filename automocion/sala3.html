@@ -1,199 +1,863 @@
-<!-- ILUMINACIÓN DE ATARDECER NAVIDEÑO (1 Hemisférica + 2 Direccionales/Puntuales) -->
-<a-entity light="type: hemisphere; color: #fdba74; groundColor: #1e1b2e; intensity: 0.95"></a-entity>
-<a-entity id="sunset-light" light="type: directional; color: #fb7185; intensity: 1.25" position="0 9 -45"></a-entity>
-<a-entity id="cabin-light" light="type: point; color: #fef08a; intensity: 0.85; distance: 8; decay: 1.4" position="0 1.85 0.1"></a-entity>
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>EGIBIDE VR · Automoción: Rescate Navideño al Atardecer</title>
+  <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
+  <script src="https://dani-mar-mar.github.io/egibide-vr/egibide-core.js"></script>
+  <style>
+    * { box-sizing: border-box; user-select: none; }
+    body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #1a0f1d; font-family: 'Segoe UI', system-ui, sans-serif; }
+    #pc-hud {
+      position: fixed; inset: 0; pointer-events: none; z-index: 20;
+      display: flex; flex-direction: column; justify-content: space-between; padding: 16px;
+    }
+    .hud-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+    .hud-card {
+      background: rgba(15, 18, 28, 0.84); border: 1px solid rgba(251, 146, 60, 0.45);
+      border-radius: 10px; padding: 10px 14px; color: #f8fafc; backdrop-filter: blur(6px);
+      max-width: 410px; box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+    }
+    .hud-title { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: #fb923c; font-weight: 700; margin-bottom: 4px; }
+    .hud-goal { font-size: 13px; line-height: 1.35; color: #f1f5f9; }
+    .hud-stats { font-variant-numeric: tabular-nums; font-size: 14px; font-weight: 700; color: #fde047; }
+    #crosshair {
+      position: fixed; top: 50%; left: 50%; width: 10px; height: 10px;
+      transform: translate(-50%, -50%); border-radius: 50%;
+      border: 2px solid rgba(255,255,255,0.85); background: rgba(251,146,60,0.3);
+      transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+    }
+    #crosshair.active {
+      transform: translate(-50%, -50%) scale(1.65);
+      border-color: #38bdf8; background: rgba(56,189,248,0.5);
+    }
+    #hover-tip {
+      position: fixed; top: calc(50% + 18px); left: 50%; transform: translateX(-50%);
+      background: rgba(10,15,25,0.9); color: #f8fafc; padding: 5px 11px; border-radius: 6px;
+      font-size: 13px; border: 1px solid rgba(251,146,60,0.5); opacity: 0; transition: opacity 0.12s;
+      white-space: nowrap;
+    }
+    #hover-tip.visible { opacity: 1; }
+    .hud-bottom { display: flex; justify-content: space-between; align-items: flex-end; }
+    .controls-pill {
+      background: rgba(15, 18, 28, 0.82); border: 1px solid rgba(148, 163, 184, 0.3);
+      border-radius: 8px; padding: 8px 12px; color: #e2e8f0; font-size: 12px;
+    }
+    .key { display: inline-block; background: #1e293b; border: 1px solid #64748b; border-radius: 4px; padding: 1px 6px; color: #ffffff; font-weight: 700; margin: 0 2px; }
+    #debug-banner {
+      display: none; position: fixed; top: 16px; left: 50%; transform: translateX(-50%);
+      z-index: 50; padding: 8px 16px; border-radius: 8px; font-weight: 700; font-size: 13px;
+      background: #064e3b; color: #ecfdf5; border: 1px solid #34d399; pointer-events: none;
+    }
+    #debug-banner.fail { background: #7f1d1d; color: #fef2f2; border-color: #f87171; }
+  </style>
+  <script>
+    // =========================================================================
+    // 1. AUDIO PROCEDURAL + VOZ GRACIOSA BURLONA ("¡APARTA MORENITO!")
+    // =========================================================================
+    const SoundEngine = {
+      ctx: null,
+      engineOsc: null,
+      engineGain: null,
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+        if (this.ctx && !this.engineOsc) {
+          const now = this.ctx.currentTime;
+          this.engineOsc = this.ctx.createOscillator();
+          this.engineGain = this.ctx.createGain();
+          this.engineOsc.type = 'sawtooth';
+          this.engineOsc.frequency.setValueAtTime(42, now);
+          this.engineGain.gain.setValueAtTime(0.022, now);
+          this.engineOsc.connect(this.engineGain);
+          this.engineGain.connect(this.ctx.destination);
+          this.engineOsc.start();
+        }
+      },
+      updateEnginePitch(speedRatio, tempRatio) {
+        if (!this.ctx || !this.engineOsc || !this.engineGain) return;
+        const now = this.ctx.currentTime;
+        const baseFreq = 38 + speedRatio * 78 + (tempRatio > 0.8 ? Math.sin(now * 35) * 6 : 0);
+        this.engineOsc.frequency.setTargetAtTime(baseFreq, now, 0.08);
+        this.engineGain.gain.setTargetAtTime(0.018 + speedRatio * 0.028, now, 0.08);
+      },
+      playTone(freq, dur, type = 'sine', vol = 0.12, slideTo = null) {
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + dur);
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + dur);
+      },
+      horn() {
+        this.init();
+        if (!this.ctx) return;
+        this.playTone(415, 0.36, 'sawtooth', 0.11);
+        this.playTone(523, 0.36, 'sawtooth', 0.11);
+      },
+      tauntVoice() {
+        this.init();
+        const notes = [523, 440, 587, 523, 440, 392];
+        notes.forEach((f, i) => {
+          setTimeout(() => this.playTone(f, 0.11, 'triangle', 0.12), i * 95);
+        });
+        if ('speechSynthesis' in window) {
+          try {
+            window.speechSynthesis.cancel();
+            const utter = new SpeechSynthesisUtterance('¡Aparta morenito!');
+            utter.lang = 'es-ES';
+            utter.pitch = 1.65;
+            utter.rate = 1.18;
+            utter.volume = 1.0;
+            window.speechSynthesis.speak(utter);
+          } catch (e) {}
+        }
+      },
+      grab() { this.playTone(340, 0.08, 'triangle', 0.1, 540); },
+      drop(spd = 1) { this.playTone(130, 0.1, 'sine', Math.min(0.15, 0.04 + spd * 0.02), 65); },
+      click() { this.playTone(690, 0.07, 'square', 0.07, 480); },
+      skid() { this.playTone(720, 0.32, 'sawtooth', 0.09, 310); },
+      crash() { this.playTone(110, 0.38, 'sawtooth', 0.18, 42); },
+      coolantBoost() { this.playTone(620, 0.25, 'sine', 0.12, 1180); },
+      victory() {
+        [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((n, idx) => {
+          setTimeout(() => this.playTone(n, 0.32, 'triangle', 0.15), idx * 110);
+        });
+      }
+    };
 
-<!-- CIELO Y SOL DE ATARDECER EN EL HORIZONTE -->
-<a-sky id="sunset-sky"></a-sky>
-<a-circle position="0 7.5 -88" radius="14" material="color: #fb923c; emissive: #f97316; emissiveIntensity: 0.95; shader: flat; fog: false"></a-circle>
+    // =========================================================================
+    // 2. CACHÉ DE TEXTURAS CANVAS
+    // =========================================================================
+    const TextureCache = {
+      cache: new Map(),
+      getCanvas(key, w, h, drawFn) {
+        let entry = this.cache.get(key);
+        if (!entry) {
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          const tex = new THREE.CanvasTexture(canvas);
+          tex.colorSpace = THREE.SRGBColorSpace;
+          entry = { canvas, ctx, tex };
+          this.cache.set(key, entry);
+        }
+        drawFn(entry.ctx, w, h);
+        entry.tex.needsUpdate = true;
+        return entry.tex;
+      },
+      applyToEntity(selector, tex) {
+        const el = document.querySelector(selector);
+        if (!el) return;
+        const apply = () => {
+          const mesh = el.getObject3D('mesh');
+          if (mesh && mesh.material) {
+            mesh.material.map = tex;
+            mesh.material.needsUpdate = true;
+          }
+        };
+        if (el.getObject3D('mesh')) apply();
+        else el.addEventListener('object3dset', apply, { once: true });
+      }
+    };
 
-<!-- CARRETERA CLÁSICA DE DOS CARRILES Y ENTORNO NAVIDEÑO EN MOVIMIENTO -->
-<a-entity id="road-environment">
-  <!-- Asfalto principal (Ancho 9m: X de -4.5 a +4.5) -->
-  <a-plane id="road-asphalt" position="0 0 -35" rotation="-90 0 0" width="9.2" height="120" material="roughness: 0.82"></a-plane>
-  <!-- Arcenes nevados -->
-  <a-plane position="-16 0.01 -35" rotation="-90 0 0" width="22.8" height="120" material="color: #e2e8f0; roughness: 0.9"></a-plane>
-  <a-plane position="16 0.01 -35" rotation="-90 0 0" width="22.8" height="120" material="color: #e2e8f0; roughness: 0.9"></a-plane>
-  <!-- Quitamiendos laterales -->
-  <a-box position="-4.85 0.42 -35" width="0.16" height="0.45" depth="120" material="color: #94a3b8; metalness: 0.6"></a-box>
-  <a-box position="4.85 0.42 -35" width="0.16" height="0.45" depth="120" material="color: #94a3b8; metalness: 0.6"></a-box>
+    // =========================================================================
+    // 3. ESTADO DEL JUEGO DE CONDUCCIÓN Y TELEMETRÍA
+    // =========================================================================
+    const CarState = {
+      startTime: performance.now(),
+      timeLimit: 105,
+      penaltySeconds: 0,
+      skipArmedUntil: 0,
+      skipUnlockSeconds: 50,
 
-  <!-- Pool de árboles navideños nevados y farolas laterales con guirnaldas -->
-  <a-entity id="scenery-pool"></a-entity>
+      distance: 0,
+      goalDistance: 1000,
+      speed: 14,
+      minSpeed: 4,
+      maxSpeed: 34,
+      engineTemp: 76,
+      overheatCooldown: 0,
+      coolerCooldown: 0,
 
-  <!-- Pool de obstáculos dinámicos en carretera (coches, ruedas sueltas, charcos de aceite) -->
-  <a-entity id="obstacles-pool"></a-entity>
+      laneX: 0,
+      steerAngle: 0,
+      oilSlipTimer: 0,
+      roadScrollOffset: 0,
+      statusBanner: 'MANTÉN VELOCIDAD MEDIA Y ESQUIVA OBSTÁCULOS',
+      statusBannerUntil: 0,
 
-  <!-- META: TALLER DE AUTOMOCIÓN EGIBIDE (Aparece al acercarse a 1000 m) -->
-  <a-entity id="egibide-workshop-goal" position="0 0 -95" visible="false">
-    <a-box position="0 3.2 0" width="11.5" height="6.4" depth="8" material="color: #1e293b; roughness: 0.7"></a-box>
-    <a-box position="0 1.9 4.05" width="7.2" height="3.8" depth="0.2" material="color: #090d16"></a-box>
-    <a-box position="0 4.8 4.1" width="9.5" height="1.5" depth="0.2" material="color: #0f172a; metalness: 0.7"></a-box>
-    <a-plane id="goal-banner-plane" position="0 4.8 4.22" width="9.1" height="1.3" material="shader: flat"></a-plane>
-    <a-image id="goal-logo-img" src="#egibide-logo-img" position="-3.3 4.8 4.24" width="1.9" height="1.1" material="transparent: true; shader: flat"></a-image>
-    <!-- Guirnalda navideña en la entrada del taller -->
-    <a-box position="0 3.85 4.15" width="7.6" height="0.14" depth="0.16" material="color: #10b981; emissive: #059669; emissiveIntensity: 0.8"></a-box>
-  </a-entity>
-</a-entity>
+      victoryTriggered: false,
+      victoryInfo: { haySiguiente: false },
+      obstacles: [],
+      scenery: [],
+      bodies: []
+    };
 
-<!-- VEHÍCULO AVERIADO + RIG DEL JUGADOR (#rig) -->
-<a-entity id="rig" position="0 0 0" player-rig-controller>
-  <!-- Cámara ergonómica dentro del habitáculo del coche -->
-  <a-entity id="player-camera" camera="near: 0.06; far: 120" position="-0.36 1.28 0.18" look-controls="pointerLockEnabled: true">
-    <a-sphere id="vr-veil" radius="0.2" material="color: #090d16; shader: flat; side: back; transparent: true; opacity: 0; depthTest: false" visible="false"></a-sphere>
-    <a-entity id="pc-raycaster" raycaster="objects: .interactable; far: 2.2; interval: 35"></a-entity>
-  </a-entity>
+    function setBanner(msg, durationMs = 2400) {
+      CarState.statusBanner = msg;
+      CarState.statusBannerUntil = performance.now() + durationMs;
+    }
 
-  <!-- Mano Izquierda Pico Neo 3 Pro -->
-  <a-entity id="left-hand" hand-controls="hand: left; handModelStyle: lowPoly; color: #38bdf8" vr-hand-controller="hand: left">
-    <a-entity class="hand-ray" raycaster="objects: .interactable; far: 2.2; showLine: true; lineColor: #38bdf8; lineOpacity: 0.75"></a-entity>
-  </a-entity>
+    // =========================================================================
+    // 4. GENERACIÓN DE CARRETERA, OBSTÁCULOS Y ESCENOGRAFÍA NAVIDEÑA
+    // =========================================================================
+    function buildRoadAndObstacles() {
+      const skyTex = TextureCache.getCanvas('sunset-sky', 512, 512, (ctx, w, h) => {
+        const grad = ctx.createLinearGradient(0, 0, 0, h);
+        grad.addColorStop(0.0, '#0f172a');
+        grad.addColorStop(0.32, '#3b1c54');
+        grad.addColorStop(0.52, '#be185d');
+        grad.addColorStop(0.68, '#f97316');
+        grad.addColorStop(0.85, '#fde047');
+        grad.addColorStop(1.0, '#1e1b2e');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+      });
+      TextureCache.applyToEntity('#sunset-sky', skyTex);
 
-  <!-- Mano Derecha Pico Neo 3 Pro -->
-  <a-entity id="right-hand" hand-controls="hand: right; handModelStyle: lowPoly; color: #fb923c" vr-hand-controller="hand: right">
-    <a-entity class="hand-ray" raycaster="objects: .interactable; far: 2.2; showLine: true; lineColor: #fb923c; lineOpacity: 0.75"></a-entity>
-  </a-entity>
+      const roadTex = TextureCache.getCanvas('road-tex', 512, 512, (ctx, w, h) => {
+        ctx.fillStyle = '#1f2937';
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(22, 0, 12, h);
+        ctx.fillRect(w - 34, 0, 12, h);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(w / 2 - 8, 32, 16, 180);
+        ctx.fillRect(w / 2 - 8, 288, 16, 180);
+      });
+      roadTex.wrapS = roadTex.wrapT = THREE.RepeatWrapping;
+      roadTex.repeat.set(1, 14);
+      CarState.roadTexture = roadTex;
+      TextureCache.applyToEntity('#road-asphalt', roadTex);
 
-  <!-- CHASIS E INTERIOR DEL COCHE DE AUTOMOCIÓN EGIBIDE -->
-  <a-entity id="car-interior">
-    <!-- Suelo del habitáculo -->
-    <a-box position="0 0.25 0" width="1.76" height="0.1" depth="2.5" material="color: #111827; roughness: 0.85"></a-box>
-    <!-- Capó delantero visible tras el parabrisas (emite humo si se recalienta) -->
-    <a-box id="car-hood" position="0 0.74 -1.45" width="1.68" height="0.22" depth="1.35" material="color: #b91c1c; metalness: 0.65; roughness: 0.3"></a-box>
-    <a-sphere id="engine-smoke" position="0 0.98 -1.55" radius="0.24" material="color: #94a3b8; transparent: true; opacity: 0; roughness: 1" visible="false"></a-sphere>
+      const sceneryParent = document.getElementById('scenery-pool');
+      if (sceneryParent && CarState.scenery.length === 0) {
+        for (let i = 0; i < 16; i++) {
+          const z = -i * 6.5;
+          const side = i % 2 === 0 ? -1 : 1;
+          const x = side * (6.2 + (i % 3) * 1.4);
+          const group = document.createElement('a-entity');
+          group.setAttribute('position', `${x.toFixed(2)} 0 ${z.toFixed(2)}`);
 
-    <!-- Salpicadero -->
-    <a-box position="0 0.84 -0.68" width="1.72" height="0.34" depth="0.46" material="color: #1f2937; roughness: 0.65"></a-box>
-    <!-- Pilares A y Techo del coche -->
-    <a-box position="-0.82 1.32 -0.58" width="0.07" height="0.82" depth="0.08" rotation="24 0 -8" material="color: #111827"></a-box>
-    <a-box position="0.82 1.32 -0.58" width="0.07" height="0.82" depth="0.08" rotation="24 0 8" material="color: #111827"></a-box>
-    <a-box position="0 1.68 0.12" width="1.64" height="0.06" depth="1.35" material="color: #0f172a"></a-box>
-    <!-- Puertas laterales -->
-    <a-box position="-0.86 0.62 0.05" width="0.08" height="0.68" depth="2.1" material="color: #991b1b; metalness: 0.55"></a-box>
-    <a-box position="0.86 0.62 0.05" width="0.08" height="0.68" depth="2.1" material="color: #991b1b; metalness: 0.55"></a-box>
-    <!-- Asientos -->
-    <a-box position="-0.38 0.45 0.25" width="0.52" height="0.16" depth="0.52" material="color: #334155"></a-box>
-    <a-box position="-0.38 0.88 0.48" width="0.5" height="0.76" depth="0.14" rotation="-10 0 0" material="color: #334155"></a-box>
-    <a-box position="0.38 0.45 0.25" width="0.52" height="0.16" depth="0.52" material="color: #334155"></a-box>
-    <a-box position="0.38 0.88 0.48" width="0.5" height="0.76" depth="0.14" rotation="-10 0 0" material="color: #334155"></a-box>
+          const trunk = document.createElement('a-cylinder');
+          trunk.setAttribute('radius', '0.18');
+          trunk.setAttribute('height', '0.9');
+          trunk.setAttribute('position', '0 0.45 0');
+          trunk.setAttribute('material', 'color: #451a03');
+          group.appendChild(trunk);
 
-    <!-- 1) MINI ÁRBOL DE NAVIDAD AUTOMOCIÓN EN EL SALPICADERO (Bujías, mini-piñones y luces LED) -->
-    <a-entity id="dashboard-tree" position="0.54 1.02 -0.62">
-      <a-cylinder radius="0.06" height="0.03" material="color: #334155; metalness: 0.8"></a-cylinder>
-      <a-cone position="0 0.11 0" radius-bottom="0.08" radius-top="0.01" height="0.19" material="color: #059669; roughness: 0.5"></a-cone>
-      <a-torus position="0 0.07 0" rotation="90 0 0" radius="0.07" radius-tubular="0.008" material="color: #fbbf24; metalness: 0.85"></a-torus>
-      <a-sphere position="0.04 0.11 0.04" radius="0.014" material="color: #fef08a; emissive: #f59e0b; emissiveIntensity: 0.9"></a-sphere>
-      <a-sphere position="-0.04 0.13 0.03" radius="0.014" material="color: #fca5a5; emissive: #ef4444; emissiveIntensity: 0.9"></a-sphere>
-      <a-octahedron position="0 0.22 0" radius="0.025" material="color: #fde047; emissive: #f59e0b; emissiveIntensity: 1.0" animation="property: rotation; to: 0 360 0; loop: true; dur: 5000; easing: linear"></a-octahedron>
-    </a-entity>
+          const cone1 = document.createElement('a-cone');
+          cone1.setAttribute('radius-bottom', '1.15');
+          cone1.setAttribute('radius-top', '0.2');
+          cone1.setAttribute('height', '1.9');
+          cone1.setAttribute('position', '0 1.65 0');
+          cone1.setAttribute('material', 'color: #065f46');
+          group.appendChild(cone1);
 
-    <!-- 2) CARTEL CORPORATIVO ILUMINADO DE EGIBIDE EN PARASOL / CONSOLA CENTRAL -->
-    <a-entity id="egibide-dash-sign" position="0.05 1.54 -0.45" rotation="16 0 0">
-      <a-box width="0.56" height="0.16" depth="0.02" material="color: #0f172a; metalness: 0.7"></a-box>
-      <a-plane id="egibide-dash-fallback" position="0 0 0.012" width="0.53" height="0.13" material="shader: flat"></a-plane>
-      <a-image id="egibide-dash-logo" src="#egibide-logo-img" position="-0.16 0 0.014" width="0.18" height="0.11" material="transparent: true; shader: flat"></a-image>
-    </a-entity>
+          const snowCap = document.createElement('a-cone');
+          snowCap.setAttribute('radius-bottom', '0.72');
+          snowCap.setAttribute('radius-top', '0.05');
+          snowCap.setAttribute('height', '1.05');
+          snowCap.setAttribute('position', '0 2.45 0');
+          snowCap.setAttribute('material', 'color: #f8fafc');
+          group.appendChild(snowCap);
 
-    <!-- 3) MONITOR INDUSTRIAL DE TELEMETRÍA Y PROGRESO (CANVAS DINÁMICO) -->
-    <a-entity id="telemetry-display" position="-0.36 1.02 -0.58" rotation="-18 0 0">
-      <a-box width="0.52" height="0.24" depth="0.04" material="color: #090d16; metalness: 0.8"></a-box>
-      <a-plane id="telemetry-screen" position="0 0 0.022" width="0.49" height="0.21" material="shader: flat"></a-plane>
-    </a-entity>
+          const bulb = document.createElement('a-sphere');
+          bulb.setAttribute('radius', '0.11');
+          bulb.setAttribute('position', `${side * -0.55} 1.55 0.45`);
+          const col = i % 2 === 0 ? '#fbbf24' : '#ef4444';
+          bulb.setAttribute('material', `color: ${col}; emissive: ${col}; emissiveIntensity: 0.9`);
+          group.appendChild(bulb);
 
-    <!-- 4) VOLANTE MANIPULABLE (GRABBABLE ROTATIVO) + CLAXON EN EL CENTRO -->
-    <a-entity id="steering-column" position="-0.36 0.88 -0.46" rotation="-22 0 0">
-      <a-cylinder radius="0.03" height="0.18" rotation="90 0 0" position="0 0 -0.06" material="color: #1e293b; metalness: 0.7"></a-cylinder>
-      <a-entity id="steering-wheel-pivot">
-        <!-- Aro del volante (agarrable en VR/PC para girar) -->
-        <a-torus id="steering-wheel" class="interactable grabbable" data-control="steer" data-label="Volante (Agarra y gira o usa A/D)" radius="0.17" radius-tubular="0.022" material="color: #0f172a; roughness: 0.45"></a-torus>
-        <!-- Radios del volante -->
-        <a-box position="0 -0.03 0" width="0.31" height="0.032" depth="0.02" material="color: #334155; metalness: 0.7"></a-box>
-        <a-box position="0 -0.09 0" width="0.036" height="0.12" depth="0.02" material="color: #334155; metalness: 0.7"></a-box>
-        <!-- Centro del volante: CLAXON CLICKABLE -->
-        <a-cylinder id="btn-horn" class="interactable clickable" data-action="horn" data-label="Claxon del vehículo (H)" position="0 -0.02 0.015" rotation="90 0 0" radius="0.055" height="0.025" material="color: #dc2626; emissive: #991b1b; emissiveIntensity: 0.45"></a-cylinder>
-      </a-entity>
-    </a-entity>
+          sceneryParent.appendChild(group);
+          CarState.scenery.push({ el: group, z, x });
+        }
+      }
 
-    <!-- 5) PEDALES FÍSICOS INTERACTIVOS EN EL SUELO (ACELERADOR Y FRENO) -->
-    <a-entity position="-0.36 0.34 -0.68">
-      <!-- Pedal Freno (Izquierdo) -->
-      <a-entity id="pedal-brake-pivot" position="-0.09 0 0" rotation="-28 0 0">
-        <a-box id="btn-brake" class="interactable clickable" data-action="pedal-brake" data-label="Pedal de Freno (S) · Enfría motor" position="0 0.08 0" width="0.09" height="0.15" depth="0.025" material="color: #ef4444; emissive: #991b1b; emissiveIntensity: 0.4"></a-box>
-      </a-entity>
-      <!-- Pedal Acelerador (Derecho) -->
-      <a-entity id="pedal-gas-pivot" position="0.07 0 0" rotation="-28 0 0">
-        <a-box id="btn-gas" class="interactable clickable" data-action="pedal-gas" data-label="Pedal Acelerador (W) · Vigila temperatura" position="0 0.09 0" width="0.07" height="0.18" depth="0.025" material="color: #10b981; emissive: #047857; emissiveIntensity: 0.4"></a-box>
-      </a-entity>
-    </a-entity>
+      const obsParent = document.getElementById('obstacles-pool');
+      if (obsParent && CarState.obstacles.length === 0) {
+        const types = ['car', 'tire', 'oil', 'car', 'oil', 'tire', 'car', 'tire', 'oil'];
+        const lanes = [-2.1, 2.1, -1.9, 2.0, 2.2, -2.1, 1.8, -2.0, 0.0];
 
-    <!-- 6) CONSOLA CENTRAL: BOTÓN DE BURLA ("APARTA MORENITO"), PALANCA MARCHAS, REINICIAR Y SALTAR NIVEL -->
-    <a-entity id="center-console" position="0.12 0.76 -0.45" rotation="-24 0 0">
-      <a-box width="0.44" height="0.28" depth="0.06" material="color: #111827; metalness: 0.65"></a-box>
+        types.forEach((type, idx) => {
+          const z = -22 - idx * 11.5;
+          const x = lanes[idx];
+          const el = document.createElement('a-entity');
+          el.setAttribute('position', `${x} 0 ${z}`);
 
-      <!-- Botón Burla: "Aparta morenito" -->
-      <a-entity position="-0.11 0.07 0.035">
-        <a-box id="btn-taunt" class="interactable clickable" data-action="taunt" data-label="Megafonía burlona: '¡Aparta morenito!' (B)" width="0.17" height="0.09" depth="0.035" material="color: #f59e0b; emissive: #d97706; emissiveIntensity: 0.55"></a-box>
-        <a-plane id="btn-taunt-tex" position="0 0 0.02" width="0.16" height="0.08" material="shader: flat"></a-plane>
-      </a-entity>
+          if (type === 'car') {
+            const body = document.createElement('a-box');
+            body.setAttribute('position', '0 0.55 0');
+            body.setAttribute('width', '1.75');
+            body.setAttribute('height', '0.68');
+            body.setAttribute('depth', '3.6');
+            const colors = ['#0284c7', '#eab308', '#64748b'];
+            body.setAttribute('material', `color: ${colors[idx % colors.length]}; metalness: 0.6; roughness: 0.3`);
+            el.appendChild(body);
 
-      <!-- Ventilador Auxiliar de Radiador (Objeto manipulable / interruptor extra) -->
-      <a-entity position="0.11 0.07 0.035">
-        <a-box id="btn-cooler" class="interactable clickable" data-action="boost-cooler" data-label="Purga rápida de radiador (-12°C)" width="0.17" height="0.09" depth="0.035" material="color: #06b6d4; emissive: #0891b2; emissiveIntensity: 0.5"></a-box>
-        <a-plane id="btn-cooler-tex" position="0 0 0.02" width="0.16" height="0.08" material="shader: flat"></a-plane>
-      </a-entity>
+            const cabin = document.createElement('a-box');
+            cabin.setAttribute('position', '0 1.08 0.15');
+            cabin.setAttribute('width', '1.48');
+            cabin.setAttribute('height', '0.52');
+            cabin.setAttribute('depth', '1.95');
+            cabin.setAttribute('material', 'color: #1e293b; metalness: 0.5');
+            el.appendChild(cabin);
 
-      <!-- BOTÓN 3D OBLIGATORIO 1: REINICIAR -->
-      <a-entity position="-0.11 -0.06 0.035">
-        <a-box id="btn-reset" class="interactable clickable" data-action="reset-room" data-label="Reiniciar recorrido (R)" width="0.17" height="0.09" depth="0.035" material="color: #0284c7; emissive: #0369a1; emissiveIntensity: 0.5"></a-box>
-        <a-plane id="btn-reset-tex" position="0 0 0.02" width="0.16" height="0.08" material="shader: flat"></a-plane>
-      </a-entity>
+            const tailL = document.createElement('a-box');
+            tailL.setAttribute('position', '-0.65 0.62 1.82');
+            tailL.setAttribute('width', '0.32');
+            tailL.setAttribute('height', '0.14');
+            tailL.setAttribute('depth', '0.05');
+            tailL.setAttribute('material', 'color: #ef4444; emissive: #dc2626; emissiveIntensity: 0.9');
+            el.appendChild(tailL);
 
-      <!-- BOTÓN 3D OBLIGATORIO 2: SALTAR NIVEL (CON PENALIZACIÓN) -->
-      <a-entity position="0.11 -0.06 0.035">
-        <a-box id="btn-skip" class="interactable clickable" data-action="skip-level" data-label="Saltar nivel (+120s penalización)" width="0.17" height="0.09" depth="0.035" material="color: #475569; emissive: #1e293b; emissiveIntensity: 0.4"></a-box>
-        <a-plane id="btn-skip-tex" position="0 0 0.02" width="0.16" height="0.08" material="shader: flat"></a-plane>
-      </a-entity>
-    </a-entity>
+            const tailR = document.createElement('a-box');
+            tailR.setAttribute('position', '0.65 0.62 1.82');
+            tailR.setAttribute('width', '0.32');
+            tailR.setAttribute('height', '0.14');
+            tailR.setAttribute('depth', '0.05');
+            tailR.setAttribute('material', 'color: #ef4444; emissive: #dc2626; emissiveIntensity: 0.9');
+            el.appendChild(tailR);
+          } else if (type === 'tire') {
+            const tire = document.createElement('a-torus');
+            tire.setAttribute('position', '0 0.36 0');
+            tire.setAttribute('radius', '0.34');
+            tire.setAttribute('radius-tubular', '0.13');
+            tire.setAttribute('material', 'color: #111827; roughness: 0.85');
+            el.appendChild(tire);
 
-    <!-- 7) OBJETOS FÍSICOS SUELTOS EN EL ASIENTO COPILOTO (GRABBABLE CON FÍSICAS REALES Y ANTI-SOFTLOCK) -->
-    <!-- Botella de Refrigerante G12+ -->
-    <a-entity id="obj-coolant" class="interactable grabbable" position="0.38 0.62 0.16"
-              phys-body="mass: 1.2; shape: cylinder; radius: 0.055; height: 0.22; itemType: coolant; label: Garrafa Refrigerante G12+ (Lánzala o úsala)">
-      <a-cylinder radius="0.055" height="0.18" material="color: #ec4899; emissive: #be185d; emissiveIntensity: 0.35; roughness: 0.3"></a-cylinder>
-      <a-cylinder position="0 0.11 0" radius="0.022" height="0.04" material="color: #f8fafc"></a-cylinder>
-    </a-entity>
+            const rim = document.createElement('a-cylinder');
+            rim.setAttribute('position', '0 0.36 0');
+            rim.setAttribute('rotation', '90 0 0');
+            rim.setAttribute('radius', '0.21');
+            rim.setAttribute('height', '0.14');
+            rim.setAttribute('material', 'color: #cbd5e1; metalness: 0.85');
+            el.appendChild(rim);
+          } else {
+            const oil = document.createElement('a-cylinder');
+            oil.setAttribute('position', '0 0.02 0');
+            oil.setAttribute('radius', '1.05');
+            oil.setAttribute('height', '0.02');
+            oil.setAttribute('material', 'color: #090d16; metalness: 0.92; roughness: 0.12');
+            el.appendChild(oil);
+          }
 
-    <!-- Llave Dinamométrica Cromada -->
-    <a-entity id="obj-wrench" class="interactable grabbable" position="0.34 0.56 0.32" rotation="0 35 0"
-              phys-body="mass: 0.9; shape: box; halfExtents: 0.03 0.02 0.14; itemType: tool; label: Llave Dinamométrica EGIBIDE">
-      <a-box width="0.026" height="0.016" depth="0.24" material="color: #cbd5e1; metalness: 0.85; roughness: 0.2"></a-box>
-      <a-cylinder position="0 0 0.12" radius="0.032" height="0.02" material="color: #94a3b8; metalness: 0.9"></a-cylinder>
-    </a-entity>
+          obsParent.appendChild(el);
+          CarState.obstacles.push({
+            el,
+            type,
+            x,
+            z,
+            halfW: type === 'car' ? 0.92 : (type === 'oil' ? 0.95 : 0.45),
+            halfD: type === 'car' ? 1.85 : 0.8,
+            hitCooldown: 0
+          });
+        });
+      }
+    }
 
-    <!-- Ambientador Navideño de Pino -->
-    <a-entity id="obj-freshener" class="interactable grabbable" position="0.05 1.38 -0.46"
-              phys-body="mass: 0.15; shape: box; halfExtents: 0.04 0.05 0.01; itemType: ornament; label: Pino Aromático Navideño">
-      <a-cone radius-bottom="0.042" radius-top="0.005" height="0.09" material="color: #16a34a; emissive: #15803d; emissiveIntensity: 0.4"></a-cone>
-    </a-entity>
-  </a-entity>
-</a-entity>
+    // =========================================================================
+    // 5. ACTUALIZACIÓN DE PANTALLAS CANVAS Y HUD
+    // =========================================================================
+    function initStaticTextures() {
+      const dashSign = TextureCache.getCanvas('dash-egibide', 512, 128, (ctx, w, h) => {
+        ctx.fillStyle = '#090f1d';
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = '#fb923c';
+        ctx.font = 'bold 42px sans-serif';
+        ctx.fillText('EGIBIDE', 210, 58);
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = '20px sans-serif';
+        ctx.fillText('AUTOMOCIÓN · NAVIDAD 2026', 210, 96);
+      });
+      TextureCache.applyToEntity('#egibide-dash-fallback', dashSign);
 
-<!-- PANEL 3D DE VICTORIA (SE DESPLIEGA DELANTE DEL CONDUCTOR AL LLEGAR AL TALLER) -->
-<a-entity id="victory-panel" position="0 -10 0" visible="false">
-  <a-box position="0 0 -0.04" width="1.45" height="0.92" depth="0.05" material="color: #090f1d; metalness: 0.75; roughness: 0.25"></a-box>
-  <a-box position="0 0.47 0" width="1.48" height="0.03" depth="0.06" material="color: #34d399; emissive: #10b981; emissiveIntensity: 0.9"></a-box>
-  <a-box position="0 -0.47 0" width="1.48" height="0.03" depth="0.06" material="color: #34d399; emissive: #10b981; emissiveIntensity: 0.9"></a-box>
-  <a-plane id="victory-screen" position="0 0.12 0.01" width="1.36" height="0.54" material="shader: flat"></a-plane>
+      const goalTex = TextureCache.getCanvas('goal-banner', 1024, 160, (ctx, w, h) => {
+        ctx.fillStyle = '#090f1d';
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = '#34d399';
+        ctx.lineWidth = 6;
+        ctx.strokeRect(6, 6, w - 12, h - 12);
+        ctx.fillStyle = '#34d399';
+        ctx.font = 'bold 46px sans-serif';
+        ctx.fillText('TALLER DE AUTOMOCIÓN EGIBIDE', 305, 72);
+        ctx.fillStyle = '#fde047';
+        ctx.font = '28px sans-serif';
+        ctx.fillText('ASISTENCIA TÉCNICA Y REPARACIÓN NAVIDEÑA', 305, 122);
+      });
+      TextureCache.applyToEntity('#goal-banner-plane', goalTex);
 
-  <!-- Botón Principal Verde -->
-  <a-entity position="-0.33 -0.29 0.02">
-    <a-box id="btn-victory-primary" class="interactable clickable" data-action="victory-primary" data-label="Continuar" width="0.58" height="0.19" depth="0.05" material="color: #059669; emissive: #047857; emissiveIntensity: 0.6"></a-box>
-    <a-plane id="btn-victory-primary-tex" position="0 0 0.03" width="0.55" height="0.17" material="shader: flat"></a-plane>
-  </a-entity>
+      const tauntTex = TextureCache.getCanvas('btn-taunt', 256, 128, (ctx, w, h) => {
+        ctx.fillStyle = '#d97706';
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 26px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('¡APARTA', w / 2, 54);
+        ctx.fillText('MORENITO!', w / 2, 92);
+      });
+      TextureCache.applyToEntity('#btn-taunt-tex', tauntTex);
 
-  <!-- Botón Secundario Azul -->
-  <a-entity position="0.33 -0.29 0.02">
-    <a-box id="btn-victory-menu" class="interactable clickable" data-action="victory-menu" data-label="Volver al menú" width="0.58" height="0.19" depth="0.05" material="color: #0284c7; emissive: #0369a1; emissiveIntensity: 0.6"></a-box>
-    <a-plane id="btn-victory-menu-tex" position="0 0 0.03" width="0.55" height="0.17" material="shader: flat"></a-plane>
-  </a-entity>
-</a-entity>
+      const coolTex = TextureCache.getCanvas('btn-cooler', 256, 128, (ctx, w, h) => {
+        ctx.fillStyle = '#0891b2';
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 24px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('REFRIGERAR', w / 2, 54);
+        ctx.fillText('MOTOR (-12°C)', w / 2, 92);
+      });
+      TextureCache.applyToEntity('#btn-cooler-tex', coolTex);
+
+      const resetTex = TextureCache.getCanvas('btn-reset', 256, 128, (ctx, w, h) => {
+        ctx.fillStyle = '#0369a1';
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 28px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('REINICIAR', w / 2, 74);
+      });
+      TextureCache.applyToEntity('#btn-reset-tex', resetTex);
+    }
+
+    function updateTelemetryAndHUD() {
+      const elapsed = Math.floor((performance.now() - CarState.startTime) / 1000);
+      const remaining = Math.max(0, CarState.timeLimit - elapsed);
+      const mins = String(Math.floor(remaining / 60)).padStart(2, '0');
+      const secs = String(remaining % 60).padStart(2, '0');
+      const kmh = Math.round(CarState.speed * 3.6);
+      const temp = Math.round(CarState.engineTemp);
+      const dist = Math.min(CarState.goalDistance, Math.round(CarState.distance));
+
+      const hudTimer = document.getElementById('hud-timer-text');
+      const hudGoal = document.getElementById('hud-goal-text');
+      if (hudTimer) {
+        hudTimer.textContent = `Dist: ${dist}/${CarState.goalDistance} m · ${kmh} km/h · Motor: ${temp}°C · ${mins}:${secs}`;
+      }
+      if (hudGoal) {
+        if (CarState.victoryTriggered) {
+          hudGoal.textContent = '¡Has llegado sano y salvo al Taller de Automoción EGIBIDE!';
+        } else if (performance.now() < CarState.statusBannerUntil) {
+          hudGoal.textContent = CarState.statusBanner;
+        } else if (temp >= 102) {
+          hudGoal.textContent = '¡ALERTA TÉRMICA! Suelta el acelerador, frena o pulsa REFRIGERAR MOTOR.';
+        } else {
+          hudGoal.textContent = 'Conduce hasta el Taller EGIBIDE (1000 m): equilibra velocidad, temperatura y esquiva obstáculos.';
+        }
+      }
+
+      const screenTex = TextureCache.getCanvas('telemetry-screen', 512, 224, (ctx, w, h) => {
+        ctx.fillStyle = '#070d19';
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = temp >= 105 ? '#ef4444' : '#fb923c';
+        ctx.lineWidth = 5;
+        ctx.strokeRect(6, 6, w - 12, h - 12);
+
+        ctx.fillStyle = '#fb923c';
+        ctx.font = 'bold 21px monospace';
+        ctx.fillText(`TALLER EGIBIDE: ${dist}/${CarState.goalDistance} m`, 20, 36);
+
+        ctx.fillStyle = '#fde047';
+        ctx.font = 'bold 22px monospace';
+        ctx.fillText(`TIEMPO: ${mins}:${secs} (+${CarState.penaltySeconds}s)`, 20, 68);
+
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(20, 82, w - 40, 16);
+        ctx.fillStyle = '#10b981';
+        ctx.fillRect(20, 82, (w - 40) * (dist / CarState.goalDistance), 16);
+
+        ctx.fillStyle = '#38bdf8';
+        ctx.font = 'bold 24px monospace';
+        ctx.fillText(`VEL: ${kmh} km/h`, 20, 134);
+
+        ctx.fillStyle = temp >= 105 ? '#ef4444' : (temp >= 92 ? '#f59e0b' : '#34d399');
+        ctx.fillText(`TEMP: ${temp}°C / 120°C`, 235, 134);
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = 'bold 18px sans-serif';
+        const msg = CarState.victoryTriggered
+          ? '★ LLEGADA AL TALLER COMPLETADA'
+          : (performance.now() < CarState.statusBannerUntil ? CarState.statusBanner : 'EVITA SOBRECALENTAR (>95 km/h)');
+        ctx.fillText(msg.slice(0, 44), 20, 188);
+      });
+      TextureCache.applyToEntity('#telemetry-screen', screenTex);
+
+      const remSkip = Math.max(0, CarState.skipUnlockSeconds - elapsed);
+      const armed = performance.now() < CarState.skipArmedUntil;
+      const btnSkip = document.querySelector('#btn-skip');
+      if (btnSkip) {
+        if (remSkip > 0) {
+          btnSkip.setAttribute('material', 'color', '#475569');
+          btnSkip.setAttribute('data-label', `Saltar nivel bloqueado (${remSkip}s)`);
+        } else if (armed) {
+          btnSkip.setAttribute('material', 'color', '#dc2626');
+          btnSkip.setAttribute('data-label', '¡CLIC OTRA VEZ PARA CONFIRMAR (+120s)!');
+        } else {
+          btnSkip.setAttribute('material', 'color', '#d97706');
+          btnSkip.setAttribute('data-label', 'Saltar nivel (+120s penalización)');
+        }
+      }
+      const skipTex = TextureCache.getCanvas('btn-skip', 256, 128, (ctx, w, h) => {
+        ctx.fillStyle = remSkip > 0 ? '#334155' : (armed ? '#991b1b' : '#b45309');
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 23px sans-serif';
+        ctx.textAlign = 'center';
+        if (remSkip > 0) {
+          ctx.fillText('BLOQUEADO', w / 2, 54);
+          ctx.fillText(`(${remSkip}s)`, w / 2, 92);
+        } else if (armed) {
+          ctx.fillText('CONFIRMAR', w / 2, 54);
+          ctx.fillText('(+120s)', w / 2, 92);
+        } else {
+          ctx.fillText('SALTAR NIVEL', w / 2, 54);
+          ctx.fillText('(+120s)', w / 2, 92);
+        }
+      });
+      TextureCache.applyToEntity('#btn-skip-tex', skipTex);
+    }
+
+    // =========================================================================
+    // 6. ACCIONES COMPARTIDAS VR Y PC
+    // =========================================================================
+    const GameActions = {
+      execute(action) {
+        SoundEngine.init();
+        if (action === 'horn') {
+          SoundEngine.horn();
+          setBanner('¡BEEP-BEEP! Claxon activado.', 1400);
+          CarState.obstacles.forEach(o => {
+            if (o.type === 'car' && o.z > -38 && o.z < -4) {
+              o.x += o.x >= 0 ? 0.55 : -0.55;
+              o.x = Math.max(-2.6, Math.min(2.6, o.x));
+            }
+          });
+        } else if (action === 'taunt') {
+          SoundEngine.tauntVoice();
+          setBanner('Megafonía: "¡Aparta morenito!"', 2400);
+          CarState.obstacles.forEach(o => {
+            if (o.type === 'car' && o.z > -45 && o.z < -3) {
+              o.x = o.x >= 0 ? 2.75 : -2.75;
+            }
+          });
+        } else if (action === 'boost-cooler') {
+          if (CarState.coolerCooldown > 0) {
+            setBanner(`Radiador recargando (${Math.ceil(CarState.coolerCooldown)}s)...`, 1500);
+            SoundEngine.click();
+            return;
+          }
+          CarState.engineTemp = Math.max(68, CarState.engineTemp - 14);
+          CarState.coolerCooldown = 8;
+          SoundEngine.coolantBoost();
+          setBanner('¡Purga de refrigerante completada (-14°C)!', 2000);
+        } else if (action === 'pedal-gas') {
+          CarState.speed = Math.min(CarState.maxSpeed, CarState.speed + 4.5);
+          SoundEngine.click();
+        } else if (action === 'pedal-brake') {
+          CarState.speed = Math.max(CarState.minSpeed, CarState.speed - 5.5);
+          CarState.engineTemp = Math.max(68, CarState.engineTemp - 3);
+          SoundEngine.click();
+        } else if (action === 'reset-room') {
+          this.resetRoom();
+        } else if (action === 'skip-level') {
+          this.handleSkipButton();
+        } else if (action === 'victory-primary') {
+          if (window.EgibideVR) {
+            if (CarState.victoryInfo && CarState.victoryInfo.haySiguiente) window.EgibideVR.irSiguiente();
+            else window.EgibideVR.volverMenu();
+          } else {
+            this.resetRoom();
+          }
+        } else if (action === 'victory-menu') {
+          if (window.EgibideVR) window.EgibideVR.volverMenu();
+          else this.resetRoom();
+        }
+      },
+
+      resetRoom() {
+        SoundEngine.click();
+        CarState.startTime = performance.now();
+        CarState.distance = 0;
+        CarState.speed = 14;
+        CarState.engineTemp = 76;
+        CarState.overheatCooldown = 0;
+        CarState.coolerCooldown = 0;
+        CarState.laneX = 0;
+        CarState.steerAngle = 0;
+        CarState.oilSlipTimer = 0;
+        CarState.victoryTriggered = false;
+        CarState.skipArmedUntil = 0;
+
+        const rig = document.querySelector('#rig');
+        if (rig) rig.setAttribute('position', '0 0 0');
+        const goalEl = document.querySelector('#egibide-workshop-goal');
+        if (goalEl) goalEl.setAttribute('visible', 'false');
+        const smokeEl = document.querySelector('#engine-smoke');
+        if (smokeEl) smokeEl.setAttribute('visible', 'false');
+
+        const vp = document.querySelector('#victory-panel');
+        if (vp) {
+          vp.setAttribute('visible', 'false');
+          vp.setAttribute('position', '0 -10 0');
+        }
+
+        CarState.obstacles.forEach((o, idx) => {
+          o.z = -24 - idx * 11.5;
+          o.hitCooldown = 0;
+          o.el.setAttribute('position', `${o.x} 0 ${o.z}`);
+        });
+
+        CarState.bodies.forEach(b => b.respawn(true));
+        setBanner('Vehículo reiniciado en salida. ¡Buena suerte!', 2200);
+        updateTelemetryAndHUD();
+      },
+
+      handleSkipButton() {
+        const elapsed = Math.floor((performance.now() - CarState.startTime) / 1000);
+        if (elapsed < CarState.skipUnlockSeconds) {
+          SoundEngine.crash();
+          return;
+        }
+        const now = performance.now();
+        if (now > CarState.skipArmedUntil) {
+          CarState.skipArmedUntil = now + 5000;
+          SoundEngine.click();
+          setBanner('Pulsa SALTAR NIVEL de nuevo en <5s para confirmar (+120s).', 4500);
+          updateTelemetryAndHUD();
+          return;
+        }
+        CarState.skipArmedUntil = 0;
+        CarState.penaltySeconds += 120;
+        CarState.distance = CarState.goalDistance;
+        this.triggerVictory();
+      },
+
+      triggerVictory() {
+        if (CarState.victoryTriggered) return;
+        CarState.victoryTriggered = true;
+        CarState.speed = 0;
+        SoundEngine.victory();
+
+        const goalEl = document.querySelector('#egibide-workshop-goal');
+        if (goalEl) {
+          goalEl.setAttribute('position', `${CarState.laneX.toFixed(2)} 0 -8.5`);
+          goalEl.setAttribute('visible', 'true');
+        }
+
+        const cabinLight = document.querySelector('#cabin-light');
+        if (cabinLight) cabinLight.setAttribute('light', 'color: #34d399; intensity: 1.5');
+
+        const info = (window.EgibideVR && typeof window.EgibideVR.registrarVictoria === 'function')
+          ? window.EgibideVR.registrarVictoria()
+          : { haySiguiente: false };
+        CarState.victoryInfo = info;
+
+        this.showVictoryPanel(info);
+        updateTelemetryAndHUD();
+      },
+
+      showVictoryPanel(info) {
+        const elapsed = Math.floor((performance.now() - CarState.startTime) / 1000);
+        const totalSec = elapsed + CarState.penaltySeconds;
+        const mins = String(Math.floor(totalSec / 60)).padStart(2, '0');
+        const secs = String(totalSec % 60).padStart(2, '0');
+
+        const vTex = TextureCache.getCanvas('victory-screen', 1024, 410, (ctx, w, h) => {
+          ctx.fillStyle = '#071318';
+          ctx.fillRect(0, 0, w, h);
+          ctx.fillStyle = '#34d399';
+          ctx.font = 'bold 46px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('¡LLEGASTE AL TALLER EGIBIDE!', w / 2, 85);
+
+          ctx.fillStyle = '#f8fafc';
+          ctx.font = 'bold 34px monospace';
+          ctx.fillText(`TIEMPO DE RUTA: ${mins}:${secs}`, w / 2, 165);
+
+          ctx.fillStyle = '#fbbf24';
+          ctx.font = '28px monospace';
+          ctx.fillText(`Penalizaciones acumuladas: +${CarState.penaltySeconds}s`, w / 2, 220);
+
+          ctx.fillStyle = '#cbd5e1';
+          ctx.font = '24px sans-serif';
+          ctx.fillText('Motor salvado a tiempo. ¡Feliz Navidad en Automoción!', w / 2, 295);
+        });
+        TextureCache.applyToEntity('#victory-screen', vTex);
+
+        const pTex = TextureCache.getCanvas('btn-vic-primary', 512, 160, (ctx, w, h) => {
+          ctx.fillStyle = '#059669';
+          ctx.fillRect(0, 0, w, h);
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 34px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(info && info.haySiguiente ? 'SIGUIENTE SALA' : 'COMPLETADO · MENÚ', w / 2, 92);
+        });
+        TextureCache.applyToEntity('#btn-victory-primary-tex', pTex);
+
+        const mTex = TextureCache.getCanvas('btn-vic-menu', 512, 160, (ctx, w, h) => {
+          ctx.fillStyle = '#0284c7';
+          ctx.fillRect(0, 0, w, h);
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 34px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('VOLVER AL MENÚ', w / 2, 92);
+        });
+        TextureCache.applyToEntity('#btn-victory-menu-tex', mTex);
+
+        const panel = document.querySelector('#victory-panel');
+        if (panel) {
+          panel.setAttribute('position', `${(CarState.laneX - 0.15).toFixed(2)} 1.32 -1.05`);
+          panel.setAttribute('visible', 'true');
+        }
+      }
+    };
+
+    // =========================================================================
+    // 7. COMPONENTES A-FRAME REGISTRADOS ANTES DE INICIALIZAR <a-scene>
+    // =========================================================================
+    AFRAME.registerComponent('phys-body', {
+      schema: {
+        mass: { type: 'number', default: 1 },
+        shape: { type: 'string', default: 'box' },
+        radius: { type: 'number', default: 0.05 },
+        height: { type: 'number', default: 0.15 },
+        halfExtents: { type: 'vec3', default: { x: 0.05, y: 0.05, z: 0.05 } },
+        itemType: { type: 'string', default: 'generic' },
+        label: { type: 'string', default: 'Objeto' }
+      },
+      init() {
+        this.vel = new THREE.Vector3();
+        this.isHeld = false;
+        this.holder = null;
+        this.sleeping = false;
+        this.spawnPos = this.el.object3D.position.clone();
+        this.spawnRot = this.el.object3D.rotation.clone();
+        this.el.setAttribute('data-label', this.data.label);
+        CarState.bodies.push(this);
+      },
+      grab(holderObj, offsetVec) {
+        this.isHeld = true;
+        this.holder = holderObj;
+        this.holdOffset = offsetVec || new THREE.Vector3(0, 0, -0.35);
+        this.sleeping = false;
+        this.vel.set(0, 0, 0);
+        SoundEngine.grab();
+        if (this.data.itemType === 'coolant' && CarState.engineTemp > 82) {
+          CarState.engineTemp = Math.max(70, CarState.engineTemp - 10);
+          setBanner('¡Refrigerante G12+ aplicado (-10°C al motor)!', 2000);
+        }
+        return true;
+      },
+      release(throwVel) {
+        if (!this.isHeld) return;
+        this.isHeld = false;
+        this.holder = null;
+        this.sleeping = false;
+        if (throwVel) this.vel.copy(throwVel);
+      },
+      respawn(silent = false) {
+        this.isHeld = false;
+        this.holder = null;
+        this.sleeping = false;
+        this.vel.set(0, 0, 0);
+        this.el.object3D.position.copy(this.spawnPos);
+        this.el.object3D.rotation.copy(this.spawnRot);
+        if (!silent) SoundEngine.coolantBoost();
+      },
+      tick(time, dtMs) {
+        const dt = Math.min(dtMs / 1000, 1 / 30);
+        const obj = this.el.object3D;
+        const rigEl = document.querySelector('#rig');
+        if (!rigEl) return;
+        const rigObj = rigEl.object3D;
+
+        if (this.isHeld && this.holder) {
+          const worldTarget = this.holdOffset.clone().applyMatrix4(this.holder.matrixWorld);
+          const localTarget = rigObj.worldToLocal(worldTarget.clone());
+          this.vel.subVectors(localTarget, obj.position).divideScalar(Math.max(dt, 0.016));
+          obj.position.lerp(localTarget, 0.45);
+          return;
+        }
+
+        const p = obj.position;
+        if (p.y < -0.5 || Math.abs(p.x) > 1.2 || Math.abs(p.z) > 1.6) {
+          this.respawn(false);
+          return;
+        }
+
+        if (this.sleeping) return;
+
+        this.vel.y -= 9.8 * dt;
+        p.addScaledVector(this.vel, dt);
+
+        const floorY = (p.x > 0.08 && p.z > -0.05 && p.z < 0.55) ? 0.54 : 0.32;
+        const halfH = this.data.shape === 'cylinder' ? this.data.height * 0.5 : this.data.halfExtents.y;
+        if (p.y - halfH <= floorY) {
+          const spd = Math.abs(this.vel.y);
+          p.y = floorY + halfH;
+          if (spd > 1.1) SoundEngine.drop(spd);
+          this.vel.y = spd > 1.0 ? -this.vel.y * 0.25 : 0;
+          this.vel.x *= 0.8;
+          this.vel.z *= 0.8;
+        }
+
+        if (p.x < -0.76) { p.x = -0.76; this.vel.x *= -0.4; }
+        if (p.x > 0.76) { p.x = 0.76; this.vel.x *= -0.4; }
+        if (p.z < -0.48) { p.z = -0.48; this.vel.z *= -0.4; }
+        if (p.z > 0.55) { p.z = 0.55; this.vel.z *= -0.4; }
+
+        if (this.vel.lengthSq() < 0.002 && Math.abs((p.y - halfH) - floorY) < 0.01) {
+          this.vel.set(0, 0, 0);
+          this.sleeping = true;
+        }
+      }
+    });
+
+    AFRAME.registerComponent('player-rig-controller', {
+      init() {
+        this.keys = {};
+        this.heldBody = null;
+        this.grabbingWheelPC = false;
+        this.hoveredEl = null;
+        this.vrAxisLeft = { x: 0, y: 0 };
+        this.vrAxisRight = { x: 0, y: 0 };
+        this.lastHudUpdate = 0;
+
+        window.addEventListener('keydown', (e) => {
+          this.keys[e.code] = true;
+          SoundEngine.init();
+          if (e.code === 'KeyR') GameActions.resetRoom();
+          if (e.code === 'KeyH') GameActions.execute('horn');
+          if (e.code === 'KeyB') GameActions.execute('taunt');
+          if (e.code === 'KeyE' && this.heldBody) {
+            const cam = document.querySelector('#player-camera').object3D;
+            const dir = new THREE.Vector3();
+            cam.getWorldDirection(dir);
+            this.heldBody.release(dir.multiplyScalar(3.5));
+            this.heldBody = null;
+          }
+        });
+        window.addEventListener('keyup', (e) => { this.keys[e.code] = false; });
+
+        window.addEventListener('mousedown', (e) => {
+          if (this.el.sceneEl.is('vr-mode')) return;
+          SoundEngine.init();
+          if (e.button === 0) {
+            if (this.heldBody) {
+              this
