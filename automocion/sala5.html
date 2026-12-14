@@ -1,0 +1,2918 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>EGIBIDE VR · Operación Navideña: El Secreto del Gran Torino</title>
+  <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
+  <script src="https://dani-mar-mar.github.io/egibide-vr/egibide-core.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0a0e14;
+      font-family: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+      color: #f1f5f9;
+      user-select: none;
+    }
+    #pc-hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 14px 18px;
+    }
+    .hud-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+    .hud-card {
+      background: rgba(11, 17, 26, 0.86);
+      border: 1px solid rgba(234, 179, 8, 0.45);
+      border-left: 4px solid #dc2626;
+      border-radius: 8px;
+      padding: 10px 14px;
+      max-width: 460px;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.45);
+    }
+    .hud-title {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #facc15;
+      margin-bottom: 3px;
+    }
+    .hud-obj {
+      font-size: 14px;
+      line-height: 1.35;
+      color: #f8fafc;
+    }
+    .hud-timer-box {
+      background: rgba(11, 17, 26, 0.88);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      border-radius: 8px;
+      padding: 10px 16px;
+      text-align: right;
+      min-width: 185px;
+    }
+    .hud-time {
+      font-size: 22px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: #38bdf8;
+    }
+    .hud-penalty {
+      font-size: 11px;
+      color: #f87171;
+      font-weight: 600;
+      min-height: 15px;
+    }
+    .hud-center-reticle {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      width: 10px;
+      height: 10px;
+      transform: translate(-50%, -50%);
+      border: 2px solid rgba(255, 255, 255, 0.88);
+      border-radius: 50%;
+      box-shadow: 0 0 6px rgba(250, 204, 21, 0.85);
+      pointer-events: none;
+    }
+    .hud-center-reticle.hovering {
+      width: 16px;
+      height: 16px;
+      border-color: #22c55e;
+      background: rgba(34, 197, 94, 0.25);
+    }
+    .hud-bottom {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 12px;
+    }
+    .hud-controls {
+      background: rgba(11, 17, 26, 0.84);
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      border-radius: 8px;
+      padding: 8px 13px;
+      font-size: 12px;
+      color: #cbd5e1;
+      line-height: 1.45;
+    }
+    .hud-controls b { color: #fde047; }
+    .hud-held {
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid rgba(34, 197, 94, 0.5);
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 13px;
+      color: #86efac;
+      display: none;
+    }
+    #toast-banner {
+      position: fixed;
+      top: 86px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid #facc15;
+      color: #fef08a;
+      padding: 9px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      z-index: 25;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+      pointer-events: none;
+      text-align: center;
+      max-width: 90vw;
+    }
+    #toast-banner.show { opacity: 1; }
+    #debug-banner {
+      position: fixed;
+      bottom: 14px;
+      right: 14px;
+      z-index: 9999;
+      background: rgba(9, 13, 22, 0.95);
+      border: 2px solid #22c55e;
+      color: #bbf7d0;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-family: monospace;
+      font-size: 12px;
+      max-width: 460px;
+      display: none;
+      pointer-events: auto;
+    }
+    #debug-banner.fail {
+      border-color: #ef4444;
+      color: #fecaca;
+    }
+  </style>
+</head>
+<body>
+  <!-- HUD 2D minimalista para modo PC (se oculta automáticamente en enter-vr) -->
+  <div id="pc-hud">
+    <div class="hud-top">
+      <div class="hud-card">
+        <div class="hud-title" id="hud-phase-label">EGIBIDE AUTOMOCIÓN · FASE 1 / 3</div>
+        <div class="hud-obj" id="hud-objective">Inspecciona el árbol de piñones, abre la cajonera y ensambla las 9 piezas en el pedestal.</div>
+      </div>
+      <div class="hud-timer-box">
+        <div class="hud-time" id="hud-timer">00:00</div>
+        <div class="hud-penalty" id="hud-penalty"></div>
+      </div>
+    </div>
+    <div class="hud-center-reticle" id="hud-reticle"></div>
+    <div class="hud-bottom">
+      <div class="hud-controls">
+        <b>WASD / Flechas:</b> Mover (<b>Shift</b> precisión) &nbsp;|&nbsp; <b>Ratón:</b> Arrastrar para mirar<br/>
+        <b>Clic Izq.:</b> Coger / Soltar / Accionar (alcance 2.2 m) &nbsp;|&nbsp; <b>E / Clic Der.:</b> Inspeccionar / Rotar &nbsp;|&nbsp; <b>G:</b> Lanzar &nbsp;|&nbsp; <b>R:</b> Reiniciar
+      </div>
+      <div class="hud-held" id="hud-held-box">Sujetando: <span id="hud-held-name">—</span></div>
+    </div>
+  </div>
+
+  <div id="toast-banner"></div>
+  <div id="debug-banner"></div>
+
+  <a-scene
+    id="scene"
+    renderer="antialias: true; colorManagement: true; powerPreference: high-performance"
+    background="color: #0b111a"
+    vr-mode-ui="enabled: true"
+    webxr="optionalFeatures: local-floor, bounded-floor, hand-tracking"
+  >
+    <!-- ILUMINACIÓN OPTIMIZADA PICO NEO 3 PRO (1 hemisférica + 1 direccional + 1 puntual de zona) -->
+    <a-light type="hemisphere" color="#fff3e0" ground-color="#27313d" intensity="0.78"></a-light>
+    <a-light type="directional" color="#fff9f0" intensity="0.82" position="4 9 3"></a-light>
+    <a-light id="zone-accent-light" type="point" color="#ffaa44" intensity="1.15" distance="15" position="0 3.4 -1.5"></a-light>
+
+    <!-- RIG DE JUGADOR CON COLISIONADOR CILÍNDRICO SÓLIDO Y CONTROLES VR + PC -->
+    <a-entity id="rig" position="0 0 3.2">
+      <a-entity id="camera" camera position="0 1.6 0" look-controls="pointerLockEnabled: false">
+        <!-- Retícula PC con alcance máximo estricto de 2.2 m -->
+        <a-entity
+          id="pc-reticle"
+          cursor="rayOrigin: entity; fuse: false"
+          raycaster="objects: .clickable, .grabbable; far: 2.2; interval: 60"
+          position="0 0 -0.5"
+        ></a-entity>
+        <!-- Velo 3D de transición pegado a la cámara -->
+        <a-sphere
+          id="vr-veil"
+          radius="0.32"
+          material="color: #05080d; shader: flat; side: back; transparent: true; opacity: 0"
+          visible="false"
+        ></a-sphere>
+      </a-entity>
+
+      <!-- Mando Izquierdo Pico Neo 3 Pro -->
+      <a-entity
+        id="left-hand"
+        hand-controls="hand: left; handModelStyle: lowPoly; color: #334155"
+        raycaster="objects: .clickable, .grabbable; far: 2.2; showLine: true; lineColor: #38bdf8; lineOpacity: 0.65"
+        vr-hand-controller="hand: left"
+      ></a-entity>
+
+      <!-- Mando Derecho Pico Neo 3 Pro -->
+      <a-entity
+        id="right-hand"
+        hand-controls="hand: right; handModelStyle: lowPoly; color: #334155"
+        raycaster="objects: .clickable, .grabbable; far: 2.2; showLine: true; lineColor: #facc15; lineOpacity: 0.65"
+        vr-hand-controller="hand: right"
+      ></a-entity>
+    </a-entity>
+
+    <!-- CONTENEDORES DE ESTANCIAS PARA OPTIMIZACIÓN POR ZONAS -->
+    <a-entity id="zone-1-root"></a-entity>
+    <a-entity id="zone-2-root"></a-entity>
+    <a-entity id="zone-3-root"></a-entity>
+
+    <!-- PANEL 3D DE VICTORIA FINAL (se posiciona frente al jugador al completar) -->
+    <a-entity id="victory-panel" visible="false" position="0 -10 0"></a-entity>
+  </a-scene>
+
+  <script>
+  (function () {
+    'use strict';
+
+    // Registro global de errores para autodiagnóstico
+    window.__egibideErrors = [];
+    window.addEventListener('error', function (e) {
+      window.__egibideErrors.push(e.message || 'Error desconocido');
+    });
+
+    // Gancho defensivo opcional para multijugador EGIBIDE
+    function emitMPEvent(eventName, payload) {
+      try {
+        if (window.EgibideMP && typeof window.EgibideMP.emitirEvento === 'function') {
+          window.EgibideMP.emitirEvento(eventName, payload || {});
+        }
+      } catch (e) { /* silencioso en modo local */ }
+    }
+
+    // =========================================================================
+    // 1. CACHÉ DE TEXTURAS PROCEDURALES (<canvas>) CON SINCRONIZACIÓN A-FRAME
+    // =========================================================================
+    const TextureCache = {
+      _map: {},
+      get(key, generatorFn) {
+        if (this._map[key]) return this._map[key];
+        const canvas = document.createElement('canvas');
+        if (generatorFn) generatorFn(canvas);
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.needsUpdate = true;
+        this._map[key] = { tex, canvas, targetIds: [] };
+        return this._map[key];
+      },
+      bindElement(key, elId) {
+        if (this._map[key] && !this._map[key].targetIds.includes(elId)) {
+          this._map[key].targetIds.push(elId);
+        }
+      },
+      update(key) {
+        const entry = this._map[key];
+        if (!entry) return;
+        entry.tex.needsUpdate = true;
+        for (let i = 0; i < entry.targetIds.length; i++) {
+          const domEl = document.getElementById(entry.targetIds[i]);
+          if (domEl && domEl.getObject3D) {
+            const mesh = domEl.getObject3D('mesh');
+            if (mesh && mesh.material && mesh.material.map) {
+              mesh.material.map.needsUpdate = true;
+            }
+          }
+        }
+      }
+    };
+
+    function createBaseTextures() {
+      // Suelo de hormigón industrial pulido
+      TextureCache.get('concrete_floor', (c) => {
+        c.width = 512; c.height = 512;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#333b46';
+        ctx.fillRect(0, 0, 512, 512);
+        for (let i = 0; i < 2400; i++) {
+          const v = 44 + ((i * 37) % 24);
+          ctx.fillStyle = `rgb(${v},${v + 5},${v + 12})`;
+          ctx.fillRect((i * 73) % 512, (i * 131) % 512, 3, 3);
+        }
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.55)';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(2, 2, 508, 508);
+        ctx.beginPath();
+        ctx.moveTo(256, 0); ctx.lineTo(256, 512);
+        ctx.moveTo(0, 256); ctx.lineTo(512, 256);
+        ctx.stroke();
+      });
+
+      // Madera de banco de trabajo / estantería tienda
+      TextureCache.get('wood_bench', (c) => {
+        c.width = 256; c.height = 256;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#6b4423';
+        ctx.fillRect(0, 0, 256, 256);
+        for (let y = 0; y < 256; y += 8) {
+          ctx.fillStyle = y % 16 === 0 ? 'rgba(45,25,10,0.28)' : 'rgba(160,110,60,0.18)';
+          ctx.fillRect(0, y, 256, 5);
+        }
+      });
+
+      // Franja de seguridad industrial negra/amarilla
+      TextureCache.get('hazard_stripe', (c) => {
+        c.width = 256; c.height = 64;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#eab308';
+        ctx.fillRect(0, 0, 256, 64);
+        ctx.fillStyle = '#18181b';
+        for (let x = -64; x < 320; x += 48) {
+          ctx.beginPath();
+          ctx.moveTo(x, 0); ctx.lineTo(x + 24, 0);
+          ctx.lineTo(x - 8, 64); ctx.lineTo(x - 32, 64);
+          ctx.closePath(); ctx.fill();
+        }
+      });
+
+      // Rótulo de respaldo EGIBIDE por si falla la carga de red
+      TextureCache.get('egibide_fallback', (c) => {
+        c.width = 512; c.height = 180;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(0, 0, 512, 180);
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 6;
+        ctx.strokeRect(6, 6, 500, 168);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 54px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('EGIBIDE', 256, 82);
+        ctx.fillStyle = '#facc15';
+        ctx.font = 'bold 22px sans-serif';
+        ctx.fillText('AUTOMOCIÓN · VITORIA-GASTEIZ', 256, 132);
+      });
+
+      // Ficha técnica del Ford Gran Torino '76 en Taller 3
+      TextureCache.get('torino_spec_sheet', (c) => {
+        c.width = 512; c.height = 512;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#fefce8';
+        ctx.fillRect(0, 0, 512, 512);
+        ctx.strokeStyle = '#b91c1c';
+        ctx.lineWidth = 10;
+        ctx.strokeRect(10, 10, 492, 492);
+        ctx.fillStyle = '#991b1b';
+        ctx.fillRect(24, 24, 464, 68);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 26px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('CERTIFICADO PROTOTIPO 1976', 256, 67);
+
+        ctx.fillStyle = '#1e293b';
+        ctx.textAlign = 'left';
+        ctx.font = 'bold 24px sans-serif';
+        ctx.fillText('Modelo: FORD GRAN TORINO \'76', 36, 138);
+        const lines = [
+          '1. Carrocería: ROJO CLÁSICO CARRERAS',
+          '2. Distintivo: FRANJA BLANCA LATERAL',
+          '   (línea deportiva icónica del \'76)',
+          '3. Frontal: PARRILLA CROMADA ANCHA',
+          '4. Escena interior: EXACTAMENTE',
+          '   DOS CHICAS NAVIDEÑAS junto al coche',
+          '',
+          'ATENCIÓN: Hay 15 réplicas falsas',
+          '(Mustang, Corvette, trineos, sin franja',
+          'o con distinta cantidad de figuras).',
+          'Usa la LUPA sobre las bolas de nieve.'
+        ];
+        lines.forEach((l, idx) => {
+          ctx.fillStyle = idx >= 7 ? '#b91c1c' : '#0f172a';
+          ctx.font = idx >= 7 ? 'bold 19px sans-serif' : '20px sans-serif';
+          ctx.fillText(l, 36, 182 + idx * 28);
+        });
+      });
+
+      // Cartel vintage de carreras navideñas Taller 3
+      TextureCache.get('shop_poster', (c) => {
+        c.width = 384; c.height = 512;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#7f1d1d';
+        ctx.fillRect(0, 0, 384, 512);
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 8;
+        ctx.strokeRect(12, 12, 360, 488);
+        ctx.fillStyle = '#fef08a';
+        ctx.font = 'bold 30px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('GRAN TORINO \'76', 192, 74);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 20px sans-serif';
+        ctx.fillText('EDICIÓN ESPECIAL NAVIDAD', 192, 112);
+        ctx.fillStyle = '#dc2626';
+        ctx.fillRect(52, 220, 280, 75);
+        ctx.fillRect(102, 175, 165, 50);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(62, 246, 260, 16);
+        ctx.fillRect(150, 185, 22, 75);
+        ctx.fillStyle = '#111827';
+        ctx.beginPath(); ctx.arc(105, 298, 28, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(278, 298, 28, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fde047';
+        ctx.font = 'bold 19px sans-serif';
+        ctx.fillText('BOUTIQUE TALLER EGIBIDE', 192, 390);
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = '16px sans-serif';
+        ctx.fillText('Coloca la bola auténtica en el', 192, 430);
+        ctx.fillText('escáner RFID del mostrador', 192, 455);
+      });
+    }
+
+    // =========================================================================
+    // 2. AUDIO PROCEDURAL (WEB AUDIO API)
+    // =========================================================================
+    const SoundFX = {
+      ctx: null,
+      radioPlaying: false,
+      radioTimer: null,
+      ensure() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+        return this.ctx;
+      },
+      tone(freq, dur, type = 'sine', vol = 0.14, delay = 0) {
+        const ctx = this.ensure();
+        if (!ctx) return;
+        const t = ctx.currentTime + delay;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, t);
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.exponentialRampToValueAtTime(vol, t + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + dur + 0.02);
+      },
+      grab() { this.tone(420, 0.09, 'triangle', 0.12); this.tone(620, 0.08, 'sine', 0.09, 0.04); },
+      drop() { this.tone(240, 0.11, 'sine', 0.1); },
+      impact() { this.tone(135, 0.08, 'triangle', 0.08); },
+      button() { this.tone(760, 0.07, 'square', 0.09); this.tone(980, 0.07, 'sine', 0.08, 0.04); },
+      snap() {
+        this.tone(330, 0.1, 'triangle', 0.16);
+        this.tone(554, 0.14, 'sine', 0.15, 0.06);
+        this.tone(880, 0.22, 'sine', 0.14, 0.12);
+      },
+      unlock() {
+        [392, 493.88, 587.33, 783.99].forEach((f, i) => this.tone(f, 0.22, 'triangle', 0.14, i * 0.08));
+      },
+      warning() {
+        this.tone(280, 0.16, 'sawtooth', 0.13);
+        this.tone(220, 0.22, 'sawtooth', 0.13, 0.16);
+      },
+      respawn() {
+        this.tone(520, 0.12, 'sine', 0.1);
+        this.tone(780, 0.18, 'sine', 0.1, 0.08);
+      },
+      scanOk() {
+        this.tone(660, 0.12, 'sine', 0.15);
+        this.tone(990, 0.28, 'triangle', 0.16, 0.1);
+      },
+      victory() {
+        const notes = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5];
+        notes.forEach((n, i) => this.tone(n, 0.26, 'triangle', 0.16, i * 0.13));
+      },
+      toggleRadio() {
+        this.ensure();
+        this.radioPlaying = !this.radioPlaying;
+        if (this.radioPlaying) {
+          const melody = [
+            659, 659, 659, 0, 659, 659, 659, 0,
+            659, 784, 523, 587, 659, 0, 0, 0,
+            698, 698, 698, 698, 698, 659, 659, 659,
+            659, 587, 587, 659, 587, 0, 784, 0
+          ];
+          let step = 0;
+          this.radioTimer = setInterval(() => {
+            if (!this.radioPlaying) return;
+            const f = melody[step % melody.length];
+            if (f > 0) this.tone(f, 0.19, 'sine', 0.065);
+            step++;
+          }, 240);
+        } else if (this.radioTimer) {
+          clearInterval(this.radioTimer);
+          this.radioTimer = null;
+        }
+        return this.radioPlaying;
+      }
+    };
+
+    // =========================================================================
+    // 3. ESTADO GLOBAL DEL ESCAPE ROOM & UTILIDADES UI
+    // =========================================================================
+    const GameState = {
+      phase: 1, // 1: Mecanizado, 2: Chapa/Lijado, 3: Tienda Bolas Nieve, 4: Victoria
+      startTime: performance.now(),
+      elapsedSec: 0,
+      penaltySec: 0,
+      hintsDisabledUntil: 0,
+      skipArmedAt: 0,
+      victoryTriggered: false,
+      victoryInfo: { haySiguiente: false },
+
+      // Fase 1
+      cabinetDigits: [0, 0, 0, 0], // Código objetivo: 4, 7, 2, 9
+      cabinetUnlocked: false,
+      snappedParts: {},
+      door12Open: false,
+
+      // Fase 2
+      blizzardActive: false,
+      uvLitHood: false,
+      latchStep: 0,
+      hatchOpen: false,
+      door23Open: false,
+
+      // Fase 3
+      globeVerified: false
+    };
+
+    function showToast(msg, duration = 3200) {
+      const el = document.getElementById('toast-banner');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.remove('show'), duration);
+    }
+
+    function formatTime(totalSeconds) {
+      const s = Math.max(0, Math.floor(totalSeconds));
+      const mins = Math.floor(s / 60);
+      const secs = s % 60;
+      return String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
+    }
+
+    // =========================================================================
+    // 4. MOTOR FÍSICO LIGERO Y COLISIONES SÓLIDAS (VANILLA JS · 72+ FPS)
+    // =========================================================================
+    const PhysicsWorld = {
+      bodies: [],
+      staticBoxes: [],
+
+      addStaticBox(minX, maxX, minY, maxY, minZ, maxZ, blockPlayer = true) {
+        this.staticBoxes.push({ minX, maxX, minY, maxY, minZ, maxZ, blockPlayer });
+      },
+
+      registerBody(cfg) {
+        const body = {
+          id: cfg.id,
+          el: cfg.el,
+          radius: cfg.radius || 0.14,
+          halfH: cfg.halfH || 0.12,
+          pos: new THREE.Vector3(cfg.homePos.x, cfg.homePos.y, cfg.homePos.z),
+          homePos: new THREE.Vector3(cfg.homePos.x, cfg.homePos.y, cfg.homePos.z),
+          homeRot: cfg.homeRot || { x: 0, y: 0, z: 0 },
+          vel: new THREE.Vector3(0, 0, 0),
+          heldBy: null,
+          locked: false,
+          sleeping: true,
+          onSnapCheck: cfg.onSnapCheck || null,
+          meta: cfg.meta || {}
+        };
+        this.bodies.push(body);
+        return body;
+      },
+
+      getBodyByEl(el) {
+        return this.bodies.find((b) => b.el === el || b.el.contains(el));
+      },
+
+      respawnBody(body, silent = false) {
+        body.locked = false;
+        body.heldBy = null;
+        body.vel.set(0, 0, 0);
+        body.pos.copy(body.homePos);
+        body.sleeping = true;
+        body.el.setAttribute('position', `${body.pos.x.toFixed(3)} ${body.pos.y.toFixed(3)} ${body.pos.z.toFixed(3)}`);
+        body.el.setAttribute('rotation', `${body.homeRot.x} ${body.homeRot.y} ${body.homeRot.z}`);
+        if (!silent) {
+          SoundFX.respawn();
+          showToast('Objeto devuelto a su puesto de trabajo (protección anti-bloqueo).', 2000);
+        }
+      },
+
+      resolvePlayerCollision(x, z, radius = 0.38) {
+        let nx = x;
+        let nz = z;
+        for (let i = 0; i < this.staticBoxes.length; i++) {
+          const b = this.staticBoxes[i];
+          if (!b.blockPlayer) continue;
+          if (b.maxY < 0.08 || b.minY > 1.75) continue;
+
+          const closestX = Math.max(b.minX, Math.min(nx, b.maxX));
+          const closestZ = Math.max(b.minZ, Math.min(nz, b.maxZ));
+          const dx = nx - closestX;
+          const dz = nz - closestZ;
+          const distSq = dx * dx + dz * dz;
+
+          if (distSq < radius * radius) {
+            const dist = Math.sqrt(distSq);
+            if (dist > 0.0001) {
+              const overlap = radius - dist;
+              nx += (dx / dist) * overlap;
+              nz += (dz / dist) * overlap;
+            } else {
+              const leftPen = Math.abs(nx - b.minX);
+              const rightPen = Math.abs(b.maxX - nx);
+              const frontPen = Math.abs(nz - b.minZ);
+              const backPen = Math.abs(b.maxZ - nz);
+              const minPen = Math.min(leftPen, rightPen, frontPen, backPen);
+              if (minPen === leftPen) nx = b.minX - radius;
+              else if (minPen === rightPen) nx = b.maxX + radius;
+              else if (minPen === frontPen) nz = b.minZ - radius;
+              else nz = b.maxZ + radius;
+            }
+          }
+        }
+        return { x: nx, z: nz };
+      },
+
+      step(dt) {
+        const g = -9.8;
+        for (let i = 0; i < this.bodies.length; i++) {
+          const b = this.bodies[i];
+          if (b.locked || b.heldBy) continue;
+
+          // Seguridad anti-softlock
+          if (
+            b.pos.y < -0.5 ||
+            b.pos.x < -6.45 || b.pos.x > 6.45 ||
+            b.pos.z > 5.45 || b.pos.z < -28.95
+          ) {
+            this.respawnBody(b, false);
+            continue;
+          }
+
+          if (b.sleeping) continue;
+
+          b.vel.y += g * dt;
+          b.pos.x += b.vel.x * dt;
+          b.pos.y += b.vel.y * dt;
+          b.pos.z += b.vel.z * dt;
+
+          b.vel.x *= 0.985;
+          b.vel.z *= 0.985;
+
+          let grounded = false;
+
+          if (b.pos.y - b.halfH <= 0) {
+            b.pos.y = b.halfH;
+            if (b.vel.y < -1.2) SoundFX.impact();
+            b.vel.y = b.vel.y < -0.5 ? -b.vel.y * 0.22 : 0;
+            b.vel.x *= 0.78;
+            b.vel.z *= 0.78;
+            grounded = true;
+          }
+
+          for (let j = 0; j < this.staticBoxes.length; j++) {
+            const box = this.staticBoxes[j];
+            const withinX = b.pos.x + b.radius > box.minX && b.pos.x - b.radius < box.maxX;
+            const withinZ = b.pos.z + b.radius > box.minZ && b.pos.z - b.radius < box.maxZ;
+            if (!withinX || !withinZ) continue;
+
+            const bottom = b.pos.y - b.halfH;
+            if (b.vel.y <= 0 && bottom <= box.maxY && bottom >= box.maxY - 0.18 && b.pos.y > box.maxY) {
+              b.pos.y = box.maxY + b.halfH;
+              if (b.vel.y < -1.2) SoundFX.impact();
+              b.vel.y = b.vel.y < -0.5 ? -b.vel.y * 0.2 : 0;
+              b.vel.x *= 0.75;
+              b.vel.z *= 0.75;
+              grounded = true;
+            } else if (b.pos.y - b.halfH < box.maxY - 0.04 && b.pos.y + b.halfH > box.minY + 0.04) {
+              const cx = Math.max(box.minX, Math.min(b.pos.x, box.maxX));
+              const cz = Math.max(box.minZ, Math.min(b.pos.z, box.maxZ));
+              const dx = b.pos.x - cx;
+              const dz = b.pos.z - cz;
+              const dSq = dx * dx + dz * dz;
+              if (dSq < b.radius * b.radius && dSq > 0.00001) {
+                const d = Math.sqrt(dSq);
+                const push = b.radius - d;
+                b.pos.x += (dx / d) * push;
+                b.pos.z += (dz / d) * push;
+                b.vel.x *= -0.35;
+                b.vel.z *= -0.35;
+              }
+            }
+          }
+
+          for (let k = i + 1; k < this.bodies.length; k++) {
+            const o = this.bodies[k];
+            if (o.locked || o.heldBy) continue;
+            const dx = b.pos.x - o.pos.x;
+            const dy = b.pos.y - o.pos.y;
+            const dz = b.pos.z - o.pos.z;
+            const minD = b.radius + o.radius;
+            const distSq = dx * dx + dy * dy + dz * dz;
+            if (distSq < minD * minD && distSq > 0.0001) {
+              const dist = Math.sqrt(distSq);
+              const overlap = (minD - dist) * 0.5;
+              const nx = dx / dist;
+              const ny = dy / dist;
+              const nz = dz / dist;
+              b.pos.x += nx * overlap;
+              b.pos.y += Math.max(0, ny * overlap);
+              b.pos.z += nz * overlap;
+              o.pos.x -= nx * overlap;
+              o.pos.z -= nz * overlap;
+            }
+          }
+
+          if (b.onSnapCheck && b.onSnapCheck(b)) {
+            continue;
+          }
+
+          if (grounded && b.vel.lengthSq() < 0.0012) {
+            b.vel.set(0, 0, 0);
+            b.sleeping = true;
+          }
+
+          b.el.setAttribute('position', `${b.pos.x.toFixed(4)} ${b.pos.y.toFixed(4)} ${b.pos.z.toFixed(4)}`);
+        }
+      }
+    };
+
+    // =========================================================================
+    // 5. DEFINICIÓN DE PIEZAS, BOLAS DE NIEVE Y ESTANCIAS
+    // =========================================================================
+    const MACHINED_PARTS_DEF = [
+      { id: 'part-1-bloque',    name: '1. Bloque Base V8',          color: '#94a3b8', shape: 'block',   home: { x: -2.8, y: 1.04, z: -1.4 }, slot: { x:  0.00, y: 1.04, z: -1.60 }, inCabinet: false },
+      { id: 'part-2-ciguenal',  name: '2. Cigüeñal Aluminio',       color: '#cbd5e1', shape: 'shaft',   home: { x: -4.7, y: 1.04, z: -2.7 }, slot: { x:  0.00, y: 1.15, z: -1.60 }, inCabinet: false },
+      { id: 'part-3-biela1',    name: '3. Biela Forjada Izq.',      color: '#e2e8f0', shape: 'rod',     home: { x:  3.6, y: 1.04, z: -1.2 }, slot: { x: -0.16, y: 1.24, z: -1.60 }, inCabinet: false },
+      { id: 'part-4-biela2',    name: '4. Biela Forjada Der.',      color: '#e2e8f0', shape: 'rod',     home: { x:  4.4, y: 1.04, z: -3.4 }, slot: { x:  0.16, y: 1.24, z: -1.60 }, inCabinet: false },
+      { id: 'part-5-piston1',   name: '5. Pistón Cabezal N.º 1',    color: '#f8fafc', shape: 'piston',  home: { x: -2.2, y: 1.04, z: -4.3 }, slot: { x: -0.18, y: 1.36, z: -1.60 }, inCabinet: false },
+      { id: 'part-6-piston2',   name: '6. Pistón Cabezal N.º 2',    color: '#f8fafc', shape: 'piston',  home: { x:  2.3, y: 1.04, z: -4.3 }, slot: { x:  0.18, y: 1.36, z: -1.60 }, inCabinet: false },
+      { id: 'part-7-engranaje', name: '7. Engranaje Distribución',  color: '#f59e0b', shape: 'gear',    home: { x: -4.65, y: 0.92, z: -0.05 }, slot: { x:  0.00, y: 1.24, z: -1.42 }, inCabinet: true },
+      { id: 'part-8-colector',  name: '8. Colector Escape Cromado', color: '#38bdf8', shape: 'manifold',home: { x: -4.65, y: 0.92, z:  0.22 }, slot: { x:  0.00, y: 1.34, z: -1.78 }, inCabinet: true },
+      { id: 'part-9-polea',     name: '9. Polea y Pasador Rápido',  color: '#ef4444', shape: 'pulley',  home: { x: -4.65, y: 0.92, z:  0.48 }, slot: { x:  0.00, y: 1.46, z: -1.60 }, inCabinet: true }
+    ];
+
+    const SNOW_GLOBES_DEF = [
+      { id: 'globe-01', authentic: false, label: 'Mustang Azul \'68 (sin franja)', carColor: '#2563eb', stripe: false, girls: 0, tier: 0, col: 0 },
+      { id: 'globe-02', authentic: false, label: 'Corvette Rojo (sin franja blanca)', carColor: '#dc2626', stripe: false, girls: 1, tier: 0, col: 1 },
+      { id: 'globe-03', authentic: false, label: 'Camaro Amarillo Rally', carColor: '#eab308', stripe: true, girls: 0, tier: 0, col: 2 },
+      { id: 'globe-04', authentic: false, label: 'Pick-Up Verde Navideña', carColor: '#16a34a', stripe: false, girls: 2, tier: 0, col: 3 },
+      { id: 'globe-05', authentic: false, label: 'Coupé Rojo (3 figuras muñeco)', carColor: '#dc2626', stripe: true, girls: 3, tier: 1, col: 0 },
+      { id: 'globe-06', authentic: false, label: 'Sedán Granate (solo 1 figura)', carColor: '#991b1b', stripe: true, girls: 1, tier: 1, col: 1 },
+      { id: 'globe-authentic-torino', authentic: true, label: 'AUTÉNTICO: Ford Gran Torino \'76 Rojo + Franja Blanca + 2 Chicas', carColor: '#dc2626', stripe: true, girls: 2, tier: 1, col: 2 },
+      { id: 'globe-08', authentic: false, label: 'Charger Naranja \'69', carColor: '#ea580c', stripe: false, girls: 2, tier: 1, col: 3 },
+      { id: 'globe-09', authentic: false, label: 'Deportivo Blanco (franja roja)', carColor: '#f8fafc', stripe: false, girls: 2, tier: 2, col: 0 },
+      { id: 'globe-10', authentic: false, label: 'Torino Rojo (sin figuras)', carColor: '#dc2626', stripe: true, girls: 0, tier: 2, col: 1 },
+      { id: 'globe-11', authentic: false, label: 'Shelby Azul Cielo', carColor: '#0284c7', stripe: true, girls: 2, tier: 2, col: 2 },
+      { id: 'globe-12', authentic: false, label: 'Beetle Rojo Navideño', carColor: '#ef4444', stripe: false, girls: 2, tier: 2, col: 3 },
+      { id: 'globe-13', authentic: false, label: 'Furgón Reparto Papa Noel', carColor: '#b91c1c', stripe: false, girls: 1, tier: 3, col: 0 },
+      { id: 'globe-14', authentic: false, label: 'Coupé Negro Nocturno', carColor: '#1e293b', stripe: true, girls: 2, tier: 3, col: 1 },
+      { id: 'globe-15', authentic: false, label: 'Roadster Rojo (4 figuras)', carColor: '#dc2626', stripe: false, girls: 4, tier: 3, col: 2 },
+      { id: 'globe-16', authentic: false, label: 'Prototype Dorado Concept', carColor: '#d97706', stripe: true, girls: 1, tier: 3, col: 3 }
+    ];
+
+    // =========================================================================
+    // 6. MONITORES / PANTALLAS PROCEDURALES EN TIEMPO REAL
+    // =========================================================================
+    function renderMainMonitor() {
+      const entry = TextureCache.get('chalkboard_main', (c) => {
+        c.width = 1024; c.height = 512;
+      });
+      const c = entry.canvas;
+      const ctx = c.getContext('2d');
+
+      ctx.fillStyle = '#09111e';
+      ctx.fillRect(0, 0, 1024, 512);
+      ctx.strokeStyle = GameState.phase === 4 ? '#22c55e' : '#eab308';
+      ctx.lineWidth = 10;
+      ctx.strokeRect(8, 8, 1008, 496);
+
+      ctx.fillStyle = '#991b1b';
+      ctx.fillRect(22, 22, 980, 68);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 27px sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('OPERACIÓN NAVIDEÑA: EL SECRETO DEL GRAN TORINO', 40, 66);
+
+      const totalT = GameState.elapsedSec + GameState.penaltySec;
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#fde047';
+      ctx.font = 'bold 30px monospace';
+      ctx.fillText(formatTime(totalT), 984, 66);
+
+      if (GameState.penaltySec > 0) {
+        ctx.fillStyle = '#fca5a5';
+        ctx.font = 'bold 17px sans-serif';
+        ctx.fillText(`(Incluye +${GameState.penaltySec}s penalización)`, 984, 114);
+      }
+
+      const progress = GameState.phase === 4 ? 1 : ((GameState.phase - 1) / 3) +
+        (GameState.phase === 1 ? (Object.keys(GameState.snappedParts).length / 9) * (1 / 3) : 0);
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(40, 106, 620, 26);
+      ctx.fillStyle = '#22c55e';
+      ctx.fillRect(40, 106, Math.round(620 * Math.min(1, progress)), 26);
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(40, 106, 620, 26);
+
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = 'bold 18px sans-serif';
+      const pct = Math.round(Math.min(1, progress) * 100);
+      ctx.fillText(`PROGRESO DE MISIÓN: ${pct}%  |  FASE ${Math.min(3, GameState.phase)} DE 3`, 40, 162);
+
+      const now = performance.now();
+      if (now < GameState.hintsDisabledUntil) {
+        const rem = Math.ceil((GameState.hintsDisabledUntil - now) / 1000);
+        ctx.fillStyle = '#7f1d1d';
+        ctx.fillRect(40, 185, 944, 210);
+        ctx.fillStyle = '#fecaca';
+        ctx.font = 'bold 30px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`PISTAS DESACTIVADAS POR SALTO DE NIVEL (${rem}s)`, 512, 295);
+        TextureCache.update('chalkboard_main');
+        return;
+      }
+
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(40, 185, 944, 215);
+      ctx.strokeStyle = '#334155';
+      ctx.strokeRect(40, 185, 944, 215);
+
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#38bdf8';
+      ctx.font = 'bold 24px sans-serif';
+
+      if (GameState.phase === 1) {
+        const count = Object.keys(GameState.snappedParts).length;
+        ctx.fillText(`FASE 1: MECANIZADO Y AJUSTE DE PRECISIÓN (${count}/9 PIEZAS)`, 62, 226);
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = '21px sans-serif';
+        ctx.fillText('• Recoge las piezas dispersas en los bancos y llévalas al pedestal central.', 62, 268);
+        ctx.fillText('• Descifra el código de 4 dígitos en los piñones del Árbol de Navidad', 62, 304);
+        ctx.fillText('  para abrir la cajonera roja y liberar las 3 piezas finales.', 62, 334);
+        ctx.fillStyle = '#fde047';
+        ctx.fillText(`Estado cajonera: ${GameState.cabinetUnlocked ? 'ABIERTA' : 'BLOQUEADA (' + GameState.cabinetDigits.join('-') + ')'}`, 62, 376);
+      } else if (GameState.phase === 2) {
+        ctx.fillText('FASE 2: CABINA DE CHAPA Y VENTISCA DE LIJADO', 62, 226);
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = '21px sans-serif';
+        ctx.fillText('• Avanza al Taller 2 (cabina trasera). Toma la LÁMPARA UV del carrito', 62, 268);
+        ctx.fillText('  e ilumina el capó sobre el caballete para revelar las marcas ocultas.', 62, 304);
+        ctx.fillText('• Acciona las bisagras en el orden marcado para abrir la trampilla', 62, 340);
+        ctx.fillText('  inferior y pulsa el BOTÓN ROJO DE PARADA DE EMERGENCIA.', 62, 372);
+      } else if (GameState.phase === 3) {
+        ctx.fillText('FASE 3: BOUTIQUE NAVIDEÑA · EL GRAN TORINO DEL \'76', 62, 226);
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = '21px sans-serif';
+        ctx.fillText('• Inspecciona con la LUPA las 16 bolas de nieve de la estantería.', 62, 268);
+        ctx.fillText('• Localiza el FORD GRAN TORINO \'76: rojo clásico, franja blanca', 62, 304);
+        ctx.fillText('  lateral, parrilla cromada y EXACTAMENTE DOS CHICAS a los lados.', 62, 340);
+        ctx.fillText('• Colócalo sobre el escáner RFID / báscula del mostrador.', 62, 376);
+      } else {
+        ctx.fillStyle = '#4ade80';
+        ctx.fillText('¡MISIÓN COMPLETADA! EL GRAN TORINO DEL \'76 HA SIDO LIBERADO', 62, 236);
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = '22px sans-serif';
+        ctx.fillText('Disfruta de la proyección en la pantalla de Tokio y usa el panel 3D', 62, 286);
+        ctx.fillText('para avanzar a la siguiente sala o regresar al menú de EGIBIDE.', 62, 324);
+      }
+
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '18px sans-serif';
+      ctx.fillText('EGIBIDE · FP Automoción · Usa los botones 3D de la consola para Reiniciar o Saltar Fase', 40, 464);
+
+      TextureCache.update('chalkboard_main');
+    }
+
+    function renderSkipConsoleCanvas() {
+      const entry = TextureCache.get('skip_console_screen', (c) => {
+        c.width = 512; c.height = 256;
+      });
+      const c = entry.canvas;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, 0, 512, 256);
+      ctx.strokeStyle = '#eab308';
+      ctx.lineWidth = 6;
+      ctx.strokeRect(6, 6, 500, 244);
+
+      ctx.fillStyle = '#facc15';
+      ctx.font = 'bold 22px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('PANEL DE CONTROL DEL TALLER', 256, 40);
+
+      const now = performance.now();
+      const lockedSec = Math.max(0, Math.ceil(45 - GameState.elapsedSec));
+      const armedRem = GameState.skipArmedAt > 0 ? Math.max(0, 5 - (now - GameState.skipArmedAt) / 1000) : 0;
+
+      ctx.font = 'bold 20px sans-serif';
+      if (GameState.phase >= 4) {
+        ctx.fillStyle = '#4ade80';
+        ctx.fillText('SALA COMPLETADA', 256, 118);
+      } else if (lockedSec > 0) {
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillText(`SALTO BLOQUEADO: ${lockedSec}s`, 256, 108);
+        ctx.font = '17px sans-serif';
+        ctx.fillText('Disponible tras 45s de exploración', 256, 140);
+      } else if (armedRem > 0) {
+        ctx.fillStyle = '#f97316';
+        ctx.fillText(`¡CONFIRMAR EN ${armedRem.toFixed(1)}s!`, 256, 108);
+        ctx.font = '17px sans-serif';
+        ctx.fillStyle = '#fed7aa';
+        ctx.fillText('Penalización: +150s y 60s sin pistas', 256, 140);
+      } else {
+        ctx.fillStyle = '#fde047';
+        ctx.fillText('SALTO DE FASE LISTO (2 CLICS)', 256, 108);
+        ctx.font = '17px sans-serif';
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillText('1er clic arma · 2º clic (<5s) confirma (+150s)', 256, 140);
+      }
+
+      ctx.fillStyle = '#38bdf8';
+      ctx.font = '18px sans-serif';
+      ctx.fillText('Botón Verde: Reiniciar Fase Actual', 256, 206);
+      TextureCache.update('skip_console_screen');
+    }
+
+    // =========================================================================
+    // 7. CONSTRUCCIÓN PROCEDURAL DE LOS 3 TALLERES (SIN ASSETS EXTERNOS)
+    // =========================================================================
+    function el(tag, attrs = {}, parent = null) {
+      const node = document.createElement(tag);
+      for (const [k, v] of Object.entries(attrs)) {
+        node.setAttribute(k, v);
+      }
+      if (parent) parent.appendChild(node);
+      return node;
+    }
+
+    function buildRoomShell(parent, minX, maxX, minZ, maxZ, height, wallColor) {
+      const w = maxX - minX;
+      const d = maxZ - minZ;
+      const cx = (minX + maxX) * 0.5;
+      const cz = (minZ + maxZ) * 0.5;
+
+      el('a-plane', {
+        position: `${cx} 0 ${cz}`,
+        rotation: '-90 0 0',
+        width: w,
+        height: d,
+        material: `src: #tex-floor; repeat: ${Math.round(w / 2)} ${Math.round(d / 2)}; roughness: 0.78; metalness: 0.1`
+      }, parent);
+
+      el('a-plane', {
+        position: `${cx} ${height} ${cz}`,
+        rotation: '90 0 0',
+        width: w,
+        height: d,
+        material: 'color: #161e29; roughness: 0.9'
+      }, parent);
+
+      el('a-box', {
+        position: `${minX - 0.15} ${height / 2} ${cz}`,
+        width: 0.3, height: height, depth: d,
+        material: `color: ${wallColor}; roughness: 0.85`
+      }, parent);
+      PhysicsWorld.addStaticBox(minX - 0.3, minX, 0, height, minZ, maxZ, true);
+
+      el('a-box', {
+        position: `${maxX + 0.15} ${height / 2} ${cz}`,
+        width: 0.3, height: height, depth: d,
+        material: `color: ${wallColor}; roughness: 0.85`
+      }, parent);
+      PhysicsWorld.addStaticBox(maxX, maxX + 0.3, 0, height, minZ, maxZ, true);
+    }
+
+    function createBench(parent, x, z, w, d, h = 0.90, color = '#475569') {
+      const g = el('a-entity', { position: `${x} 0 ${z}` }, parent);
+      el('a-box', {
+        position: `0 ${h - 0.04} 0`,
+        width: w, height: 0.08, depth: d,
+        material: 'src: #tex-wood; roughness: 0.7'
+      }, g);
+      const lx = w / 2 - 0.08;
+      const lz = d / 2 - 0.08;
+      [[-lx, -lz], [lx, -lz], [-lx, lz], [lx, lz]].forEach(([px, pz]) => {
+        el('a-box', {
+          position: `${px} ${(h - 0.08) / 2} ${pz}`,
+          width: 0.08, height: h - 0.08, depth: 0.08,
+          material: `color: ${color}; metalness: 0.6; roughness: 0.4`
+        }, g);
+      });
+      PhysicsWorld.addStaticBox(x - w / 2, x + w / 2, 0, h, z - d / 2, z + d / 2, true);
+      return g;
+    }
+
+    function createPartMesh(parent, def) {
+      const root = el('a-entity', {
+        id: def.id,
+        class: 'grabbable',
+        position: `${def.home.x} ${def.home.y} ${def.home.z}`
+      }, parent);
+
+      const mat = `color: ${def.color}; metalness: 0.72; roughness: 0.28`;
+      if (def.shape === 'block') {
+        el('a-box', { width: 0.34, height: 0.18, depth: 0.26, material: mat }, root);
+        el('a-cylinder', { position: '-0.08 0.10 0', radius: 0.045, height: 0.06, material: 'color: #1e293b' }, root);
+        el('a-cylinder', { position: '0.08 0.10 0', radius: 0.045, height: 0.06, material: 'color: #1e293b' }, root);
+      } else if (def.shape === 'shaft') {
+        el('a-cylinder', { rotation: '0 0 90', radius: 0.04, height: 0.38, material: mat }, root);
+        el('a-box', { position: '-0.09 0.04 0', width: 0.04, height: 0.11, depth: 0.07, material: mat }, root);
+        el('a-box', { position: '0.09 -0.04 0', width: 0.04, height: 0.11, depth: 0.07, material: mat }, root);
+      } else if (def.shape === 'rod') {
+        el('a-box', { width: 0.05, height: 0.22, depth: 0.04, material: mat }, root);
+        el('a-torus', { position: '0 0.11 0', radius: 0.045, 'radius-tubular': 0.014, material: mat }, root);
+        el('a-torus', { position: '0 -0.11 0', radius: 0.032, 'radius-tubular': 0.012, material: mat }, root);
+      } else if (def.shape === 'piston') {
+        el('a-cylinder', { radius: 0.065, height: 0.13, material: mat }, root);
+        el('a-torus', { position: '0 0.03 0', rotation: '90 0 0', radius: 0.068, 'radius-tubular': 0.006, material: 'color: #facc15' }, root);
+      } else if (def.shape === 'gear') {
+        el('a-cylinder', { rotation: '90 0 0', radius: 0.11, height: 0.04, material: mat }, root);
+        for (let a = 0; a < 8; a++) {
+          const rad = (a * Math.PI) / 4;
+          el('a-box', {
+            position: `${Math.cos(rad) * 0.12} ${Math.sin(rad) * 0.12} 0`,
+            rotation: `0 0 ${(a * 45)}`,
+            width: 0.035, height: 0.035, depth: 0.04,
+            material: mat
+          }, root);
+        }
+      } else if (def.shape === 'manifold') {
+        el('a-box', { width: 0.28, height: 0.06, depth: 0.07, material: mat }, root);
+        [-0.1, -0.03, 0.03, 0.1].forEach((ox) => {
+          el('a-cylinder', { position: `${ox} -0.06 0.03`, rotation: '35 0 0', radius: 0.018, height: 0.12, material: mat }, root);
+        });
+      } else {
+        el('a-torus', { rotation: '90 0 0', radius: 0.095, 'radius-tubular': 0.022, material: mat }, root);
+        el('a-cylinder', { radius: 0.025, height: 0.14, material: 'color: #fde047; metalness: 0.8' }, root);
+      }
+
+      el('a-ring', {
+        position: '0 -0.08 0', rotation: '-90 0 0',
+        'radius-inner': 0.09, 'radius-outer': 0.115,
+        material: 'color: #facc15; shader: flat; opacity: 0.55; transparent: true'
+      }, root);
+
+      return root;
+    }
+
+    function buildWorkshop1() {
+      const z1 = document.getElementById('zone-1-root');
+      buildRoomShell(z1, -6.5, 6.5, -6.0, 5.5, 4.6, '#263241');
+
+      // Pared trasera (Z = +5.5)
+      el('a-box', { position: '0 2.3 5.65', width: 13.3, height: 4.6, depth: 0.3, material: 'color: #1e293b' }, z1);
+      PhysicsWorld.addStaticBox(-6.6, 6.6, 0, 4.6, 5.5, 5.8, true);
+
+      // Pared frontal (Z = -6.0) con hueco central para puerta neumática hacia Taller 2
+      el('a-box', { position: '-3.9 2.3 -6.0', width: 5.2, height: 4.6, depth: 0.3, material: 'color: #1e293b' }, z1);
+      PhysicsWorld.addStaticBox(-6.6, -1.3, 0, 4.6, -6.15, -5.85, true);
+
+      el('a-box', { position: '3.9 2.3 -6.0', width: 5.2, height: 4.6, depth: 0.3, material: 'color: #1e293b' }, z1);
+      PhysicsWorld.addStaticBox(1.3, 6.6, 0, 4.6, -6.15, -5.85, true);
+
+      el('a-box', { position: '0 3.7 -6.0', width: 2.6, height: 1.8, depth: 0.3, material: 'color: #1e293b' }, z1);
+
+      // Puerta neumática con cerrojo de solenoide (#door-t1-t2)
+      const door12 = el('a-entity', { id: 'door-t1-t2', position: '0 0 -6.0' }, z1);
+      el('a-box', {
+        position: '0 1.4 0', width: 2.56, height: 2.78, depth: 0.16,
+        material: 'color: #334155; metalness: 0.65; roughness: 0.35'
+      }, door12);
+      el('a-box', {
+        position: '0 1.4 0.09', width: 2.4, height: 0.22, depth: 0.02,
+        material: 'src: #tex-hazard; repeat: 4 1'
+      }, door12);
+      el('a-text', {
+        value: 'ACCESO TALLER 2 · CHAPA Y LIJADO\n[SOLENOIDE BLOQUEADO]',
+        position: '0 1.95 0.1', align: 'center', width: 3.4, color: '#fca5a5', id: 'door12-label'
+      }, door12);
+      PhysicsWorld.addStaticBox(-1.3, 1.3, 0, 2.8, -6.15, -5.85, true);
+      GameState.door12ColliderIdx = PhysicsWorld.staticBoxes.length - 1;
+
+      // 1) CARTEL CORPORATIVO ILUMINADO DE EGIBIDE + RESPLANDO CANVAS
+      const logoGroup = el('a-entity', { position: '0 3.62 -5.80' }, z1);
+      el('a-box', {
+        position: '0 0 -0.04', width: 2.55, height: 0.92, depth: 0.06,
+        material: 'color: #0f172a; emissive: #7f1d1d; emissiveIntensity: 0.35'
+      }, logoGroup);
+      el('a-plane', {
+        position: '0 0 -0.005', width: 2.4, height: 0.82,
+        material: 'src: #tex-egibide-fallback; shader: flat'
+      }, logoGroup);
+      const logoImg = el('a-image', {
+        id: 'egibide-logo-img',
+        src: 'https://dani-mar-mar.github.io/egibide-vr/logo-egibide.png',
+        crossorigin: 'anonymous',
+        position: '0 0 0.01',
+        width: 2.35,
+        height: 0.78
+      }, logoGroup);
+      logoImg.addEventListener('materialtextureerror', () => logoImg.setAttribute('visible', 'false'));
+
+      // 2) MONITOR / PIZARRA INDUSTRIAL DINÁMICA
+      renderMainMonitor();
+      const monGroup = el('a-entity', { id: 'main-monitor', position: '0 2.05 -5.80' }, z1);
+      el('a-box', { position: '0 0 -0.04', width: 3.4, height: 1.75, depth: 0.08, material: 'color: #1e293b' }, monGroup);
+      el('a-plane', {
+        id: 'main-monitor-screen',
+        position: '0 0 0.01', width: 3.24, height: 1.62,
+        material: 'src: #tex-main-monitor; shader: flat'
+      }, monGroup);
+      TextureCache.bindElement('chalkboard_main', 'main-monitor-screen');
+
+      // Cuentarrevoluciones gigante decorativo sobre el arco del taller
+      const tach = el('a-entity', { id: 'tachometer-clock', position: '3.8 3.35 -5.82' }, z1);
+      el('a-cylinder', { rotation: '90 0 0', radius: 0.65, height: 0.08, material: 'color: #0f172a; metalness: 0.7' }, tach);
+      el('a-torus', { radius: 0.66, 'radius-tubular': 0.04, material: 'color: #dc2626; emissive: #991b1b; emissiveIntensity: 0.5' }, tach);
+      el('a-text', { value: 'RPM NAVIDAD\n8.000', position: '0 -0.18 0.06', align: 'center', width: 2.4, color: '#facc15' }, tach);
+      el('a-box', { id: 'tach-needle', position: '0 0.14 0.06', rotation: '0 0 -35', width: 0.035, height: 0.44, depth: 0.02, material: 'color: #ef4444' }, tach);
+
+      // 3) ÁRBOL DE NAVIDAD AUTOMOTRIZ CON PISTA DEL CÓDIGO (4 - 7 - 2 - 9)
+      const tree = el('a-entity', { id: 'xmas-tree', position: '-3.6 0 1.3' }, z1);
+      PhysicsWorld.addStaticBox(-4.35, -2.85, 0, 2.8, 0.55, 2.05, true);
+      el('a-cylinder', { position: '0 0.12 0', radius: 0.65, height: 0.24, material: 'color: #1e293b; metalness: 0.7' }, tree);
+      el('a-cylinder', { position: '0 1.25 0', radius: 0.09, height: 2.3, material: 'color: #94a3b8; metalness: 0.8' }, tree);
+
+      const tiers = [
+        { y: 2.05, r: 0.28, digit: '4', color: '#dc2626' },
+        { y: 1.58, r: 0.40, digit: '7', color: '#16a34a' },
+        { y: 1.08, r: 0.52, digit: '2', color: '#dc2626' },
+        { y: 0.56, r: 0.64, digit: '9', color: '#16a34a' }
+      ];
+      tiers.forEach((t) => {
+        el('a-cylinder', {
+          position: `0 ${t.y} 0`, radius: t.r, height: 0.14,
+          material: `color: ${t.color}; metalness: 0.45; roughness: 0.35`
+        }, tree);
+        for (let k = 0; k < 10; k++) {
+          const ang = (k / 10) * Math.PI * 2;
+          const bx = Math.cos(ang) * (t.r + 0.04);
+          const bz = Math.sin(ang) * (t.r + 0.04);
+          el('a-box', {
+            position: `${bx} ${t.y} ${bz}`,
+            rotation: `0 ${(-k * 36)} 0`,
+            width: 0.07, height: 0.11, depth: 0.07,
+            material: 'color: #cbd5e1; metalness: 0.8'
+          }, tree);
+          if (k % 2 === 0) {
+            el('a-sphere', {
+              position: `${bx * 1.03} ${t.y + 0.08} ${bz * 1.03}`,
+              radius: 0.032,
+              material: `color: #fef08a; emissive: ${k % 4 === 0 ? '#facc15' : '#ef4444'}; emissiveIntensity: 0.9; shader: flat`
+            }, tree);
+          }
+        }
+        el('a-box', {
+          position: `0.15 ${t.y} ${t.r + 0.05}`,
+          rotation: '0 18 0',
+          width: 0.22, height: 0.22, depth: 0.04,
+          material: 'color: #0f172a'
+        }, tree);
+        el('a-text', {
+          value: t.digit,
+          position: `0.16 ${t.y} ${t.r + 0.08}`,
+          rotation: '0 18 0',
+          align: 'center', width: 3.6, color: '#fde047'
+        }, tree);
+      });
+      el('a-octahedron', {
+        position: '0 2.52 0', radius: 0.18,
+        material: 'color: #facc15; emissive: #f59e0b; emissiveIntensity: 0.95'
+      }, tree);
+      el('a-text', {
+        value: 'PIÑONES NAVIDEÑOS\n(CÓDIGO DE ARRIBA A ABAJO)',
+        position: '0.2 2.86 0.2', rotation: '0 22 0',
+        align: 'center', width: 2.8, color: '#fef08a'
+      }, tree);
+
+      // 4) CONSOLA DE CONTROL ACCESIBLE A CORTA DISTANCIA (REINICIAR + SALTAR NIVEL)
+      renderSkipConsoleCanvas();
+      const consoleGroup = el('a-entity', { id: 'control-console-t1', position: '1.85 0 2.15', rotation: '0 -32 0' }, z1);
+      el('a-box', { position: '0 0.48 0', width: 1.35, height: 0.96, depth: 0.62, material: 'color: #1e293b; metalness: 0.5' }, consoleGroup);
+      PhysicsWorld.addStaticBox(1.15, 2.55, 0, 1.05, 1.75, 2.55, true);
+
+      el('a-plane', {
+        id: 'skip-console-plane',
+        position: '0 1.24 -0.1', rotation: '-18 0 0',
+        width: 1.24, height: 0.62,
+        material: 'src: #tex-skip-console; shader: flat'
+      }, consoleGroup);
+      TextureCache.bindElement('skip_console_screen', 'skip-console-plane');
+
+      // Botón 3D 1: REINICIAR
+      const btnReset = el('a-box', {
+        id: 'btn-reset-main',
+        class: 'clickable',
+        position: '-0.34 1.02 0.14',
+        width: 0.44, height: 0.14, depth: 0.24,
+        material: 'color: #16a34a; emissive: #15803d; emissiveIntensity: 0.35'
+      }, consoleGroup);
+      el('a-text', {
+        value: 'REINICIAR', position: '0 0.08 0', rotation: '-90 0 0',
+        align: 'center', width: 2.1, color: '#ffffff'
+      }, btnReset);
+
+      // Botón 3D 2: SALTAR NIVEL (CON PENALIZACIÓN) + tapa policarbonato translúcida
+      const btnSkip = el('a-box', {
+        id: 'btn-skip-main',
+        class: 'clickable',
+        position: '0.32 1.02 0.14',
+        width: 0.52, height: 0.14, depth: 0.24,
+        material: 'color: #eab308; emissive: #ca8a04; emissiveIntensity: 0.35'
+      }, consoleGroup);
+      el('a-text', {
+        value: 'SALTAR NIVEL\n(PENALIZACIÓN)', position: '0 0.08 0', rotation: '-90 0 0',
+        align: 'center', width: 1.75, color: '#0f172a'
+      }, btnSkip);
+
+      // Botón secundario de confirmación a 2.0 metros (para confirmación física doble en VR)
+      const pairPost = el('a-entity', { position: '3.85 0 2.15', rotation: '0 -45 0' }, z1);
+      el('a-cylinder', { position: '0 0.48 0', radius: 0.14, height: 0.96, material: 'color: #334155' }, pairPost);
+      PhysicsWorld.addStaticBox(3.65, 4.05, 0, 1.05, 1.95, 2.35, true);
+      const btnPair = el('a-box', {
+        id: 'btn-skip-pair-2m',
+        class: 'clickable',
+        position: '0 1.00 0',
+        width: 0.32, height: 0.12, depth: 0.32,
+        material: 'color: #f59e0b; emissive: #b45309; emissiveIntensity: 0.4'
+      }, pairPost);
+      el('a-text', {
+        value: 'CONFIRMAR\nSALTO (2m)', position: '0 0.14 0',
+        align: 'center', width: 1.6, color: '#fde047'
+      }, btnPair);
+
+      // 5) RADIO VINTAGE NAVIDEÑA EN MESITA LATERAL
+      createBench(z1, -2.2, 2.7, 0.85, 0.65, 0.88);
+      const radio = el('a-box', {
+        id: 'vintage-radio', class: 'clickable',
+        position: '-2.2 1.02 2.7', rotation: '0 35 0',
+        width: 0.44, height: 0.24, depth: 0.22,
+        material: 'color: #991b1b; roughness: 0.4'
+      }, z1);
+      el('a-text', {
+        value: 'RADIO NAVIDAD\n[CLIC: ON/OFF]', position: '0 0.2 0',
+        align: 'center', width: 1.8, color: '#fde047'
+      }, radio);
+
+      // 6) PEDESTAL CENTRAL DE ENSAMBLAJE MAGNÉTICO (FASE 1)
+      const pedestal = el('a-entity', { id: 'assembly-pedestal', position: '0 0 -1.6' }, z1);
+      el('a-cylinder', { position: '0 0.46 0', radius: 0.58, height: 0.92, material: 'color: #1e293b; metalness: 0.6' }, pedestal);
+      el('a-cylinder', { position: '0 0.95 0', radius: 0.62, height: 0.06, material: 'color: #0f172a; emissive: #0284c7; emissiveIntensity: 0.3' }, pedestal);
+      PhysicsWorld.addStaticBox(-0.62, 0.62, 0, 0.98, -2.22, -0.98, true);
+
+      el('a-text', {
+        id: 'pedestal-counter-text',
+        value: 'PEDESTAL DE ENSAMBLAJE\n0 / 9 PIEZAS ACOPLADAS',
+        position: '0 1.78 0', align: 'center', width: 3.2, color: '#38bdf8'
+      }, pedestal);
+
+      MACHINED_PARTS_DEF.forEach((p) => {
+        el('a-sphere', {
+          id: 'ghost-' + p.id,
+          position: `${p.slot.x} ${p.slot.y} ${p.slot.z}`,
+          radius: 0.055,
+          material: 'color: #38bdf8; emissive: #0284c7; emissiveIntensity: 0.7; opacity: 0.45; transparent: true'
+        }, z1);
+      });
+
+      // 7) BANCOS DE TRABAJO Y CAJONERA BAJO LLAVE (CÓDIGO 4-7-2-9)
+      createBench(z1, -3.2, -1.5, 1.5, 0.85, 0.90);
+      createBench(z1, -4.8, -2.8, 1.2, 1.4, 0.90);
+      createBench(z1,  3.8, -1.2, 1.4, 0.9, 0.90);
+      createBench(z1,  4.4, -3.4, 1.2, 1.2, 0.90);
+      createBench(z1, -2.2, -4.3, 1.4, 0.8, 0.90);
+      createBench(z1,  2.3, -4.3, 1.4, 0.8, 0.90);
+
+      // Neumáticos convertidos en coronas navideñas decorativas en paredes
+      [[-6.25, 2.3, -2.0, '0 90 0'], [6.25, 2.3, -2.0, '0 -90 0']].forEach(([wx, wy, wz, rot]) => {
+        const wreath = el('a-entity', { position: `${wx} ${wy} ${wz}`, rotation: rot }, z1);
+        el('a-torus', { radius: 0.45, 'radius-tubular': 0.14, material: 'color: #111827; roughness: 0.8' }, wreath);
+        el('a-torus', { radius: 0.45, 'radius-tubular': 0.04, material: 'color: #16a34a; emissive: #15803d; emissiveIntensity: 0.4' }, wreath);
+        el('a-box', { position: '0 0.48 0.1', width: 0.24, height: 0.14, depth: 0.08, material: 'color: #dc2626' }, wreath);
+      });
+
+      // Cajonera metálica con cerradura de 4 dígitos en (-4.8, 0, 0.2)
+      const cab = el('a-entity', { id: 'locked-cabinet', position: '-4.8 0 0.2', rotation: '0 90 0' }, z1);
+      el('a-box', { position: '0 0.42 0', width: 1.15, height: 0.84, depth: 0.65, material: 'color: #991b1b; metalness: 0.4' }, cab);
+      el('a-box', { position: '0 1.42 0', width: 1.15, height: 0.08, depth: 0.65, material: 'color: #7f1d1d' }, cab);
+      el('a-box', { position: '0 1.12 -0.28', width: 1.15, height: 0.56, depth: 0.08, material: 'color: #7f1d1d' }, cab);
+      PhysicsWorld.addStaticBox(-5.25, -4.35, 0, 1.45, -0.45, 0.85, true);
+
+      el('a-box', {
+        id: 'cabinet-door',
+        position: '0 1.12 0.30',
+        width: 1.08, height: 0.52, depth: 0.04,
+        material: 'color: #ef4444; opacity: 0.55; transparent: true; metalness: 0.3'
+      }, cab);
+      el('a-text', {
+        value: 'CAJONERA PIEZAS 7, 8, 9\nCÓDIGO DE PIÑONES',
+        position: '0 1.56 0.28', align: 'center', width: 2.2, color: '#fde047'
+      }, cab);
+
+      for (let d = 0; d < 4; d++) {
+        const dx = -0.30 + d * 0.20;
+        const wheel = el('a-box', {
+          id: `cab-digit-${d}`,
+          class: 'clickable',
+          position: `${dx} 1.12 0.35`,
+          width: 0.15, height: 0.22, depth: 0.06,
+          material: 'color: #0f172a; emissive: #1e293b; emissiveIntensity: 0.5'
+        }, cab);
+        el('a-text', {
+          id: `cab-digit-text-${d}`,
+          value: '0',
+          position: '0 0 0.04',
+          align: 'center', width: 3.4, color: '#facc15'
+        }, wheel);
+      }
+
+      // 8) CREACIÓN DE LAS 9 PIEZAS MODULARES DE MECANIZADO
+      MACHINED_PARTS_DEF.forEach((pDef) => {
+        const mesh = createPartMesh(z1, pDef);
+        PhysicsWorld.registerBody({
+          id: pDef.id,
+          el: mesh,
+          radius: 0.14,
+          halfH: 0.11,
+          homePos: pDef.home,
+          meta: { type: 'part', def: pDef },
+          onSnapCheck(body) {
+            if (pDef.inCabinet && !GameState.cabinetUnlocked) return false;
+            const target = new THREE.Vector3(pDef.slot.x, pDef.slot.y, pDef.slot.z);
+            const pedestalCenter = new THREE.Vector3(0, 1.15, -1.6);
+            if (body.pos.distanceTo(target) < 0.55 || body.pos.distanceTo(pedestalCenter) < 0.65) {
+              snapPartToPedestal(pDef.id);
+              return true;
+            }
+            return false;
+          }
+        });
+      });
+    }
+
+    function buildWorkshop2() {
+      const z2 = document.getElementById('zone-2-root');
+      buildRoomShell(z2, -1.5, 1.5, -8.0, -6.0, 3.2, '#1e293b');
+      buildRoomShell(z2, -5.8, 5.8, -17.5, -8.0, 4.4, '#334155');
+
+      // Paredes divisorias entrada Taller 2 (Z = -8.0)
+      el('a-box', { position: '-3.65 2.2 -8.0', width: 4.3, height: 4.4, depth: 0.3, material: 'color: #1e293b' }, z2);
+      PhysicsWorld.addStaticBox(-5.9, -1.5, 0, 4.4, -8.15, -7.85, true);
+      el('a-box', { position: '3.65 2.2 -8.0', width: 4.3, height: 4.4, depth: 0.3, material: 'color: #1e293b' }, z2);
+      PhysicsWorld.addStaticBox(1.5, 5.9, 0, 4.4, -8.15, -7.85, true);
+
+      // Paredes divisorias salida Taller 2 -> Taller 3 (Z = -17.5)
+      el('a-box', { position: '-3.55 2.2 -17.5', width: 4.5, height: 4.4, depth: 0.3, material: 'color: #1e293b' }, z2);
+      PhysicsWorld.addStaticBox(-5.9, -1.3, 0, 4.4, -17.65, -17.35, true);
+      el('a-box', { position: '3.55 2.2 -17.5', width: 4.5, height: 4.4, depth: 0.3, material: 'color: #1e293b' }, z2);
+      PhysicsWorld.addStaticBox(1.3, 5.9, 0, 4.4, -17.65, -17.35, true);
+      el('a-box', { position: '0 3.6 -17.5', width: 2.6, height: 1.6, depth: 0.3, material: 'color: #1e293b' }, z2);
+
+      // Puerta hacia Taller 3 (#door-t2-t3)
+      const door23 = el('a-entity', { id: 'door-t2-t3', position: '0 0 -17.5' }, z2);
+      el('a-box', { position: '0 1.4 0', width: 2.56, height: 2.78, depth: 0.16, material: 'color: #7f1d1d; metalness: 0.5' }, door23);
+      el('a-text', {
+        id: 'door23-label',
+        value: 'ACCESO TIENDA DE REGALOS\n[DETÉN LA VENTISCA DE LIJADO]',
+        position: '0 1.9 0.1', align: 'center', width: 3.4, color: '#fde047'
+      }, door23);
+      PhysicsWorld.addStaticBox(-1.3, 1.3, 0, 2.8, -17.65, -17.35, true);
+      GameState.door23ColliderIdx = PhysicsWorld.staticBoxes.length - 1;
+
+      // Tolva cenital dispensadora de "Nieve de Lijado" y extractores
+      const hopper = el('a-entity', { id: 'sanding-hopper', position: '0 4.05 -12.6' }, z2);
+      el('a-cylinder', { radius: 0.85, height: 0.55, material: 'color: #475569; metalness: 0.7' }, hopper);
+      el('a-torus', { position: '0 -0.26 0', rotation: '90 0 0', radius: 0.86, 'radius-tubular': 0.06, material: 'src: #tex-hazard; repeat: 6 1' }, hopper);
+      el('a-text', {
+        value: 'TOLVA DE POLVO DE LIJADO · EXTRACTOR APAGADO',
+        id: 'hopper-status-text',
+        position: '0 -0.45 1.1', align: 'center', width: 3.8, color: '#fca5a5'
+      }, hopper);
+
+      // Extractores de aire laterales
+      [-3.2, 3.2].forEach((ex, idx) => {
+        const fan = el('a-entity', { id: `extractor-fan-${idx}`, position: `${ex} 3.6 -12.6` }, z2);
+        el('a-torus', { rotation: '90 0 0', radius: 0.55, 'radius-tubular': 0.06, material: 'color: #1e293b' }, fan);
+        el('a-box', { width: 0.95, height: 0.04, depth: 0.12, material: 'color: #94a3b8' }, fan);
+      });
+
+      // Capó de automóvil en caballete basculante (#car-hood-assembly)
+      const hoodBase = el('a-entity', { id: 'car-hood-assembly', position: '0 0 -12.6' }, z2);
+      PhysicsWorld.addStaticBox(-1.25, 1.25, 0, 1.15, -13.65, -11.55, true);
+      el('a-box', { position: '-0.85 0.45 0', width: 0.12, height: 0.9, depth: 1.5, material: 'color: #1e293b' }, hoodBase);
+      el('a-box', { position: '0.85 0.45 0', width: 0.12, height: 0.9, depth: 1.5, material: 'color: #1e293b' }, hoodBase);
+
+      const hoodLeaf = el('a-entity', { id: 'hood-leaf', position: '0 0.95 -0.75', rotation: '6 0 0' }, hoodBase);
+      el('a-box', { position: '0 0.04 0.75', width: 1.85, height: 0.08, depth: 1.65, material: 'color: #dc2626; metalness: 0.55; roughness: 0.25' }, hoodLeaf);
+      el('a-box', { position: '-0.24 0.085 0.75', width: 0.14, height: 0.01, depth: 1.62, material: 'color: #ffffff' }, hoodLeaf);
+      el('a-box', { position: '0.24 0.085 0.75', width: 0.14, height: 0.01, depth: 1.62, material: 'color: #ffffff' }, hoodLeaf);
+
+      const uvMarks = el('a-entity', { id: 'hood-uv-markings', visible: 'false', position: '0 0.095 0.75' }, hoodLeaf);
+      el('a-text', {
+        value: 'SECUENCIA UV DE LIJADO REVELADA:\n1º BISAGRA IZQUIERDA (OESTE)\n2º BISAGRA DERECHA (ESTE)\n3º CIERRE FRONTAL -> TRAMPILLA',
+        rotation: '-90 0 0', align: 'center', width: 2.3, color: '#a855f7'
+      }, uvMarks);
+
+      const latchWest = el('a-box', {
+        id: 'hood-latch-west', class: 'clickable',
+        position: '-0.98 1.02 -12.6', width: 0.22, height: 0.16, depth: 0.28,
+        material: 'color: #facc15; emissive: #ca8a04; emissiveIntensity: 0.35'
+      }, z2);
+      el('a-text', { value: 'BISAGRA OESTE', position: '0 0.16 0', align: 'center', width: 1.8, color: '#fef08a' }, latchWest);
+
+      const latchEast = el('a-box', {
+        id: 'hood-latch-east', class: 'clickable',
+        position: '0.98 1.02 -12.6', width: 0.22, height: 0.16, depth: 0.28,
+        material: 'color: #facc15; emissive: #ca8a04; emissiveIntensity: 0.35'
+      }, z2);
+      el('a-text', { value: 'BISAGRA ESTE', position: '0 0.16 0', align: 'center', width: 1.8, color: '#fef08a' }, latchEast);
+
+      const latchFront = el('a-box', {
+        id: 'hood-latch-front', class: 'clickable',
+        position: '0 0.96 -11.72', width: 0.32, height: 0.16, depth: 0.22,
+        material: 'color: #38bdf8; emissive: #0284c7; emissiveIntensity: 0.35'
+      }, z2);
+      el('a-text', { value: 'CIERRE FRONTAL', position: '0 0.16 0.12', align: 'center', width: 1.8, color: '#bae6fd' }, latchFront);
+
+      const hatch = el('a-entity', { id: 'emergency-hatch', position: '0 0.62 -11.85' }, z2);
+      el('a-box', { position: '0 0 0', width: 0.52, height: 0.38, depth: 0.12, material: 'color: #0f172a' }, hatch);
+      el('a-box', {
+        id: 'hatch-cover',
+        position: '0 0 0.08', width: 0.48, height: 0.34, depth: 0.04,
+        material: 'color: #475569; metalness: 0.7'
+      }, hatch);
+      const btnEmerg = el('a-cylinder', {
+        id: 'btn-emergency-stop',
+        class: 'clickable',
+        position: '0 0 0.05',
+        rotation: '90 0 0',
+        radius: 0.11,
+        height: 0.12,
+        visible: 'false',
+        material: 'color: #ef4444; emissive: #dc2626; emissiveIntensity: 0.85'
+      }, hatch);
+      el('a-text', {
+        id: 'emerg-label',
+        value: 'PARADA EMERGENCIA\n(APAGAR VENTISCA)',
+        position: '0 0.25 0.12', align: 'center', width: 1.8, color: '#fca5a5', visible: 'false'
+      }, hatch);
+
+      // Carrito lateral con Lámpara de Inspección UV / LED Navideña (#uv-lamp)
+      createBench(z2, 2.35, -10.6, 0.95, 0.75, 0.90);
+      const uvLamp = el('a-entity', {
+        id: 'uv-lamp', class: 'grabbable',
+        position: '2.35 1.02 -10.6'
+      }, z2);
+      el('a-cylinder', { rotation: '0 0 90', radius: 0.04, height: 0.28, material: 'color: #1e293b; metalness: 0.7' }, uvLamp);
+      el('a-cylinder', { position: '0.15 0 0', rotation: '0 0 90', radius: 0.06, height: 0.08, material: 'color: #a855f7; emissive: #9333ea; emissiveIntensity: 1.0' }, uvLamp);
+      el('a-text', { value: 'LÁMPARA UV\n(ACERCA AL CAPÓ)', position: '0 0.18 0', align: 'center', width: 1.8, color: '#e9d5ff' }, uvLamp);
+
+      PhysicsWorld.registerBody({
+        id: 'uv-lamp',
+        el: uvLamp,
+        radius: 0.12,
+        halfH: 0.08,
+        homePos: { x: 2.35, y: 1.02, z: -10.6 },
+        meta: { type: 'uv-lamp' }
+      });
+
+      const sign2 = el('a-entity', { position: '-5.6 2.1 -12.6', rotation: '0 90 0' }, z2);
+      el('a-plane', { width: 2.8, height: 1.4, material: 'color: #0f172a' }, sign2);
+      el('a-text', {
+        value: 'CABINA DE LIJADO Y CHAPA\n1. Coge la LÁMPARA UV del carrito derecho.\n2. Ilumina el capó rojo para leer la secuencia.\n3. Pulsa las bisagras en orden y acciona el\n   BOTÓN ROJO DE EMERGENCIA oculto.',
+        position: '0 0 0.02', align: 'center', width: 2.6, color: '#f8fafc'
+      }, sign2);
+    }
+
+    function buildWorkshop3() {
+      const z3 = document.getElementById('zone-3-root');
+      buildRoomShell(z3, -1.5, 1.5, -19.5, -17.5, 3.2, '#1e293b');
+      buildRoomShell(z3, -6.2, 6.2, -29.0, -19.5, 4.6, '#3f1d24');
+
+      // Paredes divisorias entrada Taller 3 (Z = -19.5)
+      el('a-box', { position: '-3.85 2.3 -19.5', width: 4.7, height: 4.6, depth: 0.3, material: 'color: #29151a' }, z3);
+      PhysicsWorld.addStaticBox(-6.3, -1.5, 0, 4.6, -19.65, -19.35, true);
+      el('a-box', { position: '3.85 2.3 -19.5', width: 4.7, height: 4.6, depth: 0.3, material: 'color: #29151a' }, z3);
+      PhysicsWorld.addStaticBox(1.5, 6.3, 0, 4.6, -19.65, -19.35, true);
+
+      // Pared del fondo (Z = -29.0) con la GRAN PANTALLA MULTIMEDIA DE PROYECCIÓN FINAL
+      el('a-box', { position: '0 2.3 -29.15', width: 12.6, height: 4.6, depth: 0.3, material: 'color: #1c1015' }, z3);
+      PhysicsWorld.addStaticBox(-6.3, 6.3, 0, 4.6, -29.3, -29.0, true);
+
+      const cinema = el('a-entity', { id: 'victory-cinema-screen', position: '0 2.45 -28.92' }, z3);
+      el('a-box', { position: '0 0 -0.05', width: 6.6, height: 3.55, depth: 0.08, material: 'color: #090d16; emissive: #7f1d1d; emissiveIntensity: 0.25' }, cinema);
+      TextureCache.get('tokyo_victory_screen', (c) => {
+        c.width = 1024; c.height = 540;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#090d16';
+        ctx.fillRect(0, 0, 1024, 540);
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 8;
+        ctx.strokeRect(10, 10, 1004, 520);
+        ctx.fillStyle = '#fef08a';
+        ctx.font = 'bold 34px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('PROYECTOR HOLOGRÁFICO · BOUTIQUE EGIBIDE', 512, 230);
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '24px sans-serif';
+        ctx.fillText('Coloca la bola de nieve auténtica del Ford Gran Torino \'76', 512, 285);
+        ctx.fillText('en el escáner RFID del mostrador para iniciar la celebración.', 512, 325);
+      });
+      el('a-plane', {
+        id: 'cinema-plane',
+        position: '0 0 0.01', width: 6.4, height: 3.38,
+        material: 'src: #tex-tokyo-cinema; shader: flat'
+      }, cinema);
+      TextureCache.bindElement('tokyo_victory_screen', 'cinema-plane');
+
+      el('a-plane', { position: '-4.6 2.5 -28.92', width: 1.5, height: 2.0, material: 'src: #tex-shop-poster; shader: flat' }, z3);
+      el('a-plane', { position: '4.6 2.5 -28.92', width: 1.5, height: 2.0, material: 'src: #tex-shop-poster; shader: flat' }, z3);
+
+      // Mesa central de inspección con LUPA y FICHA TÉCNICA DEL GRAN TORINO '76
+      createBench(z3, -0.6, -21.8, 1.5, 0.9, 0.90);
+      el('a-plane', {
+        position: '-0.85 0.93 -21.8', rotation: '-78 0 0',
+        width: 0.72, height: 0.72,
+        material: 'src: #tex-torino-spec; shader: flat'
+      }, z3);
+
+      const mag = el('a-entity', { id: 'magnifying-glass', class: 'grabbable', position: '-0.15 0.98 -21.8' }, z3);
+      el('a-cylinder', { rotation: '90 0 0', radius: 0.018, height: 0.22, material: 'color: #78350f' }, mag);
+      el('a-torus', { position: '0 0 -0.18', rotation: '90 0 0', radius: 0.09, 'radius-tubular': 0.014, material: 'color: #facc15; metalness: 0.8' }, mag);
+      el('a-cylinder', { position: '0 0 -0.18', radius: 0.085, height: 0.01, material: 'color: #bae6fd; opacity: 0.45; transparent: true' }, mag);
+      el('a-text', { value: 'LUPA DE INSPECCIÓN', position: '0 0.14 -0.1', align: 'center', width: 1.6, color: '#fde047' }, mag);
+
+      PhysicsWorld.registerBody({
+        id: 'magnifying-glass',
+        el: mag,
+        radius: 0.11,
+        halfH: 0.06,
+        homePos: { x: -0.15, y: 0.98, z: -21.8 },
+        meta: { type: 'magnifier' }
+      });
+
+      // Estantería iluminada de 4 niveles con las 16 Bolas de Nieve (#snowglobe-shelf)
+      const shelfX = -4.5;
+      const shelfZ = -24.2;
+      const shelf = el('a-entity', { id: 'snowglobe-shelf', position: `${shelfX} 0 ${shelfZ}`, rotation: '0 90 0' }, z3);
+      PhysicsWorld.addStaticBox(shelfX - 0.45, shelfX + 0.45, 0, 2.2, shelfZ - 1.65, shelfZ + 1.65, true);
+
+      el('a-box', { position: '-1.55 1.05 0', width: 0.08, height: 2.1, depth: 0.65, material: 'color: #451a03' }, shelf);
+      el('a-box', { position: '1.55 1.05 0', width: 0.08, height: 2.1, depth: 0.65, material: 'color: #451a03' }, shelf);
+
+      const tierHeights = [0.45, 0.90, 1.35, 1.80];
+      tierHeights.forEach((ty) => {
+        el('a-box', { position: `0 ${ty} 0`, width: 3.18, height: 0.05, depth: 0.65, material: 'src: #tex-wood' }, shelf);
+      });
+
+      SNOW_GLOBES_DEF.forEach((gDef) => {
+        const localX = -1.08 + gDef.col * 0.72;
+        const localY = tierHeights[gDef.tier] + 0.15;
+        const wx = shelfX + 0.08;
+        const wy = localY;
+        const wz = shelfZ - localX;
+
+        const globe = el('a-entity', {
+          id: gDef.id,
+          class: 'grabbable',
+          position: `${wx.toFixed(3)} ${wy.toFixed(3)} ${wz.toFixed(3)}`,
+          rotation: '0 90 0'
+        }, z3);
+
+        el('a-cylinder', { position: '0 -0.09 0', radius: 0.085, height: 0.05, material: 'color: #451a03; metalness: 0.3' }, globe);
+        el('a-sphere', {
+          position: '0 0.01 0', radius: 0.105,
+          material: 'color: #e0f2fe; opacity: 0.34; transparent: true; roughness: 0.1; metalness: 0.1'
+        }, globe);
+        el('a-box', { position: '0 -0.04 0', width: 0.095, height: 0.026, depth: 0.045, material: `color: ${gDef.carColor}` }, globe);
+        el('a-box', { position: '-0.005 -0.02 0', width: 0.05, height: 0.02, depth: 0.04, material: `color: ${gDef.carColor}` }, globe);
+        if (gDef.stripe) {
+          el('a-box', { position: '0 -0.038 0.024', width: 0.09, height: 0.008, depth: 0.003, material: 'color: #ffffff' }, globe);
+        }
+        for (let f = 0; f < gDef.girls; f++) {
+          const fx = (f - (gDef.girls - 1) / 2) * 0.036;
+          el('a-cylinder', { position: `${fx} -0.035 0.036`, radius: 0.009, height: 0.035, material: 'color: #f472b6' }, globe);
+        }
+
+        PhysicsWorld.registerBody({
+          id: gDef.id,
+          el: globe,
+          radius: 0.11,
+          halfH: 0.12,
+          homePos: { x: wx, y: wy, z: wz },
+          homeRot: { x: 0, y: 90, z: 0 },
+          meta: { type: 'snowglobe', def: gDef },
+          onSnapCheck(body) {
+            const scannerPos = new THREE.Vector3(2.3, 1.08, -24.2);
+            if (body.pos.distanceTo(scannerPos) < 0.45) {
+              evaluateSnowGlobeOnScanner(gDef.id);
+              return gDef.authentic;
+            }
+            return false;
+          }
+        });
+      });
+
+      // Mostrador de cobro con Escáner RFID y Báscula de Precisión (#rfid-pedestal)
+      const counter = el('a-entity', { id: 'rfid-pedestal', position: '2.3 0 -24.2', rotation: '0 -90 0' }, z3);
+      el('a-box', { position: '0 0.48 0', width: 1.8, height: 0.96, depth: 0.85, material: 'src: #tex-wood' }, counter);
+      PhysicsWorld.addStaticBox(1.85, 2.75, 0, 1.02, -25.1, -23.3, true);
+
+      el('a-cylinder', {
+        id: 'rfid-plate',
+        position: '0 0.99 0', radius: 0.22, height: 0.05,
+        material: 'color: #0f172a; emissive: #38bdf8; emissiveIntensity: 0.55'
+      }, counter);
+      el('a-torus', {
+        position: '0 1.02 0', rotation: '90 0 0', radius: 0.23, 'radius-tubular': 0.018,
+        material: 'color: #facc15; emissive: #eab308; emissiveIntensity: 0.7'
+      }, counter);
+      el('a-text', {
+        id: 'rfid-screen-text',
+        value: 'ESCÁNER RFID + BÁSCULA\nCOLOCA AQUÍ LA BOLA DEL\nFORD GRAN TORINO \'76',
+        position: '0 1.52 0', align: 'center', width: 2.5, color: '#38bdf8'
+      }, counter);
+    }
+
+    // =========================================================================
+    // 8. LÓGICA DE PUZLES Y ACCIONES COMPARTIDAS (VR + PC)
+    // =========================================================================
+    function cycleCabinetDigit(idx) {
+      if (GameState.cabinetUnlocked) return;
+      GameState.cabinetDigits[idx] = (GameState.cabinetDigits[idx] + 1) % 10;
+      SoundFX.button();
+      const txt = document.getElementById(`cab-digit-text-${idx}`);
+      if (txt) txt.setAttribute('value', String(GameState.cabinetDigits[idx]));
+
+      if (
+        GameState.cabinetDigits[0] === 4 &&
+        GameState.cabinetDigits[1] === 7 &&
+        GameState.cabinetDigits[2] === 2 &&
+        GameState.cabinetDigits[3] === 9
+      ) {
+        unlockCabinet();
+      }
+    }
+
+    function unlockCabinet() {
+      if (GameState.cabinetUnlocked) return;
+      GameState.cabinetUnlocked = true;
+      SoundFX.unlock();
+      emitMPEvent('cabinet_unlocked', { code: '4729' });
+      showToast('¡Código 4-7-2-9 correcto! Cajonera desbloqueada: piezas 7, 8 y 9 disponibles.');
+      const cabDoor = document.getElementById('cabinet-door');
+      if (cabDoor) {
+        cabDoor.setAttribute('position', '0.52 1.12 0.56');
+        cabDoor.setAttribute('rotation', '0 85 0');
+      }
+      renderMainMonitor();
+    }
+
+    function snapPartToPedestal(partId) {
+      if (GameState.snappedParts[partId]) return;
+      const pDef = MACHINED_PARTS_DEF.find((p) => p.id === partId);
+      const body = PhysicsWorld.bodies.find((b) => b.id === partId);
+      if (!pDef || !body) return;
+
+      GameState.snappedParts[partId] = true;
+      body.locked = true;
+      body.heldBy = null;
+      body.vel.set(0, 0, 0);
+      body.pos.set(pDef.slot.x, pDef.slot.y, pDef.slot.z);
+      body.el.setAttribute('position', `${pDef.slot.x} ${pDef.slot.y} ${pDef.slot.z}`);
+      body.el.setAttribute('rotation', '0 0 0');
+
+      const ghost = document.getElementById('ghost-' + partId);
+      if (ghost) ghost.setAttribute('visible', 'false');
+
+      SoundFX.snap();
+      const count = Object.keys(GameState.snappedParts).length;
+      emitMPEvent('part_snapped', { partId, count });
+      const counterTxt = document.getElementById('pedestal-counter-text');
+      if (counterTxt) {
+        counterTxt.setAttribute('value', `PEDESTAL DE ENSAMBLAJE\n${count} / 9 PIEZAS ACOPLADAS`);
+      }
+      showToast(`Pieza acoplada (${count}/9): ${pDef.name}`, 2200);
+      renderMainMonitor();
+
+      if (count >= 9 && !GameState.door12Open) {
+        completePhase1();
+      }
+    }
+
+    function completePhase1() {
+      GameState.door12Open = true;
+      GameState.phase = Math.max(GameState.phase, 2);
+      SoundFX.unlock();
+      emitMPEvent('phase_completed', { phase: 1 });
+
+      const door12 = document.getElementById('door-t1-t2');
+      if (door12) door12.setAttribute('position', '2.55 0 -6.0');
+      const lbl = document.getElementById('door12-label');
+      if (lbl) {
+        lbl.setAttribute('value', 'ACCESO TALLER 2 · ABIERTO');
+        lbl.setAttribute('color', '#4ade80');
+      }
+      if (GameState.door12ColliderIdx !== undefined) {
+        PhysicsWorld.staticBoxes[GameState.door12ColliderIdx].blockPlayer = false;
+      }
+
+      GameState.blizzardActive = true;
+      const accent = document.getElementById('zone-accent-light');
+      if (accent) {
+        accent.setAttribute('position', '0 3.3 -12.6');
+        accent.setAttribute('color', '#a855f7');
+      }
+
+      showToast('¡Prototipo ensamblado! Puerta neumática al Taller 2 desbloqueada.', 4000);
+      updateHUD();
+      renderMainMonitor();
+    }
+
+    function handleHoodLatch(latchId) {
+      if (GameState.phase < 2) {
+        showToast('Completa primero el ensamblaje en el Taller 1.');
+        return;
+      }
+      if (GameState.hatchOpen) return;
+
+      if (latchId === 'hood-latch-west' && GameState.latchStep === 0) {
+        GameState.latchStep = 1;
+        SoundFX.snap();
+        document.getElementById('hood-latch-west').setAttribute('material', 'color: #22c55e; emissive: #16a34a; emissiveIntensity: 0.7');
+        showToast('Paso 1/3: Bisagra Oeste liberada. Ahora libera la Bisagra Este.');
+      } else if (latchId === 'hood-latch-east' && GameState.latchStep === 1) {
+        GameState.latchStep = 2;
+        SoundFX.snap();
+        document.getElementById('hood-latch-east').setAttribute('material', 'color: #22c55e; emissive: #16a34a; emissiveIntensity: 0.7');
+        showToast('Paso 2/3: Bisagra Este liberada. Ahora acciona el Cierre Frontal.');
+      } else if (latchId === 'hood-latch-front' && GameState.latchStep === 2) {
+        GameState.latchStep = 3;
+        GameState.hatchOpen = true;
+        SoundFX.unlock();
+        const leaf = document.getElementById('hood-leaf');
+        if (leaf) leaf.setAttribute('rotation', '-38 0 0');
+        const cover = document.getElementById('hatch-cover');
+        if (cover) cover.setAttribute('visible', 'false');
+        const btn = document.getElementById('btn-emergency-stop');
+        if (btn) btn.setAttribute('visible', 'true');
+        const elbl = document.getElementById('emerg-label');
+        if (elbl) elbl.setAttribute('visible', 'true');
+        showToast('¡Capó basculado! Pulsa el BOTÓN ROJO DE PARADA DE EMERGENCIA.', 4000);
+      } else {
+        SoundFX.warning();
+        showToast('Orden incorrecto. Usa la Lámpara UV sobre el capó: Oeste -> Este -> Frontal.');
+      }
+    }
+
+    function completePhase2() {
+      if (GameState.door23Open) return;
+      GameState.blizzardActive = false;
+      GameState.door23Open = true;
+      GameState.phase = Math.max(GameState.phase, 3);
+      SoundFX.unlock();
+      emitMPEvent('phase_completed', { phase: 2 });
+
+      const hopperTxt = document.getElementById('hopper-status-text');
+      if (hopperTxt) {
+        hopperTxt.setAttribute('value', 'VENTISCA DETENIDA · EXTRACTORES ACTIVOS');
+        hopperTxt.setAttribute('color', '#4ade80');
+      }
+
+      const door23 = document.getElementById('door-t2-t3');
+      if (door23) door23.setAttribute('position', '2.55 0 -17.5');
+      const lbl = document.getElementById('door23-label');
+      if (lbl) {
+        lbl.setAttribute('value', 'TIENDA DE REGALOS · ABIERTA');
+        lbl.setAttribute('color', '#4ade80');
+      }
+      if (GameState.door23ColliderIdx !== undefined) {
+        PhysicsWorld.staticBoxes[GameState.door23ColliderIdx].blockPlayer = false;
+      }
+
+      const accent = document.getElementById('zone-accent-light');
+      if (accent) {
+        accent.setAttribute('position', '0 3.4 -24.2');
+        accent.setAttribute('color', '#facc15');
+      }
+
+      showToast('¡Ventisca detenida! Paso abierto a la Boutique Navideña (Taller 3).', 4000);
+      updateHUD();
+      renderMainMonitor();
+    }
+
+    function evaluateSnowGlobeOnScanner(globeId) {
+      const gDef = SNOW_GLOBES_DEF.find((g) => g.id === globeId);
+      const body = PhysicsWorld.bodies.find((b) => b.id === globeId);
+      if (!gDef || !body) return;
+
+      const screenTxt = document.getElementById('rfid-screen-text');
+      if (gDef.authentic) {
+        body.locked = true;
+        body.heldBy = null;
+        body.vel.set(0, 0, 0);
+        body.pos.set(2.3, 1.13, -24.2);
+        body.el.setAttribute('position', '2.3 1.13 -24.2');
+
+        if (screenTxt) {
+          screenTxt.setAttribute('value', 'RFID + PESO VERIFICADO:\nFORD GRAN TORINO \'76\n¡PROTOTIPO AUTÉNTICO!');
+          screenTxt.setAttribute('color', '#4ade80');
+        }
+        SoundFX.scanOk();
+        triggerVictory();
+      } else {
+        SoundFX.warning();
+        if (screenTxt) {
+          screenTxt.setAttribute('value', `RECHAZADO POR ESCÁNER:\n${gDef.label}\nNO ES EL GRAN TORINO '76`);
+          screenTxt.setAttribute('color', '#f87171');
+        }
+        showToast(`Escáner RFID: ${gDef.label} — No coincide con el Gran Torino '76.`, 3200);
+        setTimeout(() => PhysicsWorld.respawnBody(body, true), 900);
+      }
+    }
+
+    // =========================================================================
+    // 9. DESENLACE FINAL: ANIMACIÓN TOKIO + GOLDEN RETRIEVER + PANEL 3D VICTORIA
+    // =========================================================================
+    let tokyoAnimRunning = false;
+
+    function startTokyoVictoryAnimation() {
+      if (tokyoAnimRunning) return;
+      tokyoAnimRunning = true;
+
+      const entry = TextureCache.get('tokyo_victory_screen', (c) => {
+        c.width = 1024; c.height = 540;
+      });
+      const c = entry.canvas;
+      const ctx = c.getContext('2d');
+      const snowflakes = Array.from({ length: 90 }, (_, i) => ({
+        x: (i * 97) % 1024,
+        y: (i * 53) % 540,
+        r: 1.8 + (i % 3),
+        s: 35 + (i % 45)
+      }));
+
+      let t = 0;
+      function drawFrame() {
+        if (!tokyoAnimRunning) return;
+        t += 0.025;
+
+        const grad = ctx.createLinearGradient(0, 0, 0, 540);
+        grad.addColorStop(0, '#050814');
+        grad.addColorStop(0.65, '#111b33');
+        grad.addColorStop(1, '#1e293b');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 1024, 540);
+
+        const buildings = [
+          { x: 40, w: 120, h: 270, neon: '#ef4444', label: '東京' },
+          { x: 180, w: 140, h: 320, neon: '#38bdf8', label: 'DRIFT' },
+          { x: 700, w: 135, h: 300, neon: '#facc15', label: 'XMAS' },
+          { x: 855, w: 130, h: 260, neon: '#a855f7', label: 'EGIBIDE' }
+        ];
+        buildings.forEach((b) => {
+          ctx.fillStyle = '#0b1220';
+          ctx.fillRect(b.x, 380 - b.h, b.w, b.h);
+          ctx.strokeStyle = b.neon;
+          ctx.lineWidth = 3;
+          ctx.strokeRect(b.x + 12, 410 - b.h, b.w - 24, 48);
+          ctx.fillStyle = b.neon;
+          ctx.font = 'bold 24px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(b.label, b.x + b.w / 2, 442 - b.h);
+        });
+
+        ctx.fillStyle = '#15803d';
+        ctx.beginPath(); ctx.moveTo(512, 95); ctx.lineTo(410, 355); ctx.lineTo(614, 355); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath(); ctx.arc(512, 85, 14, 0, Math.PI * 2); ctx.fill();
+        for (let i = 0; i < 18; i++) {
+          const ly = 135 + i * 12;
+          const span = (ly - 95) * 0.36;
+          const lx = 512 + Math.sin(t * 2 + i) * span;
+          ctx.fillStyle = i % 2 === 0 ? '#ef4444' : '#fde047';
+          ctx.beginPath(); ctx.arc(lx, ly, 4.5, 0, Math.PI * 2); ctx.fill();
+        }
+
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(0, 365, 1024, 175);
+        ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+        ctx.setLineDash([28, 22]);
+        ctx.beginPath(); ctx.moveTo(0, 445); ctx.lineTo(1024, 445); ctx.stroke();
+        ctx.setLineDash([]);
+
+        const driftAngle1 = t * 1.4;
+        const car1X = 512 + Math.cos(driftAngle1) * 330;
+        const car1Y = 408 + Math.sin(driftAngle1) * 28;
+        ctx.save();
+        ctx.translate(car1X, car1Y);
+        ctx.rotate(Math.sin(driftAngle1) * 0.35);
+        ctx.fillStyle = 'rgba(241, 245, 249, 0.35)';
+        ctx.beginPath(); ctx.arc(-42, 10, 18, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#dc2626';
+        ctx.fillRect(-38, -14, 76, 24);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(-34, -4, 68, 5);
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(34, -10, 6, 14);
+        ctx.restore();
+
+        // Segundo deportivo drift en sentido opuesto
+        const driftAngle2 = -t * 1.25 + 1.8;
+        const car2X = 512 + Math.cos(driftAngle2) * 290;
+        const car2Y = 392 + Math.sin(driftAngle2) * 20;
+        ctx.save();
+        ctx.translate(car2X, car2Y);
+        ctx.rotate(-Math.sin(driftAngle2) * 0.32);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(-32, -11, 64, 20);
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(-28, -3, 56, 4);
+        ctx.restore();
+
+        // GOLDEN RETRIEVER con polvo blanco de lijado trotando en primer plano con cesta navideña
+        const dogX = 512 + Math.sin(t * 1.2) * 110;
+        const bob = Math.abs(Math.sin(t * 7)) * 8;
+        const dogY = 445 - bob;
+
+        ctx.save();
+        ctx.translate(dogX, dogY);
+        ctx.strokeStyle = '#d97706';
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.moveTo(-45, -10);
+        ctx.quadraticCurveTo(-68, -32 + Math.sin(t * 12) * 10, -60, -45);
+        ctx.stroke();
+
+        ctx.fillStyle = '#eab308';
+        ctx.beginPath(); ctx.ellipse(0, 0, 48, 26, 0, 0, Math.PI * 2); ctx.fill();
+        const legSwing = Math.sin(t * 7) * 12;
+        ctx.fillStyle = '#ca8a04';
+        ctx.fillRect(-30 + legSwing, 16, 10, 26);
+        ctx.fillRect(-10 - legSwing, 16, 10, 26);
+        ctx.fillRect(14 - legSwing, 16, 10, 26);
+        ctx.fillRect(30 + legSwing, 16, 10, 26);
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath(); ctx.arc(44, -18, 22, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#b45309';
+        ctx.beginPath(); ctx.ellipse(34, -14, 8, 15, 0.25, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath(); ctx.arc(52, -22, 3.2, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(64, -15, 4.5, 0, Math.PI * 2); ctx.fill();
+
+        // Restos de polvo blanco de lijado ("nieve") sobre lomo y cabeza
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+        [[-15, -20, 9], [8, -22, 11], [42, -36, 7], [-5, -14, 6]].forEach(([sx, sy, sr]) => {
+          ctx.beginPath(); ctx.arc(sx, sy, sr, 0, Math.PI * 2); ctx.fill();
+        });
+
+        // CESTA NAVIDEÑA EN LA BOCA con la Figura 3D de Fase 1 + Bola de Nieve Gran Torino '76
+        ctx.fillStyle = '#92400e';
+        ctx.fillRect(58, -8, 56, 26);
+        ctx.strokeStyle = '#dc2626';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(58, -8, 56, 26);
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(65, -18, 18, 12);
+        ctx.fillStyle = 'rgba(224, 242, 254, 0.85)';
+        ctx.beginPath(); ctx.arc(98, -15, 13, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#dc2626';
+        ctx.fillRect(91, -16, 14, 6);
+        ctx.restore();
+
+        ctx.fillStyle = 'rgba(255,255,255,0.8)';
+        snowflakes.forEach((s) => {
+          const sy = (s.y + t * s.s) % 540;
+          const sx = (s.x + Math.sin(t + s.y) * 18 + 1024) % 1024;
+          ctx.beginPath(); ctx.arc(sx, sy, s.r, 0, Math.PI * 2); ctx.fill();
+        });
+
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
+        ctx.fillRect(140, 18, 744, 48);
+        ctx.fillStyle = '#fde047';
+        ctx.font = 'bold 23px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('¡FELIZ NAVIDAD DESDE TOKIO · GRAN TORINO \'76 LIBERADO!', 512, 49);
+
+        TextureCache.update('tokyo_victory_screen');
+        requestAnimationFrame(drawFrame);
+      }
+      requestAnimationFrame(drawFrame);
+    }
+
+    function triggerVictory() {
+      if (GameState.victoryTriggered) return;
+      GameState.victoryTriggered = true;
+      GameState.phase = 4;
+      GameState.blizzardActive = false;
+
+      SoundFX.victory();
+      emitMPEvent('victory', { elapsedSec: GameState.elapsedSec, penaltySec: GameState.penaltySec });
+      startTokyoVictoryAnimation();
+      renderMainMonitor();
+      updateHUD();
+
+      const accent = document.getElementById('zone-accent-light');
+      if (accent) {
+        accent.setAttribute('color', '#22c55e');
+        accent.setAttribute('intensity', '1.4');
+      }
+
+      let info = { haySiguiente: false };
+      try {
+        if (window.EgibideVR && typeof window.EgibideVR.registrarVictoria === 'function') {
+          info = window.EgibideVR.registrarVictoria() || { haySiguiente: false };
+        }
+      } catch (e) {
+        info = { haySiguiente: false };
+      }
+      GameState.victoryInfo = info;
+
+      deployVictoryPanel(info);
+    }
+
+    function deployVictoryPanel(info) {
+      const panel = document.getElementById('victory-panel');
+      const rig = document.getElementById('rig');
+      const cam = document.getElementById('camera');
+      if (!panel || !rig || !cam) return;
+
+      const rigPos = new THREE.Vector3();
+      rig.object3D.getWorldPosition(rigPos);
+      const forward = new THREE.Vector3(0, 0, -1);
+      forward.applyQuaternion(cam.object3D.getWorldQuaternion(new THREE.Quaternion()));
+      forward.y = 0;
+      if (forward.lengthSq() < 0.001) forward.set(0, 0, -1);
+      forward.normalize();
+
+      let px = rigPos.x + forward.x * 1.55;
+      let pz = rigPos.z + forward.z * 1.55;
+      px = Math.max(-4.8, Math.min(4.8, px));
+      pz = Math.max(-27.6, Math.min(4.2, pz));
+
+      while (panel.firstChild) panel.removeChild(panel.firstChild);
+      panel.setAttribute('position', `${px.toFixed(2)} 1.38 ${pz.toFixed(2)}`);
+      panel.setAttribute('visible', 'true');
+      const yaw = Math.atan2(rigPos.x - px, rigPos.z - pz) * (180 / Math.PI);
+      panel.setAttribute('rotation', `0 ${yaw.toFixed(1)} 0`);
+
+      const totalSec = Math.round(GameState.elapsedSec + GameState.penaltySec);
+      el('a-box', {
+        width: 1.9, height: 1.15, depth: 0.08,
+        material: 'color: #09111e; emissive: #14532d; emissiveIntensity: 0.35'
+      }, panel);
+
+      el('a-text', {
+        value: '¡MISIÓN COMPLETADA · EGIBIDE!',
+        position: '0 0.42 0.05', align: 'center', width: 2.6, color: '#4ade80'
+      }, panel);
+
+      el('a-text', {
+        value: `Tiempo total: ${formatTime(totalSec)}  (Penalización: +${GameState.penaltySec}s)\nEl Gran Torino '76 y su bola de nieve están a salvo.`,
+        position: '0 0.14 0.05', align: 'center', width: 1.85, color: '#f8fafc'
+      }, panel);
+
+      const primaryLabel = info && info.haySiguiente ? 'SIGUIENTE SALA' : 'COMPLETADO · MENÚ';
+      const btnNext = el('a-box', {
+        id: 'btn-victory-primary',
+        class: 'clickable',
+        position: '-0.44 -0.28 0.07',
+        width: 0.78, height: 0.24, depth: 0.08,
+        material: 'color: #16a34a; emissive: #15803d; emissiveIntensity: 0.55'
+      }, panel);
+      el('a-text', {
+        value: primaryLabel,
+        position: '0 0 0.05', align: 'center', width: 1.75, color: '#ffffff'
+      }, btnNext);
+
+      const btnMenu = el('a-box', {
+        id: 'btn-victory-menu',
+        class: 'clickable',
+        position: '0.44 -0.28 0.07',
+        width: 0.78, height: 0.24, depth: 0.08,
+        material: 'color: #2563eb; emissive: #1d4ed8; emissiveIntensity: 0.55'
+      }, panel);
+      el('a-text', {
+        value: 'VOLVER AL MENÚ',
+        position: '0 0 0.05', align: 'center', width: 1.75, color: '#ffffff'
+      }, btnMenu);
+    }
+
+    // =========================================================================
+    // 10. BOTONES DE CONTROL: REINICIAR Y SALTAR NIVEL CON PENALIZACIÓN
+    // =========================================================================
+    function flashVeil(cb) {
+      const veil = document.getElementById('vr-veil');
+      if (!veil) { if (cb) cb(); return; }
+      veil.setAttribute('visible', 'true');
+      veil.setAttribute('material', 'opacity: 0.85');
+      setTimeout(() => {
+        if (cb) cb();
+        veil.setAttribute('material', 'opacity: 0');
+        veil.setAttribute('visible', 'false');
+      }, 220);
+    }
+
+    function resetCurrentPhase() {
+      SoundFX.button();
+      flashVeil(() => {
+        if (GameState.phase === 1) {
+          MACHINED_PARTS_DEF.forEach((p) => {
+            if (!GameState.snappedParts[p.id]) {
+              const b = PhysicsWorld.bodies.find((x) => x.id === p.id);
+              if (b) PhysicsWorld.respawnBody(b, true);
+            }
+          });
+          showToast('Piezas no acopladas devueltas a sus bancos del Taller 1.');
+        } else if (GameState.phase === 2) {
+          const lamp = PhysicsWorld.bodies.find((x) => x.id === 'uv-lamp');
+          if (lamp) PhysicsWorld.respawnBody(lamp, true);
+          GameState.latchStep = 0;
+          ['hood-latch-west', 'hood-latch-east'].forEach((id) => {
+            const elLatch = document.getElementById(id);
+            if (elLatch) elLatch.setAttribute('material', 'color: #facc15; emissive: #ca8a04; emissiveIntensity: 0.35');
+          });
+          showToast('Lámpara UV y bisagras del Taller 2 restablecidas.');
+        } else if (GameState.phase === 3) {
+          SNOW_GLOBES_DEF.forEach((g) => {
+            const b = PhysicsWorld.bodies.find((x) => x.id === g.id);
+            if (b && !b.locked) PhysicsWorld.respawnBody(b, true);
+          });
+          const mag = PhysicsWorld.bodies.find((x) => x.id === 'magnifying-glass');
+          if (mag) PhysicsWorld.respawnBody(mag, true);
+          showToast('Bolas de nieve y lupa devueltas a su posición.');
+        } else {
+          location.reload();
+        }
+      });
+    }
+
+    function handleSkipLevelButton(fromPairButton = false) {
+      if (GameState.phase >= 4) return;
+      const now = performance.now();
+
+      if (GameState.elapsedSec < 45) {
+        const rem = Math.ceil(45 - GameState.elapsedSec);
+        SoundFX.warning();
+        showToast(`Botón de salto bloqueado durante los primeros 45s (faltan ${rem}s).`);
+        renderSkipConsoleCanvas();
+        return;
+      }
+
+      if (GameState.skipArmedAt === 0 || (now - GameState.skipArmedAt) > 5000) {
+        if (fromPairButton) {
+          SoundFX.warning();
+          showToast('Pulsa primero el botón principal SALTAR NIVEL de la consola.');
+          return;
+        }
+        GameState.skipArmedAt = now;
+        SoundFX.warning();
+        const btn = document.getElementById('btn-skip-main');
+        if (btn) btn.setAttribute('material', 'color: #f97316; emissive: #ea580c; emissiveIntensity: 0.85');
+        showToast('¡ATENCIÓN! Pulsa de nuevo en < 5s (o el botón a 2m) para confirmar (+150s).', 4500);
+        renderSkipConsoleCanvas();
+        return;
+      }
+
+      GameState.skipArmedAt = 0;
+      GameState.penaltySec += 150;
+      GameState.hintsDisabledUntil = now + 60000;
+      const btn = document.getElementById('btn-skip-main');
+      if (btn) btn.setAttribute('material', 'color: #eab308; emissive: #ca8a04; emissiveIntensity: 0.35');
+
+      SoundFX.warning();
+      emitMPEvent('level_skipped', { phase: GameState.phase, penaltySec: GameState.penaltySec });
+      showToast('SALTO CONFIRMADO: +150s penalización y pistas desactivadas 60s.', 4200);
+
+      if (GameState.phase === 1) {
+        unlockCabinet();
+        MACHINED_PARTS_DEF.forEach((p) => snapPartToPedestal(p.id));
+      } else if (GameState.phase === 2) {
+        GameState.hatchOpen = true;
+        completePhase2();
+      } else if (GameState.phase === 3) {
+        evaluateSnowGlobeOnScanner('globe-authentic-torino');
+      }
+      renderSkipConsoleCanvas();
+      renderMainMonitor();
+      updateHUD();
+    }
+
+    // =========================================================================
+    // 11. ACCIÓN UNIFICADA DE CLIC / TRIGGER (COMPARTIDA VR Y PC)
+    // =========================================================================
+    function triggerClickableAction(targetEl) {
+      if (!targetEl) return;
+      const clickable = targetEl.classList && targetEl.classList.contains('clickable')
+        ? targetEl
+        : targetEl.closest && targetEl.closest('.clickable');
+      if (!clickable) return;
+
+      const id = clickable.id;
+      if (id === 'btn-reset-main') {
+        resetCurrentPhase();
+      } else if (id === 'btn-skip-main') {
+        handleSkipLevelButton(false);
+      } else if (id === 'btn-skip-pair-2m') {
+        handleSkipLevelButton(true);
+      } else if (id === 'vintage-radio') {
+        const on = SoundFX.toggleRadio();
+        showToast(on ? 'Radio Navideña EGIBIDE: Encendida' : 'Radio Navideña EGIBIDE: Apagada', 2000);
+      } else if (id && id.startsWith('cab-digit-')) {
+        const idx = parseInt(id.replace('cab-digit-', ''), 10);
+        cycleCabinetDigit(idx);
+      } else if (id === 'hood-latch-west' || id === 'hood-latch-east' || id === 'hood-latch-front') {
+        handleHoodLatch(id);
+      } else if (id === 'btn-emergency-stop') {
+        completePhase2();
+      } else if (id === 'btn-victory-primary') {
+        SoundFX.button();
+        if (GameState.victoryInfo && GameState.victoryInfo.haySiguiente && window.EgibideVR && window.EgibideVR.irSiguiente) {
+          window.EgibideVR.irSiguiente();
+        } else if (window.EgibideVR && window.EgibideVR.volverMenu) {
+          window.EgibideVR.volverMenu();
+        } else {
+          showToast('¡Sala completada! En entorno EGIBIDE vuelve al menú principal.');
+        }
+      } else if (id === 'btn-victory-menu') {
+        SoundFX.button();
+        if (window.EgibideVR && window.EgibideVR.volverMenu) {
+          window.EgibideVR.volverMenu();
+        } else {
+          showToast('Regresando al menú de EGIBIDE VR...');
+        }
+      }
+    }
+
+    // =========================================================================
+    // 12. CONTROLES PC (WASD + RATÓN + AGARRE + INSPECCIÓN E/CLIC DER.)
+    // =========================================================================
+    const PCController = {
+      keys: {},
+      heldBody: null,
+      lastCamPos: new THREE.Vector3(),
+      camVel: new THREE.Vector3(),
+      isDragging: false,
+      lastMouseX: 0,
+      lastMouseY: 0,
+
+      init() {
+        window.addEventListener('keydown', (e) => {
+          this.keys[e.code] = true;
+          if (e.code === 'KeyR') resetCurrentPhase();
+          if (e.code === 'KeyE') this.inspectOrRotateHeld();
+          if (e.code === 'KeyG') this.throwHeld();
+        });
+        window.addEventListener('keyup', (e) => {
+          this.keys[e.code] = false;
+        });
+
+        const sceneEl = document.getElementById('scene');
+        sceneEl.addEventListener('mousedown', (e) => {
+          SoundFX.ensure();
+          if (e.button === 2) {
+            e.preventDefault();
+            this.inspectOrRotateHeld();
+            return;
+          }
+          if (e.button === 0) {
+            this.isDragging = true;
+            this.lastMouseX = e.clientX;
+            this.lastMouseY = e.clientY;
+            this.handlePrimaryClick();
+          }
+        });
+
+        window.addEventListener('mouseup', () => {
+          this.isDragging = false;
+        });
+
+        window.addEventListener('mousemove', (e) => {
+          if (!this.isDragging) return;
+          const cam = document.getElementById('camera');
+          if (!cam || !cam.components['look-controls']) return;
+          const dx = e.clientX - this.lastMouseX;
+          const dy = e.clientY - this.lastMouseY;
+          this.lastMouseX = e.clientX;
+          this.lastMouseY = e.clientY;
+          const lc = cam.components['look-controls'];
+          if (lc.yawObject && lc.pitchObject) {
+            lc.yawObject.rotation.y -= dx * 0.0032;
+            lc.pitchObject.rotation.x = Math.max(-1.35, Math.min(1.35, lc.pitchObject.rotation.x - dy * 0.0032));
+          }
+        });
+
+        window.addEventListener('contextmenu', (e) => e.preventDefault());
+
+        sceneEl.addEventListener('enter-vr', () => {
+          const hud = document.getElementById('pc-hud');
+          if (hud) hud.style.display = 'none';
+        });
+        sceneEl.addEventListener('exit-vr', () => {
+          const hud = document.getElementById('pc-hud');
+          if (hud) hud.style.display = 'flex';
+        });
+      },
+
+      getRayTarget() {
+        const reticle = document.getElementById('pc-reticle');
+        if (!reticle || !reticle.components.raycaster) return null;
+        const els = reticle.components.raycaster.intersectedEls;
+        return els && els.length > 0 ? els[0] : null;
+      },
+
+      handlePrimaryClick() {
+        if (this.heldBody) {
+          this.releaseHeld(false);
+          return;
+        }
+        const hit = this.getRayTarget();
+        if (!hit) return;
+
+        if ((hit.classList && hit.classList.contains('clickable')) || (hit.closest && hit.closest('.clickable'))) {
+          triggerClickableAction(hit);
+          return;
+        }
+
+        const body = PhysicsWorld.getBodyByEl(hit);
+        if (body && !body.locked) {
+          if (body.meta.def && body.meta.def.inCabinet && !GameState.cabinetUnlocked) {
+            SoundFX.warning();
+            showToast('La cajonera está cerrada. Descifra el código de 4 dígitos del árbol.');
+            return;
+          }
+          this.heldBody = body;
+          body.heldBy = 'pc';
+          body.sleeping = false;
+          SoundFX.grab();
+          const heldBox = document.getElementById('hud-held-box');
+          const heldName = document.getElementById('hud-held-name');
+          if (heldBox && heldName) {
+            heldBox.style.display = 'block';
+            heldName.textContent = (body.meta.def && body.meta.def.name) || (body.meta.def && body.meta.def.label) || body.id;
+          }
+          if (body.meta.type === 'snowglobe' && body.meta.def) {
+            showToast(`Inspeccionando bola: ${body.meta.def.label}`, 2600);
+          }
+        }
+      },
+
+      inspectOrRotateHeld() {
+        if (!this.heldBody) return;
+        const rot = this.heldBody.el.getAttribute('rotation') || { x: 0, y: 0, z: 0 };
+        this.heldBody.el.setAttribute('rotation', `${rot.x} ${(rot.y + 45) % 360} ${rot.z}`);
+        SoundFX.button();
+        if (this.heldBody.meta.def) {
+          showToast(this.heldBody.meta.def.label || this.heldBody.meta.def.name, 2500);
+        }
+      },
+
+      throwHeld() {
+        if (!this.heldBody) return;
+        this.releaseHeld(true);
+      },
+
+      releaseHeld(asThrow) {
+        const b = this.heldBody;
+        if (!b) return;
+        b.heldBy = null;
+        b.sleeping = false;
+        if (asThrow) {
+          const cam = document.getElementById('camera');
+          const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.object3D.getWorldQuaternion(new THREE.Quaternion()));
+          b.vel.copy(dir.multiplyScalar(5.2)).add(this.camVel);
+        } else {
+          b.vel.copy(this.camVel).multiplyScalar(0.6);
+        }
+        SoundFX.drop();
+        this.heldBody = null;
+        const heldBox = document.getElementById('hud-held-box');
+        if (heldBox) heldBox.style.display = 'none';
+      },
+
+      update(dt) {
+        const rig = document.getElementById('rig');
+        const cam = document.getElementById('camera');
+        if (!rig || !cam) return;
+
+        const reticleDom = document.getElementById('hud-reticle');
+        if (reticleDom) {
+          const hit = this.getRayTarget();
+          reticleDom.classList.toggle('hovering', Boolean(hit));
+        }
+
+        let moveF = 0;
+        let moveR = 0;
+        if (this.keys['KeyW'] || this.keys['ArrowUp']) moveF += 1;
+        if (this.keys['KeyS'] || this.keys['ArrowDown']) moveF -= 1;
+        if (this.keys['KeyD'] || this.keys['ArrowRight']) moveR += 1;
+        if (this.keys['KeyA'] || this.keys['ArrowLeft']) moveR -= 1;
+
+        const speed = (this.keys['ShiftLeft'] || this.keys['ShiftRight']) ? 1.15 : 2.85;
+        const rigPos = rig.object3D.position;
+
+        if (moveF !== 0 || moveR !== 0) {
+          const yaw = cam.object3D.rotation.y + rig.object3D.rotation.y;
+          const forwardX = -Math.sin(yaw);
+          const forwardZ = -Math.cos(yaw);
+          const rightX = Math.cos(yaw);
+          const rightZ = -Math.sin(yaw);
+
+          const len = Math.hypot(moveF, moveR);
+          const nf = moveF / len;
+          const nr = moveR / len;
+
+          const desiredX = rigPos.x + (forwardX * nf + rightX * nr) * speed * dt;
+          const desiredZ = rigPos.z + (forwardZ * nf + rightZ * nr) * speed * dt;
+          const resolved = PhysicsWorld.resolvePlayerCollision(desiredX, desiredZ, 0.38);
+          rigPos.x = resolved.x;
+          rigPos.z = resolved.z;
+        }
+
+        const camWorld = new THREE.Vector3();
+        cam.object3D.getWorldPosition(camWorld);
+        if (dt > 0) {
+          this.camVel.subVectors(camWorld, this.lastCamPos).divideScalar(dt);
+        }
+        this.lastCamPos.copy(camWorld);
+
+        if (this.heldBody) {
+          const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.object3D.getWorldQuaternion(new THREE.Quaternion()));
+          const targetPos = camWorld.clone().addScaledVector(dir, 0.72);
+          targetPos.y = Math.max(0.25, targetPos.y);
+          this.heldBody.pos.copy(targetPos);
+          this.heldBody.el.setAttribute('position', `${targetPos.x.toFixed(4)} ${targetPos.y.toFixed(4)} ${targetPos.z.toFixed(4)}`);
+          if (this.heldBody.onSnapCheck) {
+            this.heldBody.onSnapCheck(this.heldBody);
+          }
+        }
+      }
+    };
+
+    // =========================================================================
+    // 13. COMPONENTE A-FRAME PARA MANDOS VR PICO NEO 3 PRO (6DoF + GRAB + SNAP TURN)
+    // =========================================================================
+    AFRAME.registerComponent('vr-hand-controller', {
+      schema: { hand: { type: 'string', default: 'right' } },
+      init() {
+        this.heldBody = null;
+        this.lastPos = new THREE.Vector3();
+        this.handVel = new THREE.Vector3();
+        this.snapCooldown = false;
+
+        this.el.addEventListener('gripdown', () => this.tryGrab());
+        this.el.addEventListener('gripup', () => this.releaseGrab());
+        this.el.addEventListener('triggerdown', () => {
+          const ray = this.el.components.raycaster;
+          if (ray && ray.intersectedEls && ray.intersectedEls.length > 0) {
+            const hit = ray.intersectedEls[0];
+            if ((hit.classList && hit.classList.contains('clickable')) || (hit.closest && hit.closest('.clickable'))) {
+              triggerClickableAction(hit);
+              return;
+            }
+          }
+          this.tryGrab();
+        });
+        this.el.addEventListener('triggerup', () => this.releaseGrab());
+
+        this.el.addEventListener('thumbstickmoved', (evt) => {
+          const { x, y } = evt.detail;
+          if (this.data.hand === 'left') {
+            this.moveAxis = { x, y };
+          } else {
+            if (Math.abs(x) > 0.65 && !this.snapCooldown) {
+              const rig = document.getElementById('rig');
+              if (rig) {
+                const curY = rig.getAttribute('rotation').y || 0;
+                rig.setAttribute('rotation', `0 ${curY + (x > 0 ? -30 : 30)} 0`);
+              }
+              this.snapCooldown = true;
+            } else if (Math.abs(x) < 0.25) {
+              this.snapCooldown = false;
+            }
+          }
+        });
+      },
+
+      tryGrab() {
+        if (this.heldBody) return;
+        const handPos = new THREE.Vector3();
+        this.el.object3D.getWorldPosition(handPos);
+
+        let best = null;
+        let bestDist = 0.38;
+        for (const b of PhysicsWorld.bodies) {
+          if (b.locked || b.heldBy) continue;
+          if (b.meta.def && b.meta.def.inCabinet && !GameState.cabinetUnlocked) continue;
+          const d = handPos.distanceTo(b.pos);
+          if (d < bestDist) {
+            best = b;
+            bestDist = d;
+          }
+        }
+
+        if (!best && this.el.components.raycaster && this.el.components.raycaster.intersectedEls.length > 0) {
+          const hit = this.el.components.raycaster.intersectedEls[0];
+          const b = PhysicsWorld.getBodyByEl(hit);
+          if (b && !b.locked && !b.heldBy && !(b.meta.def && b.meta.def.inCabinet && !GameState.cabinetUnlocked)) {
+            best = b;
+          }
+        }
+
+        if (best) {
+          this.heldBody = best;
+          best.heldBy = this.data.hand;
+          best.sleeping = false;
+          SoundFX.grab();
+        }
+      },
+
+      releaseGrab() {
+        if (!this.heldBody) return;
+        const b = this.heldBody;
+        b.heldBy = null;
+        b.sleeping = false;
+        b.vel.copy(this.handVel);
+        SoundFX.drop();
+        this.heldBody = null;
+      },
+
+      tick(time, rawDelta) {
+        const dt = Math.min((rawDelta || 16) / 1000, 1 / 30);
+        const handPos = new THREE.Vector3();
+        this.el.object3D.getWorldPosition(handPos);
+        if (dt > 0) {
+          this.handVel.subVectors(handPos, this.lastPos).divideScalar(dt);
+        }
+        this.lastPos.copy(handPos);
+
+        if (this.heldBody) {
+          this.heldBody.pos.copy(handPos);
+          this.heldBody.el.setAttribute('position', `${handPos.x.toFixed(4)} ${handPos.y.toFixed(4)} ${handPos.z.toFixed(4)}`);
+          if (this.heldBody.onSnapCheck) this.heldBody.onSnapCheck(this.heldBody);
+        }
+
+        if (this.data.hand === 'left') {
+          const rig = document.getElementById('rig');
+          const cam = document.getElementById('camera');
+          if (!rig || !cam) return;
+          const ax = (this.moveAxis && Math.abs(this.moveAxis.x) > 0.15) ? this.moveAxis.x : 0;
+          const ay = (this.moveAxis && Math.abs(this.moveAxis.y) > 0.15) ? this.moveAxis.y : 0;
+
+          if (ax !== 0 || ay !== 0) {
+            const camQuat = cam.object3D.getWorldQuaternion(new THREE.Quaternion());
+            const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(camQuat);
+            forward.y = 0; forward.normalize();
+            const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camQuat);
+            right.y = 0; right.normalize();
+
+            rig.object3D.position.x += (forward.x * (-ay) + right.x * ax) * 2.4 * dt;
+            rig.object3D.position.z += (forward.z * (-ay) + right.z * ax) * 2.4 * dt;
+          }
+
+          const headWorld = new THREE.Vector3();
+          cam.object3D.getWorldPosition(headWorld);
+          const resolved = PhysicsWorld.resolvePlayerCollision(headWorld.x, headWorld.z, 0.38);
+          rig.object3D.position.x += (resolved.x - headWorld.x);
+          rig.object3D.position.z += (resolved.z - headWorld.z);
+        }
+      }
+    });
+
+    // =========================================================================
+    // 14. PARTÍCULAS OPTIMIZADAS DE VENTISCA DE LIJADO + INTERACCIONES DE PROXIMIDAD
+    // =========================================================================
+    const BlizzardSystem = {
+      points: null,
+      positions: null,
+      count: 160,
+      init() {
+        const z2 = document.getElementById('zone-2-root');
+        if (!z2) return;
+        const geo = new THREE.BufferGeometry();
+        this.positions = new Float32Array(this.count * 3);
+        for (let i = 0; i < this.count; i++) {
+          this.positions[i * 3] = (Math.random() - 0.5) * 3.8;
+          this.positions[i * 3 + 1] = 0.4 + Math.random() * 3.4;
+          this.positions[i * 3 + 2] = -12.6 + (Math.random() - 0.5) * 3.8;
+        }
+        geo.setAttribute('position', new THREE.BufferAttribute(this.positions, 3));
+        const mat = new THREE.PointsMaterial({ color: 0xf8fafc, size: 0.065, transparent: true, opacity: 0.85 });
+        this.points = new THREE.Points(geo, mat);
+        this.points.visible = false;
+        z2.object3D.add(this.points);
+      },
+      update(dt) {
+        if (!this.points) return;
+        this.points.visible = GameState.blizzardActive;
+        if (!GameState.blizzardActive) return;
+        for (let i = 0; i < this.count; i++) {
+          let y = this.positions[i * 3 + 1] - 1.65 * dt;
+          let x = this.positions[i * 3] + Math.sin(y * 3 + i) * 0.4 * dt;
+          if (y < 0.25) {
+            y = 3.85;
+            x = (Math.random() - 0.5) * 3.8;
+          }
+          this.positions[i * 3] = x;
+          this.positions[i * 3 + 1] = y;
+        }
+        this.points.geometry.attributes.position.needsUpdate = true;
+      }
+    };
+
+    function updateProximityTools() {
+      const uvBody = PhysicsWorld.bodies.find((b) => b.id === 'uv-lamp');
+      const uvMarks = document.getElementById('hood-uv-markings');
+      if (uvBody && uvMarks) {
+        const hoodPos = new THREE.Vector3(0, 1.0, -12.6);
+        const lit = uvBody.pos.distanceTo(hoodPos) < 2.0;
+        if (lit !== GameState.uvLitHood) {
+          GameState.uvLitHood = lit;
+          uvMarks.setAttribute('visible', String(lit));
+          if (lit) showToast('¡Luz UV sobre el capó! Marcas fluorescentes reveladas.');
+        }
+      }
+
+      const magBody = PhysicsWorld.bodies.find((b) => b.id === 'magnifying-glass');
+      if (magBody && magBody.heldBy) {
+        for (const b of PhysicsWorld.bodies) {
+          if (b.meta.type === 'snowglobe' && magBody.pos.distanceTo(b.pos) < 0.48) {
+            if (GameState._lastInspectedGlobe !== b.id) {
+              GameState._lastInspectedGlobe = b.id;
+              showToast(`LUPA: ${b.meta.def.label}`, 2400);
+            }
+            break;
+          }
+        }
+      }
+    }
+
+    function updateZoneVisibility() {
+      const rig = document.getElementById('rig');
+      if (!rig) return;
+      const z = rig.object3D.position.z;
+      const z1 = document.getElementById('zone-1-root');
+      const z2 = document.getElementById('zone-2-root');
+      const z3 = document.getElementById('zone-3-root');
+      if (z1) z1.setAttribute('visible', String(z > -11.5));
+      if (z2) z2.setAttribute('visible', String(z <= -3.5 && z >= -21.5));
+      if (z3) z3.setAttribute('visible', String(z < -14.5));
+    }
+
+    function updateHUD() {
+      const lbl = document.getElementById('hud-phase-label');
+      const obj = document.getElementById('hud-objective');
+      const timerEl = document.getElementById('hud-timer');
+      const penEl = document.getElementById('hud-penalty');
+
+      if (timerEl) timerEl.textContent = formatTime(GameState.elapsedSec + GameState.penaltySec);
+      if (penEl) penEl.textContent = GameState.penaltySec > 0 ? `Penalización activa: +${GameState.penaltySec}s` : '';
+
+      if (lbl && obj) {
+        if (GameState.phase === 1) {
+          const c = Object.keys(GameState.snappedParts).length;
+          lbl.textContent = `EGIBIDE AUTOMOCIÓN · FASE 1 / 3 (${c}/9 PIEZAS)`;
+          obj.textContent = 'Ensambla las 9 piezas en el pedestal. Usa el código de los piñones del árbol (4-7-2-9) en la cajonera.';
+        } else if (GameState.phase === 2) {
+          lbl.textContent = 'EGIBIDE AUTOMOCIÓN · FASE 2 / 3 (CHAPA Y LIJADO)';
+          obj.textContent = 'Ilumina el capó con la Lámpara UV, acciona Oeste -> Este -> Frontal y pulsa el botón rojo de emergencia.';
+        } else if (GameState.phase === 3) {
+          lbl.textContent = 'EGIBIDE AUTOMOCIÓN · FASE 3 / 3 (BOUTIQUE NAVIDEÑA)';
+          obj.textContent = 'Encuentra la bola del Ford Gran Torino \'76 (rojo, franja blanca, 2 chicas) y ponla en el escáner RFID.';
+        } else {
+          lbl.textContent = 'EGIBIDE AUTOMOCIÓN · ¡MISIÓN COMPLETADA!';
+          obj.textContent = '¡Gran Torino \'76 liberado! Usa los botones del panel 3D frente a ti para continuar.';
+        }
+      }
+    }
+
+    // =========================================================================
+    // 15. BUCLE PRINCIPAL DE SIMULACIÓN (dt ACOTADO A 1/30 s)
+    // =========================================================================
+    let lastFrameTime = performance.now();
+    let monitorRefreshAccum = 0;
+
+    function mainLoop(now) {
+      const rawDt = (now - lastFrameTime) / 1000;
+      lastFrameTime = now;
+      const dt = Math.min(Math.max(rawDt, 0.001), 1 / 30);
+
+      if (!GameState.victoryTriggered) {
+        GameState.elapsedSec = (now - GameState.startTime) / 1000;
+      }
+
+      // Rotación suave de extractores de Taller 2 una vez activados
+      if (GameState.door23Open) {
+        const rotY = (now * 0.35) % 360;
+        const f0 = document.getElementById('extractor-fan-0');
+        const f1 = document.getElementById('extractor-fan-1');
+        if (f0) f0.setAttribute('rotation', `0 ${rotY.toFixed(1)} 0`);
+        if (f1) f1.setAttribute('rotation', `0 ${(-rotY).toFixed(1)} 0`);
+      }
+
+      PCController.update(dt);
+      PhysicsWorld.step(dt);
+      BlizzardSystem.update(dt);
+      updateProximityTools();
+      updateZoneVisibility();
+
+      monitorRefreshAccum += dt;
+      if (monitorRefreshAccum >= 0.5) {
+        monitorRefreshAccum = 0;
+        renderMainMonitor();
+        renderSkipConsoleCanvas();
+        updateHUD();
+      }
+
+      requestAnimationFrame(mainLoop);
+    }
+
+    // =========================================================================
+    // 16. MODO DE AUTODIAGNÓSTICO INTEGRADO (window.EgibideRoomTest)
+    // =========================================================================
+    window.EgibideRoomTest = {
+      verificar() {
+        const errores = [];
+        const rig = document.getElementById('rig');
+        const cam = document.getElementById('camera');
+        const leftHand = document.getElementById('left-hand');
+        const rightHand = document.getElementById('right-hand');
+        const btnReset = document.getElementById('btn-reset-main');
+        const btnSkip = document.getElementById('btn-skip-main');
+        const coreScript = document.querySelector('script[src*="egibide-core.js"]');
+
+        if (window.__egibideErrors.length > 0) {
+          errores.push('Errores en consola: ' + window.__egibideErrors.join('; '));
+        }
+        if (!rig || !cam) errores.push('Falta #rig o #camera.');
+        if (!leftHand || !leftHand.hasAttribute('hand-controls')) errores.push('Falta mando VR izquierdo con hand-controls.');
+        if (!rightHand || !rightHand.hasAttribute('hand-controls')) errores.push('Falta mando VR derecho con hand-controls.');
+        if (!btnReset || !btnReset.classList.contains('clickable')) errores.push('Falta botón 3D REINICIAR clickable.');
+        if (!btnSkip || !btnSkip.classList.contains('clickable')) errores.push('Falta botón 3D SALTAR NIVEL clickable.');
+        if (!coreScript) errores.push('Falta referencia a egibide-core.js.');
+
+        const interactables = document.querySelectorAll('.grabbable, .clickable');
+        let checkedCount = 0;
+        interactables.forEach((node) => {
+          if (node.closest('#victory-panel')) return;
+          checkedCount++;
+          const wp = new THREE.Vector3();
+          node.object3D.getWorldPosition(wp);
+          if (wp.y < 0 || wp.y > 3.2 || wp.x < -6.3 || wp.x > 6.3 || wp.z > 5.3 || wp.z < -28.8) {
+            errores.push(`Elemento fuera de límites (${node.id}): (${wp.x.toFixed(2)}, ${wp.y.toFixed(2)}, ${wp.z.toFixed(2)})`);
+          }
+          // Comprobar que no está incrustado en el interior profundo de ningún colisionador estático
+          for (let i = 0; i < PhysicsWorld.staticBoxes.length; i++) {
+            const box = PhysicsWorld.staticBoxes[i];
+            if (
+              wp.x > box.minX + 0.08 && wp.x < box.maxX - 0.08 &&
+              wp.y > box.minY + 0.08 && wp.y < box.maxY - 0.08 &&
+              wp.z > box.minZ + 0.08 && wp.z < box.maxZ - 0.08
+            ) {
+              errores.push(`Elemento incrustado en colisionador (${node.id})`);
+              break;
+            }
+          }
+        });
+
+        const ok = errores.length === 0;
+        return {
+          ok,
+          errores,
+          detalles: {
+            faseActual: GameState.phase,
+            interactablesVerificados: checkedCount,
+            cuerposFisicos: PhysicsWorld.bodies.length,
+            colisionadoresEstaticos: PhysicsWorld.staticBoxes.length,
+            egibideCorePresente: Boolean(coreScript),
+            egibideVRActivo: Boolean(window.EgibideVR)
+          }
+        };
+      },
+
+      simularTodo() {
+        unlockCabinet();
+        MACHINED_PARTS_DEF.forEach((p) => snapPartToPedestal(p.id));
+
+        const rig = document.getElementById('rig');
+        if (rig) rig.setAttribute('position', '0 0 -10.6');
+        handleHoodLatch('hood-latch-west');
+        handleHoodLatch('hood-latch-east');
+        handleHoodLatch('hood-latch-front');
+        completePhase2();
+
+        if (rig) rig.setAttribute('position', '1.4 0 -23.4');
+        updateZoneVisibility();
+        evaluateSnowGlobeOnScanner('globe-authentic-torino');
+
+        const panel = document.getElementById('victory-panel');
+        const visAttr = panel ? panel.getAttribute('visible') : false;
+        const panelVisible = Boolean(visAttr === true || visAttr === 'true');
+        return {
+          ok: GameState.victoryTriggered && panelVisible,
+          faseFinal: GameState.phase,
+          panelVisible,
+          info: GameState.victoryInfo
+        };
+      }
+    };
+
+    // =========================================================================
+    // 17. INICIALIZACIÓN DE ESCENA Y MODO ?debug=1
+    // =========================================================================
+    function initScene() {
+      createBaseTextures();
+
+      const assets = document.createElement('a-assets');
+      const mapIds = [
+        ['tex-floor', 'concrete_floor'],
+        ['tex-wood', 'wood_bench'],
+        ['tex-hazard', 'hazard_stripe'],
+        ['tex-egibide-fallback', 'egibide_fallback'],
+        ['tex-torino-spec', 'torino_spec_sheet'],
+        ['tex-shop-poster', 'shop_poster'],
+        ['tex-main-monitor', 'chalkboard_main'],
+        ['tex-skip-console', 'skip_console_screen'],
+        ['tex-tokyo-cinema', 'tokyo_victory_screen']
+      ];
+      renderMainMonitor();
+      renderSkipConsoleCanvas();
+      TextureCache.get('tokyo_victory_screen', (c) => { c.width = 1024; c.height = 540; });
+
+      mapIds.forEach(([domId, cacheKey]) => {
+        const entry = TextureCache._map[cacheKey];
+        if (entry && entry.canvas) {
+          entry.canvas.id = domId;
+          assets.appendChild(entry.canvas);
+        }
+      });
+
+      const sceneEl = document.getElementById('scene');
+      sceneEl.appendChild(assets);
+
+      buildWorkshop1();
+      buildWorkshop2();
+      buildWorkshop3();
+      BlizzardSystem.init();
+      PCController.init();
+      updateHUD();
+
+      requestAnimationFrame(mainLoop);
+
+      if (window.location.search.indexOf('debug=1') !== -1) {
+        const runDiag = () => {
+          setTimeout(() => {
+            const res = window.EgibideRoomTest.verificar();
+            console.log('[EgibideRoomTest]', res);
+            const banner = document.getElementById('debug-banner');
+            if (banner) {
+              banner.style.display = 'block';
+              if (res.ok) {
+                banner.textContent = `DEBUG PASS · ${res.detalles.interactablesVerificados} objetos OK · ${res.detalles.cuerposFisicos} cuerpos físicos`;
+              } else {
+                banner.classList.add('fail');
+                banner.textContent = 'DEBUG FAIL: ' + res.errores.join(' | ');
+              }
+            }
+          }, 1000);
+        };
+        if (sceneEl.hasLoaded) runDiag();
+        else sceneEl.addEventListener('loaded', runDiag);
+      }
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initScene);
+    } else {
+      initScene();
+    }
+  })();
+  </script>
+</body>
+</html>
