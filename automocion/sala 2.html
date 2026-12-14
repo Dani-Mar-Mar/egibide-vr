@@ -1,384 +1,3 @@
-
-Gemini
-Nueva conversación
-Biblioteca
-Imágenes
-Programado
-Estudiantes
-Personalizar
-Nuevo cuaderno
-Movimiento VR Joystick
-Circuito de relé para lámpara
-Cuestionario sobre tecnologías digitales y ciberseguridad
-Actividades sobre tecnología y digitalización
-Mejores aplicaciones para planificar visitas
-
-Actividad
-Vitoria-Gasteiz, España
-Según tu dispositivo
-Conversación con Gemini
-modificamelo, para que se pueda andar y moverme con el joystick
-
-El archivo que has adjuntado (sala 2.html) está cortado al final (termina abruptamente dentro de la función mainLoop en la línea const realSec = (Date.now() - GameState.startTime) / 100 sin llegar al cierre del <script> ni de </html>).   
-sala 2.html
-
-Sin embargo, analizando lo que sí está en el código, esto es lo que ocurre con el movimiento por joystick en VR (Pico Neo 3 Pro / Quest / WebXR):
-
-En el componente vr-controller-handler, ya tienes escuchando el evento thumbstickmoved en el mando izquierdo, guardando los valores en window._vrStickMove = { x, y }.
-
-Para que realmente te desplaces usando window._vrStickMove (y también para asegurar compatibilidad con distintos mandos WebXR que envían los ejes por axismove o Gamepad API además de thumbstickmoved), hay que completar la parte cortada del mainLoop aplicando ese vector a la posición del #rig en dirección a donde mira la cámara.
-
-
-sala 2.html
-Aquí tienes el bloque completo del script final (vr-controller-handler + mainLoop + inicialización) reconstruido y mejorado para que puedas andar libremente tanto con el joystick izquierdo en VR (soporte doble thumbstickmoved + axismove + zona muerta) como con WASD/flechas en PC, incluyendo la física del hielo, el granizo, los objetos en mano y el arranque de la escena:   
-sala 2.html
-
-Código para sustituir desde AFRAME.registerComponent('vr-controller-handler'... hasta el final del archivo (</html>)
-HTML
-  AFRAME.registerComponent('vr-controller-handler', {
-    schema: { hand: { type: 'string', default: 'right' } },
-    init() {
-      this.snapCooldown = false;
-
-      // Disparo / Interacción con gatillo
-      this.el.addEventListener('triggerdown', () => {
-        SoundFX.init();
-        const ray = this.el.components.raycaster;
-        if (ray && ray.intersectedEls && ray.intersectedEls.length > 0) {
-          executeSharedAction(ray.intersectedEls[0], this.data.hand);
-        }
-      });
-
-      // Coger / Soltar con botón lateral (Grip)
-      this.el.addEventListener('gripdown', () => {
-        SoundFX.init();
-        if (GameState.heldObject && GameState.heldByHand === this.data.hand) {
-          releaseHeldObject(true);
-          return;
-        }
-        const handPos = new THREE.Vector3();
-        this.el.object3D.getWorldPosition(handPos);
-        const grabbables = document.querySelectorAll('.grabbable');
-        let closest = null, bestDist = 0.65;
-        grabbables.forEach(g => {
-          if (g.getAttribute('visible') === false) return;
-          const gPos = new THREE.Vector3();
-          g.object3D.getWorldPosition(gPos);
-          const d = handPos.distanceTo(gPos);
-          if (d < bestDist) { bestDist = d; closest = g; }
-        });
-        if (closest) grabOrDropObject(closest, this.data.hand);
-      });
-
-      // Lectura unificada del joystick (thumbstickmoved + axismove para Pico/Quest)
-      const handleStick = (x, y) => {
-        if (this.data.hand === 'left') {
-          window._vrStickMove = {
-            x: Math.abs(x) > 0.15 ? x : 0,
-            y: Math.abs(y) > 0.15 ? y : 0
-          };
-        } else {
-          // Giro rápido (snap turn) con joystick derecho
-          if (Math.abs(x) > 0.65 && !this.snapCooldown) {
-            this.snapCooldown = true;
-            const rig = document.getElementById('rig');
-            const rot = rig.getAttribute('rotation') || { x: 0, y: 0, z: 0 };
-            rig.setAttribute('rotation', { x: 0, y: rot.y + (x > 0 ? -30 : 30), z: 0 });
-          } else if (Math.abs(x) < 0.25) {
-            this.snapCooldown = false;
-          }
-        }
-      };
-
-      this.el.addEventListener('thumbstickmoved', (evt) => {
-        handleStick(evt.detail.x || 0, evt.detail.y || 0);
-      });
-
-      this.el.addEventListener('axismove', (evt) => {
-        const axis = evt.detail && evt.detail.axis;
-        if (!axis || axis.length < 2) return;
-        // En WebXR estándar los ejes del thumbstick suelen ser [2, 3] o [0, 1]
-        const x = axis.length >= 4 ? axis[2] : axis[0];
-        const y = axis.length >= 4 ? axis[3] : axis[1];
-        handleStick(x || 0, y || 0);
-      });
-    }
-  });
-
-  const keysPressed = {};
-  window.addEventListener('keydown', (e) => {
-    keysPressed[e.code] = true;
-    if (e.code === 'KeyR') location.reload();
-    if (e.code === 'KeyE' && GameState.heldObject) releaseHeldObject(true);
-  });
-  window.addEventListener('keyup', (e) => { keysPressed[e.code] = false; });
-
-  window.addEventListener('mousedown', (e) => {
-    SoundFX.init();
-    if (e.button === 2 && GameState.heldObject) {
-      releaseHeldObject(true);
-      return;
-    }
-    if (e.button === 0) {
-      const ray = document.getElementById('pc-raycaster').components.raycaster;
-      if (ray && ray.intersectedEls && ray.intersectedEls.length > 0) {
-        executeSharedAction(ray.intersectedEls[0], 'pc');
-      } else if (GameState.heldObject && GameState.heldByHand === 'pc') {
-        releaseHeldObject(false);
-      }
-    }
-  });
-  window.addEventListener('contextmenu', (e) => e.preventDefault());
-
-  function resolvePlayerCollisions(nx, nz) {
-    const r = 0.42;
-    nx = Math.max(-6.4 + r, Math.min(6.4 - r, nx));
-    nz = Math.max(-6.4 + r, Math.min(59.0 - r, nz));
-
-    if (nz > 6.55 && nz < 7.45) {
-      if (GameState.gateClosed || Math.abs(nx) > 1.85) {
-        if (nz < 7.0) nz = 6.55;
-        else nz = 7.45;
-      }
-    }
-
-    const obstacles = [
-      { minX: -6.3, maxX: -4.3, minZ: -6.2, maxZ: -4.2 },
-      { minX: -6.1, maxX: -5.1, minZ: -2.4, maxZ: -0.6 },
-      { minX: 4.3, maxX: 6.1, minZ: -4.1, maxZ: -0.9 },
-      { minX: -1.15, maxX: 1.15, minZ: GameState.carZ - 2.1, maxZ: GameState.carZ + 2.1 }
-    ];
-
-    for (const box of obstacles) {
-      if (nx > box.minX - r && nx < box.maxX + r && nz > box.minZ - r && nz < box.maxZ + r) {
-        const dLeft = Math.abs(nx - (box.minX - r));
-        const dRight = Math.abs((box.maxX + r) - nx);
-        const dTop = Math.abs(nz - (box.minZ - r));
-        const dBottom = Math.abs((box.maxZ + r) - nz);
-        const minD = Math.min(dLeft, dRight, dTop, dBottom);
-        if (minD === dLeft) nx = box.minX - r;
-        else if (minD === dRight) nx = box.maxX + r;
-        else if (minD === dTop) nz = box.minZ - r;
-        else nz = box.maxZ + r;
-      }
-    }
-    return { x: nx, z: nz };
-  }
-
-  let lastFrame = performance.now();
-  let hudAccum = 0;
-
-  function mainLoop(now) {
-    const dt = Math.min(0.05, (now - lastFrame) / 1000);
-    lastFrame = now;
-
-    const rig = document.getElementById('rig');
-    const cam = document.getElementById('player-camera');
-
-    if (rig && cam) {
-      // 1. Desbloqueo visual del botón de saltar nivel a los 60s
-      const realSec = (Date.now() - GameState.startTime) / 1000;
-      const skipBtn = document.getElementById('btn-skip');
-      const skipLbl = document.getElementById('btn-skip-label');
-      if (skipBtn && skipLbl && realSec >= 60 && GameState.skipArmedTime === 0) {
-        skipBtn.setAttribute('color', '#d97706');
-        skipLbl.setAttribute('value', 'SALTAR NIVEL\n(+120s PEN.)');
-      }
-
-      // 2. Resaltado de retícula en PC
-      const pcRay = document.getElementById('pc-raycaster')?.components?.raycaster;
-      const crosshair = document.getElementById('crosshair');
-      if (pcRay && crosshair) {
-        if (pcRay.intersectedEls && pcRay.intersectedEls.length > 0) {
-          crosshair.classList.add('active');
-        } else {
-          crosshair.classList.remove('active');
-        }
-      }
-
-      // 3. LECTURA DE INPUT DE MOVIMIENTO (Teclado WASD/Flechas + Joystick VR)
-      let moveForward = 0;
-      let moveRight = 0;
-
-      if (keysPressed['KeyW'] || keysPressed['ArrowUp']) moveForward += 1;
-      if (keysPressed['KeyS'] || keysPressed['ArrowDown']) moveForward -= 1;
-      if (keysPressed['KeyD'] || keysPressed['ArrowRight']) moveRight += 1;
-      if (keysPressed['KeyA'] || keysPressed['ArrowLeft']) moveRight -= 1;
-
-      // Lectura desde eventos de A-Frame (thumbstickmoved / axismove)
-      const stick = window._vrStickMove || { x: 0, y: 0 };
-      if (Math.abs(stick.y) > 0.15) moveForward -= stick.y; // En WebXR hacia delante es y negativo
-      if (Math.abs(stick.x) > 0.15) moveRight += stick.x;
-
-      // Respaldo directo por WebXR InputSources (por si el casco no dispara eventos A-Frame)
-      const sceneEl = document.getElementById('scene');
-      if (sceneEl && sceneEl.xrSession) {
-        for (const source of sceneEl.xrSession.inputSources) {
-          if (source.handedness === 'left' && source.gamepad && source.gamepad.axes.length >= 2) {
-            const ax = source.gamepad.axes.length >= 4 ? source.gamepad.axes[2] : source.gamepad.axes[0];
-            const ay = source.gamepad.axes.length >= 4 ? source.gamepad.axes[3] : source.gamepad.axes[1];
-            if (Math.abs(ay) > 0.15 && moveForward === 0) moveForward = -ay;
-            if (Math.abs(ax) > 0.15 && moveRight === 0) moveRight = ax;
-          }
-        }
-      }
-
-      // Normalizar diagonal para no correr más rápido en diagonal
-      const mag = Math.hypot(moveForward, moveRight);
-      if (mag > 1) {
-        moveForward /= mag;
-        moveRight /= mag;
-      }
-
-      // 4. Calcular dirección respecto a la mirada de la cámara
-      const worldDir = new THREE.Vector3();
-      cam.object3D.getWorldDirection(worldDir);
-      worldDir.y = 0;
-      if (worldDir.lengthSq() > 0.0001) worldDir.normalize();
-      else worldDir.set(0, 0, -1);
-      // En Three.js getWorldDirection apunta a +Z local; en A-Frame miramos hacia -Z
-      worldDir.negate();
-
-      const rightDir = new THREE.Vector3(-worldDir.z, 0, worldDir.x);
-
-      const speed = 3.8; // metros por segundo
-      const pos = rig.object3D.position;
-      let vx = (worldDir.x * moveForward + rightDir.x * moveRight) * speed;
-      let vz = (worldDir.z * moveForward + rightDir.z * moveRight) * speed;
-
-      // 5. Efecto de resbalón en placas de hielo exteriores
-      if (GameState.playerSlipTimer > 0) {
-        GameState.playerSlipTimer -= dt;
-        vx = GameState.playerSlipDir.x * 5.2;
-        vz = GameState.playerSlipDir.z * 5.2;
-      } else if (pos.z > 7.5 && !GameState.gateClosed) {
-        const patches = document.querySelectorAll('.ice-patch');
-        patches.forEach(p => {
-          const pPos = p.object3D.position;
-          const rad = parseFloat(p.getAttribute('radius') || '1.7');
-          if (Math.hypot(pos.x - pPos.x, pos.z - pPos.z) < rad * 0.85 && (Math.abs(vx) > 0.1 || Math.abs(vz) > 0.1)) {
-            GameState.playerSlipTimer = 0.65;
-            const len = Math.hypot(vx, vz) || 1;
-            GameState.playerSlipDir = { x: vx / len, z: vz / len };
-            SoundFX.slip();
-            showToast('¡Cuidado con el hielo!');
-          }
-        });
-      }
-
-      // 6. Aplicar movimiento con colisiones
-      if (Math.abs(vx) > 0.001 || Math.abs(vz) > 0.001) {
-        const next = resolvePlayerCollisions(pos.x + vx * dt, pos.z + vz * dt);
-        pos.x = next.x;
-        pos.z = next.z;
-      }
-
-      // 7. Posicionar objeto cogido en la mano o cámara
-      if (GameState.heldObject) {
-        const targetPos = new THREE.Vector3();
-        if (GameState.heldByHand === 'left' || GameState.heldByHand === 'right') {
-          const handEl = document.getElementById(`${GameState.heldByHand}-hand`);
-          if (handEl) handEl.object3D.getWorldPosition(targetPos);
-        } else {
-          const anchor = document.getElementById('pc-hold-anchor');
-          if (anchor) anchor.object3D.getWorldPosition(targetPos);
-        }
-        GameState.heldObject.object3D.position.copy(targetPos);
-      }
-
-      // 8. Animación de nieve y granizo en el exterior
-      if (!GameState.gateClosed) {
-        const hailStones = document.querySelectorAll('.hail-stone');
-        hailStones.forEach(h => {
-          const hp = h.object3D.position;
-          hp.y -= 6.5 * dt;
-          if (hp.y < 0.2) {
-            hp.y = 7 + Math.random() * 5;
-            hp.x = (Math.random() - 0.5) * 12;
-          }
-          // Comprobar impacto con el jugador
-          if (hp.y < 1.8 && Math.hypot(hp.x - pos.x, hp.z - pos.z) < 0.55) {
-            hp.y = 9 + Math.random() * 4;
-            GameState.penaltySeconds += 5;
-            SoundFX.hailHit();
-            triggerScreenFlash('#38bdf8');
-            showToast('¡Te ha golpeado una piedra de granizo! (+5s penalización)');
-          }
-        });
-      }
-    }
-
-    hudAccum += dt;
-    if (hudAccum >= 0.5) {
-      hudAccum = 0;
-      updateMonitorAndHUD();
-    }
-
-    requestAnimationFrame(mainLoop);
-  }
-
-  // Inicialización al cargar la escena
-  const scene = document.getElementById('scene');
-  scene.addEventListener('loaded', () => {
-    const floor = document.getElementById('workshop-floor');
-    if (floor) {
-      const mesh = floor.getObject3D('mesh');
-      if (mesh) {
-        mesh.material.map = getWorkshopFloorTexture();
-        mesh.material.needsUpdate = true;
-      }
-    }
-    const screen = document.getElementById('monitor-screen');
-    if (screen) {
-      monitorTexture = new THREE.CanvasTexture(monitorCanvas);
-      const mesh = screen.getObject3D('mesh');
-      if (mesh) {
-        mesh.material.map = monitorTexture;
-        mesh.material.needsUpdate = true;
-      }
-    }
-    setupPuzzle();
-    requestAnimationFrame(mainLoop);
-  });
-})();
-</script>
-</body>
-</html>
-¿Qué se ha añadido para que funcione el joystick en cualquier visor VR?
-Triple vía de lectura del joystick izquierdo: Lee thumbstickmoved, axismove (compatible con Pico Neo 3 Pro, Meta Quest y controladores WebXR estándar que mapean los ejes en [2, 3] o [0, 1]) y además consulta directamente sceneEl.xrSession.inputSources por si el navegador del visor no emite eventos sintéticos de A-Frame.
-
-Movimiento orientado a la mirada: Al empujar el joystick hacia adelante, avanzas hacia donde estás mirando en ese momento, manteniendo el giro rápido (snap turn de 30°) en el joystick derecho.
-
-Resolución de colisiones y físicas completas: Restaura todo el bucle de colisiones con paredes, portón, coche y mobiliario, además de las placas de hielo y el granizo que quedaron cortados en el archivo original.   
-sala 2.html
-
-modificalo de nuevo para que se pueda andar y moverme con el joystic de las gafas de realidad virtual
-
-Tu archivo HTML modificado para moverte con el joystick de las gafas de realidad virtual ya está listo:
-
-Icono de HTML
-sala-2-vr
- HTML 
-Cambios realizados para el movimiento en VR:
-Desplazamiento con el joystick izquierdo: Se ha implementado la lectura continua de los ejes del mando izquierdo (pollWebXRJoysticks + thumbstickmoved + axismove) para mover el #rig del jugador hacia donde apunta la mirada de las gafas, evitando que el wasd-controls por defecto de la cámara interfiera con el desplazamiento en VR.
-
-Giro rápido (Snap Turn) con el joystick derecho: Permite rotar 30° a izquierda o derecha desde el mando derecho sin necesidad de girar físicamente.
-
-Interacción y agarre mejorados en mandos VR: Añadido soporte tanto para los eventos estándar de A-Frame (triggerdown, gripdown) como para los eventos nativos de WebXR (selectstart, squeezestart), ampliando además el raycaster de ambos mandos para que detecte tanto botones (.clickable) como objetos cogibles (.grabbable).   
-sala 2.html
-
-Cierre completo del archivo: Se ha reconstruido y cerrado el bucle principal (mainLoop) con colisiones, placas de hielo, granizo e inicialización de la escena que habían quedado incompletos al final del archivo original.   
-sala 2.html
-
-
-
-
-
-
-
-Tus conversaciones de Egibide no se usan para mejorar nuestros modelos. Gemini es una IA y puede cometer errores, incluso sobre personas. Tu privacidad y GeminiSe abre en una ventana nueva
-
-Procesados y analizados en código
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -773,6 +392,8 @@ Procesados y analizados en código
     heldByHand: null,
     playerSlipTimer: 0,
     playerSlipDir: { x: 0, z: 0 },
+    playerFallTimer: 0,
+    playerFallReason: '',
     consoleErrors: []
   };
 
@@ -817,8 +438,8 @@ Procesados y analizados en código
   function updateMonitorAndHUD() {
     const objectives = {
       1: 'FASE 1: ¡Sin luz! Sal al exterior nevado (50m), esquiva el granizo y sube los plomos.',
-      2: 'FASE 2: ¡Luz restaurada! Vuelve al taller sin resbalar en el hielo y cierra el portón.',
-      3: 'FASE 3: Empuja el coche hacia el interior de la cabina de pintura.',
+      2: 'FASE 2: ¡Luz restaurada! Vuelve al taller sin caer en el hielo y empuja el coche hasta la cabina.',
+      3: 'FASE 3: ¡Coche dentro! Cierra ahora el portón eléctrico para aislar el taller del frío.',
       4: `FASE 4: Coge la pistola de pintar y repara los golpes del coche (${GameState.paintedCount}/${GameState.targetBrand.length}).`,
       5: 'FASE 5: Busca la llave amarilla en el suelo, abre el armario y coge la llave de la marca.',
       6: 'FASE 6: ¡Con la llave en mano, acércate a la puerta del conductor y arráncalo!',
@@ -1130,7 +751,33 @@ Procesados y analizados en código
       document.getElementById('fuse-switch').setAttribute('color', '#22c55e');
       document.getElementById('fuse-status-text').setAttribute('value', 'CUADRO ELECTRICO TALLER\nESTADO: CORRIENTE ACTIVA');
       document.getElementById('fuse-status-text').setAttribute('color', '#34d399');
-      showToast('¡Plomos subidos! Vuelve al taller esquivando los charcos de hielo.');
+      showToast('¡Plomos subidos! Vuelve al taller sin caer al suelo y mete el coche en la cabina.');
+      updateMonitorAndHUD();
+      return;
+    }
+
+    if (action === 'push-car') {
+      if (!GameState.powerRestored) {
+        SoundFX.click();
+        showToast('Primero sal fuera (50m) a subir los plomos para encender las luces del taller.');
+        return;
+      }
+      if (GameState.carZ <= -2.0) {
+        showToast('El coche ya está colocado dentro de la cabina de pintura.');
+        return;
+      }
+      SoundFX.drop();
+      GameState.carZ -= 4.6;
+      const car = document.getElementById('car-entity');
+      if (GameState.carZ <= -2.0) {
+        GameState.carZ = -2.2;
+        GameState.phase = 3;
+        document.getElementById('car-push-zone').setAttribute('visible', false);
+        showToast('¡Coche dentro de la cabina! Ahora pulsa la palanca para cerrar el portón eléctrico.');
+      } else {
+        showToast('Empujando coche hacia la cabina... ¡Sigue empujando!');
+      }
+      car.setAttribute('animation', `property: position; to: 0 0 ${GameState.carZ}; dur: 650; easing: easeOutQuad`);
       updateMonitorAndHUD();
       return;
     }
@@ -1139,6 +786,11 @@ Procesados y analizados en código
       if (!GameState.powerRestored) {
         SoundFX.click();
         showToast('No hay electricidad. Sal fuera (50m) a subir los plomos primero.');
+        return;
+      }
+      if (GameState.carZ > -2.0) {
+        SoundFX.click();
+        showToast('¡Mete primero el coche dentro de la cabina de pintura antes de cerrar el portón!');
         return;
       }
       if (GameState.gateClosed) {
@@ -1151,7 +803,7 @@ Procesados y analizados en código
         return;
       }
       GameState.gateClosed = true;
-      GameState.phase = 3;
+      GameState.phase = 4;
       SoundFX.powerUp();
       const gate = document.getElementById('workshop-gate');
       gate.setAttribute('animation', 'property: position; to: 0 1.8 6.95; dur: 1200; easing: easeInOutQuad');
@@ -1160,40 +812,14 @@ Procesados y analizados en código
         document.getElementById('zone-exterior').setAttribute('visible', false);
         document.getElementById('exterior-light').setAttribute('intensity', '0');
       }, 1300);
-      showToast('¡Portón cerrado! Ahora empuja el coche hasta la cabina de pintura.');
-      updateMonitorAndHUD();
-      return;
-    }
-
-    if (action === 'push-car') {
-      if (!GameState.gateClosed) {
-        SoundFX.click();
-        showToast('Primero restaura la luz y cierra el portón eléctrico del taller.');
-        return;
-      }
-      if (GameState.phase > 3) {
-        showToast('El coche ya está colocado dentro de la cabina de pintura.');
-        return;
-      }
-      SoundFX.drop();
-      GameState.carZ -= 4.6;
-      const car = document.getElementById('car-entity');
-      if (GameState.carZ <= -2.0) {
-        GameState.carZ = -2.2;
-        GameState.phase = 4;
-        document.getElementById('car-push-zone').setAttribute('visible', false);
-        showToast('¡Coche en cabina! Coge la pistola de pintar de la mesa y pinta cada golpe.');
-      } else {
-        showToast('Empujando coche hacia la cabina... ¡Sigue empujando!');
-      }
-      car.setAttribute('animation', `property: position; to: 0 0 ${GameState.carZ}; dur: 650; easing: easeOutQuad`);
+      showToast('¡Portón cerrado! Coge la pistola de pintar de la mesa y repara los golpes del coche.');
       updateMonitorAndHUD();
       return;
     }
 
     if (action === 'paint-dent') {
-      if (GameState.phase < 4) {
-        showToast('Mete primero el coche dentro de la cabina de pintura.');
+      if (GameState.phase < 4 || !GameState.gateClosed) {
+        showToast('Mete primero el coche en la cabina y cierra el portón eléctrico.');
         return;
       }
       if (!GameState.heldObject || GameState.heldObject.dataset.item !== 'spray-gun') {
@@ -1577,24 +1203,56 @@ Procesados y analizados en código
       let vx = (forwardDir.x * moveForward + rightDir.x * moveRight) * speed;
       let vz = (forwardDir.z * moveForward + rightDir.z * moveRight) * speed;
 
-      // 5. Resbalón en placas de hielo
-      if (GameState.playerSlipTimer > 0) {
-        GameState.playerSlipTimer -= dt;
-        vx = GameState.playerSlipDir.x * 5.2;
-        vz = GameState.playerSlipDir.z * 5.2;
-      } else if (pos.z > 7.5 && !GameState.gateClosed) {
-        const patches = document.querySelectorAll('.ice-patch');
-        patches.forEach(p => {
-          const pPos = p.object3D.position;
-          const rad = parseFloat(p.getAttribute('radius') || '1.7');
-          if (Math.hypot(pos.x - pPos.x, pos.z - pPos.z) < rad * 0.85 && (Math.abs(vx) > 0.1 || Math.abs(vz) > 0.1)) {
-            GameState.playerSlipTimer = 0.65;
-            const len = Math.hypot(vx, vz) || 1;
-            GameState.playerSlipDir = { x: vx / len, z: vz / len };
-            SoundFX.slip();
-            showToast('¡Cuidado con el hielo!');
-          }
-        });
+      // 5. Caída al suelo (por hielo o golpe de bola de granizo)
+      if (GameState.playerFallTimer > 0) {
+        GameState.playerFallTimer -= dt;
+        // Bajar el rig al suelo (y = -1.15 para que la cámara quede a ~0.45m del suelo) e inclinar ligeramente
+        const fallProgress = Math.min(1, GameState.playerFallTimer / 1.5);
+        pos.y = THREE.MathUtils.lerp(0, -1.15, Math.sin(fallProgress * Math.PI * 0.5));
+        rig.object3D.rotation.z = THREE.MathUtils.lerp(0, 0.38, fallProgress);
+
+        // Deslizamiento inicial si fue por hielo
+        if (GameState.playerSlipTimer > 0) {
+          GameState.playerSlipTimer -= dt;
+          const nextSlip = resolvePlayerCollisions(
+            pos.x + GameState.playerSlipDir.x * 3.8 * dt,
+            pos.z + GameState.playerSlipDir.z * 3.8 * dt
+          );
+          pos.x = nextSlip.x;
+          pos.z = nextSlip.z;
+        }
+
+        // Mientras estás en el suelo no puedes andar
+        vx = 0;
+        vz = 0;
+
+        if (GameState.playerFallTimer <= 0) {
+          pos.y = 0;
+          rig.object3D.rotation.z = 0;
+        }
+      } else {
+        pos.y = 0;
+        rig.object3D.rotation.z = 0;
+
+        // Comprobar placas de hielo en el exterior
+        if (pos.z > 7.5 && !GameState.gateClosed) {
+          const patches = document.querySelectorAll('.ice-patch');
+          patches.forEach(p => {
+            if (GameState.playerFallTimer > 0) return;
+            const pPos = p.object3D.position;
+            const rad = parseFloat(p.getAttribute('radius') || '1.7');
+            if (Math.hypot(pos.x - pPos.x, pos.z - pPos.z) < rad * 0.85 && (Math.abs(vx) > 0.1 || Math.abs(vz) > 0.1)) {
+              GameState.playerFallTimer = 1.6;
+              GameState.playerSlipTimer = 0.55;
+              const len = Math.hypot(vx, vz) || 1;
+              GameState.playerSlipDir = { x: vx / len, z: vz / len };
+              GameState.penaltySeconds += 3;
+              SoundFX.slip();
+              triggerScreenFlash('#7dd3fc');
+              showToast('¡Has resbalado en el hielo y has caído al suelo! (+3s penalización)');
+            }
+          });
+        }
       }
 
       // 6. Aplicar nueva posición con colisiones
@@ -1617,7 +1275,7 @@ Procesados y analizados en código
         GameState.heldObject.object3D.position.copy(targetPos);
       }
 
-      // 8. Animación de nieve y granizo exterior
+      // 8. Animación de nieve y granizo exterior (las bolas te tiran al suelo al impactar)
       if (!GameState.gateClosed) {
         const hailStones = document.querySelectorAll('.hail-stone');
         hailStones.forEach(h => {
@@ -1627,12 +1285,21 @@ Procesados y analizados en código
             hp.y = 7 + Math.random() * 5;
             hp.x = (Math.random() - 0.5) * 12;
           }
-          if (hp.y < 1.8 && Math.hypot(hp.x - pos.x, hp.z - pos.z) < 0.55) {
+          if (hp.y < 1.8 && Math.hypot(hp.x - pos.x, hp.z - pos.z) < 0.65) {
             hp.y = 9 + Math.random() * 4;
-            GameState.penaltySeconds += 5;
-            SoundFX.hailHit();
-            triggerScreenFlash('#38bdf8');
-            showToast('¡Te ha golpeado una piedra de granizo! (+5s penalización)');
+            if (GameState.playerFallTimer <= 0) {
+              GameState.playerFallTimer = 1.6;
+              GameState.playerSlipTimer = 0.35;
+              // Empuje hacia atrás/lado al caer por el impacto
+              const pushX = (pos.x - hp.x) || 0.2;
+              const pushZ = (pos.z - hp.z) || 0.8;
+              const plen = Math.hypot(pushX, pushZ) || 1;
+              GameState.playerSlipDir = { x: pushX / plen, z: pushZ / plen };
+              GameState.penaltySeconds += 5;
+              SoundFX.hailHit();
+              triggerScreenFlash('#38bdf8');
+              showToast('¡Una bola de granizo te ha tirado al suelo! (+5s penalización)');
+            }
           }
         });
       }
@@ -1673,5 +1340,3 @@ Procesados y analizados en código
 </script>
 </body>
 </html>
-sala-2-vr.html
-Mostrando sala-2-vr.html.
