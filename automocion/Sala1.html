@@ -35,7 +35,7 @@
     }
     #hud-obj {
       font-size: 15px; font-weight: 600; margin-top: 3px;
-      color: #fff; max-width: 520px;
+      color: #fff; max-width: 540px;
     }
     #hud-stats { text-align: right; font-variant-numeric: tabular-nums; }
     #hud-timer { font-size: 18px; font-weight: 700; color: #fbbf24; }
@@ -142,7 +142,7 @@
 
     <div id="hud-bottom">
       <div class="hud-card" id="hud-controls">
-        <kbd>Clic Izq.</kbd> Coger Mano Der. / Accionar · <kbd>Q</kbd> Coger/Soltar Mano Izq. · <kbd>C</kbd> Conectar 2 manos · <kbd>E</kbd> / <kbd>Clic Der.</kbd> Usar · <kbd>R</kbd> Reiniciar
+        <kbd>Clic Izq.</kbd> Coger Mano Der. / Acoplar / Montar / Abrir Puerta · <kbd>Q</kbd> Mano Izq. · <kbd>C</kbd> Acoplar 2 manos · <kbd>E</kbd> Usar / Salir Coche · <kbd>R</kbd> Reiniciar
       </div>
       <div class="hud-card" id="hud-held">Manos libres</div>
     </div>
@@ -162,7 +162,7 @@
       <img id="egibide-logo-img" src="https://dani-mar-mar.github.io/egibide-vr/logo-egibide.png" crossorigin="anonymous" />
     </a-assets>
 
-    <!-- ILUMINACIÓN OPTIMIZADA (1 Hemisférica + 1 Direccional + 1 Puntual cálida) -->
+    <!-- ILUMINACIÓN OPTIMIZADA -->
     <a-entity id="light-hemi" light="type: hemisphere; color: #dbeafe; groundColor: #1e293b; intensity: 0.85"></a-entity>
     <a-entity id="light-main" light="type: directional; color: #fff7ed; intensity: 0.85" position="4 9 5"></a-entity>
     <a-entity id="light-accent" light="type: point; color: #fbbf24; intensity: 1.1; distance: 14; decay: 1.5" position="4.6 2.8 3.2"></a-entity>
@@ -170,7 +170,7 @@
     <!-- RIG DEL JUGADOR (VR Pico Neo 3 Pro + PC) -->
     <a-entity id="rig" position="0 0 5.5" rotation="0 0 0">
       <a-entity id="player-camera" camera="near: 0.08; far: 80; fov: 75" position="0 1.6 0">
-        <!-- Retícula PC (alcance estricto 2.2m, oculta en VR) -->
+        <!-- Retícula PC -->
         <a-entity id="pc-cursor"
           cursor="fuse: false; rayOrigin: entity"
           raycaster="objects: .interactable; far: 3.5; interval: 50"
@@ -272,7 +272,7 @@
         <a-plane id="monitor-screen-near" position="0 0.1 0.046" rotation="-12 0 0" width="1.45" height="0.86"></a-plane>
       </a-entity>
 
-      <!-- PANEL DE CONTROL 3D ACCESIBLE (REINICIAR + SALTAR NIVEL PENALIZADO) -->
+      <!-- PANEL DE CONTROL 3D ACCESIBLE -->
       <a-entity id="control-pedestal" position="-2.35 0 3.95" rotation="0 28 0">
         <a-box position="0 0.55 0" width="0.72" height="1.1" depth="0.52" color="#1e293b" material="metalness: 0.4; roughness: 0.5"></a-box>
         <a-box position="0 1.14 0.02" rotation="-28 0 0" width="0.78" height="0.44" depth="0.1" color="#0f172a"></a-box>
@@ -283,7 +283,7 @@
           <a-plane id="btn-reset-label" position="0 0 0.043" width="0.29" height="0.22"></a-plane>
         </a-entity>
 
-        <!-- Botón 2: SALTAR NIVEL (CON PENALIZACIÓN) -->
+        <!-- Botón 2: SALTAR NIVEL -->
         <a-entity id="btn-skip" class="interactable" data-type="btn-skip" data-label="SALTAR NIVEL (+120s penalización)" position="0.19 1.18 0.05" rotation="-28 0 0">
           <a-box id="btn-skip-mesh" width="0.31" height="0.24" depth="0.08" color="#475569" material="emissive: #1e293b; emissiveIntensity: 0.2"></a-box>
           <a-plane id="btn-skip-label" position="0 0 0.043" width="0.29" height="0.22"></a-plane>
@@ -323,7 +323,7 @@
         <a-sphere position="-0.25 2.04 0.22" radius="0.05" color="#facc15" material="emissive: #facc15; emissiveIntensity: 0.85"></a-sphere>
       </a-entity>
 
-      <!-- ================= CARRO ROJO DE HERRAMIENTAS (VASOS M22 vs M20) ================= -->
+      <!-- ================= CARRO ROJO DE HERRAMIENTAS ================= -->
       <a-entity id="tool-cart" position="-4.6 0 1.6">
         <a-box position="0 0.52 0" width="1.25" height="0.84" depth="0.72" color="#dc2626" material="metalness: 0.45; roughness: 0.35"></a-box>
         <a-cylinder position="-0.5 0.06 -0.26" rotation="0 0 90" radius="0.06" height="0.05" color="#111827"></a-cylinder>
@@ -344,7 +344,7 @@
         <a-plane id="cart-sign" position="0.64 0.88 0" rotation="0 90 0" width="0.58" height="0.12"></a-plane>
       </a-entity>
 
-      <!-- ================= BANCO NEUMÁTICO (6 PISTOLAS NEUMÁTICAS) ================= -->
+      <!-- ================= BANCO NEUMÁTICO ================= -->
       <a-entity id="wrench-bench" position="-4.8 0 -2.2">
         <a-box position="0 0.88 0" width="1.15" height="0.06" depth="2.5" color="#334155" material="metalness: 0.35; roughness: 0.6"></a-box>
         <a-box position="-0.48 0.43 -1.12" width="0.08" height="0.86" depth="0.08" color="#0f172a"></a-box>
@@ -356,7 +356,7 @@
         <a-plane id="bench-sign" position="0.585 0.72 0" rotation="0 90 0" width="1.3" height="0.18"></a-plane>
       </a-entity>
 
-      <!-- ================= MESA DE RECEPCIÓN / LLAVES (20 LLAVES) ================= -->
+      <!-- ================= MESA DE RECEPCIÓN / LLAVES ================= -->
       <a-entity id="key-table" position="4.6 0 -1.6">
         <a-box position="0 0.86 0" width="1.25" height="0.05" depth="2.65" color="#475569" material="roughness: 0.55"></a-box>
         <a-box position="-0.52 0.42 -1.2" width="0.07" height="0.84" depth="0.07" color="#1e293b"></a-box>
@@ -376,69 +376,97 @@
           <a-cylinder position="0.72 0.04 1.05" radius="0.14" height="0.22" color="#f59e0b"></a-cylinder>
         </a-entity>
 
-        <!-- Chasis y carrocería -->
-        <a-box position="0 0.46 0" width="1.78" height="0.44" depth="3.75" color="#0284c7" material="metalness: 0.55; roughness: 0.25"></a-box>
-        <a-box position="0 0.68 -1.28" rotation="6 0 0" width="1.72" height="0.14" depth="1.18" color="#0369a1" material="metalness: 0.6; roughness: 0.2"></a-box>
-        <a-box position="0 0.755 -1.28" rotation="6 0 0" width="0.34" height="0.01" depth="1.16" color="#f8fafc"></a-box>
-        <a-box position="0 0.96 0.22" width="1.54" height="0.58" depth="1.65" color="#0f172a" material="opacity: 0.85; transparent: true"></a-box>
-        <a-box position="0 1.26 0.34" width="1.48" height="0.07" depth="1.28" color="#0284c7" material="metalness: 0.55"></a-box>
+        <!-- Chasis inferior y morro -->
+        <a-box position="0 0.42 0" width="1.78" height="0.36" depth="3.75" color="#0284c7" material="metalness: 0.55; roughness: 0.25"></a-box>
+        <a-box position="0 0.65 -1.28" rotation="6 0 0" width="1.72" height="0.14" depth="1.18" color="#0369a1" material="metalness: 0.6; roughness: 0.2"></a-box>
+        <a-box position="0 0.725 -1.28" rotation="6 0 0" width="0.34" height="0.01" depth="1.16" color="#f8fafc"></a-box>
+
+        <!-- Cabina abierta con cristales translúcidos y techo para visibilidad clara desde dentro -->
+        <a-plane position="0 0.94 -0.60" rotation="-22 0 0" width="1.46" height="0.66" color="#bae6fd" material="opacity: 0.22; transparent: true; side: double; depthWrite: false"></a-plane>
+        <a-plane position="0 0.94 0.98" rotation="22 0 0" width="1.46" height="0.66" color="#bae6fd" material="opacity: 0.22; transparent: true; side: double; depthWrite: false"></a-plane>
+        <a-plane position="0.76 0.94 0.20" rotation="0 90 0" width="1.50" height="0.56" color="#bae6fd" material="opacity: 0.22; transparent: true; side: double; depthWrite: false"></a-plane>
+        <!-- Pilares A, B y C -->
+        <a-box position="-0.74 0.94 -0.58" rotation="-14 0 0" width="0.06" height="0.68" depth="0.06" color="#0f172a"></a-box>
+        <a-box position="0.74 0.94 -0.58" rotation="-14 0 0" width="0.06" height="0.68" depth="0.06" color="#0f172a"></a-box>
+        <a-box position="-0.74 0.94 0.88" rotation="12 0 0" width="0.06" height="0.68" depth="0.06" color="#0f172a"></a-box>
+        <a-box position="0.74 0.94 0.88" rotation="12 0 0" width="0.06" height="0.68" depth="0.06" color="#0f172a"></a-box>
+        <!-- Techo y alerón -->
+        <a-box position="0 1.28 0.18" width="1.52" height="0.06" depth="1.48" color="#0284c7" material="metalness: 0.55"></a-box>
         <a-box position="-0.58 0.82 1.65" width="0.06" height="0.32" depth="0.18" color="#1e293b"></a-box>
         <a-box position="0.58 0.82 1.65" width="0.06" height="0.32" depth="0.18" color="#1e293b"></a-box>
         <a-box position="0 0.98 1.68" width="1.76" height="0.05" depth="0.28" color="#ef4444"></a-box>
 
         <!-- Faros y pilotos -->
-        <a-box id="car-headlight-l" position="-0.62 0.54 -1.88" width="0.32" height="0.12" depth="0.05" color="#cbd5e1" material="emissive: #38bdf8; emissiveIntensity: 0.15"></a-box>
-        <a-box id="car-headlight-r" position="0.62 0.54 -1.88" width="0.32" height="0.12" depth="0.05" color="#cbd5e1" material="emissive: #38bdf8; emissiveIntensity: 0.15"></a-box>
-        <a-box position="-0.62 0.56 1.88" width="0.34" height="0.12" depth="0.05" color="#ef4444" material="emissive: #dc2626; emissiveIntensity: 0.5"></a-box>
-        <a-box position="0.62 0.56 1.88" width="0.34" height="0.12" depth="0.05" color="#ef4444" material="emissive: #dc2626; emissiveIntensity: 0.5"></a-box>
+        <a-box id="car-headlight-l" position="-0.62 0.50 -1.88" width="0.32" height="0.12" depth="0.05" color="#cbd5e1" material="emissive: #38bdf8; emissiveIntensity: 0.15"></a-box>
+        <a-box id="car-headlight-r" position="0.62 0.50 -1.88" width="0.32" height="0.12" depth="0.05" color="#cbd5e1" material="emissive: #38bdf8; emissiveIntensity: 0.15"></a-box>
+        <a-box position="-0.62 0.52 1.88" width="0.34" height="0.12" depth="0.05" color="#ef4444" material="emissive: #dc2626; emissiveIntensity: 0.5"></a-box>
+        <a-box position="0.62 0.52 1.88" width="0.34" height="0.12" depth="0.05" color="#ef4444" material="emissive: #dc2626; emissiveIntensity: 0.5"></a-box>
+
+        <!-- PUERTA DEL CONDUCTOR ARTICULADA (ABRIR Y ENTRAR SIN AGACHARSE) -->
+        <a-entity id="car-door-pivot" position="-0.89 0.44 -0.56" rotation="0 0 0">
+          <a-entity id="car-driver-door" class="interactable" data-type="car-door" data-label="Puerta del Conductor — Haz Clic/Gatillo para ABRIR" position="0 0.22 0.62">
+            <!-- Panel metálico puerta -->
+            <a-box width="0.07" height="0.44" depth="1.22" color="#0369a1" material="metalness: 0.6; roughness: 0.25"></a-box>
+            <!-- Franja blanca deportiva -->
+            <a-box position="-0.038 0.08 0" width="0.01" height="0.06" depth="1.20" color="#f8fafc"></a-box>
+            <!-- Manilla amarilla -->
+            <a-box position="-0.048 0.14 0.42" width="0.025" height="0.04" depth="0.14" color="#fbbf24" material="metalness: 0.85"></a-box>
+            <!-- Marco ventana puerta -->
+            <a-box position="0 0.44 -0.56" width="0.04" height="0.44" depth="0.05" color="#0f172a"></a-box>
+            <a-box position="0 0.44 0.56" width="0.04" height="0.44" depth="0.05" color="#0f172a"></a-box>
+            <a-box position="0 0.65 0" width="0.04" height="0.05" depth="1.16" color="#0284c7"></a-box>
+            <!-- Cartel indicador puerta -->
+            <a-plane id="car-door-sign" position="-0.045 -0.02 0" rotation="0 -90 0" width="0.76" height="0.18"></a-plane>
+          </a-entity>
+        </a-entity>
 
         <!-- 4 BUJES DE RUEDA -->
-        <a-entity id="hub-fl" class="interactable" data-type="wheel-hub" data-hub="fl" data-label="Buje Delantero Izquierdo (Coloca rueda y aprieta con M20)" position="-0.94 0.34 -1.15">
+        <a-entity id="hub-fl" class="interactable" data-type="wheel-hub" data-hub="fl" data-label="Buje Delantero Izquierdo (Acerca rueda y haz Clic)" position="-0.94 0.34 -1.15">
           <a-cylinder rotation="0 0 90" radius="0.16" height="0.12" color="#94a3b8" material="metalness: 0.85"></a-cylinder>
           <a-torus id="hub-ring-fl" rotation="0 90 0" radius="0.22" radius-tubular="0.015" color="#ef4444" material="emissive: #ef4444; emissiveIntensity: 0.75"></a-torus>
         </a-entity>
 
-        <a-entity id="hub-fr" class="interactable" data-type="wheel-hub" data-hub="fr" data-label="Buje Delantero Derecho (Coloca rueda y aprieta con M20)" position="0.94 0.34 -1.15">
+        <a-entity id="hub-fr" class="interactable" data-type="wheel-hub" data-hub="fr" data-label="Buje Delantero Derecho (Acerca rueda y haz Clic)" position="0.94 0.34 -1.15">
           <a-cylinder rotation="0 0 90" radius="0.16" height="0.12" color="#94a3b8" material="metalness: 0.85"></a-cylinder>
           <a-torus id="hub-ring-fr" rotation="0 90 0" radius="0.22" radius-tubular="0.015" color="#ef4444" material="emissive: #ef4444; emissiveIntensity: 0.75"></a-torus>
         </a-entity>
 
-        <a-entity id="hub-rl" class="interactable" data-type="wheel-hub" data-hub="rl" data-label="Buje Trasero Izquierdo (Coloca rueda y aprieta con M20)" position="-0.94 0.34 1.15">
+        <a-entity id="hub-rl" class="interactable" data-type="wheel-hub" data-hub="rl" data-label="Buje Trasero Izquierdo (Acerca rueda y haz Clic)" position="-0.94 0.34 1.15">
           <a-cylinder rotation="0 0 90" radius="0.16" height="0.12" color="#94a3b8" material="metalness: 0.85"></a-cylinder>
           <a-torus id="hub-ring-rl" rotation="0 90 0" radius="0.22" radius-tubular="0.015" color="#ef4444" material="emissive: #ef4444; emissiveIntensity: 0.75"></a-torus>
         </a-entity>
 
-        <a-entity id="hub-rr" class="interactable" data-type="wheel-hub" data-hub="rr" data-label="Buje Trasero Derecho (Coloca rueda y aprieta con M20)" position="0.94 0.34 1.15">
+        <a-entity id="hub-rr" class="interactable" data-type="wheel-hub" data-hub="rr" data-label="Buje Trasero Derecho (Acerca rueda y haz Clic)" position="0.94 0.34 1.15">
           <a-cylinder rotation="0 0 90" radius="0.16" height="0.12" color="#94a3b8" material="metalness: 0.85"></a-cylinder>
           <a-torus id="hub-ring-rr" rotation="0 90 0" radius="0.22" radius-tubular="0.015" color="#ef4444" material="emissive: #ef4444; emissiveIntensity: 0.75"></a-torus>
         </a-entity>
 
         <!-- ZONA DE CONDUCCIÓN Y PUENTE ELÉCTRICO -->
-        <a-entity id="car-cockpit" position="-0.38 0.72 0.12">
-          <a-torus position="0 0.24 -0.34" rotation="-28 0 0" radius="0.15" radius-tubular="0.02" color="#1e293b"></a-torus>
-          <a-plane id="hotwire-diagram" position="0.38 0.28 -0.45" rotation="-15 0 0" width="0.52" height="0.26"></a-plane>
+        <a-entity id="car-cockpit" position="-0.36 0.66 0.14">
+          <a-torus position="0 0.25 -0.34" rotation="-28 0 0" radius="0.15" radius-tubular="0.02" color="#1e293b"></a-torus>
+          <a-plane id="hotwire-diagram" position="0.36 0.28 -0.45" rotation="-15 0 0" width="0.52" height="0.26"></a-plane>
 
-          <a-entity id="wire-red" class="interactable" data-type="hotwire" data-wire="red" data-label="Cable Rojo (+12V Batería) — Clic/Tocar para puente" position="-0.14 0.06 -0.38">
+          <a-entity id="wire-red" class="interactable" data-type="hotwire" data-wire="red" data-label="Cable Rojo (+12V Batería) — Clic/Tocar para puente" position="-0.14 0.08 -0.38">
             <a-cylinder radius="0.018" height="0.24" color="#ef4444" material="emissive: #dc2626; emissiveIntensity: 0.45"></a-cylinder>
             <a-sphere position="0 -0.11 0" radius="0.026" color="#f59e0b" material="metalness: 0.9"></a-sphere>
-            <a-box width="0.11" height="0.28" depth="0.14" material="opacity: 0; transparent: true"></a-box>
+            <a-box width="0.12" height="0.28" depth="0.14" material="opacity: 0; transparent: true"></a-box>
           </a-entity>
 
-          <a-entity id="wire-yellow" class="interactable" data-type="hotwire" data-wire="yellow" data-label="Cable Amarillo (Contacto IGN) — Unir con Rojo" position="0 0.06 -0.38">
+          <a-entity id="wire-yellow" class="interactable" data-type="hotwire" data-wire="yellow" data-label="Cable Amarillo (Contacto IGN) — Unir con Rojo" position="0 0.08 -0.38">
             <a-cylinder radius="0.018" height="0.24" color="#eab308" material="emissive: #ca8a04; emissiveIntensity: 0.45"></a-cylinder>
             <a-sphere position="0 -0.11 0" radius="0.026" color="#f59e0b" material="metalness: 0.9"></a-sphere>
-            <a-box width="0.11" height="0.28" depth="0.14" material="opacity: 0; transparent: true"></a-box>
+            <a-box width="0.12" height="0.28" depth="0.14" material="opacity: 0; transparent: true"></a-box>
           </a-entity>
 
-          <a-entity id="wire-green" class="interactable" data-type="hotwire" data-wire="green" data-label="Cable Verde (Motor de Arranque) — Tocar tras puente Rojo+Amarillo" position="0.14 0.06 -0.38">
+          <a-entity id="wire-green" class="interactable" data-type="hotwire" data-wire="green" data-label="Cable Verde (Motor de Arranque) — Tocar tras puente Rojo+Amarillo" position="0.14 0.08 -0.38">
             <a-cylinder radius="0.018" height="0.24" color="#22c55e" material="emissive: #16a34a; emissiveIntensity: 0.45"></a-cylinder>
             <a-sphere position="0 -0.11 0" radius="0.026" color="#f59e0b" material="metalness: 0.9"></a-sphere>
-            <a-box width="0.11" height="0.28" depth="0.14" material="opacity: 0; transparent: true"></a-box>
+            <a-box width="0.12" height="0.28" depth="0.14" material="opacity: 0; transparent: true"></a-box>
           </a-entity>
 
-          <a-entity id="car-seat-trigger" class="interactable" data-type="car-drive" data-label="Asiento del Conductor (Montarse / Conducir coche)" position="0 0.02 0.12">
-            <a-box width="0.52" height="0.14" depth="0.52" color="#1e293b" material="roughness: 0.7"></a-box>
-            <a-box position="0 0.25 0.22" rotation="-12 0 0" width="0.50" height="0.48" depth="0.10" color="#0f172a"></a-box>
+          <a-entity id="car-seat-trigger" class="interactable" data-type="car-drive" data-label="Asiento del Conductor — Clic/Gatillo para ENTRAR y sentarse" position="0 0.02 0.10">
+            <a-box width="0.54" height="0.14" depth="0.54" color="#1e293b" material="roughness: 0.7"></a-box>
+            <a-box position="0 0.25 0.22" rotation="-12 0 0" width="0.52" height="0.48" depth="0.10" color="#0f172a"></a-box>
           </a-entity>
         </a-entity>
       </a-entity>
@@ -508,9 +536,13 @@
         skipArmedUntil: 0,
         resetArmedUntil: 0,
         lastCombineWarnAt: 0,
+        lastReadyHintAt: 0,
         lastTouchTriggerAt: 0,
         isVR: false,
         inCar: false,
+        carDoorOpen: false,
+        carDoorAngle: 0,
+        carDoorTargetAngle: 0,
         victoryTriggered: false,
         victoryInfo: { haySiguiente: false },
         consoleErrors: [],
@@ -525,6 +557,9 @@
         engineRunning: false,
         doorOpen: false,
         doorProgress: 0,
+
+        // Animaciones activas (acoplamiento vaso, montaje rueda, apriete)
+        animations: [],
 
         // Coche
         carPos: { x: 0, y: 0.14, z: -1.8 },
@@ -549,18 +584,41 @@
           { minX: 7.2, maxX: 7.8, minZ: -8.8, maxZ: 8.8 },
           { minX: -7.7, maxX: -2.0, minZ: -8.8, maxZ: -8.2 },
           { minX: 2.0, maxX: 7.7, minZ: -8.8, maxZ: -8.2 },
-          { minX: -5.3, maxX: -3.9, minZ: 1.18, maxZ: 2.02 },
-          { minX: -5.45, maxX: -4.15, minZ: -3.55, maxZ: -0.85 },
-          { minX: 3.92, maxX: 5.28, minZ: -3.0, maxZ: -0.2 },
-          { minX: 3.85, maxX: 5.55, minZ: 2.45, maxZ: 4.15 },
-          { minX: -2.85, maxX: -1.85, minZ: 3.55, maxZ: 4.35 },
-          { minX: 1.95, maxX: 2.95, minZ: 3.5, maxZ: 4.3 }
+          { minX: -5.25, maxX: -3.95, minZ: 1.22, maxZ: 1.98 },
+          { minX: -5.40, maxX: -4.20, minZ: -3.48, maxZ: -0.92 },
+          { minX: 3.98, maxX: 5.22, minZ: -2.95, maxZ: -0.25 },
+          { minX: 3.95, maxX: 5.45, minZ: 2.55, maxZ: 4.05 },
+          { minX: -2.75, maxX: -1.95, minZ: 3.65, maxZ: 4.25 },
+          { minX: 2.05, maxX: 2.85, minZ: 3.60, maxZ: 4.20 }
         ]
       };
 
       window.addEventListener('error', (e) => {
         GAME.consoleErrors.push(e.message || 'Error desconocido');
       });
+
+      function startAnimation(anim) {
+        GAME.animations.push({
+          startTime: performance.now(),
+          duration: anim.duration || 360,
+          onUpdate: anim.onUpdate,
+          onComplete: anim.onComplete
+        });
+      }
+
+      function stepAnimations(now) {
+        if (GAME.animations.length === 0) return;
+        for (let i = GAME.animations.length - 1; i >= 0; i--) {
+          const a = GAME.animations[i];
+          const rawT = Math.min(1, Math.max(0, (now - a.startTime) / a.duration));
+          const easeT = 1 - Math.pow(1 - rawT, 3);
+          if (a.onUpdate) a.onUpdate(easeT);
+          if (rawT >= 1) {
+            if (a.onComplete) a.onComplete();
+            GAME.animations.splice(i, 1);
+          }
+        }
+      }
 
       // =========================================================================
       // 2. AUDIO PROCEDURAL (WEB AUDIO API)
@@ -612,6 +670,10 @@
         grab() { this.tone(320, 0.09, 'triangle', 0.1, 480); },
         drop() { this.tone(210, 0.11, 'sine', 0.09, 120); },
         click() { this.tone(680, 0.07, 'square', 0.08, 860); },
+        doorLatch() {
+          this.tone(260, 0.09, 'triangle', 0.13, 390);
+          setTimeout(() => this.tone(420, 0.11, 'sine', 0.11, 510), 65);
+        },
         error() { this.tone(170, 0.24, 'sawtooth', 0.11, 110); },
         snap() {
           this.tone(520, 0.08, 'triangle', 0.14, 780);
@@ -681,6 +743,20 @@
         };
         if (el.getObject3D('mesh')) apply();
         else el.addEventListener('object3dset', apply, { once: true });
+      }
+
+      function updateCarDoorSign() {
+        applyCanvasToEl(document.getElementById('car-door-sign'), 'car-door-sign-tex', 256, 64, (ctx, w, h) => {
+          ctx.fillStyle = GAME.carDoorOpen ? '#065f46' : '#0f172a';
+          ctx.fillRect(0, 0, w, h);
+          ctx.strokeStyle = GAME.carDoorOpen ? '#34d399' : '#fbbf24';
+          ctx.lineWidth = 4;
+          ctx.strokeRect(2, 2, w - 4, h - 4);
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 21px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(GAME.carDoorOpen ? 'CLIC PARA ENTRAR' : 'ABRIR PUERTA', w / 2, 40);
+        }, true);
       }
 
       function buildStaticTextures() {
@@ -781,6 +857,8 @@
           ctx.fillStyle = '#fef08a'; ctx.font = 'bold 28px sans-serif'; ctx.textAlign = 'center';
           ctx.fillText('¡BALTASAR TE PERSIGUE!', w / 2, 50);
         });
+
+        updateCarDoorSign();
       }
 
       // =========================================================================
@@ -791,17 +869,19 @@
         const boltedCount = Object.values(GAME.wheelsBolted).filter(Boolean).length;
 
         if (GAME.phase === 1) {
-          const statusSocket = GAME.socketAttached ? 'Vaso M20 acoplado' : 'Busca el único vaso M20 entre los M22';
-          return `Fase 1: ${statusSocket}. Monta y aprieta las 4 ruedas (${mountedCount}/4 puestas, ${boltedCount}/4 apretadas).`;
+          const statusSocket = GAME.socketAttached
+            ? 'Vaso M20 acoplado'
+            : 'Coge vaso M20 y pistola operativa, júntalos y haz Clic';
+          return `Fase 1: ${statusSocket}. Coloca y aprieta las 4 ruedas (${mountedCount}/4 puestas, ${boltedCount}/4 apretadas).`;
         }
         if (GAME.phase === 2) {
-          return 'Fase 2: ¡Ruedas listas! Haz el puente bajo el volante (Rojo + Amarillo -> Verde) para arrancar el coche.';
+          return 'Fase 2: Abre la puerta del coche, entra al asiento y haz el puente (Rojo + Amarillo -> Verde).';
         }
         if (GAME.phase === 3) {
           return 'Fase 3: ¡Motor encendido! Busca en la mesa la llave EG-20 (etiqueta dorada) y abre el portón.';
         }
         if (GAME.phase === 4) {
-          return '¡CORRE! Baltasar va a por ti. ¡Sube al asiento del coche y conduce (W / Joystick) fuera del portón!';
+          return '¡CORRE! Baltasar va a por ti. ¡Abre la puerta del coche, entra y conduce fuera del portón!';
         }
         return '¡ESCAPADA COMPLETADA! Has salido del taller EGIBIDE antes de que Baltasar te atrape.';
       }
@@ -958,7 +1038,7 @@
       }
 
       // =========================================================================
-      // 5. MOTOR FÍSICO RÍGIDO LIGERO EN VANILLA JS (72+ FPS STANDALONE)
+      // 5. MOTOR FÍSICO RÍGIDO LIGERO EN VANILLA JS
       // =========================================================================
       const SURFACES = [
         { minX: -5.22, maxX: -3.98, minZ: 1.24, maxZ: 1.96, y: 0.965 },
@@ -1124,7 +1204,7 @@
           el.classList.add('interactable', 'grabbable');
           el.setAttribute('data-type', 'wrench');
           el.setAttribute('data-working', isWorking ? 'true' : 'false');
-          el.setAttribute('data-label', `Pistola Neumática #0${i + 1} (Coger y pulsar E/Gatillo o combinar con M20)`);
+          el.setAttribute('data-label', `Pistola Neumática #0${i + 1} (Júntala con el vaso M20 y haz Clic)`);
           el.setAttribute('position', `${x.toFixed(3)} ${y.toFixed(3)} ${z.toFixed(3)}`);
           el.setAttribute('rotation', '0 90 0');
 
@@ -1154,6 +1234,17 @@
           anvil.setAttribute('color', '#cbd5e1');
           anvil.setAttribute('material', 'metalness: 0.9');
           el.appendChild(anvil);
+
+          // Aro guía en la boquilla cuando ambas piezas están juntas esperando el clic
+          const nozzleRing = document.createElement('a-torus');
+          nozzleRing.classList.add('wrench-nozzle-ring');
+          nozzleRing.setAttribute('position', '0 0.06 -0.205');
+          nozzleRing.setAttribute('radius', '0.056');
+          nozzleRing.setAttribute('radius-tubular', '0.008');
+          nozzleRing.setAttribute('color', '#38bdf8');
+          nozzleRing.setAttribute('material', 'emissive: #38bdf8; emissiveIntensity: 0.95');
+          nozzleRing.setAttribute('visible', 'false');
+          el.appendChild(nozzleRing);
 
           const gauge = document.createElement('a-sphere');
           gauge.classList.add('wrench-gauge');
@@ -1185,7 +1276,7 @@
           el.id = ws.id;
           el.classList.add('interactable', 'grabbable');
           el.setAttribute('data-type', 'wheel');
-          el.setAttribute('data-label', `${ws.name} (Coger y colocar en buje del coche)`);
+          el.setAttribute('data-label', `${ws.name} (Empuja al buje y haz Clic para colocar)`);
           el.setAttribute('position', `${ws.x} 0.14 ${ws.z}`);
           el.setAttribute('rotation', '0 0 0');
 
@@ -1297,9 +1388,9 @@
       }
 
       // =========================================================================
-      // 7. LÓGICA DE INTERACCIÓN COMPARTIDA ENTRE VR Y PC
+      // 7. LÓGICA DE INTERACCIÓN Y ANIMACIONES (ACOPLAR VASO, RUEDAS Y PUERTA)
       // =========================================================================
-      function attachSocketToWorkingWrench() {
+      function attachSocketToWorkingWrench(instant = false) {
         if (GAME.socketAttached) return true;
         const socketEl = document.getElementById('socket-m20');
         const wrenchEl = document.getElementById(GAME.workingWrenchId);
@@ -1315,9 +1406,37 @@
         }
 
         socketEl.classList.remove('grabbable', 'interactable');
-        socketEl.setAttribute('position', '0 0.06 -0.205');
-        socketEl.setAttribute('rotation', '90 0 0');
         wrenchEl.appendChild(socketEl);
+
+        const nozzleRing = wrenchEl.querySelector('.wrench-nozzle-ring');
+        if (nozzleRing) {
+          nozzleRing.setAttribute('color', '#22c55e');
+          nozzleRing.setAttribute('material', 'emissive: #16a34a; emissiveIntensity: 0.9');
+          nozzleRing.setAttribute('visible', 'true');
+          setTimeout(() => nozzleRing.setAttribute('visible', 'false'), 650);
+        }
+
+        if (instant) {
+          socketEl.setAttribute('position', '0 0.06 -0.205');
+          socketEl.setAttribute('rotation', '90 0 0');
+        } else {
+          // Animación de acople: el vaso avanza desde la punta hasta encajar girando en la boquilla
+          socketEl.setAttribute('position', '0 0.06 -0.365');
+          socketEl.setAttribute('rotation', '90 0 0');
+          startAnimation({
+            duration: 380,
+            onUpdate: (t) => {
+              const zPos = -0.365 + (-0.205 - -0.365) * t;
+              const spinDeg = 360 * t;
+              socketEl.setAttribute('position', `0 0.06 ${zPos.toFixed(4)}`);
+              socketEl.setAttribute('rotation', `90 0 ${spinDeg.toFixed(1)}`);
+            },
+            onComplete: () => {
+              socketEl.setAttribute('position', '0 0.06 -0.205');
+              socketEl.setAttribute('rotation', '90 0 0');
+            }
+          });
+        }
 
         const gauge = wrenchEl.querySelector('.wrench-gauge');
         if (gauge) {
@@ -1328,7 +1447,8 @@
 
         GAME.socketAttached = true;
         SoundFX.snap();
-        showToast('¡Vaso M20 acoplado en la pistola neumática operativa! Ahora monta y aprieta las 4 ruedas.');
+        pulseVRHaptics('both', 0.9, 180);
+        showToast('¡Vaso M20 acoplado en la pistola neumática! Ahora coloca y aprieta las 4 ruedas.');
         updateHeldHUD();
         updateMonitorsAndHUD();
         return true;
@@ -1346,25 +1466,41 @@
         });
       }
 
-      function tryCombineHeldObjects(elA, elB, silentWrong = false) {
+      function areHeldItemsCloseEnough(elA, elB) {
+        if (!elA || !elB) return false;
+        if (!GAME.isVR && ((elA === GAME.heldPC && elB === GAME.heldLeft) || (elB === GAME.heldPC && elA === GAME.heldLeft))) {
+          return true;
+        }
+        const pA = new THREE.Vector3();
+        const pB = new THREE.Vector3();
+        elA.object3D.getWorldPosition(pA);
+        elB.object3D.getWorldPosition(pB);
+        return pA.distanceTo(pB) <= 0.44;
+      }
+
+      function tryCombineHeldObjects(elA, elB, requireProximity = false) {
         if (!elA || !elB || elA === elB) return false;
         const tA = elA.getAttribute('data-type');
         const tB = elB.getAttribute('data-type');
         if ((tA === 'socket' && tB === 'wrench') || (tA === 'wrench' && tB === 'socket')) {
+          if (requireProximity && !areHeldItemsCloseEnough(elA, elB)) {
+            return false;
+          }
           const sock = tA === 'socket' ? elA : elB;
           const wr = tA === 'wrench' ? elA : elB;
           const now = performance.now();
+
           if (sock.getAttribute('data-metric') !== '20') {
-            if (!silentWrong || now - GAME.lastCombineWarnAt > 2400) {
+            if (now - GAME.lastCombineWarnAt > 1400) {
               GAME.lastCombineWarnAt = now;
               SoundFX.error();
               pulseVRHaptics('both', 0.55, 140);
-              showToast('Ese vaso es Métrica 22 (demasiado grande). Busca el único vaso dorado M20.');
+              showToast('Ese vaso es Métrica 22 (demasiado grande). Coge el vaso dorado M20.');
             }
             return true;
           }
           if (wr.getAttribute('data-working') !== 'true') {
-            if (!silentWrong || now - GAME.lastCombineWarnAt > 2400) {
+            if (now - GAME.lastCombineWarnAt > 1400) {
               GAME.lastCombineWarnAt = now;
               SoundFX.wrenchBroken();
               pulseVRHaptics('both', 0.55, 140);
@@ -1373,17 +1509,38 @@
                 gauge.setAttribute('color', '#ef4444');
                 gauge.setAttribute('material', 'emissive: #dc2626; emissiveIntensity: 0.8');
               }
-              showToast('Esta pistola neumática está averiada (sin presión). Encuentra la operativa (#04).');
+              showToast('Esta pistola neumática está averiada (sin presión). Busca la operativa (#04).');
             }
             return true;
           }
-          pulseVRHaptics('both', 0.9, 180);
-          return attachSocketToWorkingWrench();
+          return attachSocketToWorkingWrench(false);
         }
         return false;
       }
 
-      function mountWheelOnHub(wheelEl, hubKey) {
+      function findNearestEmptyHubForWheel(wheelEl, maxDist = 0.78) {
+        if (!wheelEl) return null;
+        const wpWheel = new THREE.Vector3();
+        const wpHub = new THREE.Vector3();
+        wheelEl.object3D.getWorldPosition(wpWheel);
+
+        let bestHub = null;
+        let bestD = maxDist;
+        for (const h of ['fl', 'fr', 'rl', 'rr']) {
+          if (GAME.wheelsMounted[h]) continue;
+          const hubEl = document.getElementById(`hub-${h}`);
+          if (!hubEl) continue;
+          hubEl.object3D.getWorldPosition(wpHub);
+          const d = wpWheel.distanceTo(wpHub);
+          if (d < bestD) {
+            bestD = d;
+            bestHub = h;
+          }
+        }
+        return bestHub;
+      }
+
+      function mountWheelOnHub(wheelEl, hubKey, instant = false) {
         if (GAME.wheelsMounted[hubKey]) {
           showToast('Este buje ya tiene una rueda colocada.');
           return false;
@@ -1404,9 +1561,33 @@
         wheelEl.setAttribute('data-type', 'mounted-wheel');
         wheelEl.setAttribute('data-hub', hubKey);
         wheelEl.setAttribute('data-label', `Rueda (${hubKey.toUpperCase()}) colocada — Aprieta con Pistola + Vaso M20`);
-        wheelEl.setAttribute('position', '0 0 0');
-        wheelEl.setAttribute('rotation', '0 0 90');
         hubEl.appendChild(wheelEl);
+
+        const sideSign = (hubKey === 'fl' || hubKey === 'rl') ? -1 : 1;
+
+        if (instant) {
+          wheelEl.setAttribute('position', '0 0 0');
+          wheelEl.setAttribute('rotation', '0 0 90');
+        } else {
+          // Animación de colocación de rueda: se alinea y encaja desde fuera hacia el centro del buje
+          wheelEl.setAttribute('position', `${(sideSign * 0.46).toFixed(3)} 0.06 0`);
+          wheelEl.setAttribute('rotation', '0 0 28');
+          startAnimation({
+            duration: 420,
+            onUpdate: (t) => {
+              const curX = sideSign * 0.46 * (1 - t);
+              const curY = 0.06 * (1 - t);
+              const rotZ = 28 + (90 - 28) * t;
+              const rotX = 180 * t;
+              wheelEl.setAttribute('position', `${curX.toFixed(4)} ${curY.toFixed(4)} 0`);
+              wheelEl.setAttribute('rotation', `${rotX.toFixed(1)} 0 ${rotZ.toFixed(1)}`);
+            },
+            onComplete: () => {
+              wheelEl.setAttribute('position', '0 0 0');
+              wheelEl.setAttribute('rotation', '0 0 90');
+            }
+          });
+        }
 
         const ring = document.getElementById(`hub-ring-${hubKey}`);
         if (ring) {
@@ -1416,8 +1597,9 @@
 
         GAME.wheelsMounted[hubKey] = true;
         SoundFX.snap();
+        pulseVRHaptics('both', 0.75, 130);
         updateHeldHUD();
-        showToast(`Rueda montada en ${hubKey.toUpperCase()}. Apriétala con la pistola neumática + vaso M20.`);
+        showToast(`Rueda montada en ${hubKey.toUpperCase()}. Ahora apriétala con la pistola + vaso M20.`);
         updateMonitorsAndHUD();
         return true;
       }
@@ -1425,7 +1607,7 @@
       function boltWheelOnHub(hubKey) {
         if (!GAME.wheelsMounted[hubKey]) {
           SoundFX.error();
-          showToast('Primero coloca una rueda del suelo en este buje.');
+          showToast('Primero lleva una rueda del suelo al buje y haz clic para montarla.');
           return false;
         }
         if (GAME.wheelsBolted[hubKey]) {
@@ -1439,6 +1621,20 @@
         }
 
         GAME.wheelsBolted[hubKey] = true;
+        const hubEl = document.getElementById(`hub-${hubKey}`);
+        const mountedWheel = hubEl && hubEl.querySelector('[data-type="mounted-wheel"]');
+        if (mountedWheel) {
+          startAnimation({
+            duration: 360,
+            onUpdate: (t) => {
+              mountedWheel.setAttribute('rotation', `${(360 * t).toFixed(1)} 0 90`);
+            },
+            onComplete: () => {
+              mountedWheel.setAttribute('rotation', '0 0 90');
+            }
+          });
+        }
+
         const ring = document.getElementById(`hub-ring-${hubKey}`);
         if (ring) {
           ring.setAttribute('color', '#22c55e');
@@ -1446,6 +1642,7 @@
         }
 
         SoundFX.wrenchWorking();
+        pulseVRHaptics('both', 0.85, 170);
         const boltedCount = Object.values(GAME.wheelsBolted).filter(Boolean).length;
         showToast(`¡Rueda ${hubKey.toUpperCase()} apretada! (${boltedCount}/4)`);
 
@@ -1456,7 +1653,7 @@
           document.getElementById('workshop-car').setAttribute('position', `${GAME.carPos.x} ${GAME.carPos.y} ${GAME.carPos.z}`);
           GAME.phase = 2;
           SoundFX.snap();
-          showToast('¡4 ruedas apretadas! Coche en el suelo. Haz el puente eléctrico bajo el volante.', 4200);
+          showToast('¡4 ruedas apretadas! Abre la puerta del coche, entra y haz el puente eléctrico.', 4400);
         }
 
         updateMonitorsAndHUD();
@@ -1505,7 +1702,7 @@
           if (hlR) hlR.setAttribute('material', 'color: #fef08a; emissive: #fde047; emissiveIntensity: 1.0');
 
           SoundFX.engineStart();
-          showToast('¡MOTOR ARRANCADO! Busca la llave EG-20 (etiqueta dorada) en la mesa y abre el portón.', 4500);
+          showToast('¡MOTOR ARRANCADO! Sal del coche, busca la llave EG-20 (etiqueta dorada) y abre el portón.', 4500);
           updateMonitorsAndHUD();
         }
       }
@@ -1558,8 +1755,61 @@
         }
 
         SoundFX.alarm();
-        showToast('¡PORTÓN ABIERTO Y ALARMA ACTIVADA! ¡BALTASAR VA A POR TI! ¡Sube al coche y sal conduciendo!', 5000);
+        showToast('¡PORTÓN ABIERTO Y ALARMA ACTIVADA! ¡BALTASAR VA A POR TI! ¡Abre la puerta del coche y sal conduciendo!', 5000);
         updateMonitorsAndHUD();
+      }
+
+      function toggleCarDriverDoor(forceOpen = null) {
+        const nextState = forceOpen !== null ? forceOpen : !GAME.carDoorOpen;
+        GAME.carDoorOpen = nextState;
+        GAME.carDoorTargetAngle = nextState ? -70 : 0;
+
+        const doorEl = document.getElementById('car-driver-door');
+        if (doorEl) {
+          doorEl.setAttribute(
+            'data-label',
+            nextState
+              ? 'Puerta Abierta — Haz Clic/Gatillo aquí o en el asiento para ENTRAR'
+              : 'Puerta del Conductor — Haz Clic/Gatillo para ABRIR'
+          );
+        }
+        updateCarDoorSign();
+        SoundFX.doorLatch();
+        pulseVRHaptics('both', 0.45, 80);
+
+        if (nextState) {
+          showToast('Puerta abierta. Haz clic en el interior / asiento para meterte al volante.', 2600);
+        } else {
+          showToast('Puerta cerrada.', 1600);
+        }
+      }
+
+      function seatPlayerInsideCar() {
+        const rig = document.getElementById('rig');
+        const camEl = document.getElementById('player-camera');
+        GAME.inCar = true;
+        releaseHeldItem('pc');
+        triggerTransitionVeil();
+
+        // Posicionar al jugador sentado a la altura exacta de cabina (1.08m sobre base del coche)
+        // sin tener que agacharse en VR ni en PC
+        const headLocalX = (GAME.isVR && camEl) ? camEl.object3D.position.x : 0;
+        const headLocalY = camEl ? (camEl.object3D.position.y || 1.6) : 1.6;
+        const headLocalZ = (GAME.isVR && camEl) ? camEl.object3D.position.z : 0;
+
+        rig.setAttribute('rotation', '0 0 0');
+        rig.setAttribute(
+          'position',
+          `${(GAME.carPos.x - 0.36 - headLocalX).toFixed(3)} ${(GAME.carPos.y + 1.08 - headLocalY).toFixed(3)} ${(GAME.carPos.z + 0.14 - headLocalZ).toFixed(3)}`
+        );
+
+        toggleCarDriverDoor(false);
+        SoundFX.click();
+        showToast(
+          GAME.engineRunning
+            ? '¡Dentro al volante! Pulsa W / Flecha Arriba / Joystick Izq. hacia delante para salir por el portón.'
+            : '¡Dentro del coche! Haz el puente eléctrico (Rojo + Amarillo -> Verde) para arrancar.'
+        );
       }
 
       function enterOrExitCar(forceEnter = false) {
@@ -1568,37 +1818,22 @@
           showToast('Monta y aprieta las 4 ruedas del coche antes de subir.');
           return;
         }
-        const rig = document.getElementById('rig');
-        if (!GAME.inCar || forceEnter) {
-          GAME.inCar = true;
-          releaseHeldItem('pc');
-          triggerTransitionVeil();
-          rig.setAttribute('position', `${GAME.carPos.x - 0.35} ${GAME.carPos.y + 0.15} ${GAME.carPos.z + 0.12}`);
-          rig.setAttribute('rotation', '0 0 0');
-          SoundFX.click();
-          showToast(
-            GAME.engineRunning
-              ? '¡Al volante! Pulsa W / Flecha Arriba / Joystick Izq. hacia delante para salir por el portón.'
-              : 'En cabina: haz el puente eléctrico (Rojo + Amarillo -> Verde) para arrancar.'
-          );
-        } else {
-          GAME.inCar = false;
-          triggerTransitionVeil();
-          rig.setAttribute('position', `${GAME.carPos.x - 1.45} 0 ${GAME.carPos.z + 0.1}`);
-          SoundFX.click();
-          showToast('Has bajado del coche.');
-        }
-      }
 
-      function triggerTransitionVeil() {
-        const veil = document.getElementById('vr-veil');
-        if (!veil) return;
-        veil.setAttribute('visible', 'true');
-        veil.setAttribute('material', 'opacity: 0.85');
-        setTimeout(() => {
-          veil.setAttribute('material', 'opacity: 0');
-          veil.setAttribute('visible', 'false');
-        }, 220);
+        if (!GAME.inCar || forceEnter) {
+          if (!GAME.carDoorOpen && !forceEnter) {
+            toggleCarDriverDoor(true);
+            return;
+          }
+          seatPlayerInsideCar();
+        } else {
+          const rig = document.getElementById('rig');
+          GAME.inCar = false;
+          toggleCarDriverDoor(true);
+          triggerTransitionVeil();
+          rig.setAttribute('position', `${(GAME.carPos.x - 1.55).toFixed(3)} 0 ${(GAME.carPos.z + 0.15).toFixed(3)}`);
+          SoundFX.click();
+          showToast('Has salido del coche.');
+        }
       }
 
       function performPrimaryInteraction(targetEl, hand = 'pc') {
@@ -1606,6 +1841,7 @@
         SoundFX.ensure();
         const type = targetEl.getAttribute('data-type');
         const heldEl = hand === 'left' ? GAME.heldLeft : (hand === 'right' ? GAME.heldRight : GAME.heldPC);
+        const otherHandEl = hand === 'left' ? GAME.heldRight : (hand === 'right' ? GAME.heldLeft : GAME.heldLeft);
 
         if (type === 'btn-reset') {
           SoundFX.click();
@@ -1640,73 +1876,99 @@
           return;
         }
 
-        const otherHandEl = hand === 'left' ? GAME.heldRight : (hand === 'right' ? GAME.heldLeft : GAME.heldLeft);
-
-        if (heldEl && heldEl !== targetEl) {
-          if (tryCombineHeldObjects(heldEl, targetEl)) return;
-
-          if (heldEl.getAttribute('data-type') === 'wheel' && type === 'wheel-hub') {
-            mountWheelOnHub(heldEl, targetEl.getAttribute('data-hub'));
-            return;
-          }
-
-          if (heldEl.getAttribute('data-type') === 'wrench' && (type === 'wheel-hub' || type === 'mounted-wheel')) {
-            if (heldEl.getAttribute('data-working') !== 'true') {
-              SoundFX.wrenchBroken();
-              showToast('Esta pistola está averiada. Usa la pistola operativa + vaso M20.');
-              return;
-            }
-            boltWheelOnHub(targetEl.getAttribute('data-hub'));
-            return;
-          }
-
-          if (heldEl.getAttribute('data-type') === 'key' && type === 'door-lock') {
-            tryUnlockDoorWithKey(heldEl);
-            return;
-          }
-        }
-
-        if (otherHandEl && otherHandEl !== targetEl) {
-          if (tryCombineHeldObjects(otherHandEl, targetEl)) return;
-          if (otherHandEl.getAttribute('data-type') === 'wheel' && type === 'wheel-hub') {
-            mountWheelOnHub(otherHandEl, targetEl.getAttribute('data-hub'));
-            return;
-          }
-          if (otherHandEl.getAttribute('data-type') === 'wrench' && (type === 'wheel-hub' || type === 'mounted-wheel')) {
-            if (otherHandEl.getAttribute('data-working') === 'true') {
-              boltWheelOnHub(targetEl.getAttribute('data-hub'));
-              return;
-            }
-          }
-          if (otherHandEl.getAttribute('data-type') === 'key' && type === 'door-lock') {
-            tryUnlockDoorWithKey(otherHandEl);
-            return;
-          }
-        }
-
-        if (type === 'wheel-hub' || type === 'mounted-wheel') {
-          const hubKey = targetEl.getAttribute('data-hub');
-          if (heldEl && heldEl.getAttribute('data-type') === 'wheel') {
-            mountWheelOnHub(heldEl, hubKey);
-          } else if (heldEl && heldEl.getAttribute('data-type') === 'wrench') {
-            boltWheelOnHub(hubKey);
-          } else {
-            showToast(
-              GAME.wheelsMounted[hubKey]
-                ? 'Rueda colocada. Coge la pistola neumática operativa con el vaso M20 para apretarla.'
-                : 'Buje vacío. Coge una rueda del suelo y colócala aquí.'
-            );
-          }
+        // 1. Si ambas manos sostienen vaso + pistola y están juntos, el clic los acopla con animación
+        if (heldEl && otherHandEl && tryCombineHeldObjects(heldEl, otherHandEl, true)) {
           return;
         }
 
-        if (type === 'hotwire') {
-          interactHotwire(targetEl.getAttribute('data-wire'));
+        // 2. Si lleva una rueda en mano y hace clic sobre el buje o cerca de él, monta con animación
+        if (heldEl && heldEl.getAttribute('data-type') === 'wheel') {
+          if (type === 'wheel-hub') {
+            mountWheelOnHub(heldEl, targetEl.getAttribute('data-hub'));
+            return;
+          }
+          const nearHub = findNearestEmptyHubForWheel(heldEl, 0.85);
+          if (nearHub) {
+            mountWheelOnHub(heldEl, nearHub);
+            return;
+          }
+        }
+        if (otherHandEl && otherHandEl.getAttribute('data-type') === 'wheel') {
+          if (type === 'wheel-hub') {
+            mountWheelOnHub(otherHandEl, targetEl.getAttribute('data-hub'));
+            return;
+          }
+          const nearHub = findNearestEmptyHubForWheel(otherHandEl, 0.85);
+          if (nearHub) {
+            mountWheelOnHub(otherHandEl, nearHub);
+            return;
+          }
+        }
+
+        // 3. Combinación directa apuntando al segundo objeto en PC/VR
+        if (heldEl && heldEl !== targetEl && tryCombineHeldObjects(heldEl, targetEl, false)) {
+          return;
+        }
+        if (otherHandEl && otherHandEl !== targetEl && tryCombineHeldObjects(otherHandEl, targetEl, false)) {
+          return;
+        }
+
+        // 4. Apriete de rueda con pistola + vaso M20
+        if (heldEl && heldEl.getAttribute('data-type') === 'wrench' && (type === 'wheel-hub' || type === 'mounted-wheel')) {
+          if (heldEl.getAttribute('data-working') !== 'true') {
+            SoundFX.wrenchBroken();
+            showToast('Esta pistola está averiada. Usa la pistola operativa + vaso M20.');
+            return;
+          }
+          boltWheelOnHub(targetEl.getAttribute('data-hub'));
+          return;
+        }
+        if (otherHandEl && otherHandEl.getAttribute('data-type') === 'wrench' && (type === 'wheel-hub' || type === 'mounted-wheel')) {
+          if (otherHandEl.getAttribute('data-working') === 'true') {
+            boltWheelOnHub(targetEl.getAttribute('data-hub'));
+            return;
+          }
+        }
+
+        // 5. Llave en cerradura del portón
+        if (heldEl && heldEl.getAttribute('data-type') === 'key' && type === 'door-lock') {
+          tryUnlockDoorWithKey(heldEl);
+          return;
+        }
+        if (otherHandEl && otherHandEl.getAttribute('data-type') === 'key' && type === 'door-lock') {
+          tryUnlockDoorWithKey(otherHandEl);
+          return;
+        }
+
+        // 6. Puerta del coche: primer clic abre puerta, segundo clic en puerta abierta o asiento entra al coche
+        if (type === 'car-door') {
+          if (GAME.inCar) {
+            enterOrExitCar(false);
+          } else if (!GAME.carDoorOpen) {
+            toggleCarDriverDoor(true);
+          } else {
+            enterOrExitCar(false);
+          }
           return;
         }
 
         if (type === 'car-drive') {
           enterOrExitCar(false);
+          return;
+        }
+
+        if (type === 'wheel-hub' || type === 'mounted-wheel') {
+          const hubKey = targetEl.getAttribute('data-hub');
+          showToast(
+            GAME.wheelsMounted[hubKey]
+              ? 'Rueda colocada. Coge la pistola neumática operativa con el vaso M20 para apretarla.'
+              : 'Buje vacío. Coge una rueda del suelo, acércala aquí y haz clic.'
+          );
+          return;
+        }
+
+        if (type === 'hotwire') {
+          interactHotwire(targetEl.getAttribute('data-wire'));
           return;
         }
 
@@ -1719,13 +1981,23 @@
           if (heldEl === targetEl) {
             releaseHeldItem(hand);
           } else if (hand === 'pc' && GAME.heldPC && !GAME.heldLeft) {
-            // En PC, si la mano derecha ya lleva algo, coge el segundo objeto con la mano izquierda para poder conectarlos
             grabItem(targetEl, 'left');
           } else {
             if (heldEl) releaseHeldItem(hand);
             grabItem(targetEl, hand);
           }
         }
+      }
+
+      function triggerTransitionVeil() {
+        const veil = document.getElementById('vr-veil');
+        if (!veil) return;
+        veil.setAttribute('visible', 'true');
+        veil.setAttribute('material', 'opacity: 0.85');
+        setTimeout(() => {
+          veil.setAttribute('material', 'opacity: 0');
+          veil.setAttribute('visible', 'false');
+        }, 220);
       }
 
       function grabItem(el, hand = 'pc') {
@@ -1751,13 +2023,6 @@
         const handLabel = hand === 'left' ? 'Mano Izq.' : 'Mano Der.';
         showToast(`Cogido (${handLabel}): ${label}`, 2200);
         updateHeldHUD();
-
-        if (GAME.heldLeft && GAME.heldRight) {
-          tryCombineHeldObjects(GAME.heldLeft, GAME.heldRight, false);
-        } else if (GAME.heldPC && GAME.heldLeft) {
-          tryCombineHeldObjects(GAME.heldPC, GAME.heldLeft, false);
-        }
-        checkProximityAutoCombine(el);
       }
 
       function releaseHeldItem(hand = 'pc', throwVel = null) {
@@ -1783,7 +2048,6 @@
           }
         }
 
-        checkProximityDropSnap(el);
         SoundFX.drop();
         updateHeldHUD();
       }
@@ -1797,13 +2061,32 @@
           const working = el.getAttribute('data-working') === 'true';
           const gauge = el.querySelector('.wrench-gauge');
           if (working) {
+            if (GAME.socketAttached) {
+              const wpWrench = new THREE.Vector3();
+              const wpHub = new THREE.Vector3();
+              el.object3D.getWorldPosition(wpWrench);
+              for (const h of ['fl', 'fr', 'rl', 'rr']) {
+                if (!GAME.wheelsMounted[h] || GAME.wheelsBolted[h]) continue;
+                const hubEl = document.getElementById(`hub-${h}`);
+                if (hubEl) {
+                  hubEl.object3D.getWorldPosition(wpHub);
+                  if (wpWrench.distanceTo(wpHub) < 0.78) {
+                    boltWheelOnHub(h);
+                    return;
+                  }
+                }
+              }
+            }
             SoundFX.wrenchWorking();
             if (gauge) {
               gauge.setAttribute('color', '#22c55e');
               gauge.setAttribute('material', 'emissive: #16a34a; emissiveIntensity: 0.9');
             }
-            showToast('¡PISTOLA OPERATIVA! Presión óptima (6.5 bar). Acóplale el vaso M20.');
-            checkProximityAutoCombine(el);
+            showToast(
+              GAME.socketAttached
+                ? 'Pistola operativa con vaso M20 lista. Acércala a una rueda montada y pulsa Clic/Gatillo.'
+                : '¡PISTOLA OPERATIVA! Presión óptima (6.5 bar). Júntala con el vaso M20 y pulsa Clic/Gatillo.'
+            );
           } else {
             SoundFX.wrenchBroken();
             if (gauge) {
@@ -1817,81 +2100,26 @@
           SoundFX.click();
           showToast(
             metric === '20'
-              ? 'Vaso de impacto Métrica 20 (M20). Encaja en la pistola operativa.'
+              ? 'Vaso de impacto Métrica 20 (M20). Júntalo con la pistola operativa y pulsa Clic/Gatillo.'
               : 'Vaso de impacto Métrica 22 (M22). No sirve para los espárragos M20.'
           );
-          checkProximityAutoCombine(el);
         } else if (type === 'key') {
           SoundFX.click();
           showToast(`Inspección: ${el.getAttribute('data-label')}`);
-          const lockPos = document.getElementById('door-lock').object3D.position;
-          if (el.object3D.position.distanceTo(lockPos) < 1.3) {
+          const lockPos = new THREE.Vector3();
+          document.getElementById('door-lock').object3D.getWorldPosition(lockPos);
+          const keyPos = new THREE.Vector3();
+          el.object3D.getWorldPosition(keyPos);
+          if (keyPos.distanceTo(lockPos) < 1.3) {
             tryUnlockDoorWithKey(el);
           }
         } else if (type === 'wheel') {
-          const hubs = ['fl', 'fr', 'rl', 'rr'];
-          for (const h of hubs) {
-            const hubEl = document.getElementById(`hub-${h}`);
-            const wp = new THREE.Vector3();
-            hubEl.object3D.getWorldPosition(wp);
-            if (el.object3D.position.distanceTo(wp) < 1.1) {
-              mountWheelOnHub(el, h);
-              return;
-            }
+          const nearHub = findNearestEmptyHubForWheel(el, 0.95);
+          if (nearHub) {
+            mountWheelOnHub(el, nearHub);
+            return;
           }
-          showToast('Acerca la rueda a uno de los 4 bujes del coche para montarla.');
-        }
-      }
-
-      function checkProximityAutoCombine(el) {
-        if (!el || GAME.socketAttached) return;
-        const type = el.getAttribute('data-type');
-        if (type !== 'socket' && type !== 'wrench') return;
-
-        // Primero comprobar si las dos manos llevan objetos combinables
-        if (GAME.heldLeft && GAME.heldRight) {
-          if (tryCombineHeldObjects(GAME.heldLeft, GAME.heldRight, true)) return;
-        }
-        if (GAME.heldPC && GAME.heldLeft) {
-          if (tryCombineHeldObjects(GAME.heldPC, GAME.heldLeft, true)) return;
-        }
-
-        const sockEl = document.getElementById('socket-m20');
-        const wrEl = document.getElementById(GAME.workingWrenchId);
-        if (!sockEl || !wrEl) return;
-
-        const dist = sockEl.object3D.position.distanceTo(wrEl.object3D.position);
-        if (dist < 0.42) {
-          attachSocketToWorkingWrench();
-        }
-      }
-
-      function checkProximityDropSnap(el) {
-        if (!el) return;
-        const type = el.getAttribute('data-type');
-        const pos = el.object3D.position;
-
-        if (type === 'socket' || type === 'wrench') {
-          checkProximityAutoCombine(el);
-        } else if (type === 'wheel') {
-          const hubs = ['fl', 'fr', 'rl', 'rr'];
-          for (const h of hubs) {
-            if (GAME.wheelsMounted[h]) continue;
-            const hubEl = document.getElementById(`hub-${h}`);
-            const wp = new THREE.Vector3();
-            hubEl.object3D.getWorldPosition(wp);
-            if (pos.distanceTo(wp) < 0.85) {
-              mountWheelOnHub(el, h);
-              return;
-            }
-          }
-        } else if (type === 'key') {
-          const lockEl = document.getElementById('door-lock');
-          const wp = new THREE.Vector3();
-          lockEl.object3D.getWorldPosition(wp);
-          if (pos.distanceTo(wp) < 0.95) {
-            tryUnlockDoorWithKey(el);
-          }
+          showToast('Empuja/acerca la rueda a uno de los 4 bujes del coche y pulsa Clic/Gatillo para montarla.');
         }
       }
 
@@ -1905,7 +2133,7 @@
           const parts = [];
           if (leftItem) parts.push(`Mano Izq: ${leftItem.getAttribute('data-label')}`);
           if (rightItem) parts.push(`Mano Der: ${rightItem.getAttribute('data-label')}`);
-          if (leftItem && rightItem) parts.push('[Pulsa C para conectar]');
+          if (leftItem && rightItem) parts.push('[Pulsa C o Clic para acoplar]');
           hudHeld.textContent = parts.join('  |  ');
         } else {
           hudHeld.style.display = 'none';
@@ -1937,13 +2165,13 @@
         SoundFX.snap();
 
         if (GAME.phase === 1) {
-          attachSocketToWorkingWrench();
+          attachSocketToWorkingWrench(true);
           ['fl', 'fr', 'rl', 'rr'].forEach((h) => {
             const wEl = document.getElementById(`wheel-${h}`);
-            if (!GAME.wheelsMounted[h] && wEl) mountWheelOnHub(wEl, h);
+            if (!GAME.wheelsMounted[h] && wEl) mountWheelOnHub(wEl, h, true);
             if (!GAME.wheelsBolted[h]) boltWheelOnHub(h);
           });
-          showToast('Fase 1 saltada (+120s). Ahora haz el puente eléctrico al coche.');
+          showToast('Fase 1 saltada (+120s). Ahora abre la puerta del coche y haz el puente eléctrico.');
         } else if (GAME.phase === 2) {
           interactHotwire('red');
           interactHotwire('yellow');
@@ -1964,10 +2192,11 @@
           GAME.resetArmedUntil = now + 4000;
           triggerTransitionVeil();
           GAME.inCar = false;
+          toggleCarDriverDoor(true);
           GAME.carPos = { x: 0, y: 0.06, z: -1.8 };
           GAME.carSpeed = 0;
           document.getElementById('workshop-car').setAttribute('position', '0 0.06 -1.8');
-          document.getElementById('rig').setAttribute('position', '-1.5 0 -1.6');
+          document.getElementById('rig').setAttribute('position', '-1.55 0 -1.6');
           GAME.baltasarPos = { x: 0, y: 0, z: 7.4 };
           document.getElementById('baltasar').setAttribute('position', '0 0 7.4');
           showToast('Persecución reiniciada (pulsa de nuevo en <4s para reiniciar TODA la sala).', 3800);
@@ -1980,8 +2209,8 @@
         GAME.heldLeft = null;
         GAME.heldRight = null;
         GAME.hoveredEl = null;
+        GAME.animations = [];
 
-        // Eliminar ruedas montadas previamente en los bujes para evitar duplicados tras reiniciar
         ['fl', 'fr', 'rl', 'rr'].forEach((h) => {
           const hubEl = document.getElementById(`hub-${h}`);
           if (hubEl) {
@@ -2008,8 +2237,15 @@
         GAME.doorProgress = 0;
         GAME.baltasarActive = false;
         GAME.inCar = false;
+        GAME.carDoorOpen = false;
+        GAME.carDoorAngle = 0;
+        GAME.carDoorTargetAngle = 0;
         GAME.carPos = { x: 0, y: 0.14, z: -1.8 };
         GAME.carSpeed = 0;
+
+        const doorPivot = document.getElementById('car-door-pivot');
+        if (doorPivot) doorPivot.setAttribute('rotation', '0 0 0');
+        updateCarDoorSign();
 
         const vig = document.getElementById('danger-vignette');
         if (vig) vig.style.opacity = '0';
@@ -2040,6 +2276,7 @@
 
         InputState.yaw = 0;
         InputState.pitch = 0;
+        InputState.keys = {};
         const camEl = document.getElementById('player-camera');
         if (camEl) {
           camEl.object3D.rotation.order = 'YXZ';
@@ -2135,7 +2372,7 @@
       }
 
       // =========================================================================
-      // 9. DESPLAZAMIENTO, COLISIONES SÓLIDAS (6DoF VR + PC) Y CONDUCCIÓN
+      // 9. DESPLAZAMIENTO LIBRE 360° Y RESOLUCIÓN SUAVE DE COLISIONES (SIN ATASCOS)
       // =========================================================================
       const InputState = {
         keys: {},
@@ -2153,36 +2390,64 @@
         rightVel: new THREE.Vector3()
       };
 
-      function collidesWithWorld(x, z, radius = 0.34) {
-        const inDoorOpening = GAME.doorOpen && Math.abs(x) < 1.65 && z < -7.9;
+      // Empuja suavemente fuera de las cajas de colisión para permitir deslizarse
+      // y evitar que girar la cabeza o hacer snap-turn bloquee jamás el movimiento.
+      function resolveWorldCollisions(x, z, radius = 0.24) {
+        let rx = x;
+        let rz = z;
+        const inDoorOpening = GAME.doorOpen && Math.abs(rx) < 1.65 && rz < -7.9;
 
-        for (let i = 0; i < GAME.staticColliders.length; i++) {
-          const c = GAME.staticColliders[i];
-          if (inDoorOpening && c.maxZ <= -8.0) continue;
-          const closestX = Math.max(c.minX, Math.min(x, c.maxX));
-          const closestZ = Math.max(c.minZ, Math.min(z, c.maxZ));
-          const dx = x - closestX;
-          const dz = z - closestZ;
-          if (dx * dx + dz * dz < radius * radius) return true;
-        }
-
-        if (z < -8.5) {
-          if (x - radius < -7.1 || x + radius > 7.1 || z - radius < -21.8) return true;
-        }
-
+        const boxes = GAME.staticColliders.slice();
         if (!GAME.inCar) {
-          const carMinX = GAME.carPos.x - 0.94;
-          const carMaxX = GAME.carPos.x + 0.94;
-          const carMinZ = GAME.carPos.z - 1.92;
-          const carMaxZ = GAME.carPos.z + 1.92;
-          const cx = Math.max(carMinX, Math.min(x, carMaxX));
-          const cz = Math.max(carMinZ, Math.min(z, carMaxZ));
-          const dx = x - cx;
-          const dz = z - cz;
-          if (dx * dx + dz * dz < radius * radius) return true;
+          boxes.push({
+            minX: GAME.carPos.x - 0.88,
+            maxX: GAME.carPos.x + 0.88,
+            minZ: GAME.carPos.z - 1.86,
+            maxZ: GAME.carPos.z + 1.86
+          });
         }
 
-        return false;
+        for (let iter = 0; iter < 3; iter++) {
+          for (let i = 0; i < boxes.length; i++) {
+            const c = boxes[i];
+            if (inDoorOpening && c.maxZ <= -8.0) continue;
+
+            const closestX = Math.max(c.minX, Math.min(rx, c.maxX));
+            const closestZ = Math.max(c.minZ, Math.min(rz, c.maxZ));
+            const dx = rx - closestX;
+            const dz = rz - closestZ;
+            const distSq = dx * dx + dz * dz;
+
+            if (distSq < radius * radius) {
+              const dist = Math.sqrt(distSq);
+              if (dist > 0.0001) {
+                const overlap = radius - dist;
+                rx += (dx / dist) * overlap;
+                rz += (dz / dist) * overlap;
+              } else {
+                const penLeft = Math.abs(rx - c.minX);
+                const penRight = Math.abs(c.maxX - rx);
+                const penTop = Math.abs(rz - c.minZ);
+                const penBot = Math.abs(c.maxZ - rz);
+                const minPen = Math.min(penLeft, penRight, penTop, penBot);
+                if (minPen === penLeft) rx = c.minX - radius;
+                else if (minPen === penRight) rx = c.maxX + radius;
+                else if (minPen === penTop) rz = c.minZ - radius;
+                else rz = c.maxZ + radius;
+              }
+            }
+          }
+        }
+
+        if (rz < -8.5) {
+          rx = Math.max(-7.1 + radius, Math.min(7.1 - radius, rx));
+          rz = Math.max(-21.8 + radius, rz);
+        } else {
+          rx = Math.max(-7.15 + radius, Math.min(7.15 - radius, rx));
+          rz = Math.max(-8.15 + radius, Math.min(8.15 - radius, rz));
+        }
+
+        return { x: rx, z: rz };
       }
 
       function setupControls() {
@@ -2198,36 +2463,39 @@
           });
         }
 
+        window.addEventListener('blur', () => {
+          InputState.keys = {};
+          InputState.isDragging = false;
+        });
+
         window.addEventListener('keydown', (e) => {
           InputState.keys[e.code] = true;
           if (e.code === 'KeyE') {
-            if (GAME.heldPC && GAME.heldLeft && tryCombineHeldObjects(GAME.heldPC, GAME.heldLeft)) {
+            if (GAME.heldPC && GAME.heldLeft && tryCombineHeldObjects(GAME.heldPC, GAME.heldLeft, true)) {
               return;
             }
             if (GAME.heldPC) {
               useOrInspectHeldItem('pc');
             } else if (GAME.heldLeft) {
               useOrInspectHeldItem('left');
-            } else if (GAME.hoveredEl && GAME.hoveredEl.getAttribute('data-type') === 'car-drive') {
-              enterOrExitCar(false);
+            } else if (GAME.hoveredEl && (GAME.hoveredEl.getAttribute('data-type') === 'car-drive' || GAME.hoveredEl.getAttribute('data-type') === 'car-door')) {
+              performPrimaryInteraction(GAME.hoveredEl, 'pc');
             } else if (GAME.inCar) {
               enterOrExitCar(false);
             }
           } else if (e.code === 'KeyQ') {
-            // Mano izquierda dedicada en PC
             if (GAME.heldLeft) {
               releaseHeldItem('left');
             } else if (GAME.hoveredEl && GAME.hoveredEl.classList.contains('grabbable')) {
               grabItem(GAME.hoveredEl, 'left');
             }
           } else if (e.code === 'KeyC') {
-            // Conectar objetos de ambas manos
             if (GAME.heldLeft && GAME.heldRight) {
-              tryCombineHeldObjects(GAME.heldLeft, GAME.heldRight);
+              tryCombineHeldObjects(GAME.heldLeft, GAME.heldRight, true);
             } else if (GAME.heldPC && GAME.heldLeft) {
-              tryCombineHeldObjects(GAME.heldPC, GAME.heldLeft);
+              tryCombineHeldObjects(GAME.heldPC, GAME.heldLeft, true);
             } else {
-              showToast('Coge un objeto en cada mano para conectarlos.');
+              showToast('Coge un objeto en cada mano y júntalos antes de conectarlos.');
             }
           } else if (e.code === 'KeyR') {
             e.preventDefault();
@@ -2250,6 +2518,17 @@
             InputState.isDragging = true;
             InputState.lastMouseX = e.clientX;
             InputState.lastMouseY = e.clientY;
+
+            if (GAME.heldPC && GAME.heldLeft && tryCombineHeldObjects(GAME.heldPC, GAME.heldLeft, true)) {
+              return;
+            }
+            if (GAME.heldPC && GAME.heldPC.getAttribute('data-type') === 'wheel') {
+              const nearHub = findNearestEmptyHubForWheel(GAME.heldPC, 0.9);
+              if (nearHub) {
+                mountWheelOnHub(GAME.heldPC, nearHub);
+                return;
+              }
+            }
 
             if (GAME.hoveredEl) {
               performPrimaryInteraction(GAME.hoveredEl, 'pc');
@@ -2334,12 +2613,25 @@
             }
           });
 
+          handEl.addEventListener('axismoved', (evt) => {
+            const axes = evt.detail && evt.detail.axis;
+            if (!axes || axes.length < 2) return;
+            const axX = axes.length >= 4 ? axes[2] : axes[0];
+            const axY = axes.length >= 4 ? axes[3] : axes[1];
+            if (handKey === 'left') {
+              InputState.vrLeftAxis.x = axX;
+              InputState.vrLeftAxis.y = axY;
+            } else {
+              InputState.vrRightAxis.x = axX;
+              InputState.vrRightAxis.y = axY;
+            }
+          });
+
           const onGrabPress = () => {
             SoundFX.ensure();
             const curHeld = handKey === 'left' ? GAME.heldLeft : GAME.heldRight;
             const otherHeld = handKey === 'left' ? GAME.heldRight : GAME.heldLeft;
 
-            // Si esta mano ya sostiene algo y pulsas grip de nuevo, lo suelta (modo toggle cómodo)
             if (curHeld) {
               releaseHeldItem(handKey);
               return;
@@ -2351,7 +2643,6 @@
               return;
             }
 
-            // Si apunta a un botón 3D (reiniciar / saltar) con grip, también lo acciona
             if (hit && (hit.getAttribute('data-type') === 'btn-reset' || hit.getAttribute('data-type') === 'btn-skip')) {
               performPrimaryInteraction(hit, handKey);
               return;
@@ -2375,7 +2666,6 @@
             const curHeld = handKey === 'left' ? GAME.heldLeft : GAME.heldRight;
             if (!curHeld || !curHeld._physBody) return;
             const heldDuration = performance.now() - (curHeld._physBody.grabbedAt || 0);
-            // Si el usuario mantuvo pulsado el grip (>260ms) para lanzar/soltar, suelta; si hizo clic rápido, lo mantiene agarrado
             if (heldDuration > 260) {
               const vel = handKey === 'left' ? InputState.leftVel : InputState.rightVel;
               releaseHeldItem(handKey, { x: vel.x * 1.15, y: vel.y * 1.15, z: vel.z * 1.15 });
@@ -2388,9 +2678,20 @@
             const otherHeld = handKey === 'left' ? GAME.heldRight : GAME.heldLeft;
             const hit = getFilteredRayHit(handEl);
 
-            // Si ambas manos sostienen objetos y se pulsa gatillo, intentar conectarlos primero
-            if (held && otherHeld && tryCombineHeldObjects(held, otherHeld)) {
+            // 1. Gesto de juntar ambas manos + clic/gatillo -> acopla vaso con pistola con animación
+            if (held && otherHeld && tryCombineHeldObjects(held, otherHeld, true)) {
               return;
+            }
+
+            // 2. Rueda en mano empujada cerca del buje + clic/gatillo -> monta rueda con animación
+            if (held && held.getAttribute('data-type') === 'wheel') {
+              const nearHub = (hit && hit.getAttribute('data-type') === 'wheel-hub')
+                ? hit.getAttribute('data-hub')
+                : findNearestEmptyHubForWheel(held, 0.78);
+              if (nearHub) {
+                mountWheelOnHub(held, nearHub);
+                return;
+              }
             }
 
             if (held) {
@@ -2402,9 +2703,20 @@
             } else if (hit) {
               performPrimaryInteraction(hit, handKey);
             } else {
-              // Agarre por proximidad directa con gatillo si no apunta lejos
+              // Agarre o activación por proximidad directa con gatillo
               const handWorld = new THREE.Vector3();
               handEl.object3D.getWorldPosition(handWorld);
+
+              const doorEl = document.getElementById('car-driver-door');
+              if (doorEl) {
+                const wpDoor = new THREE.Vector3();
+                doorEl.object3D.getWorldPosition(wpDoor);
+                if (handWorld.distanceTo(wpDoor) < 0.85) {
+                  performPrimaryInteraction(doorEl, handKey);
+                  return;
+                }
+              }
+
               let best = null;
               let bestD = 0.42;
               for (const b of GAME.bodies) {
@@ -2434,6 +2746,7 @@
         init() {
           this.lastTimerUI = 0;
           this.worldPos = new THREE.Vector3();
+          this.camWorldPos = new THREE.Vector3();
           this.worldQuat = new THREE.Quaternion();
           this.forwardVec = new THREE.Vector3();
           this.rightVec = new THREE.Vector3();
@@ -2451,7 +2764,17 @@
             updateMonitorsAndHUD();
           }
 
+          stepAnimations(time);
           stepPhysics(dt);
+
+          // Animación suave de apertura/cierre de la puerta del conductor
+          if (Math.abs(GAME.carDoorAngle - GAME.carDoorTargetAngle) > 0.2) {
+            GAME.carDoorAngle += (GAME.carDoorTargetAngle - GAME.carDoorAngle) * Math.min(1, dt * 10);
+            const doorPivot = document.getElementById('car-door-pivot');
+            if (doorPivot) {
+              doorPivot.setAttribute('rotation', `0 ${GAME.carDoorAngle.toFixed(1)} 0`);
+            }
+          }
 
           const lh = document.getElementById('left-hand');
           const rh = document.getElementById('right-hand');
@@ -2470,14 +2793,14 @@
           if (GAME.heldPC && camEl) {
             camEl.object3D.getWorldPosition(this.worldPos);
             camEl.object3D.getWorldQuaternion(this.worldQuat);
-            this.forwardVec.set(0.22, -0.14, -0.68).applyQuaternion(this.worldQuat);
+            this.forwardVec.set(0.20, -0.14, -0.66).applyQuaternion(this.worldQuat);
             GAME.heldPC.object3D.position.copy(this.worldPos).add(this.forwardVec);
             GAME.heldPC.object3D.quaternion.copy(this.worldQuat);
           }
           if (GAME.heldLeft && !GAME.isVR && camEl) {
             camEl.object3D.getWorldPosition(this.worldPos);
             camEl.object3D.getWorldQuaternion(this.worldQuat);
-            this.forwardVec.set(-0.22, -0.14, -0.68).applyQuaternion(this.worldQuat);
+            this.forwardVec.set(-0.20, -0.14, -0.66).applyQuaternion(this.worldQuat);
             GAME.heldLeft.object3D.position.copy(this.worldPos).add(this.forwardVec);
             GAME.heldLeft.object3D.quaternion.copy(this.worldQuat);
           } else if (GAME.heldLeft && lh) {
@@ -2495,18 +2818,10 @@
             GAME.heldRight.object3D.quaternion.copy(this.worldQuat);
           }
 
-          // Conexión continua entre ambas manos en VR al juntar los objetos (<= 0.36m)
-          if (GAME.heldLeft && GAME.heldRight) {
-            const pL = new THREE.Vector3();
-            const pR = new THREE.Vector3();
-            GAME.heldLeft.object3D.getWorldPosition(pL);
-            GAME.heldRight.object3D.getWorldPosition(pR);
-            if (pL.distanceTo(pR) < 0.36) {
-              tryCombineHeldObjects(GAME.heldLeft, GAME.heldRight, true);
-            }
-          }
+          // Feedback visual cuando vaso+pistola o rueda+buje están listos para hacer clic
+          this.updateCombineAndWheelVisualHints(time);
 
-          // Interacción física directa por contacto de manos VR (botones, bujes, cerradura, cables)
+          // Interacción por contacto directo de manos VR SOLO para botones 3D y cables del puente
           if (GAME.isVR && (lh || rh)) {
             this.processVRHandTouch(lh, rh);
           }
@@ -2544,25 +2859,69 @@
           }
         },
 
+        updateCombineAndWheelVisualHints(now) {
+          const pairA = GAME.isVR ? GAME.heldLeft : GAME.heldPC;
+          const pairB = GAME.isVR ? GAME.heldRight : GAME.heldLeft;
+
+          document.querySelectorAll('.wrench-nozzle-ring').forEach((ring) => {
+            if (!GAME.socketAttached) ring.setAttribute('visible', 'false');
+          });
+
+          if (!GAME.socketAttached && pairA && pairB) {
+            const tA = pairA.getAttribute('data-type');
+            const tB = pairB.getAttribute('data-type');
+            if ((tA === 'socket' && tB === 'wrench') || (tA === 'wrench' && tB === 'socket')) {
+              const wr = tA === 'wrench' ? pairA : pairB;
+              if (areHeldItemsCloseEnough(pairA, pairB)) {
+                const ring = wr.querySelector('.wrench-nozzle-ring');
+                if (ring) ring.setAttribute('visible', 'true');
+                if (now - GAME.lastReadyHintAt > 2600) {
+                  GAME.lastReadyHintAt = now;
+                  showToast('¡Piezas juntas! Pulsa Clic / Gatillo para acoplar el vaso en la pistola.', 2200);
+                }
+              }
+            }
+          }
+
+          const heldWheel = [GAME.heldPC, GAME.heldLeft, GAME.heldRight].find(
+            (el) => el && el.getAttribute('data-type') === 'wheel'
+          );
+          const readyHub = heldWheel ? findNearestEmptyHubForWheel(heldWheel, 0.78) : null;
+
+          for (const h of ['fl', 'fr', 'rl', 'rr']) {
+            if (GAME.wheelsMounted[h]) continue;
+            const ring = document.getElementById(`hub-ring-${h}`);
+            if (!ring) continue;
+            if (readyHub === h) {
+              ring.setAttribute('color', '#38bdf8');
+              ring.setAttribute('material', 'emissive: #38bdf8; emissiveIntensity: 1.0');
+              if (now - GAME.lastReadyHintAt > 2600) {
+                GAME.lastReadyHintAt = now;
+                showToast('Rueda en posición sobre el buje: pulsa Clic / Gatillo para montarla.', 2200);
+              }
+            } else {
+              ring.setAttribute('color', '#ef4444');
+              ring.setAttribute('material', 'emissive: #ef4444; emissiveIntensity: 0.75');
+            }
+          }
+        },
+
         processVRHandTouch(lh, rh) {
-          const hands = [
-            { el: lh, key: 'left', held: GAME.heldLeft },
-            { el: rh, key: 'right', held: GAME.heldRight }
-          ];
+          const hands = [lh, rh];
           const wpHand = new THREE.Vector3();
           const wpTarget = new THREE.Vector3();
           const now = performance.now();
 
-          for (const h of hands) {
-            if (!h.el) continue;
-            h.el.object3D.getWorldPosition(wpHand);
+          for (const hEl of hands) {
+            if (!hEl) continue;
+            hEl.object3D.getWorldPosition(wpHand);
 
-            // 1. Contacto directo con botones 3D (Reiniciar / Saltar)
+            // Botones 3D (Reiniciar / Saltar)
             if (now - GAME.lastTouchTriggerAt > 900) {
               const btnReset = document.getElementById('btn-reset');
               if (btnReset) {
                 btnReset.object3D.getWorldPosition(wpTarget);
-                if (wpHand.distanceTo(wpTarget) < 0.21) {
+                if (wpHand.distanceTo(wpTarget) < 0.20) {
                   GAME.lastTouchTriggerAt = now;
                   SoundFX.click();
                   resetCurrentPhaseOrRoom(false);
@@ -2572,7 +2931,7 @@
               const btnSkip = document.getElementById('btn-skip');
               if (btnSkip) {
                 btnSkip.object3D.getWorldPosition(wpTarget);
-                if (wpHand.distanceTo(wpTarget) < 0.21) {
+                if (wpHand.distanceTo(wpTarget) < 0.20) {
                   GAME.lastTouchTriggerAt = now;
                   handleSkipLevelButton();
                   return;
@@ -2580,49 +2939,7 @@
               }
             }
 
-            // 2. Contacto directo con objetos en mano (rueda -> buje, pistola+M20 -> buje, llave -> cerradura)
-            if (h.held) {
-              const hType = h.held.getAttribute('data-type');
-              if (hType === 'wheel') {
-                for (const hubKey of ['fl', 'fr', 'rl', 'rr']) {
-                  if (GAME.wheelsMounted[hubKey]) continue;
-                  const hubEl = document.getElementById(`hub-${hubKey}`);
-                  if (hubEl) {
-                    hubEl.object3D.getWorldPosition(wpTarget);
-                    if (wpHand.distanceTo(wpTarget) < 0.45) {
-                      mountWheelOnHub(h.held, hubKey);
-                      pulseVRHaptics(h.key, 0.7, 120);
-                      return;
-                    }
-                  }
-                }
-              } else if (hType === 'wrench' && GAME.socketAttached) {
-                for (const hubKey of ['fl', 'fr', 'rl', 'rr']) {
-                  if (!GAME.wheelsMounted[hubKey] || GAME.wheelsBolted[hubKey]) continue;
-                  const hubEl = document.getElementById(`hub-${hubKey}`);
-                  if (hubEl) {
-                    hubEl.object3D.getWorldPosition(wpTarget);
-                    if (wpHand.distanceTo(wpTarget) < 0.42) {
-                      boltWheelOnHub(hubKey);
-                      pulseVRHaptics(h.key, 0.85, 160);
-                      return;
-                    }
-                  }
-                }
-              } else if (hType === 'key' && !GAME.doorOpen) {
-                const lockEl = document.getElementById('door-lock');
-                if (lockEl) {
-                  lockEl.object3D.getWorldPosition(wpTarget);
-                  if (wpHand.distanceTo(wpTarget) < 0.36 && now - GAME.lastTouchTriggerAt > 1200) {
-                    GAME.lastTouchTriggerAt = now;
-                    tryUnlockDoorWithKey(h.held);
-                    return;
-                  }
-                }
-              }
-            }
-
-            // 3. Contacto directo en Fase 2 con los cables del puente eléctrico
+            // Cables del puente eléctrico en Fase 2
             if (GAME.phase === 2 && !GAME.engineRunning && now - GAME.lastTouchTriggerAt > 650) {
               for (const wColor of ['red', 'yellow', 'green']) {
                 const wEl = document.getElementById(`wire-${wColor}`);
@@ -2631,7 +2948,7 @@
                   if (wpHand.distanceTo(wpTarget) < 0.19) {
                     GAME.lastTouchTriggerAt = now;
                     interactHotwire(wColor);
-                    pulseVRHaptics(h.key, 0.6, 100);
+                    pulseVRHaptics('both', 0.6, 100);
                     return;
                   }
                 }
@@ -2640,15 +2957,50 @@
           }
         },
 
+        readVRThumbsticksFallback() {
+          if (!GAME.isVR) return;
+          const lh = document.getElementById('left-hand');
+          const rh = document.getElementById('right-hand');
+          const lGp = lh && lh.components && lh.components['tracked-controls'] && lh.components['tracked-controls'].controller;
+          const rGp = rh && rh.components && rh.components['tracked-controls'] && rh.components['tracked-controls'].controller;
+
+          if (lGp && lGp.axes && lGp.axes.length >= 2) {
+            const x = lGp.axes.length >= 4 ? lGp.axes[2] : lGp.axes[0];
+            const y = lGp.axes.length >= 4 ? lGp.axes[3] : lGp.axes[1];
+            InputState.vrLeftAxis.x = Math.abs(x) > 0.08 ? x : 0;
+            InputState.vrLeftAxis.y = Math.abs(y) > 0.08 ? y : 0;
+          }
+          if (rGp && rGp.axes && rGp.axes.length >= 2) {
+            const x = rGp.axes.length >= 4 ? rGp.axes[2] : rGp.axes[0];
+            const y = rGp.axes.length >= 4 ? rGp.axes[3] : rGp.axes[1];
+            InputState.vrRightAxis.x = Math.abs(x) > 0.08 ? x : 0;
+            InputState.vrRightAxis.y = Math.abs(y) > 0.08 ? y : 0;
+          }
+        },
+
         updateMovementAndDriving(dt, camEl) {
           const rig = document.getElementById('rig');
           if (!rig || !camEl) return;
 
+          this.readVRThumbsticksFallback();
+
+          // Giro por tramos (Snap-turn) pivoteando exactamente sobre la posición de la cabeza
+          // para no desplazar nunca el cuerpo contra una pared ni bloquear el movimiento
           if (InputState.snapTurnCooldown > 0) InputState.snapTurnCooldown -= dt;
-          if (Math.abs(InputState.vrRightAxis.x) > 0.65 && InputState.snapTurnCooldown <= 0) {
+          if (!GAME.inCar && Math.abs(InputState.vrRightAxis.x) > 0.65 && InputState.snapTurnCooldown <= 0) {
+            const headBefore = new THREE.Vector3();
+            camEl.object3D.getWorldPosition(headBefore);
+
             const rot = rig.getAttribute('rotation') || { x: 0, y: 0, z: 0 };
             const step = InputState.vrRightAxis.x > 0 ? -30 : 30;
             rig.setAttribute('rotation', `0 ${rot.y + step} 0`);
+            rig.object3D.updateMatrixWorld(true);
+
+            const headAfter = new THREE.Vector3();
+            camEl.object3D.getWorldPosition(headAfter);
+            rig.object3D.position.x += (headBefore.x - headAfter.x);
+            rig.object3D.position.z += (headBefore.z - headAfter.z);
+
             InputState.snapTurnCooldown = 0.32;
           }
 
@@ -2659,8 +3011,8 @@
           if (InputState.keys['KeyD'] || InputState.keys['ArrowRight']) strafeInput += 1;
           if (InputState.keys['KeyA'] || InputState.keys['ArrowLeft']) strafeInput -= 1;
 
-          if (Math.abs(InputState.vrLeftAxis.y) > 0.15) fwdInput -= InputState.vrLeftAxis.y;
-          if (Math.abs(InputState.vrLeftAxis.x) > 0.15) strafeInput += InputState.vrLeftAxis.x;
+          if (Math.abs(InputState.vrLeftAxis.y) > 0.14) fwdInput -= InputState.vrLeftAxis.y;
+          if (Math.abs(InputState.vrLeftAxis.x) > 0.14) strafeInput += InputState.vrLeftAxis.x;
 
           if (GAME.inCar) {
             if (!GAME.engineRunning) {
@@ -2683,14 +3035,21 @@
               GAME.carSpeed = 0;
               GAME.carPos.z = -6.28;
               SoundFX.error();
-              showToast('¡El portón central está cerrado! Baja, busca la llave EG-20 y ábrelo.', 2400);
+              showToast('¡El portón central está cerrado! Sal del coche, busca la llave EG-20 y ábrelo.', 2400);
             } else {
               GAME.carPos.z = Math.max(-18.5, Math.min(5.5, nextZ));
             }
 
             const carEl = document.getElementById('workshop-car');
             carEl.setAttribute('position', `${GAME.carPos.x} ${GAME.carPos.y} ${GAME.carPos.z.toFixed(3)}`);
-            rig.setAttribute('position', `${GAME.carPos.x - 0.35} ${GAME.carPos.y + 0.15} ${(GAME.carPos.z + 0.12).toFixed(3)}`);
+
+            const headLocalX = GAME.isVR ? camEl.object3D.position.x : 0;
+            const headLocalY = camEl ? (camEl.object3D.position.y || 1.6) : 1.6;
+            const headLocalZ = GAME.isVR ? camEl.object3D.position.z : 0;
+            rig.setAttribute(
+              'position',
+              `${(GAME.carPos.x - 0.36 - headLocalX).toFixed(3)} ${(GAME.carPos.y + 1.08 - headLocalY).toFixed(3)} ${(GAME.carPos.z + 0.14 - headLocalZ).toFixed(3)}`
+            );
 
             if (GAME.doorOpen && GAME.carPos.z <= -10.8 && !GAME.victoryTriggered) {
               triggerVictory();
@@ -2701,30 +3060,33 @@
           if (Math.abs(fwdInput) < 0.05 && Math.abs(strafeInput) < 0.05) return;
 
           const slowMod = (InputState.keys['ShiftLeft'] || InputState.keys['ShiftRight']) ? 0.42 : 1.0;
-          const speed = 3.25 * slowMod;
+          const speed = 3.35 * slowMod;
 
+          // Dirección horizontal pura respecto a hacia dónde mira la cabeza/cámara en el mundo
           camEl.object3D.getWorldQuaternion(this.worldQuat);
           this.forwardVec.set(0, 0, -1).applyQuaternion(this.worldQuat);
           this.forwardVec.y = 0;
-          if (this.forwardVec.lengthSq() > 0.0001) this.forwardVec.normalize();
+          if (this.forwardVec.lengthSq() < 1e-4) {
+            this.forwardVec.set(0, 1, 0).applyQuaternion(this.worldQuat);
+            this.forwardVec.y = 0;
+          }
+          this.forwardVec.normalize();
           this.rightVec.set(-this.forwardVec.z, 0, this.forwardVec.x);
 
           const moveX = (this.forwardVec.x * fwdInput + this.rightVec.x * strafeInput) * speed * dt;
           const moveZ = (this.forwardVec.z * fwdInput + this.rightVec.z * strafeInput) * speed * dt;
 
           const rigPos = rig.object3D.position;
-          const headOffsetX = GAME.isVR ? camEl.object3D.position.x : 0;
-          const headOffsetZ = GAME.isVR ? camEl.object3D.position.z : 0;
+          camEl.object3D.getWorldPosition(this.camWorldPos);
+          const headWorldOffsetX = this.camWorldPos.x - rigPos.x;
+          const headWorldOffsetZ = this.camWorldPos.z - rigPos.z;
 
-          const candX = rigPos.x + moveX;
-          if (!collidesWithWorld(candX + headOffsetX, rigPos.z + headOffsetZ, 0.34)) {
-            rigPos.x = candX;
-          }
+          const desiredHeadX = this.camWorldPos.x + moveX;
+          const desiredHeadZ = this.camWorldPos.z + moveZ;
+          const resolved = resolveWorldCollisions(desiredHeadX, desiredHeadZ, 0.24);
 
-          const candZ = rigPos.z + moveZ;
-          if (!collidesWithWorld(rigPos.x + headOffsetX, candZ + headOffsetZ, 0.34)) {
-            rigPos.z = candZ;
-          }
+          rigPos.x = resolved.x - headWorldOffsetX;
+          rigPos.z = resolved.z - headWorldOffsetZ;
         },
 
         updateBaltasarChase(dt) {
@@ -2739,7 +3101,6 @@
           let dz = targetZ - GAME.baltasarPos.z;
           const dist = Math.hypot(dx, dz);
 
-          // Esquiva lateral suave si el coche está entre Baltasar y el jugador
           if (!GAME.inCar && Math.abs(GAME.baltasarPos.x) < 1.15 && Math.abs(GAME.baltasarPos.z - GAME.carPos.z) < 2.2) {
             dx += (targetX >= 0 ? 1.8 : -1.8);
           }
@@ -2783,6 +3144,7 @@
           const m20 = document.getElementById('socket-m20');
           const workingWrench = document.getElementById(GAME.workingWrenchId);
           const correctKey = document.getElementById(GAME.correctKeyId);
+          const carDoor = document.getElementById('car-driver-door');
 
           if (!rig) errores.push('Falta #rig');
           if (!leftHand || !leftHand.hasAttribute('hand-controls')) errores.push('Falta hand-controls izquierdo');
@@ -2791,6 +3153,7 @@
           if (!m20) errores.push('Falta vaso M20');
           if (!workingWrench) errores.push('Falta pistola neumática operativa');
           if (!correctKey) errores.push('Falta llave maestra del portón');
+          if (!carDoor) errores.push('Falta puerta articulada del coche');
           if (GAME.consoleErrors.length > 0) errores.push(`Errores de consola: ${GAME.consoleErrors.join('; ')}`);
 
           const interactables = document.querySelectorAll('.interactable, .grabbable');
@@ -2816,24 +3179,27 @@
         },
 
         simularTodo() {
-          attachSocketToWorkingWrench();
+          attachSocketToWorkingWrench(true);
           ['fl', 'fr', 'rl', 'rr'].forEach((h) => {
             const wEl = document.getElementById(`wheel-${h}`);
-            if (wEl) mountWheelOnHub(wEl, h);
+            if (wEl) mountWheelOnHub(wEl, h, true);
             boltWheelOnHub(h);
           });
 
+          toggleCarDriverDoor(true);
+          enterOrExitCar(true);
           interactHotwire('red');
           interactHotwire('yellow');
           interactHotwire('green');
+          enterOrExitCar(false);
 
           const keyEl = document.getElementById(GAME.correctKeyId);
           tryUnlockDoorWithKey(keyEl);
 
+          toggleCarDriverDoor(true);
           enterOrExitCar(true);
           GAME.carPos.z = -11.5;
           document.getElementById('workshop-car').setAttribute('position', `${GAME.carPos.x} ${GAME.carPos.y} ${GAME.carPos.z}`);
-          document.getElementById('rig').setAttribute('position', `${GAME.carPos.x - 0.35} ${GAME.carPos.y + 0.15} ${GAME.carPos.z + 0.12}`);
           triggerVictory();
 
           const panelVisible = document.getElementById('victory-panel').getAttribute('visible') === true ||
