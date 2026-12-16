@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Escape Room VR EGIBIDE — Taller Electromecánica Navidad</title>
+  <script src="../egibide-core.js"></script>
   <!-- A-Frame 1.6.0 (WebXR compatible con Pico Neo 3 Pro) -->
   <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
   <style>
@@ -260,10 +261,11 @@
   <div id="pcHudBottom">
     <span>WASD Mover · Arrastrar Mirar · Q/E Giro 30° · Clic Coger/Soltar · Clic der. Lanzar</span>
     <button id="btnVrEnter" type="button">Modo VR (Pico)</button>
+    <button id="btnHelp" type="button">Instrucciones</button>
     <button id="btnMenuBack" type="button">Menú</button>
   </div>
 
-  <div id="introOverlay">
+  <div id="introOverlay" class="vr-hidden">
     <div id="introCard">
       <div class="menu-hero">
         <div>
@@ -275,8 +277,8 @@
             60–90 segundos.
           </p>
           <div class="intro-actions">
-            <button id="btnStartRoom" class="btn-primary" type="button" data-start="true">Entrar al Taller VR</button>
-            <button id="btnStartVrFromMenu" class="btn-secondary" type="button">Iniciar directamente en VR</button>
+            <button id="btnStartRoom" class="btn-primary" type="button" data-start="true">Continuar</button>
+            <button id="btnStartVrFromMenu" class="btn-secondary" type="button">Entrar en VR</button>
           </div>
         </div>
         <div class="menu-logo-box">
@@ -981,6 +983,9 @@
 
         updateMonitorDisplay();
         SoundFX.victory();
+        if (window.EgibideVR && typeof window.EgibideVR.registrarVictoria === 'function') {
+          window.EgibideVR.registrarVictoria();
+        }
       }
 
       // =========================================================================
@@ -1819,104 +1824,29 @@
       }
 
       function resetWorkshopToMenu() {
-        const sceneEl = document.querySelector('a-scene');
-        const sceneObj = sceneEl ? sceneEl.object3D : null;
-
-        // Soltar cualquier objeto sostenido
-        if (window.__pcControls && window.__pcControls.heldComp) {
-          window.__pcControls.heldComp.isHeld = false;
-          window.__pcControls.heldComp = null;
-          document.getElementById('crosshair')?.classList.remove('active');
+        if (window.EgibideVR && typeof window.EgibideVR.volverMenu === 'function') {
+          window.EgibideVR.volverMenu();
+        } else {
+          window.location.href = '../index.html';
         }
-        ['leftHand', 'rightHand'].forEach((hid) => {
-          const h = document.getElementById(hid);
-          const ph = h && h.components && h.components['pico-hand'];
-          if (ph && ph.heldComp) {
-            ph.heldComp.isHeld = false;
-            ph.heldComp = null;
-          }
-        });
-
-        const resetItem = (id, pos, rotRad, locked) => {
-          const el = document.getElementById(id);
-          if (!el) return;
-          if (sceneObj) sceneObj.attach(el.object3D);
-          el.object3D.position.set(pos[0], pos[1], pos[2]);
-          el.object3D.rotation.set(rotRad[0], rotRad[1], rotRad[2]);
-          const comp = el.components['grabbable-physics'];
-          if (comp) {
-            comp.isHeld = false;
-            comp.isSnapped = false;
-            comp.sleeping = true;
-            comp.vel.set(0, 0, 0);
-            comp.angVel.set(0, 0, 0);
-            comp.data.lockedInSocket = !!locked;
-          }
-        };
-
-        resetItem('burnedFuse', [0.89, 1.35, -2.71], [0, 0, 0], true);
-        resetItem('newFuse', [2.36, 1.15, 0.25], [0, 0, Math.PI / 2], false);
-        resetItem('multimeter', [-0.98, 0.892, -2.02], [-Math.PI / 2, (15 * Math.PI) / 180, 0], false);
-        resetItem('wrench', [-0.36, 0.878, -1.96], [0, (25 * Math.PI) / 180, 0], false);
-
-        GameState.step = 0;
-        GameState.burnedFuseRemoved = false;
-        GameState.burnedFuseRecycled = false;
-        GameState.newFuseInserted = false;
-        GameState.leverActivated = false;
-        GameState.solved = false;
-        GameState.heldItem = null;
-        document.body.dataset.state = 'title';
-        document.body.dataset.held = '';
-
-        const leverPivot = document.getElementById('breakerLeverPivot');
-        if (leverPivot) leverPivot.setAttribute('rotation', '-42 0 0');
-        const victoryPanel = document.getElementById('victoryPanel');
-        if (victoryPanel) victoryPanel.setAttribute('visible', 'false');
-        const ambientGreen = document.getElementById('victoryGreenLight');
-        if (ambientGreen) ambientGreen.setAttribute('light', 'intensity: 0');
-        const treeLight = document.getElementById('treeWarmLight');
-        if (treeLight) treeLight.setAttribute('light', 'intensity: 0.25');
-        const garlandLight = document.getElementById('garlandWarmLight');
-        if (garlandLight) garlandLight.setAttribute('light', 'intensity: 0.2');
-        document.querySelectorAll('.xmas-bulb').forEach((bulb) => {
-          bulb.setAttribute('material', 'color: #475569; emissive: #78350f; emissiveIntensity: 0.25');
-        });
-        const treeStar = document.getElementById('treeStarCore');
-        if (treeStar) treeStar.setAttribute('material', 'color: #ca8a04; emissive: #854d0e; emissiveIntensity: 0.5');
-
-        const rig = document.getElementById('rig');
-        const cam = document.getElementById('camera');
-        if (rig) {
-          rig.object3D.position.set(0, 0, 0.95);
-          rig.object3D.rotation.set(0, 0, 0);
-        }
-        if (cam) cam.object3D.rotation.set(0, 0, 0);
-        if (window.__pcControls) {
-          window.__pcControls.yaw = 0;
-          window.__pcControls.pitch = -0.06;
-        }
-
-        if (sceneEl && sceneEl.is('vr-mode') && sceneEl.exitVR) {
-          sceneEl.exitVR();
-        }
-        updateMonitorDisplay();
-        document.getElementById('introOverlay')?.classList.remove('vr-hidden');
       }
       window.__resetWorkshopToMenu = resetWorkshopToMenu;
 
-      // Arranque UI / ?autostart=1
+      // Arranque de la sala y controles de navegación
       window.addEventListener('DOMContentLoaded', () => {
         const startBtn = document.getElementById('btnStartRoom');
         const vrMenuBtn = document.getElementById('btnStartVrFromMenu');
         const overlay = document.getElementById('introOverlay');
         const vrBtn = document.getElementById('btnVrEnter');
+        const helpBtn = document.getElementById('btnHelp');
         const menuBtn = document.getElementById('btnMenuBack');
 
         function startWorkshop(fromGesture) {
           if (fromGesture) SoundFX.unlock();
-          GameState.startTimeMs = Date.now();
-          document.body.dataset.state = 'playing';
+          if (document.body.dataset.state === 'title') {
+            GameState.startTimeMs = Date.now();
+            document.body.dataset.state = 'playing';
+          }
           if (overlay) overlay.classList.add('vr-hidden');
         }
 
@@ -1929,6 +1859,7 @@
           });
         }
         if (menuBtn) menuBtn.addEventListener('click', resetWorkshopToMenu);
+        if (helpBtn) helpBtn.addEventListener('click', () => overlay.classList.remove('vr-hidden'));
         if (vrBtn) {
           vrBtn.addEventListener('click', () => {
             startWorkshop(true);
@@ -1937,9 +1868,9 @@
           });
         }
 
-        if (new URLSearchParams(window.location.search).get('autostart') === '1') {
-          startWorkshop(false);
-        }
+        const sceneEl = document.querySelector('a-scene');
+        if (sceneEl.hasLoaded) startWorkshop(false);
+        else sceneEl.addEventListener('loaded', () => startWorkshop(false), { once: true });
       });
     })();
   </script>

@@ -137,7 +137,7 @@
 </head>
 <body>
 
-  <div id="start-screen" class="overlay-screen">
+  <div id="start-screen" class="overlay-screen" style="display:none;">
     <div class="modal-box">
       <div class="badge-xmas">EGIBIDE · Taller de Navidad</div>
       <h1>La misión del elfo soldador</h1>
@@ -151,9 +151,10 @@
         • <b>Ordenador:</b> WASD / Flechas para moverte, ratón para mirar, clic izquierdo para coger/soltar.<br>
         • <b>Móvil:</b> Joystick izquierdo para moverte, desliza para mirar, toca piezas/huecos para colocar.<br>
         • <b>Gafas VR (Pico / Quest):</b> Joystick izq. mover, der. girar 30°, gatillo/grip para coger piezas.
+        <br>El tiempo sigue corriendo mientras consultas estas instrucciones.
       </div>
       <div class="modal-btns">
-        <button id="btn-start" class="btn btn-lg btn-primary">Comenzar misión</button>
+        <button id="btn-start" class="btn btn-lg btn-primary">Continuar</button>
         <button id="btn-start-vr" class="btn btn-lg btn-secondary" style="display:none;">Entrar en VR</button>
       </div>
     </div>
@@ -194,6 +195,7 @@
     <div class="hud-card" id="hud-actions">
       <button id="btn-finish-2d" class="btn btn-finish">Finalizar reparación</button>
       <button id="btn-hint" class="btn btn-hint">Pista</button>
+      <button id="btn-help" class="btn btn-hint">Instrucciones</button>
       <button id="btn-enter-vr" class="btn btn-vr">Entrar en VR</button>
       <button class="btn btn-reset" onclick="location.reload()">Reiniciar</button>
     </div>
@@ -821,8 +823,8 @@
     }
 
     function startMission(enterVR = false) {
-      ensureAudio();
-      if (gameState === "ready") {
+      const starting = gameState === "ready";
+      if (starting) {
         gameState = "playing";
         timeLeft = 90;
         updateHUD();
@@ -837,15 +839,20 @@
         document.getElementById("pc-help").style.display = "block";
       }
       if (enterVR && sceneEl && sceneEl.enterVR) sceneEl.enterVR();
-      showToast("¡Misión iniciada! Encaja las 3 piezas en el chasis del trineo.", "#38bdf8");
+      if (starting) showToast("¡Misión iniciada! Encaja las 3 piezas en el chasis del trineo.", "#38bdf8");
     }
 
-    document.getElementById("btn-start").addEventListener("click", () => startMission(false));
-    document.getElementById("btn-start-vr").addEventListener("click", () => startMission(true));
+    document.getElementById("btn-start").addEventListener("click", () => { ensureAudio(); startMission(false); });
+    document.getElementById("btn-start-vr").addEventListener("click", () => { ensureAudio(); startMission(true); });
+    document.getElementById("btn-help").addEventListener("click", () => {
+      document.getElementById("start-screen").style.display = "flex";
+    });
     document.getElementById("btn-enter-vr").addEventListener("click", () => {
       ensureAudio();
       if (sceneEl && sceneEl.enterVR) sceneEl.enterVR();
     });
+    window.addEventListener("pointerdown", ensureAudio, { once: true });
+    window.addEventListener("keydown", ensureAudio, { once: true });
 
     sceneEl.addEventListener("enter-vr", () => {
       if (gameState === "ready") startMission(false);
@@ -1681,12 +1688,15 @@
       }
     });
 
-    sceneEl.addEventListener("loaded", () => {
+    function initializeScene() {
       buildTextures();
       buildGarland();
       initGrabbablesAndSnaps();
       sceneEl.setAttribute("workshop-engine", "");
-    });
+      if (gameState === "ready") startMission(false);
+    }
+    if (sceneEl.hasLoaded) initializeScene();
+    else sceneEl.addEventListener("loaded", initializeScene, { once: true });
   })();
   </script>
 </body>

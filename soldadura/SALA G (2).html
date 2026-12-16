@@ -20,7 +20,7 @@
       background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(8px);
       border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 999px;
       padding: 8px 18px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
-      pointer-events: auto;
+      pointer-events: auto; max-width: calc(100vw - 16px); flex-wrap: wrap; justify-content: center;
     }
     .hud-pill {
       display: flex; align-items: center; gap: 6px;
@@ -33,12 +33,12 @@
       font-size: 13px; color: #93c5fd; border-left: 1px solid rgba(255,255,255,0.2);
       padding-left: 12px; display: none;
     }
-    #btn-enter-vr {
+    #btn-enter-vr, #btn-help {
       background: linear-gradient(135deg, #2563eb, #1d4ed8);
       color: #fff; border: none; border-radius: 999px;
       padding: 6px 13px; font-size: 13px; font-weight: 700; cursor: pointer;
     }
-    #btn-enter-vr:hover { filter: brightness(1.12); }
+    #btn-enter-vr:hover, #btn-help:hover { filter: brightness(1.12); }
 
     @keyframes pulse { from { opacity: 1; } to { opacity: 0.45; } }
 
@@ -140,7 +140,7 @@
 <body>
 
   <!-- PANTALLA DE INICIO -->
-  <div id="start-screen" class="overlay-screen">
+  <div id="start-screen" class="overlay-screen" style="display:none;">
     <div class="card">
       <div class="badge">EGIBIDE · Escape Room FP Navidad</div>
       <h1>El cortocircuito del árbol de Navidad</h1>
@@ -150,8 +150,9 @@
         colocarlos en el panel según la tarjeta visual y pulsar <strong>ENCENDER</strong>.
       </p>
       <div id="device-instructions" class="device-box"></div>
+      <p>El tiempo sigue corriendo mientras consultas estas instrucciones.</p>
       <div style="display:flex; justify-content:center; flex-wrap:wrap; gap:10px;">
-        <button id="btn-start" class="btn-primary">Comenzar</button>
+        <button id="btn-start" class="btn-primary">Continuar</button>
         <button id="btn-start-vr" class="btn-secondary" style="display:none;">Entrar en VR</button>
       </div>
     </div>
@@ -175,6 +176,7 @@
     <div class="hud-pill">⏱ <span id="hud-timer">01:30</span></div>
     <div class="hud-pill" id="hud-progress">⚡ 0/3</div>
     <div id="hud-held">En mano: -</div>
+    <button id="btn-help">Instrucciones</button>
     <button id="btn-enter-vr" style="display:none;">Modo VR</button>
   </div>
 
@@ -1176,6 +1178,7 @@
         GameState.started = true;
         GameState.heldByPC = null;
         document.getElementById('hud-held').style.display = 'none';
+        document.getElementById('start-screen').style.display = 'none';
         document.getElementById('defeat-screen').style.display = 'none';
         document.querySelector('#defeat-panel-3d').setAttribute('visible', false);
         document.querySelector('#victory-panel-3d').setAttribute('visible', false);
@@ -1735,7 +1738,8 @@
         }
 
         const beginGame = (enterVR = false) => {
-          SoundFX.init();
+          if (enterVR) SoundFX.init();
+          const starting = !GameState.started;
           GameState.started = true;
           document.getElementById('start-screen').style.display = 'none';
           document.getElementById('hud').style.display = 'flex';
@@ -1748,6 +1752,7 @@
             camEl.setAttribute('look-controls', 'pointerLockEnabled: true');
           }
           updateMonitorAndHUD();
+          if (starting) showToast('Coloca los 3 conectores y pulsa ENCENDER antes de que termine el tiempo.', 6000);
           if (enterVR) {
             const sc = document.querySelector('#scene');
             if (sc && sc.enterVR) sc.enterVR();
@@ -1756,11 +1761,22 @@
 
         document.getElementById('btn-start').addEventListener('click', () => beginGame(false));
         document.getElementById('btn-start-vr').addEventListener('click', () => beginGame(true));
+        document.getElementById('btn-help').addEventListener('click', () => {
+          document.getElementById('start-screen').style.display = 'flex';
+        });
         document.getElementById('btn-enter-vr').addEventListener('click', () => {
+          SoundFX.init();
           const sc = document.querySelector('#scene');
           if (sc && sc.enterVR) sc.enterVR();
         });
         document.getElementById('btn-retry').addEventListener('click', restartChallenge);
+        window.addEventListener('pointerdown', () => SoundFX.init(), { once: true });
+        window.addEventListener('keydown', () => SoundFX.init(), { once: true });
+
+        const scene = document.querySelector('#scene');
+        const startWhenReady = () => { if (!GameState.started) beginGame(); };
+        if (scene.hasLoaded) startWhenReady();
+        else scene.addEventListener('loaded', startWhenReady, { once: true });
       })();
     })();
   </script>

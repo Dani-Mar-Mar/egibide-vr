@@ -67,6 +67,11 @@
       visibility: hidden;
     }
 
+    body[data-state="playing"] #title-overlay.help-open {
+      opacity: 1;
+      visibility: visible;
+    }
+
     .title-card {
       max-width: 500px;
       margin-top: 2vh;
@@ -456,7 +461,7 @@
     }
   </style>
 </head>
-<body data-state="title">
+<body data-state="playing">
 
   <!-- TITLE OVERLAY -->
   <div id="title-overlay">
@@ -474,7 +479,7 @@
         Descubre la clave en el terminal de Vitoria-Álava o completando el circuito 24V, abre la cámara acorazada para recuperar la Llave de Oro y encuentra el cuadro que esconde el bombín correcto.
       </p>
       <div class="cta-row">
-        <button id="btn-start" class="btn-primary" data-start="true" type="button">Entrar al Taller</button>
+        <button id="btn-start" class="btn-primary" data-start="true" type="button">Continuar</button>
         <button id="btn-vr-info" class="btn-secondary" type="button" onclick="document.querySelector('a-scene')?.enterVR()">Modo Gafas VR</button>
       </div>
     </div>
@@ -495,6 +500,7 @@
     </div>
 
     <div class="hud-top-right">
+      <button id="btn-help-hud" class="hud-icon-btn" type="button" title="Instrucciones" aria-label="Instrucciones">?</button>
       <button id="btn-mute" class="hud-icon-btn" type="button" title="Silenciar / Activar Audio (M)" aria-label="Audio">SND</button>
       <button id="btn-reset-hud" class="hud-icon-btn" type="button" title="Reiniciar Sala (R)" aria-label="Reiniciar Sala">RST</button>
     </div>
@@ -2511,6 +2517,7 @@
       // 9. START HANDSHAKE, KEYBOARD SHORTCUTS & FOCUS HYGIENE
       // =========================================================================
       function startGame() {
+        document.getElementById('title-overlay').classList.remove('help-open');
         if (GameState.phase === 'playing') return;
         GameState.phase = 'playing';
         GameState.startTimeMs = performance.now();
@@ -2528,6 +2535,9 @@
       }
 
       document.getElementById('btn-start').addEventListener('click', startGame);
+      document.getElementById('btn-help-hud').addEventListener('click', () => {
+        document.getElementById('title-overlay').classList.add('help-open');
+      });
       document.getElementById('btn-reset-hud').addEventListener('click', () => location.reload());
       document.getElementById('btn-mute').addEventListener('click', (e) => {
         GameState.muted = !GameState.muted;
@@ -2561,12 +2571,9 @@
         if (document.hidden) pcKeys.clear();
       });
 
-      // ?autostart=1 support
-      if (new URLSearchParams(window.location.search).get('autostart') === '1') {
-        window.addEventListener('DOMContentLoaded', () => {
-          setTimeout(startGame, 100);
-        });
-      }
+      const scene = document.getElementById('scene');
+      if (scene.hasLoaded) startGame();
+      else scene.addEventListener('loaded', startGame, { once: true });
 
       // Expose test hooks purely on window.__escapeDebug for automated verification (no UI)
       window.__escapeState = GameState;
