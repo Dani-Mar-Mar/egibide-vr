@@ -1,11 +1,11 @@
 /**
- * egibide-run.js (v8)
+ * egibide-run.js (v9)
+ * - Bloqueo seguro de escena 3D, pointerLock, fullscreen y sesión WebXR al abrir modales (PC y gafas VR).
  * - Temporizador en modo aleatorio (visible en todas las salas y el Nexo).
  * - Sistema de puntos: +100 pts por sala superada, -50 pts por saltar sala con penalización.
  * - Botón "Saltar sala (-50 pts)" en HUD 2D y en pared 3D junto a "Reiniciar objetos".
  * - Filtro anti-insultos (castellano, euskera e inglés + variantes camufladas) en nombre y comentarios.
  * - Selector con iconos de las 13 familias profesionales de EGIBIDE.
- * - Completa automáticamente métodos faltantes en window.EgibideVR (volverMenu, irSiguiente, registrarVictoria).
  */
 (function () {
   'use strict';
@@ -26,7 +26,6 @@
   ];
 
   // 13 familias profesionales de EGIBIDE (Grado Medio y Grado Superior) con icono
-  // value <= 36 caracteres para respetar posibles límites de validación en Firebase
   const FAMILIAS_EGIBIDE = [
     { value: '💼 Administración y Gestión', label: '💼 Administración y Gestión' },
     { value: '🛍️ Comercio y Marketing', label: '🛍️ Comercio y Marketing' },
@@ -62,12 +61,30 @@
   let ratedThisPage = false;
   let timeUpShown = false;
   let modalOpen = false;
+  let wasInVRBeforeModal = false;
   let victoryRegistered = false;
   let victoryAutoTimer = null;
   let pauseStartMs = 0;
   let pageLoadedAt = Date.now();
   let freeStartMs = Date.now();
   let wallButtonInjected = false;
+
+  /* ---------- Escudo contra recaptura de Pointer Lock mientras hay un modal ---------- */
+  if (!window.__egPointerLockGuarded && typeof Element !== 'undefined' && Element.prototype && Element.prototype.requestPointerLock) {
+    window.__egPointerLockGuarded = true;
+    const origRequestPointerLock = Element.prototype.requestPointerLock;
+    Element.prototype.requestPointerLock = function () {
+      if (window.__egModalOpen) {
+        return Promise.resolve();
+      }
+      return origRequestPointerLock.apply(this, arguments);
+    };
+    document.addEventListener('pointerlockchange', () => {
+      if (window.__egModalOpen && document.pointerLockElement && document.exitPointerLock) {
+        try { document.exitPointerLock(); } catch (e) {}
+      }
+    });
+  }
 
   /* ---------- Filtro anti-insultos (ES / EU / EN + camuflajes) ---------- */
   const INSULTOS_EXACTOS = [
@@ -111,7 +128,6 @@
     'penis', 'stfu', 'wtf', 'kys'
   ];
 
-  // Raíces inequívocas para detectar insultos pegados o con separadores (sin falsos positivos)
   const RAICES_FUERTES = [
     'gilipoll', 'hijoput', 'hijodeput', 'hijaput', 'hijadeput', 'hijosdeput', 'subnormal',
     'imbecil', 'cabron', 'capullo', 'maricon', 'bollera', 'chupapoll', 'comepoll', 'soplapoll',
@@ -123,7 +139,6 @@
     'violador', 'pedofil', 'pederast', 'hitler'
   ];
 
-  // Variantes censuradas con asteriscos o símbolos (p*ta, m*erda, f*ck...)
   const PATRONES_CENSURADOS = [
     /(^|[^a-zñ])p[*_@#x]t[ao]s?(?=$|[^a-zñ])/i,
     /(^|[^a-zñ])m[*_@#]erdas?(?=$|[^a-zñ])/i,
@@ -137,13 +152,11 @@
   ];
 
   const EXACT_SET = new Set(INSULTOS_EXACTOS);
-  // Solo palabras sin letras dobles originales (evita que "perro" bloquee "pero" o "bollera" bloquee "bolera")
   const EXACT_DEDUP_SET = new Set(
     INSULTOS_EXACTOS.filter((w) => !/(.)\1/.test(w))
   );
 
   function normalizeForProfanity(str) {
-    // Preserva la ñ antes de quitar tildes para no confundir "año" con "ano" ni "cono" con "coño"
     return String(str || '')
       .toLowerCase()
       .replace(/ñ/g, '\u0001')
@@ -182,21 +195,17 @@
     }
 
     const norm = normalizeForProfanity(raw);
-
-    // 1. Comprobar palabra por palabra
     const tokens = norm.split(/[^a-zñ]+/).filter(Boolean);
     for (const t of tokens) {
       if (tokenIsProfane(t)) return true;
     }
 
-    // 2. Comprobar letras sueltas separadas por espacios o signos (ej: "p u t a", "h.d.p.")
     const spacedRuns = norm.match(/(?:^|[^a-zñ])([a-zñ](?:[\s._*\-]+[a-zñ]){2,})(?=$|[^a-zñ])/g) || [];
     for (const run of spacedRuns) {
       const joined = run.replace(/[^a-zñ]/g, '');
       if (tokenIsProfane(joined)) return true;
     }
 
-    // 3. Comprobar raíces fuertes sobre el texto compacto (sin espacios ni símbolos)
     const compact = norm.replace(/[^a-zñ]/g, '');
     const compactV1 = compact.replace(/([aeiou])\1+/g, '$1').replace(/([^aeiou])\1{2,}/g, '$1');
     const compactV2 = compact.replace(/([aeiou])\1+/g, '$1').replace(/([^aeiou])\1{2,}/g, '$1$1');
@@ -365,23 +374,91 @@
     return a;
   }
 
+  /* ---------- Liberación completa de ratón, teclado, pantalla completa y VR ---------- */
   function releaseControlsForUI() {
+    window.__egModalOpen = true;
+    if (document.body) document.body.classList.add('eg-modal-open');
+
     const scene = document.querySelector('a-scene');
+    const xrSession = (scene && scene.renderer && scene.renderer.xr && typeof scene.renderer.xr.getSession === 'function')
+      ? scene.renderer.xr.getSession()
+      : null;
+
+    wasInVRBeforeModal = Boolean((scene && scene.is && scene.is('vr-mode')) || xrSession);
+
+    // 1. Salir limpiamente de VR (A-Frame + sesión WebXR directa) para mostrar la UI 2D en las gafas
     if (scene && scene.is && scene.is('vr-mode') && typeof scene.exitVR === 'function') {
-      try { scene.exitVR(); } catch (e) {}
+      try {
+        const p = scene.exitVR();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      } catch (e) {}
     }
-    if (document.pointerLockElement && document.exitPointerLock) {
-      try { document.exitPointerLock(); } catch (e) {}
+    if (xrSession && typeof xrSession.end === 'function') {
+      try { xrSession.end().catch(() => {}); } catch (e) {}
     }
-    document.querySelectorAll('[look-controls]').forEach((cam) => {
-      try { cam.setAttribute('look-controls', 'enabled', false); } catch (e) {}
+
+    // 2. Salir de pantalla completa (evita que el canvas tape el modal en la Top Layer)
+    const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+    if (fsEl) {
+      try {
+        const exitFs = document.exitFullscreen || document.webkitExitFullscreen;
+        if (exitFs) {
+          const p = exitFs.call(document);
+          if (p && typeof p.catch === 'function') p.catch(() => {});
+        }
+      } catch (e) {}
+    }
+
+    // 3. Liberar el puntero del ratón (con reintentos por si había un bloqueo en curso)
+    const unlockPointer = () => {
+      if (document.pointerLockElement && document.exitPointerLock) {
+        try { document.exitPointerLock(); } catch (e) {}
+      }
+    };
+    unlockPointer();
+    setTimeout(unlockPointer, 60);
+    setTimeout(unlockPointer, 200);
+
+    // 4. Desactivar captura de eventos en la escena 3D y pausar controles de cámara/movimiento
+    if (scene) {
+      scene.style.setProperty('pointer-events', 'none', 'important');
+      if (scene.canvas) {
+        scene.canvas.style.setProperty('pointer-events', 'none', 'important');
+      }
+    }
+    document.querySelectorAll('[look-controls]').forEach((el) => {
+      try { el.setAttribute('look-controls', 'enabled', false); } catch (e) {}
+    });
+    document.querySelectorAll('[wasd-controls]').forEach((el) => {
+      try { el.setAttribute('wasd-controls', 'enabled', false); } catch (e) {}
     });
   }
 
-  function restoreControlsAfterUI() {
-    document.querySelectorAll('[look-controls]').forEach((cam) => {
-      try { cam.setAttribute('look-controls', 'enabled', true); } catch (e) {}
+  function restoreControlsAfterUI(opts) {
+    window.__egModalOpen = false;
+    if (document.body) document.body.classList.remove('eg-modal-open');
+
+    const scene = document.querySelector('a-scene');
+    if (scene) {
+      scene.style.removeProperty('pointer-events');
+      if (scene.canvas) {
+        scene.canvas.style.removeProperty('pointer-events');
+      }
+    }
+    document.querySelectorAll('[look-controls]').forEach((el) => {
+      try { el.setAttribute('look-controls', 'enabled', true); } catch (e) {}
     });
+    document.querySelectorAll('[wasd-controls]').forEach((el) => {
+      try { el.setAttribute('wasd-controls', 'enabled', true); } catch (e) {}
+    });
+
+    if (opts && opts.reenterVR && wasInVRBeforeModal && scene && typeof scene.enterVR === 'function') {
+      try {
+        const p = scene.enterVR();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      } catch (e) {}
+    }
+    wasInVRBeforeModal = false;
   }
 
   // Sin entidades HTML literales para evitar corrupción al copiar y pegar
@@ -424,6 +501,17 @@
     const style = document.createElement('style');
     style.id = 'egibide-run-styles';
     style.textContent = `
+      body.eg-modal-open {
+        cursor: auto !important;
+        overflow: hidden !important;
+      }
+      body.eg-modal-open a-scene,
+      body.eg-modal-open a-scene canvas,
+      body.eg-modal-open .a-canvas,
+      body.eg-modal-open .a-enter-vr,
+      body.eg-modal-open #crosshair {
+        pointer-events: none !important;
+      }
       #eg-timer-hud {
         position: fixed; top: 12px; right: 12px; z-index: 2147483640;
         background: rgba(8, 15, 28, 0.92); color: #f8fafc;
@@ -443,14 +531,14 @@
         background: rgba(239, 68, 68, 0.22); color: #fecaca;
         border: 1px solid #ef4444; border-radius: 8px;
         padding: 5px 10px; font-size: 11.5px; font-weight: 800;
-        cursor: pointer; pointer-events: auto !important;
+        cursor: pointer !important; pointer-events: auto !important;
       }
       .eg-hud-action-btn:hover { background: #ef4444; color: #fff; }
       .eg-hud-rate-btn {
         background: rgba(250, 204, 21, 0.2); color: #fef08a;
         border: 1px solid #facc15; border-radius: 8px;
         padding: 5px 10px; font-size: 11.5px; font-weight: 800;
-        cursor: pointer; pointer-events: auto !important;
+        cursor: pointer !important; pointer-events: auto !important;
       }
       .eg-hud-rate-btn:hover { background: #facc15; color: #1e1b04; }
 
@@ -460,18 +548,30 @@
         display: flex; align-items: center; justify-content: center;
         padding: 18px; font-family: system-ui, -apple-system, sans-serif; color: #f8fafc;
         pointer-events: auto !important;
+        cursor: default !important;
+        touch-action: auto !important;
+      }
+      .eg-modal-backdrop * {
+        pointer-events: auto !important;
+      }
+      .eg-modal-backdrop button,
+      .eg-modal-backdrop select {
+        cursor: pointer !important;
+      }
+      .eg-modal-backdrop input {
+        cursor: text !important;
       }
       .eg-modal-card {
         background: #0f1b2e; border: 2px solid #5af5c8; border-radius: 18px;
         padding: 24px 26px; width: 100%; max-width: 470px; max-height: 92vh;
         overflow-y: auto; text-align: center; box-shadow: 0 18px 46px rgba(0,0,0,0.68);
-        pointer-events: auto !important;
+        position: relative; z-index: 2147483647;
       }
       .eg-modal-card h2 { margin: 0 0 6px; color: #5af5c8; font-size: 22px; }
       .eg-modal-card p { margin: 6px 0 14px; color: #cbd5e1; font-size: 14px; line-height: 1.45; }
       .eg-stars { display: flex; justify-content: center; gap: 8px; margin: 14px 0 10px; }
       .eg-star-btn {
-        background: none; border: none; font-size: 40px; cursor: pointer;
+        background: none; border: none; font-size: 40px; cursor: pointer !important;
         color: #334155; transition: transform 0.12s, color 0.12s; padding: 2px;
       }
       .eg-star-btn.active { color: #facc15; text-shadow: 0 0 12px rgba(250,204,21,0.55); }
@@ -489,10 +589,10 @@
       }
       .eg-btn {
         padding: 11px 18px; border-radius: 10px; border: none;
-        font-weight: 800; font-size: 14px; cursor: pointer; margin: 6px 4px 0;
+        font-weight: 800; font-size: 14px; cursor: pointer !important; margin: 6px 4px 0;
       }
       .eg-btn-primary { background: #2ce8b5; color: #05261d; }
-      .eg-btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+      .eg-btn-primary:disabled { opacity: 0.45; cursor: not-allowed !important; }
       .eg-btn-danger { background: #ef4444; color: #fff; }
       .eg-btn-secondary { background: #334155; color: #f1f5f9; }
       .eg-stat-grid {
@@ -520,7 +620,11 @@
   }
 
   function isolateOverlayEvents(el) {
-    ['pointerdown', 'mousedown', 'touchstart', 'click'].forEach((ev) => {
+    [
+      'pointerdown', 'pointerup', 'mousedown', 'mouseup',
+      'touchstart', 'touchend', 'click', 'wheel',
+      'keydown', 'keyup', 'keypress'
+    ].forEach((ev) => {
       el.addEventListener(ev, (e) => e.stopPropagation(), false);
     });
   }
@@ -556,8 +660,8 @@
   function showRatingModal(options, onDone) {
     if (modalOpen) return;
     modalOpen = true;
-    releaseControlsForUI();
     injectStyles();
+    releaseControlsForUI();
 
     const wasSkipped = Boolean(options && options.skipped);
     const run = loadRun();
@@ -637,7 +741,7 @@
       }
       backdrop.remove();
       modalOpen = false;
-      restoreControlsAfterUI();
+      restoreControlsAfterUI({ reenterVR: false });
       if (typeof onDone === 'function') onDone();
     }
 
@@ -675,8 +779,8 @@
   function askSkipWithPenalty() {
     if (modalOpen || isSpecialPage()) return;
     modalOpen = true;
-    releaseControlsForUI();
     injectStyles();
+    releaseControlsForUI();
 
     const run = loadRun();
     if (run && run.active) pauseStartMs = Date.now();
@@ -699,7 +803,7 @@
     isolateOverlayEvents(backdrop);
     document.body.appendChild(backdrop);
 
-    function closeConfirm() {
+    function closeConfirm(reenterVR) {
       if (pauseStartMs > 0) {
         const cur = loadRun();
         if (cur && cur.active) {
@@ -710,12 +814,12 @@
       }
       backdrop.remove();
       modalOpen = false;
-      restoreControlsAfterUI();
+      restoreControlsAfterUI({ reenterVR });
     }
 
-    backdrop.querySelector('#eg-cancel-skip').addEventListener('click', closeConfirm);
+    backdrop.querySelector('#eg-cancel-skip').addEventListener('click', () => closeConfirm(true));
     backdrop.querySelector('#eg-confirm-skip').addEventListener('click', () => {
-      closeConfirm();
+      closeConfirm(false);
       markCurrentRoomFinished({ skipped: true });
     });
   }
@@ -765,8 +869,8 @@
     if (timeUpShown) return;
     timeUpShown = true;
     modalOpen = true;
-    releaseControlsForUI();
     injectStyles();
+    releaseControlsForUI();
 
     if (timerInterval) clearInterval(timerInterval);
 
@@ -842,6 +946,10 @@
     const previewEl = backdrop.querySelector('#eg-privacy-preview');
     const saveBtn = backdrop.querySelector('#eg-save-rank');
 
+    setTimeout(() => {
+      try { nameInput.focus(); } catch (e) {}
+    }, 150);
+
     function validatePlayerName() {
       const val = (nameInput.value || '').trim();
       const bad = contieneInsulto(val);
@@ -900,6 +1008,7 @@
       } catch (err) {
         saveBtn.disabled = false;
         saveBtn.textContent = 'Reintentar guardar';
+        nameErr.textContent = '⚠️ Error al guardar en Firebase (revisa las reglas de Realtime Database).';
         console.warn('[EgibideRun] Error guardando ranking:', err);
       }
       renderRankingInto(rankListEl, savedId);
