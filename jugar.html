@@ -4,7 +4,6 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Iniciando Escape Room Egibide...</title>
-  <script src="./egibide-run.js?v=6"></script>
   <style>
     body {
       background: #070d18; color: #f8fafc; font-family: system-ui, -apple-system, sans-serif;
@@ -24,9 +23,9 @@
     const REPO = 'dani-mar-mar/egibide-vr';
     const CARPETAS = ['automocion', 'soldadura', 'electromecanica', 'pintura', 'sostenibilidad'];
 
-    const MINUTOS_PARTIDA = 5; // Cambia a 15 si prefieres partidas largas
-    const CAMARAS_NEXO = 1;    // Cámaras del Nexo entre salas (1 o 2)
-    const MAX_NIVELES = 0;     // 0 = todas las salas disponibles
+    const MINUTOS_PARTIDA = 15;
+    const CAMARAS_NEXO = 2;
+    const MAX_NIVELES = 0; // 0 = todas las salas disponibles
 
     const SALAS_RESPALDO = [
       { path: 'electromecanica/Sala3.html', nombre: 'Electromecanica · Sala3' },
@@ -35,6 +34,16 @@
 
     const CACHE_KEY = 'egibide_salas_cache_v1';
     const CACHE_TTL_MS = 10 * 60 * 1000;
+
+    function cargarRunUltimo() {
+      return new Promise((resolve) => {
+        const s = document.createElement('script');
+        s.src = './egibide-run.js?t=' + Date.now();
+        s.onload = resolve;
+        s.onerror = resolve;
+        document.head.appendChild(s);
+      });
+    }
 
     async function obtenerSalas() {
       try {
@@ -83,7 +92,7 @@
 
     async function iniciarRecorrido() {
       const estadoEl = document.getElementById('estado');
-      const salas = await obtenerSalas();
+      const [salas] = await Promise.all([obtenerSalas(), cargarRunUltimo()]);
 
       if (!salas.length) {
         estadoEl.textContent = 'No se encontraron niveles disponibles.';
