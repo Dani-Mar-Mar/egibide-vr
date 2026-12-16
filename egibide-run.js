@@ -1,10 +1,11 @@
 /**
- * egibide-run.js (v6)
- * - Temporizador de 5 minutos por defecto en modo aleatorio (visible en todas las salas y el Nexo).
+ * egibide-run.js (v7)
+ * - Temporizador en modo aleatorio (visible en todas las salas y el Nexo).
  * - Sistema de puntos: +100 pts por sala superada, -50 pts por saltar sala con penalización.
  * - Botón "Saltar sala (-50 pts)" en HUD 2D y en pared 3D junto a "Reiniciar objetos".
- * - Intercepta y oculta menús de "Sala completada / Volver al menú / Siguiente sala"
- *   para mostrar directamente la valoración de 1-5 ★ y pasar a nexo.html.
+ * - Completa automáticamente métodos faltantes en window.EgibideVR (volverMenu, irSiguiente, registrarVictoria).
+ * - Detecta fin de sala (2D, 3D A-Frame y hooks), espera breve (1,8 s) o clic inmediato,
+ *   muestra valoración 1-5 ★ y pasa a nexo.html hacia la siguiente sala.
  */
 (function () {
   'use strict';
@@ -25,7 +26,7 @@
   ];
 
   const DEFAULT_MINUTOS = 5;
-  const NEXO_CAMARAS_TRANSICION = 1; // 1 cámara del Nexo entre salas para partidas de 5 min
+  const NEXO_CAMARAS_TRANSICION = 1;
   const PUNTOS_COMPLETAR = 100;
   const PENALIZACION_SALTAR = 50;
   const STORAGE_KEY = 'egibide_random_run_v2';
@@ -40,6 +41,8 @@
   let ratedThisPage = false;
   let timeUpShown = false;
   let modalOpen = false;
+  let victoryRegistered = false;
+  let victoryAutoTimer = null;
   let pauseStartMs = 0;
   let pageLoadedAt = Date.now();
   let freeStartMs = Date.now();
@@ -143,7 +146,6 @@
       const raw = localStorage.getItem(STORAGE_KEY) || sessionStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        // Descartar partidas abandonadas hace más de 2 minutos tras expirar
         if (parsed && parsed.active && parsed.endAt && (Date.now() - parsed.endAt > 120000)) {
           saveRun(null);
           return null;
@@ -151,7 +153,6 @@
         return parsed;
       }
 
-      // Compatibilidad automática si un jugar.html antiguo guardó egibide_modo = aleatorio
       if (!isSpecialPage() && localStorage.getItem('egibide_modo') === 'aleatorio') {
         const rawCola = JSON.parse(localStorage.getItem('egibide_cola') || '[]');
         if (Array.isArray(rawCola) && rawCola.length) {
@@ -211,7 +212,6 @@
     if (document.pointerLockElement && document.exitPointerLock) {
       try { document.exitPointerLock(); } catch (e) {}
     }
-    // Pausar look-controls mientras la ventana modal está abierta para no robar clics
     document.querySelectorAll('[look-controls]').forEach((cam) => {
       try { cam.setAttribute('look-controls', 'enabled', false); } catch (e) {}
     });
@@ -223,10 +223,14 @@
     });
   }
 
+  // Sin entidades HTML literales para evitar corrupción al copiar y pegar
   function escapeHtml(str) {
-    return String(str || '').replace(/[&<>"']/g, (m) => ({
-      '&': '&', '<': '<', '>': '>', '"': '"', "'": '''
-    }[m]));
+    const d = document.createElement('div');
+    d.textContent = String(str || '');
+    const amp = String.fromCharCode(38);
+    return d.innerHTML
+      .replace(/"/g, amp + 'quot;')
+      .replace(/'/g, amp + '#39;');
   }
 
   /* ---------- Anonimización RGPD: primera, central y última letra ---------- */
@@ -248,7 +252,7 @@
     return palabras.map(anonimizarPalabra).join(' ');
   }
 
-  /* ---------- Estilos HUD y Modales (z-index máximo para quedar siempre clicables) ---------- */
+  /* ---------- Estilos HUD y Modales ---------- */
   function injectStyles() {
     if (document.getElementById('egibide-run-styles')) return;
     const style = document.createElement('style');
@@ -726,7 +730,6 @@
       const skipBtn = hud.querySelector('#eg-hud-skip');
       if (skipBtn) skipBtn.addEventListener('click', askSkipWithPenalty);
     } else {
-      // Modo libre (sala suelta abierta desde el menú)
       hud.innerHTML = `
         <div class="eg-hud-row">
           <span class="eg-hud-clock" id="eg-hud-clock">⏱️ 0:00</span>
@@ -805,7 +808,6 @@
     const placeButton = () => {
       if (document.getElementById('eg-wall-skip-btn')) return;
 
-      // Buscar un botón existente de "Reiniciar objetos" o "Reset" en la escena
       let anchorEl = null;
       const candidates = scene.querySelectorAll('a-entity, a-box, a-plane, a-text');
       for (const el of candidates) {
@@ -842,7 +844,6 @@
         btn.object3D.position.copy(wp);
         btn.object3D.quaternion.copy(wq);
       } else {
-        // Si no hay botón de reinicio detectable, colocarlo a un lado del punto de inicio
         const rig = document.getElementById('rig') || document.querySelector('[camera], a-camera');
         const rp = new THREE.Vector3(0, 0, 0);
         if (rig && rig.object3D) {
@@ -884,6 +885,11 @@
 
   /* ---------- 5. REGISTRO DE SALA COMPLETADA / SALTADA ---------- */
   function markCurrentRoomFinished(opts, afterCallback) {
+    if (victoryAutoTimer) {
+      clearTimeout(victoryAutoTimer);
+      victoryAutoTimer = null;
+    }
+
     if (isSpecialPage()) {
       if (typeof afterCallback === 'function') afterCallback();
       return;
@@ -922,7 +928,10 @@
     });
   }
 
-  /* ---------- 6. DETECTOR UNIVERSAL DE PANTALLAS DE VICTORIA EN CUALQUIER SALA ---------- */
+  /* ---------- 6. DETECTOR UNIVERSAL DE PANTALLAS DE VICTORIA (2D Y 3D) ---------- */
+  const WIN_REGEX =
+    /sala\s+completada|men[uú]\s+completado|misi[oó]n\s+completada|escape\s+completado|has\s+escapado|prueba\s+superada|nivel\s+superado|reto\s+superado|m[oó]dulo\s+completado|taller\s+completado|¡?enhorabuena!?|¡?felicidades!?|¡?lo\s+conseguiste!?|¡?victoria!?|has\s+ganado/i;
+
   function hideRoomVictoryOverlay(el) {
     if (!el || el === document.body || el === document.documentElement) return;
     let target = el;
@@ -940,10 +949,7 @@
     target.style.setProperty('pointer-events', 'none', 'important');
   }
 
-  function scanForVictoryScreen() {
-    if (ratedThisPage || modalOpen || timeUpShown || isSpecialPage()) return;
-    if (Date.now() - pageLoadedAt < 1400) return;
-
+  function findVictoryMatch() {
     const nodes = document.querySelectorAll('div, section, dialog, aside');
     for (const el of nodes) {
       if (!el.isConnected) continue;
@@ -960,28 +966,71 @@
       const txt = (el.innerText || '').trim().toLowerCase();
       if (!txt || txt.length > 750) continue;
 
-      const hasBrokenButtons = txt.includes('volver al men') && txt.includes('siguiente sala');
-      const hasWinPhrase =
-        /sala\s+completada|men[uú]\s+completado|misi[oó]n\s+completada|escape\s+completado|has\s+escapado|prueba\s+superada|¡enhorabuena|enhorabuena!|taller\s+completado/i.test(txt);
+      const hasEndButtons =
+        (txt.includes('volver al men') || txt.includes('continuar')) &&
+        (txt.includes('siguiente') || txt.includes('salir'));
 
-      if (hasBrokenButtons || hasWinPhrase) {
-        hideRoomVictoryOverlay(el);
-        markCurrentRoomFinished({ skipped: false });
-        return;
+      if (hasEndButtons || WIN_REGEX.test(txt)) {
+        return { overlayEl: el };
       }
+    }
+
+    const vrTexts = document.querySelectorAll('a-text, [text]');
+    for (const el of vrTexts) {
+      if (el.getAttribute('visible') === false || el.getAttribute('visible') === 'false') continue;
+      if (el.object3D && !el.object3D.visible) continue;
+      const raw = el.getAttribute('value') ||
+        (typeof el.getAttribute('text') === 'string'
+          ? el.getAttribute('text')
+          : (el.getAttribute('text') && el.getAttribute('text').value)) || '';
+      if (raw && WIN_REGEX.test(String(raw))) {
+        return { overlayEl: null };
+      }
+    }
+
+    return null;
+  }
+
+  function triggerVictoryWithWait(overlayEl, delayMs = 1800) {
+    if (ratedThisPage || modalOpen || timeUpShown || victoryAutoTimer) return;
+    victoryRegistered = true;
+
+    if (overlayEl) {
+      overlayEl.style.cursor = 'pointer';
+      overlayEl.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        hideRoomVictoryOverlay(overlayEl);
+        markCurrentRoomFinished({ skipped: false });
+      }, { once: true, capture: true });
+    }
+
+    victoryAutoTimer = setTimeout(() => {
+      victoryAutoTimer = null;
+      if (overlayEl) hideRoomVictoryOverlay(overlayEl);
+      markCurrentRoomFinished({ skipped: false });
+    }, delayMs);
+  }
+
+  function scanForVictoryScreen() {
+    if (ratedThisPage || modalOpen || timeUpShown || victoryAutoTimer || isSpecialPage()) return;
+    if (Date.now() - pageLoadedAt < 1400) return;
+
+    const match = findVictoryMatch();
+    if (match) {
+      triggerVictoryWithWait(match.overlayEl, 1800);
     }
   }
 
   function startVictoryWatchers() {
     if (isSpecialPage()) return;
 
-    // 1. Interceptar clics si alguien pulsa "Siguiente sala" o "Volver al menú"
     document.addEventListener('click', (e) => {
       if (modalOpen) return;
-      const btn = e.target && e.target.closest ? e.target.closest('button, a') : null;
+      const btn = e.target && e.target.closest ? e.target.closest('button, a, [role="button"]') : null;
       if (!btn || btn.closest('#eg-timer-hud') || btn.closest('.eg-modal-backdrop')) return;
       const label = (btn.innerText || btn.textContent || '').trim().toLowerCase();
-      if (/siguiente\s+sala|volver\s+al\s+men/i.test(label)) {
+      if (/siguiente(\s+sala|\s+nivel|\s+m[oó]dulo)?|volver\s+al\s+men|continuar\s+al\s+siguiente|salir\s+de\s+la\s+sala/i.test(label)) {
         const run = loadRun();
         if (run && run.active) {
           e.preventDefault();
@@ -992,46 +1041,68 @@
       }
     }, true);
 
-    // 2. Vigilar cambios en el DOM + escaneo ligero cada 650 ms
     const mo = new MutationObserver(() => scanForVictoryScreen());
     if (document.body) {
-      mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class', 'hidden'] });
+      mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class', 'hidden', 'visible'] });
     }
     setInterval(scanForVictoryScreen, 650);
   }
 
-  /* ---------- Hook de EgibideVR (con reintentos por orden de carga) ---------- */
+  /* ---------- Hook y polyfill seguro de window.EgibideVR ---------- */
   function hookEgibideVR() {
-    if (!window.EgibideVR || window.EgibideVR.__egRunHooked) return;
+    window.EgibideVR = window.EgibideVR || {};
+    if (window.EgibideVR.__egRunHooked) return;
     window.EgibideVR.__egRunHooked = true;
 
-    if (typeof window.EgibideVR.registrarVictoria === 'function') {
-      const origWin = window.EgibideVR.registrarVictoria.bind(window.EgibideVR);
-      window.EgibideVR.registrarVictoria = function () {
-        const res = origWin.apply(this, arguments);
-        setTimeout(() => {
-          scanForVictoryScreen();
-          markCurrentRoomFinished({ skipped: false });
-        }, 450);
-        return res;
-      };
-    }
+    const origWin = typeof window.EgibideVR.registrarVictoria === 'function'
+      ? window.EgibideVR.registrarVictoria.bind(window.EgibideVR)
+      : null;
 
-    if (typeof window.EgibideVR.irSiguiente === 'function') {
-      const origNext = window.EgibideVR.irSiguiente.bind(window.EgibideVR);
-      window.EgibideVR.irSiguiente = function () {
-        const run = loadRun();
-        if (run && run.active) {
+    window.EgibideVR.registrarVictoria = function () {
+      const res = origWin ? origWin.apply(this, arguments) : undefined;
+      victoryRegistered = true;
+      const match = findVictoryMatch();
+      triggerVictoryWithWait(match ? match.overlayEl : null, 1500);
+      return res;
+    };
+
+    const origNext = typeof window.EgibideVR.irSiguiente === 'function'
+      ? window.EgibideVR.irSiguiente.bind(window.EgibideVR)
+      : null;
+
+    window.EgibideVR.irSiguiente = function () {
+      const run = loadRun();
+      if (run && run.active) {
+        markCurrentRoomFinished({ skipped: false });
+        return;
+      }
+      if (!ratedThisPage && !isSpecialPage()) {
+        markCurrentRoomFinished({ skipped: false }, () => {
+          if (origNext) origNext.apply(this, arguments);
+          else location.href = new URL('index.html', BASE_URL).href;
+        });
+        return;
+      }
+      if (origNext) return origNext.apply(this, arguments);
+      location.href = new URL('index.html', BASE_URL).href;
+    };
+
+    const origMenu = typeof window.EgibideVR.volverMenu === 'function'
+      ? window.EgibideVR.volverMenu.bind(window.EgibideVR)
+      : null;
+
+    window.EgibideVR.volverMenu = function () {
+      const run = loadRun();
+      if (run && run.active && !isSpecialPage()) {
+        // Si ya ha terminado la sala (o está en el cartel final), avanzar al Nexo / siguiente sala
+        if (victoryRegistered || victoryAutoTimer || findVictoryMatch()) {
           markCurrentRoomFinished({ skipped: false });
           return;
         }
-        if (!ratedThisPage && !isSpecialPage()) {
-          markCurrentRoomFinished({ skipped: false }, () => origNext.apply(this, arguments));
-          return;
-        }
-        return origNext.apply(this, arguments);
-      };
-    }
+      }
+      if (origMenu) return origMenu.apply(this, arguments);
+      location.href = new URL('index.html', BASE_URL).href;
+    };
   }
 
   /* ---------- API Pública: window.EgibideRun ---------- */
@@ -1078,13 +1149,10 @@
     startVictoryWatchers();
     inject3DWallSkipButton();
 
-    // Reintentar enganchar EgibideVR unos segundos por si carga después
     let tries = 0;
     const hookTimer = setInterval(() => {
-      hookEgibideVR();
-      if (++tries > 15 || (window.EgibideVR && window.EgibideVR.__egRunHooked)) {
-        clearInterval(hookTimer);
-      }
+      if (window.EgibideVR && !window.EgibideVR.__egRunHooked) hookEgibideVR();
+      if (++tries > 15) clearInterval(hookTimer);
     }, 300);
 
     const params = new URLSearchParams(location.search);
