@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Escape Room VR EGIBIDE — Taller de Automoción y Salida Segura</title>
+  <script src="../egibide-core.js"></script>
   <!-- A-Frame 1.6.0 compatible con WebXR y Pico Neo 3 Pro -->
   <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
   <style>
@@ -183,80 +184,6 @@
       flex-wrap: wrap;
     }
 
-    /* Menú de inicio */
-    #introOverlay {
-      position: fixed;
-      inset: 0;
-      z-index: 50;
-      background: #090e16;
-      display: flex;
-      align-items: flex-start;
-      justify-content: center;
-      padding: 24px;
-      overflow-y: auto;
-    }
-    #introCard {
-      max-width: 980px;
-      width: 100%;
-      margin: auto 0;
-      display: flex;
-      flex-direction: column;
-      gap: 24px;
-    }
-    .menu-hero {
-      display: grid;
-      grid-template-columns: 1.35fr 0.9fr;
-      gap: 24px;
-      align-items: center;
-    }
-    @media (max-width: 820px) {
-      .menu-hero { grid-template-columns: 1fr; }
-    }
-    .menu-kicker {
-      font-size: 12px;
-      font-weight: 700;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: #fbbf24;
-      margin-bottom: 8px;
-    }
-    #introCard h1 {
-      font-size: clamp(24px, 3.4vw, 38px);
-      font-weight: 800;
-      line-height: 1.14;
-      margin-bottom: 12px;
-      color: #ffffff;
-    }
-    .menu-lead {
-      font-size: 14.5px;
-      line-height: 1.58;
-      color: #cbd5e1;
-      margin-bottom: 18px;
-    }
-    .menu-panel {
-      background: #111827;
-      border: 1px solid rgba(148, 163, 184, 0.24);
-      border-radius: 12px;
-      padding: 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-    .menu-panel h3 {
-      font-size: 14px;
-      color: #fbbf24;
-    }
-    .menu-panel ul {
-      padding-left: 18px;
-      font-size: 12.5px;
-      color: #cbd5e1;
-      line-height: 1.55;
-    }
-    .intro-actions {
-      display: flex;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
     .btn-primary {
       background: #dc2626;
       color: #ffffff;
@@ -279,7 +206,6 @@
       cursor: pointer;
     }
     .btn-secondary:hover { background: #334155; }
-    .vr-hidden { display: none !important; }
   </style>
 </head>
 <body>
@@ -313,32 +239,6 @@
       <div class="completed-actions">
         <button id="btnNextRoom" class="btn-primary" type="button">SIGUIENTE SALA</button>
         <button id="btnReplayRoom" class="btn-secondary" type="button">Jugar de nuevo</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Menú Principal -->
-  <div id="introOverlay">
-    <div id="introCard">
-      <div class="menu-hero">
-        <div>
-          <div class="menu-kicker">EGIBIDE Automoción VR · 10:00 Minutos · WebXR / Pico Neo 3 Pro</div>
-          <h1>Escape Room VR: Taller de Automoción y Salida Segura</h1>
-          <p class="menu-lead">Recorre el taller, usa la escalera para acceder al foso, repara el vehículo y limpia los charcos antes de salir al callejón navideño.</p>
-          <div class="intro-actions">
-            <button id="btnStartPc" class="btn-primary" type="button">Entrar al Taller VR</button>
-            <button id="btnStartVr" class="btn-secondary" type="button">Iniciar directamente en VR</button>
-          </div>
-        </div>
-        <div class="menu-panel">
-          <h3>Mecánicas Clave de la Sala</h3>
-          <ul>
-            <li><strong>Ventana al Callejón:</strong> mira desde el taller hacia el callejón navideño iluminado antes de abrir la puerta de salida.</li>
-            <li><strong>Rayo McQueen (#95) y Capó:</strong> abre el capó, añade refrigerante y monta la rueda de la Sala de Ruedas.</li>
-            <li><strong>Foso y Sala del Trapero:</strong> usa la escalera portátil para bajar al foso a por el refrigerante y usa el único trapero para secar el agua (incluida la cercana a la salida).</li>
-            <li><strong>Salida segura:</strong> termina la reparación y limpia los dos charcos antes de abrir la puerta al callejón navideño.</li>
-          </ul>
-        </div>
       </div>
     </div>
   </div>
@@ -948,7 +848,6 @@
          REFERENCIAS DEL DOM Y ESTADO DE LA SALA
          ===================================================================== */
       const sceneEl = document.getElementById('scene');
-      const introOverlayEl = document.getElementById('introOverlay');
       const completedOverlayEl = document.getElementById('completedOverlay');
       const completedSummaryEl = document.getElementById('completedSummary');
       const toastEl = document.getElementById('toastBanner');
@@ -981,8 +880,7 @@
       const rightHandEl = document.getElementById('rightHand');
 
       const game = {
-        started: false,
-        roomNumber: 1,
+        started: true,
         timeLeft: 600,
         heldItem: null, // 'wheel' | 'mop' | 'ladder' | 'coolant'
         ladderInPit: false,
@@ -1035,7 +933,7 @@
 
       function updateHud() {
         const prog = computeProgress();
-        hudStepEl.textContent = `Progreso: ${prog}/6 · Sala ${game.roomNumber}`;
+        hudStepEl.textContent = `Progreso: ${prog}/6 · Sala 4`;
         hudTimerEl.textContent = `Tiempo: ${formatTime(game.timeLeft)}`;
         hudTimerEl.classList.remove('warn', 'danger');
         if (game.timeLeft <= 60) hudTimerEl.classList.add('danger');
@@ -1319,6 +1217,9 @@
         completedSummaryEl.textContent = `Tiempo restante: ${formatTime(game.timeLeft)}. Has reparado el vehículo, limpiado los charcos y completado la salida segura del taller.`;
         completedOverlayEl.classList.add('active');
         updateHud();
+        if (window.EgibideVR && typeof window.EgibideVR.registrarVictoria === 'function') {
+          window.EgibideVR.registrarVictoria();
+        }
         return true;
       }
 
@@ -1488,28 +1389,18 @@
       });
 
       // Botones del menú, HUD y modal de finalización
-      function startGame(enterVr = false) {
-        introOverlayEl.classList.add('vr-hidden');
-        game.started = true;
-        updateHud();
-        showToast('Bienvenido al taller. Mira por la ventana al callejón o ve a por la rueda y el trapero.');
-        if (enterVr && sceneEl.enterVR) {
-          sceneEl.enterVR().catch(() => {});
-        }
-      }
-
-      document.getElementById('btnStartPc').addEventListener('click', () => startGame(false));
-      document.getElementById('btnStartVr').addEventListener('click', () => startGame(true));
       document.getElementById('btnVrEnter').addEventListener('click', () => {
         if (sceneEl.enterVR) sceneEl.enterVR().catch(() => {});
       });
       document.getElementById('btnMenuBack').addEventListener('click', () => {
-        game.started = false;
-        introOverlayEl.classList.remove('vr-hidden');
+        if (window.EgibideVR && typeof window.EgibideVR.volverMenu === 'function') {
+          window.EgibideVR.volverMenu();
+        } else {
+          window.location.href = '../index.html';
+        }
       });
 
-      function resetRoom(nextRoom = false) {
-        if (nextRoom) game.roomNumber++;
+      function resetRoom() {
         game.timeLeft = 600;
         game.heldItem = null;
         game.ladderInPit = false;
@@ -1549,12 +1440,18 @@
         mcQueenEngineBayEl.setAttribute('visible', 'false');
         mcQueenMountedRearRightWheelEl.setAttribute('visible', 'false');
         updateHud();
-        showToast(nextRoom ? `Cargada Sala ${game.roomNumber}.` : 'Sala reiniciada.');
+        showToast('Sala reiniciada.');
       }
 
-      document.getElementById('btnResetRoom').addEventListener('click', () => resetRoom(false));
-      document.getElementById('btnReplayRoom').addEventListener('click', () => resetRoom(false));
-      document.getElementById('btnNextRoom').addEventListener('click', () => resetRoom(true));
+      document.getElementById('btnResetRoom').addEventListener('click', resetRoom);
+      document.getElementById('btnReplayRoom').addEventListener('click', () => window.location.reload());
+      document.getElementById('btnNextRoom').addEventListener('click', () => {
+        if (window.EgibideVR && typeof window.EgibideVR.irSiguiente === 'function') {
+          window.EgibideVR.irSiguiente();
+        } else {
+          window.location.href = '../index.html';
+        }
+      });
 
       /* =====================================================================
          BUCLE PRINCIPAL DE SIMULACIÓN Y MOVIMIENTO
