@@ -45,7 +45,8 @@
 </head>
 <body>
   <div id="pc-hud">
-    <b>Prueba PC:</b> WASD mover · Arrastrar ratón mirar · Clic izq. pulsar letras/botones o coger/soltar armas.<br>
+    <b>Prueba PC:</b> WASD mover · Arrastrar ratón mirar · Clic izq. pulsar letras/botones o coger/soltar herramientas.<br>
+    <b>Uso seguro:</b> simulación virtual; utiliza las herramientas únicamente sobre los sensores luminosos.
     <b>VR Pico Neo 3:</b> Joystick izq. mover · Joystick der. giro 30° · Grip/Gatillo coger.
   </div>
   <div id="impact-flash"></div>
@@ -713,7 +714,7 @@
         );
         applyTex(
           document.getElementById('weaponRackLabel'),
-          createTextBannerTexture('ARMAS TALLER', '#0f172a', '#fde047', 'Coge y golpea', 58)
+          createTextBannerTexture('HERRAMIENTAS DE TALLER', '#0f172a', '#fde047', 'Reinicia los sensores', 58)
         );
         applyTex(
           document.getElementById('victoryTitlePlane'),
@@ -1313,7 +1314,7 @@
           if (this.step === 1) this.advanceToStep2_Skeletons();
         });
 
-        // Combate PC al hacer clic con arma
+        // Interacción PC con herramienta sobre sensores de los autómatas
         this.sceneEl.addEventListener('pc-weapon-swing', (e) => {
           if (this.skeletonsActive) this.checkWeaponHitSkeleton(e.detail.weaponEl, 1.55);
         });
@@ -1564,52 +1565,22 @@
           sk.setAttribute('position', `${sp.x} -22 ${sp.z}`);
           sk.setAttribute('visible', false);
 
-          // Construcción multiprimitiva de esqueleto soldador
-          const boneMat = 'color: #e2e8f0; roughness: 0.65; metalness: 0.1';
-          const parts = [
-            // Piernas
-            { tag: 'a-cylinder', pos: '-0.10 0.36 0', r: 0.032, h: 0.72 },
-            { tag: 'a-cylinder', pos: '0.10 0.36 0', r: 0.032, h: 0.72 },
-            // Pelvis y columna
-            { tag: 'a-box', pos: '0 0.74 0', w: 0.28, h: 0.09, d: 0.14 },
-            { tag: 'a-cylinder', pos: '0 1.02 0', r: 0.03, h: 0.52 },
-            // Costillas
-            { tag: 'a-box', pos: '0 1.18 0', w: 0.32, h: 0.04, d: 0.16 },
-            { tag: 'a-box', pos: '0 1.08 0', w: 0.30, h: 0.04, d: 0.15 },
-            { tag: 'a-box', pos: '0 0.98 0', w: 0.26, h: 0.04, d: 0.14 },
-            // Brazos hacia delante
-            { tag: 'a-cylinder', pos: '-0.22 1.12 0.18', rot: '-65 0 10', r: 0.025, h: 0.46 },
-            { tag: 'a-cylinder', pos: '0.22 1.12 0.18', rot: '-65 0 -10', r: 0.025, h: 0.46 },
-            // Cráneo y mandíbula
-            { tag: 'a-sphere', pos: '0 1.44 0', r: 0.13 },
-            { tag: 'a-box', pos: '0 1.32 0.05', w: 0.11, h: 0.07, d: 0.12 }
-          ];
-
-          parts.forEach((p) => {
-            const el = document.createElement(p.tag);
-            el.setAttribute('class', 'skeleton-hit');
-            el.setAttribute('position', p.pos);
-            if (p.rot) el.setAttribute('rotation', p.rot);
-            if (p.r) el.setAttribute('radius', p.r);
-            if (p.h) el.setAttribute('height', p.h);
-            if (p.w) el.setAttribute('width', p.w);
-            if (p.d) el.setAttribute('depth', p.d);
-            el.setAttribute('material', boneMat);
-            sk.appendChild(el);
-          });
-
-          // Ojos rojos brillantes del esqueleto
-          [-0.045, 0.045].forEach((ex) => {
-            const eye = document.createElement('a-sphere');
-            eye.setAttribute('position', `${ex} 1.46 0.115`);
-            eye.setAttribute('radius', 0.022);
-            eye.setAttribute('material', 'color: #ef4444; emissive: #ff0000; emissiveIntensity: 1.8');
-            sk.appendChild(eye);
-          });
+          const stand = document.createElement('a-cylinder');
+          stand.setAttribute('position', '0 0.5 0');
+          stand.setAttribute('radius', '0.08');
+          stand.setAttribute('height', '1');
+          stand.setAttribute('color', '#475569');
+          sk.appendChild(stand);
+          const sensor = document.createElement('a-sphere');
+          sensor.setAttribute('position', '0 1 0');
+          sensor.setAttribute('radius', '0.2');
+          sensor.setAttribute('material', 'color: #38bdf8; emissive: #0ea5e9; emissiveIntensity: 1.8');
+          sk.appendChild(sensor);
 
           container.appendChild(sk);
           this.skeletons.push({
             el: sk,
+            sensor,
             alive: true,
             speed: 0.62 + idx * 0.08,
             hitCooldown: 0
@@ -1644,8 +1615,8 @@
 
       defeatSkeleton(sk) {
         sk.alive = false;
-        sk.el.setAttribute('visible', false);
-        SoundFX.boneBreak();
+        sk.sensor.setAttribute('material', 'color: #22c55e; emissive: #16a34a; emissiveIntensity: 1.2');
+        SoundFX.snap();
         const pos = sk.el.object3D.position.clone().add(new THREE.Vector3(0, 1.0, 0));
         this.spawnParticles(pos, '#e2e8f0', 18);
         this.spawnParticles(pos, '#fbbf24', 10);
@@ -1714,8 +1685,8 @@
           line1 = '2. ¡Foso abierto! Lánzate esquivando los';
           line2 = 'pilares metálicos hasta caer en la piscina.';
         } else if (this.step === 2) {
-          line1 = '3. Sal de la piscina, coge un arma del';
-          line2 = 'soporte y acaba con los 3 esqueletos.';
+          line1 = '3. Sal de la piscina y usa una herramienta';
+          line2 = 'acercándola a los 3 sensores del taller.';
         } else {
           line1 = '¡SOLDADORA DE HIELO RECUPERADA!';
           line2 = 'Santa ya puede soldar su iglú en Antártida.';
@@ -1809,42 +1780,19 @@
 
         // IA y combate de esqueletos en cisterna
         if (this.skeletonsActive && this.step === 2) {
-          const rigPos = document.getElementById('rig').object3D.position;
           const hammerEl = document.getElementById('objHammer');
           const plasmaEl = document.getElementById('objPlasmaRod');
           const pdH = this.grabSys.physData.get(hammerEl);
           const pdP = this.grabSys.physData.get(plasmaEl);
 
           // Detección impacto físico con armas (sostenidas en VR o lanzadas)
-          if (pdH && (pdH.heldBy || pdH.vel.lengthSq() > 0.25)) {
+          if (pdH && pdH.heldBy) {
             this.checkWeaponHitSkeleton(hammerEl, 0.98);
           }
-          if (pdP && (pdP.heldBy || pdP.vel.lengthSq() > 0.25)) {
+          if (pdP && pdP.heldBy) {
             this.checkWeaponHitSkeleton(plasmaEl, 1.05);
           }
 
-          for (const sk of this.skeletons) {
-            if (!sk.alive) continue;
-            const p = sk.el.object3D.position;
-            const dx = rigPos.x - p.x;
-            const dz = rigPos.z - p.z;
-            const dist = Math.hypot(dx, dz);
-
-            if (dist > 0.05) {
-              sk.el.object3D.lookAt(rigPos.x, p.y, rigPos.z);
-              p.x += (dx / dist) * sk.speed * dt;
-              p.z += (dz / dist) * sk.speed * dt;
-            }
-
-            if (sk.hitCooldown > 0) sk.hitCooldown -= dt;
-            if (dist < 0.58 && sk.hitCooldown <= 0) {
-              sk.hitCooldown = 1.2;
-              SoundFX.error();
-              this.flashImpact();
-              rigPos.x = Math.max(-3.0, Math.min(3.0, rigPos.x + (dx / Math.max(0.1, dist)) * 0.55));
-              rigPos.z = Math.max(-2.0, Math.min(4.0, rigPos.z + (dz / Math.max(0.1, dist)) * 0.55));
-            }
-          }
         }
       }
     });

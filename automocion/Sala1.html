@@ -441,26 +441,23 @@
           <a-torus id="hub-ring-rr" rotation="0 90 0" radius="0.22" radius-tubular="0.015" color="#ef4444" material="emissive: #ef4444; emissiveIntensity: 0.75"></a-torus>
         </a-entity>
 
-        <!-- ZONA DE CONDUCCIÓN Y PUENTE ELÉCTRICO -->
+        <!-- ZONA DE CONDUCCIÓN Y PANEL DIDÁCTICO -->
         <a-entity id="car-cockpit" position="-0.36 0.66 0.14">
           <a-torus position="0 0.25 -0.34" rotation="-28 0 0" radius="0.15" radius-tubular="0.02" color="#1e293b"></a-torus>
           <a-plane id="hotwire-diagram" position="0.36 0.28 -0.45" rotation="-15 0 0" width="0.52" height="0.26"></a-plane>
 
-          <a-entity id="wire-red" class="interactable" data-type="hotwire" data-wire="red" data-label="Cable Rojo (+12V Batería) — Clic/Tocar para puente" position="-0.14 0.08 -0.38">
-            <a-cylinder radius="0.018" height="0.24" color="#ef4444" material="emissive: #dc2626; emissiveIntensity: 0.45"></a-cylinder>
-            <a-sphere position="0 -0.11 0" radius="0.026" color="#f59e0b" material="metalness: 0.9"></a-sphere>
+          <a-entity id="wire-red" class="interactable" data-type="hotwire" data-wire="red" data-label="Botón rojo — Comprobar batería en el panel simulado" position="-0.14 0.08 -0.38">
+            <a-box width="0.1" height="0.1" depth="0.045" color="#ef4444" material="emissive: #dc2626; emissiveIntensity: 0.45"></a-box>
             <a-box width="0.12" height="0.28" depth="0.14" material="opacity: 0; transparent: true"></a-box>
           </a-entity>
 
-          <a-entity id="wire-yellow" class="interactable" data-type="hotwire" data-wire="yellow" data-label="Cable Amarillo (Contacto IGN) — Unir con Rojo" position="0 0.08 -0.38">
-            <a-cylinder radius="0.018" height="0.24" color="#eab308" material="emissive: #ca8a04; emissiveIntensity: 0.45"></a-cylinder>
-            <a-sphere position="0 -0.11 0" radius="0.026" color="#f59e0b" material="metalness: 0.9"></a-sphere>
+          <a-entity id="wire-yellow" class="interactable" data-type="hotwire" data-wire="yellow" data-label="Botón amarillo — Comprobar contacto en el panel simulado" position="0 0.08 -0.38">
+            <a-box width="0.1" height="0.1" depth="0.045" color="#eab308" material="emissive: #ca8a04; emissiveIntensity: 0.45"></a-box>
             <a-box width="0.12" height="0.28" depth="0.14" material="opacity: 0; transparent: true"></a-box>
           </a-entity>
 
-          <a-entity id="wire-green" class="interactable" data-type="hotwire" data-wire="green" data-label="Cable Verde (Motor de Arranque) — Tocar tras puente Rojo+Amarillo" position="0.14 0.08 -0.38">
-            <a-cylinder radius="0.018" height="0.24" color="#22c55e" material="emissive: #16a34a; emissiveIntensity: 0.45"></a-cylinder>
-            <a-sphere position="0 -0.11 0" radius="0.026" color="#f59e0b" material="metalness: 0.9"></a-sphere>
+          <a-entity id="wire-green" class="interactable" data-type="hotwire" data-wire="green" data-label="Botón verde — Completar diagnóstico simulado" position="0.14 0.08 -0.38">
+            <a-box width="0.1" height="0.1" depth="0.045" color="#22c55e" material="emissive: #16a34a; emissiveIntensity: 0.45"></a-box>
             <a-box width="0.12" height="0.28" depth="0.14" material="opacity: 0; transparent: true"></a-box>
           </a-entity>
 
@@ -529,7 +526,7 @@
       // 1. ESTADO GLOBAL Y CONFIGURACIÓN DEL JUEGO
       // =========================================================================
       const GAME = {
-        phase: 1, // 1: Vaso M20 + Pistola + Ruedas, 2: Puente eléctrico, 3: Llave portón, 4: Huida de Baltasar, 5: Victoria
+        phase: 1, // 1: Vaso M20 + Pistola + Ruedas, 2: Prueba en panel didáctico, 3: Llave portón, 4: Simulacro de evacuación, 5: Victoria
         startTime: performance.now(),
         elapsedSeconds: 0,
         penaltySeconds: 0,
@@ -838,11 +835,11 @@
           ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, w, h);
           ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 4; ctx.strokeRect(4, 4, w - 8, h - 8);
           ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 22px sans-serif'; ctx.textAlign = 'center';
-          ctx.fillText('ESQUEMA PUENTE ARRANQUE', w / 2, 34);
+          ctx.fillText('PANEL DIDÁCTICO · SIMULACIÓN', w / 2, 34);
           ctx.font = 'bold 19px sans-serif';
-          ctx.fillStyle = '#f87171'; ctx.fillText('1. Cable ROJO (+12V)', w / 2, 74);
-          ctx.fillStyle = '#facc15'; ctx.fillText('2. Unir con AMARILLO (Contacto)', w / 2, 112);
-          ctx.fillStyle = '#4ade80'; ctx.fillText('3. Pulsar VERDE (Arranque)', w / 2, 150);
+          ctx.fillStyle = '#f87171'; ctx.fillText('1. Botón ROJO · batería', w / 2, 74);
+          ctx.fillStyle = '#facc15'; ctx.fillText('2. Botón AMARILLO · contacto', w / 2, 112);
+          ctx.fillStyle = '#4ade80'; ctx.fillText('3. Botón VERDE · diagnóstico', w / 2, 150);
         });
 
         applyCanvasToEl(document.getElementById('exit-arch-sign'), 'exit-arch', 512, 64, (ctx, w, h) => {
@@ -855,7 +852,7 @@
           ctx.fillStyle = 'rgba(127, 29, 29, 0.92)'; ctx.fillRect(0, 0, w, h);
           ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 4; ctx.strokeRect(2, 2, w - 4, h - 4);
           ctx.fillStyle = '#fef08a'; ctx.font = 'bold 28px sans-serif'; ctx.textAlign = 'center';
-          ctx.fillText('¡BALTASAR TE PERSIGUE!', w / 2, 50);
+          ctx.fillText('COORDINADOR DEL SIMULACRO', w / 2, 50);
         });
 
         updateCarDoorSign();
@@ -875,15 +872,15 @@
           return `Fase 1: ${statusSocket}. Coloca y aprieta las 4 ruedas (${mountedCount}/4 puestas, ${boltedCount}/4 apretadas).`;
         }
         if (GAME.phase === 2) {
-          return 'Fase 2: Abre la puerta del coche, entra al asiento y haz el puente (Rojo + Amarillo -> Verde).';
+          return 'Fase 2: Entra al coche y completa la prueba simulada del circuito en el panel didáctico. No manipules cableado de vehículos reales.';
         }
         if (GAME.phase === 3) {
           return 'Fase 3: ¡Motor encendido! Busca en la mesa la llave EG-20 (etiqueta dorada) y abre el portón.';
         }
         if (GAME.phase === 4) {
-          return '¡CORRE! Baltasar va a por ti. ¡Abre la puerta del coche, entra y conduce fuera del portón!';
+          return 'Fase 4: Simulacro de evacuación: abre el coche, entra y sigue la ruta señalizada hasta la zona segura.';
         }
-        return '¡ESCAPADA COMPLETADA! Has salido del taller EGIBIDE antes de que Baltasar te atrape.';
+        return '¡EVACUACIÓN COMPLETADA! Has llegado a la zona segura siguiendo la ruta señalizada.';
       }
 
       function getProgressPercent() {
@@ -1653,7 +1650,7 @@
           document.getElementById('workshop-car').setAttribute('position', `${GAME.carPos.x} ${GAME.carPos.y} ${GAME.carPos.z}`);
           GAME.phase = 2;
           SoundFX.snap();
-          showToast('¡4 ruedas apretadas! Abre la puerta del coche, entra y haz el puente eléctrico.', 4400);
+          showToast('¡4 ruedas apretadas! Entra al coche y sigue las instrucciones del panel didáctico para completar la prueba simulada.', 4400);
         }
 
         updateMonitorsAndHUD();
@@ -1667,29 +1664,27 @@
           return;
         }
         if (GAME.engineRunning) {
-          showToast('El motor ya está arrancado y rugiendo.');
+          showToast('La prueba simulada del circuito ya está completada.');
           return;
         }
 
         if (wireColor === 'red') {
           GAME.wires.red = true;
-          SoundFX.spark();
-          document.getElementById('wire-red').setAttribute('rotation', '0 0 -18');
-          showToast('Cable Rojo (+12V) preparado. Únelo ahora con el cable Amarillo.');
+          SoundFX.click();
+          showToast('Comprobación de batería registrada. Continúa con el botón amarillo del panel.');
         } else if (wireColor === 'yellow') {
           if (!GAME.wires.red) {
             SoundFX.error();
-            showToast('Primero selecciona el cable Rojo (+12V) para dar corriente.');
+            showToast('Selecciona primero el botón rojo del panel didáctico para iniciar la prueba simulada.');
             return;
           }
           GAME.wires.yellow = true;
-          SoundFX.spark();
-          document.getElementById('wire-yellow').setAttribute('rotation', '0 0 18');
-          showToast('¡Contacto activado (Rojo + Amarillo)! Pulsa el cable Verde para arrancar.');
+          SoundFX.click();
+          showToast('Lectura de contacto simulada. Selecciona el botón verde para completar el diagnóstico.');
         } else if (wireColor === 'green') {
           if (!GAME.wires.red || !GAME.wires.yellow) {
             SoundFX.error();
-            showToast('Primero une el cable Rojo (+12V) con el Amarillo (Contacto).');
+            showToast('Completa primero las lecturas roja y amarilla indicadas en el panel didáctico.');
             return;
           }
           GAME.wires.green = true;
@@ -1702,7 +1697,7 @@
           if (hlR) hlR.setAttribute('material', 'color: #fef08a; emissive: #fde047; emissiveIntensity: 1.0');
 
           SoundFX.engineStart();
-          showToast('¡MOTOR ARRANCADO! Sal del coche, busca la llave EG-20 (etiqueta dorada) y abre el portón.', 4500);
+          showToast('¡Diagnóstico correcto! En esta simulación, el motor está listo. Busca la llave EG-20 y continúa con el simulacro.', 4500);
           updateMonitorsAndHUD();
         }
       }
@@ -1746,16 +1741,16 @@
         const extZone = document.getElementById('zone-exterior');
         if (extZone) extZone.setAttribute('visible', 'true');
 
-        GAME.baltasarActive = true;
+        GAME.baltasarActive = false;
         GAME.baltasarPos = { x: 0, y: 0, z: 7.2 };
         const baltEl = document.getElementById('baltasar');
         if (baltEl) {
           baltEl.setAttribute('position', '0 0 7.2');
-          baltEl.setAttribute('visible', 'true');
+          baltEl.setAttribute('visible', 'false');
         }
 
         SoundFX.alarm();
-        showToast('¡PORTÓN ABIERTO Y ALARMA ACTIVADA! ¡BALTASAR VA A POR TI! ¡Abre la puerta del coche y sal conduciendo!', 5000);
+        showToast('¡PORTÓN ABIERTO Y ALARMA DE SIMULACRO ACTIVADA! Sigue la ruta señalizada en el vehículo hasta la zona segura.', 5000);
         updateMonitorsAndHUD();
       }
 
@@ -1808,7 +1803,7 @@
         showToast(
           GAME.engineRunning
             ? '¡Dentro al volante! Pulsa W / Flecha Arriba / Joystick Izq. hacia delante para salir por el portón.'
-            : '¡Dentro del coche! Haz el puente eléctrico (Rojo + Amarillo -> Verde) para arrancar.'
+            : '¡Dentro del coche! Completa la prueba simulada del circuito en el panel didáctico. No manipules cableado de vehículos reales.'
         );
       }
 
@@ -2171,15 +2166,15 @@
             if (!GAME.wheelsMounted[h] && wEl) mountWheelOnHub(wEl, h, true);
             if (!GAME.wheelsBolted[h]) boltWheelOnHub(h);
           });
-          showToast('Fase 1 saltada (+120s). Ahora abre la puerta del coche y haz el puente eléctrico.');
+          showToast('Fase 1 saltada (+120s). Ahora entra al coche y completa la prueba simulada del circuito.');
         } else if (GAME.phase === 2) {
           interactHotwire('red');
           interactHotwire('yellow');
           interactHotwire('green');
-          showToast('Fase 2 saltada (+120s). Ahora busca la llave EG-20 y abre el portón.');
+          showToast('Fase 2 saltada (+120s). Busca la llave EG-20 y continúa el simulacro de evacuación.');
         } else if (GAME.phase === 3) {
           openCentralDoorAndStartChase();
-          showToast('Fase 3 saltada (+120s). ¡Huye en el coche antes de que Baltasar te atrape!');
+          showToast('Fase 3 saltada (+120s). Completa el simulacro siguiendo la ruta señalizada hasta la zona segura.');
         } else if (GAME.phase === 4) {
           triggerVictory();
         }
@@ -2199,7 +2194,7 @@
           document.getElementById('rig').setAttribute('position', '-1.55 0 -1.6');
           GAME.baltasarPos = { x: 0, y: 0, z: 7.4 };
           document.getElementById('baltasar').setAttribute('position', '0 0 7.4');
-          showToast('Persecución reiniciada (pulsa de nuevo en <4s para reiniciar TODA la sala).', 3800);
+          showToast('Simulacro reiniciado (pulsa de nuevo en <4s para reiniciar TODA la sala).', 3800);
           return;
         }
 
@@ -2301,7 +2296,7 @@
         setTimeout(() => { if (vig) vig.style.opacity = '0'; }, 900);
 
         GAME.penaltySeconds += 30;
-        showToast('¡BALTASAR TE HA ATRAPADO CON CARBÓN! (+30s penalización). ¡Corre hacia el coche!', 4000);
+        showToast('El coordinador del simulacro ha llegado a tu posición. Revisa la ruta señalizada y vuelve a intentarlo (+30 s).', 4000);
         resetCurrentPhaseOrRoom();
       }
 
@@ -2345,9 +2340,9 @@
           ctx.fillStyle = '#064e3b'; ctx.fillRect(0, 0, w, h);
           ctx.strokeStyle = '#34d399'; ctx.lineWidth = 6; ctx.strokeRect(6, 6, w - 12, h - 12);
           ctx.fillStyle = '#fef08a'; ctx.font = 'bold 34px sans-serif'; ctx.textAlign = 'center';
-          ctx.fillText('¡ESCAPADA EXITOSA · EGIBIDE!', w / 2, 58);
+          ctx.fillText('SIMULACRO COMPLETADO · EGIBIDE', w / 2, 58);
           ctx.fillStyle = '#ecfdf5'; ctx.font = '22px sans-serif';
-          ctx.fillText('Has reparado el coche, abierto el portón y esquivado a Baltasar.', w / 2, 108);
+          ctx.fillText('Has revisado el vehículo y seguido la ruta hasta la zona segura.', w / 2, 108);
           ctx.fillStyle = '#6ee7b7'; ctx.font = 'bold 26px monospace';
           ctx.fillText(`TIEMPO FINAL: ${mm}:${ss}  (Penalización: +${GAME.penaltySeconds}s)`, w / 2, 165);
           ctx.fillStyle = '#a7f3d0'; ctx.font = '18px sans-serif';
@@ -2368,7 +2363,7 @@
         }, true);
 
         updateMonitorsAndHUD();
-        showToast('¡ENHORABUENA! Has escapado del taller EGIBIDE.', 6000);
+        showToast('¡ENHORABUENA! Has completado el simulacro y llegado a la zona segura.', 6000);
       }
 
       // =========================================================================
@@ -2939,7 +2934,7 @@
               }
             }
 
-            // Cables del puente eléctrico en Fase 2
+            // Botones del panel didáctico en Fase 2
             if (GAME.phase === 2 && !GAME.engineRunning && now - GAME.lastTouchTriggerAt > 650) {
               for (const wColor of ['red', 'yellow', 'green']) {
                 const wEl = document.getElementById(`wire-${wColor}`);
@@ -3017,7 +3012,7 @@
           if (GAME.inCar) {
             if (!GAME.engineRunning) {
               if (Math.abs(fwdInput) > 0.2) {
-                showToast('El motor está apagado. Haz el puente eléctrico (Rojo + Amarillo -> Verde) primero.', 1800);
+                showToast('El motor está apagado. Completa la prueba simulada del panel didáctico primero.', 1800);
               }
               return;
             }

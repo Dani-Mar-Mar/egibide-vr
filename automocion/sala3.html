@@ -64,7 +64,7 @@
   </style>
   <script>
     // =========================================================================
-    // 1. AUDIO PROCEDURAL + VOZ GRACIOSA BURLONA ("¡APARTA MORENITO!")
+    // 1. AUDIO PROCEDURAL + AVISO DE SEGURIDAD
     // =========================================================================
     const SoundEngine = {
       ctx: null,
@@ -128,7 +128,7 @@
         if ('speechSynthesis' in window) {
           try {
             window.speechSynthesis.cancel();
-            const utter = new SpeechSynthesisUtterance('¡Aparta morenito!');
+            const utter = new SpeechSynthesisUtterance('Atención: vehículo próximo. Mantén la distancia de seguridad.');
             utter.lang = 'es-ES';
             utter.pitch = 1.65;
             utter.rate = 1.18;
@@ -419,8 +419,8 @@
         ctx.fillStyle = '#ffffff';
         ctx.font = 'bold 26px sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText('¡APARTA', w / 2, 54);
-        ctx.fillText('MORENITO!', w / 2, 92);
+        ctx.fillText('ATENCIÓN', w / 2, 54);
+        ctx.fillText('DISTANCIA', w / 2, 92);
       });
       TextureCache.applyToEntity('#btn-taunt-tex', tauntTex);
 
@@ -560,7 +560,7 @@
           });
         } else if (action === 'taunt') {
           SoundEngine.tauntVoice();
-          setBanner('Megafonía: "¡Aparta morenito!"', 2400);
+          setBanner('Megafonía: "Atención: mantén la distancia de seguridad."', 2400);
           CarState.obstacles.forEach(o => {
             if (o.type === 'car' && o.z > -45 && o.z < -3) {
               o.x = o.x >= 0 ? 2.75 : -2.75;
@@ -1046,7 +1046,7 @@
                   CarState.speed = Math.max(CarState.minSpeed, CarState.speed * 0.42);
                   CarState.engineTemp = Math.min(119, CarState.engineTemp + 10);
                   SoundEngine.crash();
-                  setBanner('¡Colisión con vehículo! Usa claxon o ¡Aparta morenito!', 2400);
+                  setBanner('¡Colisión con vehículo! Reduce la velocidad y mantén la distancia de seguridad.', 2400);
                 }
               }
             }
@@ -1408,7 +1408,7 @@
           <a-box width="0.44" height="0.28" depth="0.06" material="color: #111827; metalness: 0.65"></a-box>
 
           <a-entity position="-0.11 0.07 0.035">
-            <a-box id="btn-taunt" class="interactable clickable" data-action="taunt" data-label="Megafonía burlona: '¡Aparta morenito!' (B)" width="0.17" height="0.09" depth="0.035" material="color: #f59e0b; emissive: #d97706; emissiveIntensity: 0.55"></a-box>
+            <a-box id="btn-taunt" class="interactable clickable" data-action="taunt" data-label="Aviso de seguridad por megafonía (B)" width="0.17" height="0.09" depth="0.035" material="color: #f59e0b; emissive: #d97706; emissiveIntensity: 0.55"></a-box>
             <a-plane id="btn-taunt-tex" position="0 0 0.02" width="0.16" height="0.08" material="shader: flat"></a-plane>
           </a-entity>
 

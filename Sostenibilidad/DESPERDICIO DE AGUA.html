@@ -403,13 +403,11 @@
           flags: {
             grifoRoto: false,
             grifoSellado: false,
-            cafeCalcetin: false,
             visillosFuriosa: false,
             visillosConfundida: false,
-            banoSeco: false,
+            cisternaEficiente: false,
             filtroCasero: false,
-            dronesAlerta: false,
-            contadorTrucado: false,
+            contadorRevisado: false,
             maestroAhorro: false,
             hidratado: false
           }
@@ -421,7 +419,7 @@
         const f = this.state.flags;
         let base = 8;
         if (f.filtroCasero) base -= 2;
-        if (f.banoSeco) base -= 2;
+        if (f.cisternaEficiente) base -= 2;
         if (f.maestroAhorro) base -= 2;
         if (f.hidratado) { base -= 2; }
         const leak = f.grifoRoto ? 7 : 0;
@@ -433,13 +431,11 @@
         const list = [];
         if (f.grifoRoto) list.push({ text: '🔧 Grifo reventado (-7L/noche)', cls: 'badge-bad' });
         if (f.grifoSellado) list.push({ text: '✔ Grifo sellado', cls: 'badge-good' });
-        if (f.cafeCalcetin) list.push({ text: '🧦 Arma biológica: Café de Calcetín', cls: 'badge-info' });
         if (f.visillosFuriosa) list.push({ text: '👵 Doña Visillos vigilando (+6% sosp./noche)', cls: 'badge-bad' });
-        if (f.visillosConfundida) list.push({ text: '👵 Doña Visillos despistada', cls: 'badge-good' });
-        if (f.banoSeco) list.push({ text: '🌵 Baño seco (-2L/noche)', cls: 'badge-good' });
+        if (f.visillosConfundida) list.push({ text: '👵 Ahorro de agua compartido con el vecindario', cls: 'badge-good' });
+        if (f.cisternaEficiente) list.push({ text: '🚽 Cisterna eficiente (-2L/noche)', cls: 'badge-good' });
         if (f.filtroCasero) list.push({ text: '🧪 Filtro casero (-2L/noche)', cls: 'badge-good' });
-        if (f.dronesAlerta) list.push({ text: '🛸 Drones en tu ventana (+5% sosp./noche)', cls: 'badge-bad' });
-        if (f.contadorTrucado) list.push({ text: '⚡ Contador trucado (-5% sosp./noche)', cls: 'badge-info' });
+        if (f.contadorRevisado) list.push({ text: '✔ Contador revisado por personal autorizado', cls: 'badge-good' });
         if (f.maestroAhorro) list.push({ text: '🏅 Modo Ahorro Extremo (-2L/noche)', cls: 'badge-good' });
         return list;
       },
@@ -474,13 +470,13 @@
                   }
                 },
                 {
-                  label: '3. Meter calcetines viejos en un cubo debajo y escurrirlos luego en la cafetera.',
+                  label: '3. Colocar un recipiente limpio bajo el grifo y cerrar la llave de paso hasta poder repararlo.',
                   run: () => {
-                    this.state.flags.cafeCalcetin = true;
+                    this.state.flags.grifoRoto = false;
                     this.state.flags.grifoSellado = true;
                     return {
-                      w: -1, s: +2,
-                      msg: 'Los calcetines amortiguan el ruido por completo y terminas atando una goma alrededor del caño. Obtienes un termo de "Café de Calcetín" de olor letal en tu inventario.'
+                      w: +2, s: -4,
+                      msg: 'Contienes la fuga y recoges el agua limpia para usos no potables. Solicitas una reparación adecuada del grifo.'
                     };
                   }
                 }
@@ -490,19 +486,19 @@
 
           case 2:
             return {
-              title: 'Día 2 · La Cisterna Cantarina y el Periscopio Vecinal',
+              title: 'Día 2 · La Cisterna Cantarina y el Ahorro Compartido',
               desc: (f.grifoRoto
                 ? 'Con el suelo aún húmedo por la fuga de ayer, tu problema empeora: '
                 : 'Superado el primer susto, llega otro marrón: ')
-                + 'la cisterna del váter no deja de rellenarse con un silbido agudo ("SHHHHHHH"). De pronto ves brillar la lente del periscopio térmico de Doña Visillos asomando por la rejilla de ventilación del baño.',
+                + 'la cisterna del váter no deja de rellenarse con un silbido agudo ("SHHHHHHH"). Una vecina te propone revisar juntos el consumo y buscar una solución segura.',
               options: [
                 {
-                  label: '1. Meter dos ladrillos y una botella llena en la cisterna + poner audio de un documental del Sáhara.',
+                  label: '1. Ajustar el mecanismo de llenado con una botella adecuada, sin bloquear la descarga, y compartir el consejo con la vecina.',
                   run: () => {
                     this.state.flags.visillosConfundida = true;
                     return {
                       w: +6, s: -6,
-                      msg: '¡Genio del ahorro! Los ladrillos desplazan volumen de sobra y el sonido de camellos confunde el periscopio de Doña Visillos, que se retira murmurando "qué secos están".'
+                      msg: 'Reducís el volumen de agua por descarga sin interferir con el mecanismo y compartís la mejora con el vecindario.'
                     };
                   }
                 },
@@ -517,12 +513,12 @@
                   }
                 },
                 {
-                  label: '3. Desconectar la cisterna para siempre y convertir el baño en "baño seco" usando tierra de tus macetas.',
+                  label: '3. Instalar un mecanismo de doble descarga adecuado y comprobar que la cisterna no tenga fugas.',
                   run: () => {
-                    this.state.flags.banoSeco = true;
+                    this.state.flags.cisternaEficiente = true;
                     return {
                       w: +4, s: +8,
-                      msg: 'Tus cactus se quedan sin sustrato, pero ya no gastarás agua en la cisterna durante el resto de la semana. Tu baño ahora huele a vivero.'
+                      msg: 'La cisterna queda adaptada para ahorrar agua y el mecanismo sigue funcionando correctamente.'
                     };
                   }
                 }
@@ -532,46 +528,39 @@
 
           case 3:
             return {
-              title: 'Día 3 · Redada de la Brigada del Albornoz',
+              title: 'Día 3 · Revisión del Consumo de Agua',
               desc: (f.visillosFuriosa
-                ? '¡Gracias al chivatazo de Doña Visillos, '
+                ? 'Tras el aviso de Doña Visillos sobre el consumo elevado, '
                 : 'Por una alerta rutinaria en tu bloque, ')
-                + 'dos agentes de la Policía Hidro-Táctica aporrean tu puerta con sensores de humedad y una orden de registro express. Buscan pruebas de "ducha ilícita o tubería ilegal".'
+                + 'dos técnicos del servicio de agua llaman para revisar el consumo y comprobar si hay fugas.'
                 + (f.grifoRoto ? ' ¡Encima el grifo roto de la cocina está goteando!' : ''),
               options: [
                 {
-                  label: f.cafeCalcetin
-                    ? '1. Ofrecerles amablemente tu termo de "Café de Calcetín" del Día 1.'
-                    : '1. Hervir una sopa instantánea rancia con agua de reserva para despistar el sensor de vapor.',
+                  label: '1. Explicar el consumo, enseñar la reparación temporal y acordar una revisión del grifo.',
                   run: () => {
-                    if (f.cafeCalcetin) {
-                      this.state.flags.cafeCalcetin = false;
-                      return {
-                        w: 0, s: -20,
-                        msg: 'Abres el termo. Una nube verdosa con aroma a vestuario de 1998 tumba el olfato de los agentes. "¡Aquí no hay agua potable, solo armas químicas!", gritan huyendo escaleras abajo.'
-                      };
-                    }
+                    this.state.flags.grifoRoto = false;
+                    this.state.flags.grifoSellado = true;
                     return {
                       w: -6, s: -6,
-                      msg: 'Los agentes huelen el caldo de ave sintético y dan por válido el vapor de la cocina. Pierdes algo de agua, pero evitas la multa.'
+                      msg: 'Colaboras con la revisión y acuerdas una reparación segura. El consumo elevado queda explicado y registrado.'
                     };
                   }
                 },
                 {
-                  label: '2. Espolvorearte talco por toda la cara y fingir que practicas "ayuno hídrico tibetano".',
+                  label: '2. Mostrar los recibos de consumo y pedir recomendaciones para detectar posibles fugas.',
                   run: () => {
                     return {
-                      w: -2, s: -10,
-                      msg: 'Les recibes tosiendo polvo blanco como un pergamino antiguo. Conmovidos (y asqueados), te dan una palmadita que levanta una nube de talco y se marchan.'
+                      w: 0, s: -8,
+                      msg: 'Los técnicos revisan los recibos contigo y te orientan sobre cómo detectar y corregir fugas.'
                     };
                   }
                 },
                 {
-                  label: '3. Esconderte dentro de la lavadora y poner en el móvil el sonido de un perro rabioso.',
+                  label: '3. Desconectar la lavadora con las manos secas y pedir una revisión eléctrica antes de volver a usarla.',
                   run: () => {
                     return {
-                      w: -5, s: +16,
-                      msg: 'La lavadora suda por tu respiración y el "ladrido" suena con eco metálico de centrifugado. Los agentes apuntan tu puerta como sospechosa.'
+                      w: 0, s: -4,
+                      msg: 'Evitas manipular un aparato averiado y solicitas ayuda cualificada antes de volver a conectarlo.'
                     };
                   }
                 }
@@ -581,35 +570,35 @@
 
           case 4:
             return {
-              title: 'Día 4 · Tormenta Ácida de 12 Minutos',
-              desc: '¡Milagro atmosférico! Nubes negras descargan lluvia por primera vez en ocho meses. Recoger agua pluvial sin "Licencia Pluvial" es delito grave, y varios drones con cámara térmica sobrevuelan los tejados buscando cubos sospechosos.',
+              title: 'Día 4 · Lluvia y Reutilización Responsable',
+              desc: 'Tras varios meses sin lluvia, llega una tormenta breve. Puedes recoger agua en recipientes limpios y utilizarla para tareas no potables, siguiendo las recomendaciones locales.',
               options: [
                 {
-                  label: '1. Montar un paraguas del revés camuflado como antena parabólica conectado a un filtro de carbón y tela.',
+                  label: '1. Colocar un filtro sencillo y un depósito limpio, y reservar el agua de lluvia para usos no potables.',
                   run: () => {
                     this.state.flags.filtroCasero = true;
                     return {
-                      w: +24, s: +7,
-                      msg: 'Los drones creen que estás sintonizando telenovelas piratas mientras recoges 24 L de agua limpia. Además construyes un filtro casero que reduce tu consumo diario.'
+                      w: +24,                       s: -4,
+                      msg: 'Recoges agua de lluvia de forma segura para limpieza y riego, y reduces el consumo de agua potable.'
                     };
                   }
                 },
                 {
-                  label: '2. Sacar 14 cacerolas por la ventana a plena luz del día gritando "¡LLUVIA GRATIS!".',
+                  label: '2. Coordinar con el vecindario la recogida de lluvia en depósitos limpios y bien sujetos.',
                   run: () => {
-                    this.state.flags.dronesAlerta = true;
+                    this.state.flags.visillosConfundida = true;
                     return {
-                      w: +34, s: +28,
-                      msg: 'Recoges una fortuna hídrica, pero tres drones te graban en 4K haciendo malabares con ollas. Se quedan rondando tu ventana los próximos días.'
+                      w: +24, s: -6,
+                      msg: 'El vecindario instala depósitos seguros y acuerda usar el agua recogida solo para tareas no potables.'
                     };
                   }
                 },
                 {
-                  label: '3. Aprovechar el goteo del aire acondicionado clandestino del vecino con una pajita larga.',
+                  label: '3. Pedir permiso para recoger el agua de condensación del aire acondicionado del vecino.',
                   run: () => {
                     return {
-                      w: +13, s: +3,
-                      msg: 'Sigilo maestro. Mientras todo el bloque mira al cielo, tú recolectas agua destilada en silencio absoluto.'
+                      w: +8, s: -2,
+                      msg: 'Con permiso, recoges agua de condensación para limpieza y evitas que se desperdicie.'
                     };
                   }
                 }
@@ -619,25 +608,25 @@
 
           case 5:
             return {
-              title: 'Día 5 · La Lavadora Poseída y el Pirata del Contador',
-              desc: 'Tu lavadora prehistórica entra sola en modo "Prelavado + Doble Aclarado" por un cortocircuito. Al mismo tiempo, un tipo con chándal reflectante llama a la mirilla ofreciéndote trucar el contador de agua a cambio de 15 litros al contado.',
+              title: 'Día 5 · La Lavadora Averiada y la Revisión del Contador',
+              desc: 'La lavadora entra sola en modo "Prelavado + Doble Aclarado" por una avería eléctrica. A la vez, recibes un aviso para revisar el contador y comprobar que no haya fugas.',
               options: [
                 {
-                  label: '1. Desenchufar la lavadora, sifonar el agua jabonosa para fregar/váter y decirle al tipo que eres inspector.',
+                  label: '1. Desenchufar la lavadora con las manos secas y reutilizar el agua jabonosa para tareas no potables.',
                   run: () => {
                     return {
                       w: +9, s: -8,
-                      msg: 'El tipo sale corriendo a zancadas y tú recuperas litros de agua gris aprovechable para tareas sucias.'
+                      msg: 'Reutilizas agua gris para tareas no potables y dejas el equipo desconectado hasta que pueda revisarlo personal cualificado.'
                     };
                   }
                 },
                 {
-                  label: '2. Pagar los 15 litros al pirata para que coloque un imán cuántico en tu contador.',
+                  label: '2. Solicitar una revisión del contador al servicio autorizado y reparar la avería de la lavadora.',
                   run: () => {
-                    this.state.flags.contadorTrucado = true;
+                    this.state.flags.contadorRevisado = true;
                     return {
-                      w: -15, s: -22,
-                      msg: 'El contador se queda congelado mirando al infinito. Tu sospecha en la central baja cada día, aunque te duele entregar 15 litros.'
+                      w: 0, s: -8,
+                      msg: 'El contador queda revisado y el consumo registrado correctamente. La lavadora se mantiene desconectada hasta su reparación.'
                     };
                   }
                 },
@@ -656,17 +645,17 @@
 
           case 6:
             return {
-              title: 'Día 6 · Ola de Calor de 42°C y Guerra en el WhatsApp del Bloque',
-              desc: 'El termómetro marca 42°C dentro de casa. Doña Visillos escribe en el grupo vecinal que "alguien del 4º huele sospechosamente a jabón de coco" y tus tuberías crujen por el calor.'
+              title: 'Día 6 · Ola de Calor de 42°C y Consejos Vecinales',
+              desc: 'El termómetro marca 42°C dentro de casa. El vecindario comparte consejos para refrescarse y ahorrar agua mientras las tuberías crujen por el calor.'
                 + (f.grifoRoto ? ' Además, tu grifo roto de la cocina empieza a escupir aire caliente y agua.' : ''),
               options: [
                 {
-                  label: '1. Refrescarte con una toalla pulverizada con 0,3 L y mandar al grupo una foto borrosa de un cactus diciendo "Es mi desodorante".',
+                  label: '1. Refrescarte con una toalla humedecida con poca agua y compartir el consejo con el vecindario.',
                   run: () => {
                     this.state.flags.maestroAhorro = true;
                     return {
                       w: -2, s: -10,
-                      msg: 'Tu ingenio minimalista calma las aguas en el chat vecinal y adoptas técnicas de ahorro extremo para la recta final.'
+                      msg: 'Compartes una forma de refrescarse con poca agua y adoptas medidas de ahorro para la recta final.'
                     };
                   }
                 },
@@ -689,7 +678,7 @@
                       w: +5, s: +4,
                       msg: fixed
                         ? '¡Jugada maestra! Recuperas 13 L netos (+5 L tras el trueque) y por fin sellas el maldito grifo roto del Día 1.'
-                        : 'El panadero te pasa un bidón de agua destilada tibia (+5 L netos) y dejas la fontanería sellada a prueba de inspectores.'
+                        : 'El panadero te pasa un bidón de agua destilada tibia (+5 L netos) y dejas la fontanería sellada para evitar fugas.'
                     };
                   }
                 }
@@ -706,30 +695,32 @@
                 {
                   label: '1. Presentar tu piso como un "Laboratorio Piloto de Cero Desperdicio" enseñando tus inventos ecológicos.',
                   run: () => {
-                    const bonus = (f.filtroCasero || f.maestroAhorro || f.banoSeco) ? 26 : 12;
+                    const bonus = (f.filtroCasero || f.maestroAhorro || f.cisternaEficiente) ? 26 : 12;
                     return {
                       w: +4, s: -bonus,
                       msg: bonus > 15
                         ? '¡Impresionado por tus sistemas reales de reciclaje, el Inspector te felicita y te propone para un diploma ciudadano!'
-                        : 'Logras convencerle a medias con tu discurso ecológico y baja la guardia lo justo.'
+                        : 'El inspector comprueba las medidas y te indica cómo mejorar el ahorro de agua.'
                     };
                   }
                 },
                 {
-                  label: '2. Tirar 6 L de agua sucia al rellano del 3º para que su alarma salte abajo y salgan corriendo.',
+                  label: '2. Avisar al inspector de la fuga del rellano y ayudar a cerrar la llave de paso.',
                   run: () => {
+                    this.state.flags.grifoRoto = false;
+                    this.state.flags.grifoSellado = true;
                     return {
-                      w: -6, s: -16,
-                      msg: '¡Distracción sucia pero efectiva! Los sensores pitan en el piso inferior y toda la brigada baja en tromba gritando "¡Fuga en el 3ºA!".'
+                      w: +3, s: -8,
+                      msg: 'La fuga queda controlada y el inspector registra la reparación. Evitas que el agua sucia llegue a zonas comunes.'
                     };
                   }
                 },
                 {
-                  label: '3. Entrar en pánico y vaciar garrafas por la ventana para "borrar pruebas".',
+                  label: '3. Coordinar con el vecindario una revisión de fugas y colocar aireadores en los grifos.',
                   run: () => {
                     return {
-                      w: -24, s: +28,
-                      msg: '¡La lluvia artificial cae directamente sobre el coche patrulla de la Policía Hidro-Táctica aparcado en la acera!'
+                      w: +5, s: -6,
+                      msg: 'El vecindario localiza varias fugas pequeñas e instala aireadores. El consumo baja sin desperdiciar agua.'
                     };
                   }
                 }
@@ -750,8 +741,8 @@
 
         const isRepair = has(['cinta', 'silicona', 'masilla', 'teflón', 'teflon', 'goma', 'tapón', 'tapon', 'sellar', 'arreglar', 'reparar', 'cerrar', 'llave de paso', 'parche']);
         const isRecycle = has(['recicl', 'recoger', 'cubo', 'olla', 'botella', 'garrafa', 'vaso', 'regar', 'planta', 'filtr', 'carbón', 'carbon', 'arena', 'trapo', 'condens', 'hielo', 'aire']);
-        const isStealth = has(['silencio', 'noche', 'esconder', 'disfraz', 'cactus', 'seco', 'polvo', 'talco', 'distraer', 'ruido', 'música', 'musica', 'visillos', 'soborn', 'engañ']);
-        const isWaste = has(['ducha', 'bañera', 'manguera', 'tirar', 'romper', 'reventar', 'abrir', 'inundar', 'dejar correr', 'lavar coche', 'piscina']);
+        const isResponsible = has(['avisar', 'informar', 'notificar', 'servicio autorizado', 'inspeccionar', 'revisar', 'cerrar la llave', 'cortar el suministro']);
+        const isWaste = has(['ducha larga', 'bañera', 'manguera', 'tirar agua', 'romper', 'reventar', 'inundar', 'dejar correr', 'lavar coche', 'piscina', 'trucar', 'engañar', 'sobornar', 'robar', 'ocultar', 'borrar pruebas', 'desperdiciar', 'malgastar']);
 
         if (isWaste) {
           w -= 18;
@@ -779,26 +770,18 @@
               notes.push('Aprovechas hasta la última gota con ingenio reciclador.');
             }
           }
-          if (isStealth) {
-            s -= 11;
-            this.state.flags.visillosConfundida = true;
-            notes.push('Despistas a los vecinos chismosos y a la Policía Hidro-Táctica.');
+          if (isResponsible) {
+            s -= 8;
+            notes.push('Informas a las personas responsables y propones una medida segura para evitar pérdidas de agua.');
           }
-          if (!isRepair && !isRecycle && !isStealth) {
-            if (t.length >= 25) {
-              w += 2;
-              s -= 4;
-              notes.push('Improvisas una maniobra tan absurda y elaborada que nadie en el edificio sabe cómo reaccionar, pero funciona.');
-            } else {
-              w -= 5;
-              s += 8;
-              notes.push('Una solución demasiado improvisada te hace perder algo de agua y levantar murmuraciones.');
-            }
+          if (!isRepair && !isRecycle && !isResponsible) {
+            w -= 5;
+            s += 8;
+            notes.push('La propuesta no describe una medida segura de ahorro, reutilización o reparación; pide ayuda antes de actuar.');
           }
         }
 
         if (day === 4 && isRecycle) w += 10; // Bonus lluvia día 4
-        if (day === 6 && isStealth) s -= 4;
 
         return {
           w,
@@ -876,8 +859,7 @@
 
         if (st.flags.grifoRoto) alerts.push(`🔧 Tu grifo reventado perdió ${drain.leak} L durante la noche.`);
         if (st.flags.visillosFuriosa) { nightSusp += 6; alerts.push('👵 Doña Visillos envió un informe nocturno (+6% sospecha).'); }
-        if (st.flags.dronesAlerta) { nightSusp += 5; alerts.push('🛸 Los drones de la ventana captaron movimiento (+5% sospecha).'); }
-        if (st.flags.contadorTrucado) { nightSusp -= 5; alerts.push('⚡ El contador trucado engañó a la central (-5% sospecha).'); }
+        if (st.flags.contadorRevisado) alerts.push('✔ El contador quedó revisado por personal autorizado.');
         if (st.flags.hidratado) {
           st.flags.hidratado = false;
           alerts.push('💧 Al beber del grifo ayer, hoy consumiste menos agua de reserva.');

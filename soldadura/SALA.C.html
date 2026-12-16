@@ -338,8 +338,8 @@
       <a-sphere position="0 1.77 -0.06" radius="0.04" color="#ffffff"></a-sphere>
       <a-cylinder position="-0.22 0.94 0.16" rotation="-55 0 15" radius="0.05" height="0.45" color="#22c55e"></a-cylinder>
       <a-cylinder position="0.22 0.94 0.16" rotation="-55 0 -15" radius="0.05" height="0.45" color="#22c55e"></a-cylinder>
-      <a-ring id="grinchTargetRing" position="0 0.95 0.25" radius-inner="0.18" radius-outer="0.24" material="color: #38bdf8; emissive: #38bdf8; emissiveIntensity: 1.3; side: double"></a-ring>
     </a-entity>
+    <a-ring id="grinchTargetRing" position="-0.8 1.0 -1.85" radius-inner="0.18" radius-outer="0.24" material="color: #38bdf8; emissive: #38bdf8; emissiveIntensity: 1.3; side: double"></a-ring>
 
     <!-- PANEL DE PALABRA "ESCORIA" EN EL BANCO DE TRABAJO -->
     <a-entity id="escoriaBoard" position="0 1.15 -0.68" rotation="-14 0 0">
@@ -366,7 +366,7 @@
     <!-- OBJETOS MANIPULABLES (.grabbable) CON FÍSICAS PROPIAS     -->
     <!-- ========================================================= -->
 
-    <!-- 1. TUNGSTENO AFILADO -->
+    <!-- 1. ELECTRODO DE TUNGSTENO -->
     <a-entity id="objTungsteno" class="grabbable" data-half-height="0.045" position="-0.45 0.90 -0.18" rotation="0 25 0">
       <a-cylinder position="0 0 0.08" rotation="90 0 0" radius="0.022" height="0.18" color="#1d4ed8" material="roughness: 0.5; metalness: 0.2"></a-cylinder>
       <a-cylinder position="0 0 -0.04" rotation="90 0 0" radius="0.018" height="0.07" color="#ec4899" material="roughness: 0.3; metalness: 0.1"></a-cylinder>
@@ -1300,8 +1300,8 @@
         let line1 = '';
         let line2 = '';
         if (this.step === 0 && !this.grinchDefeated) {
-          line1 = '1. Coge el TUNGSTENO afilado del banco';
-          line2 = 'y golpea al Grinch para soltar la bolsa.';
+          line1 = '1. Coge el electrodo de tungsteno del banco';
+          line2 = 'y acércalo al aro luminoso para liberar la bolsa.';
         } else if (this.step === 0 && this.grinchDefeated) {
           line1 = '1. Coge la BOLSA de electrodos del suelo';
           line2 = 'y entrégala en el pedestal de Olentzero.';
@@ -1346,7 +1346,8 @@
       tryHitGrinch(maxDist = 0.85) {
         if (this.grinchDefeated) return;
         const pTung = new THREE.Vector3();
-        const pGrinch = new THREE.Vector3(-1.65, 1.0, -2.0);
+        const pGrinch = new THREE.Vector3();
+        document.getElementById('grinchTargetRing').object3D.getWorldPosition(pGrinch);
         this.tungstenoEl.object3D.getWorldPosition(pTung);
         if (pTung.distanceTo(pGrinch) < maxDist) {
           this.defeatGrinch();
@@ -1355,17 +1356,13 @@
 
       defeatGrinch() {
         this.grinchDefeated = true;
-        SoundFX.sparkHit();
-        this.spawnSparks(new THREE.Vector3(-1.65, 1.05, -1.85), '#38bdf8', 22);
-
-        this.grinchEl.setAttribute('animation__spin', 'property: rotation; to: -75 360 25; dur: 650; easing: easeOutQuad');
-        this.grinchEl.setAttribute('animation__shrink', 'property: scale; to: 0.01 0.01 0.01; dur: 650; easing: easeInBack');
-        setTimeout(() => { this.grinchEl.setAttribute('visible', false); }, 680);
+        SoundFX.snap();
+        document.getElementById('grinchTargetRing').setAttribute('material', 'color: #22c55e; emissive: #16a34a; emissiveIntensity: 1.3; side: double');
 
         const pd = this.grabSys.physData.get(this.bolsaEl);
         pd.locked = false;
         pd.sleeping = false;
-        pd.vel.set(0.7, 2.2, 0.8);
+        pd.vel.set(0, 0, 0);
 
         this.bagSnapZone.active = true;
         this.updateMonitor();
@@ -1536,8 +1533,8 @@
 
         if (this.step === 0 && !this.grinchDefeated) {
           const pd = this.grabSys.physData.get(this.tungstenoEl);
-          if (pd && (pd.heldBy || pd.vel.lengthSq() > 0.2)) {
-            this.tryHitGrinch(0.88);
+          if (pd && pd.heldBy) {
+            this.tryHitGrinch(0.4);
           }
         }
 
