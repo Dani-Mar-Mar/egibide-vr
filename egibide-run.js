@@ -1,11 +1,11 @@
 /**
- * egibide-run.js (v9)
+ * egibide-run.js (v10)
  * - Bloqueo seguro de escena 3D, pointerLock, fullscreen y sesión WebXR al abrir modales (PC y gafas VR).
  * - Temporizador en modo aleatorio (visible en todas las salas y el Nexo).
  * - Sistema de puntos: +100 pts por sala superada, -50 pts por saltar sala con penalización.
  * - Botón "Saltar sala (-50 pts)" en HUD 2D y en pared 3D junto a "Reiniciar objetos".
  * - Filtro anti-insultos (castellano, euskera e inglés + variantes camufladas) en nombre y comentarios.
- * - Selector con iconos de las 13 familias profesionales de EGIBIDE.
+ * - Cuadrícula con iconos de las 13 familias profesionales de EGIBIDE.
  */
 (function () {
   'use strict';
@@ -386,7 +386,6 @@
 
     wasInVRBeforeModal = Boolean((scene && scene.is && scene.is('vr-mode')) || xrSession);
 
-    // 1. Salir limpiamente de VR (A-Frame + sesión WebXR directa) para mostrar la UI 2D en las gafas
     if (scene && scene.is && scene.is('vr-mode') && typeof scene.exitVR === 'function') {
       try {
         const p = scene.exitVR();
@@ -397,7 +396,6 @@
       try { xrSession.end().catch(() => {}); } catch (e) {}
     }
 
-    // 2. Salir de pantalla completa (evita que el canvas tape el modal en la Top Layer)
     const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
     if (fsEl) {
       try {
@@ -409,7 +407,6 @@
       } catch (e) {}
     }
 
-    // 3. Liberar el puntero del ratón (con reintentos por si había un bloqueo en curso)
     const unlockPointer = () => {
       if (document.pointerLockElement && document.exitPointerLock) {
         try { document.exitPointerLock(); } catch (e) {}
@@ -419,7 +416,6 @@
     setTimeout(unlockPointer, 60);
     setTimeout(unlockPointer, 200);
 
-    // 4. Desactivar captura de eventos en la escena 3D y pausar controles de cámara/movimiento
     if (scene) {
       scene.style.setProperty('pointer-events', 'none', 'important');
       if (scene.canvas) {
@@ -461,7 +457,6 @@
     wasInVRBeforeModal = false;
   }
 
-  // Sin entidades HTML literales para evitar corrupción al copiar y pegar
   function escapeHtml(str) {
     const d = document.createElement('div');
     d.textContent = String(str || '');
@@ -615,6 +610,38 @@
       .eg-rank-row:last-child { border-bottom: none; }
       .eg-rank-row.me { background: rgba(90,245,200,0.14); border-radius: 6px; padding: 6px 8px; }
       .eg-badge-rooms { color: #facc15; font-weight: 800; white-space: nowrap; }
+      .eg-family-label {
+        font-size: 12px; font-weight: 700; color: #cbd5e1;
+        text-align: left; margin: 10px 0 6px;
+      }
+      .eg-family-grid {
+        display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 7px; margin: 6px 0 12px;
+      }
+      @media (max-width: 440px) {
+        .eg-family-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      }
+      .eg-family-card {
+        background: #091220; border: 1.5px solid #263852; border-radius: 11px;
+        padding: 8px 6px; color: #e2e8f0; cursor: pointer !important;
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        gap: 4px; text-align: center; transition: border-color 0.12s, background 0.12s, transform 0.1s;
+        min-height: 62px;
+      }
+      .eg-family-card:hover {
+        border-color: #5af5c8; background: #0d1a2e; transform: translateY(-1px);
+      }
+      .eg-family-card.selected {
+        border-color: #2ce8b5; background: rgba(44, 232, 181, 0.16);
+        box-shadow: 0 0 0 1px rgba(44, 232, 181, 0.35);
+      }
+      .eg-family-icon {
+        font-size: 22px; line-height: 1.1;
+      }
+      .eg-family-name {
+        font-size: 10.5px; font-weight: 700; line-height: 1.2; color: #f1f5f9;
+        word-break: break-word;
+      }
     `;
     document.head.appendChild(style);
   }
@@ -887,9 +914,16 @@
 
     saveRun(null);
 
-    const familyOptionsHtml = FAMILIAS_EGIBIDE
-      .map((f) => `<option value="${escapeHtml(f.value)}">${escapeHtml(f.label)}</option>`)
-      .join('');
+    const familyGridHtml = FAMILIAS_EGIBIDE.map((f) => {
+      const ico = Array.from(f.label.trim())[0] || '🎓';
+      const shortName = f.label.replace(/^[^\p{L}\p{N}]+/u, '').trim();
+      return `
+        <button type="button" class="eg-family-card" data-value="${escapeHtml(f.value)}" title="${escapeHtml(f.label)}" aria-pressed="false">
+          <span class="eg-family-icon">${escapeHtml(ico)}</span>
+          <span class="eg-family-name">${escapeHtml(shortName)}</span>
+        </button>
+      `;
+    }).join('');
 
     const backdrop = document.createElement('div');
     backdrop.id = 'eg-timeup-backdrop';
@@ -920,10 +954,10 @@
           <div id="eg-privacy-preview" style="font-size:12px;color:#5af5c8;margin:-2px 0 6px;min-height:18px;">
             🔒 Por privacidad, solo se guardarán 3 letras por palabra (primera, central y última).
           </div>
-          <select id="eg-player-group" class="eg-input">
-            <option value="">🏫 Selecciona tu familia profesional (opcional)</option>
-            ${familyOptionsHtml}
-          </select>
+          <div class="eg-family-label">🏫 Familia profesional (opcional — pulsa para elegir):</div>
+          <div class="eg-family-grid" id="eg-family-grid">
+            ${familyGridHtml}
+          </div>
           <button id="eg-save-rank" class="eg-btn eg-btn-primary" style="width:100%;">🏆 Guardar en el Ranking</button>
         </div>
 
@@ -937,6 +971,24 @@
     `;
     isolateOverlayEvents(backdrop);
     document.body.appendChild(backdrop);
+
+    let selectedGroup = '';
+    backdrop.querySelectorAll('.eg-family-card').forEach((card) => {
+      card.addEventListener('click', () => {
+        const already = card.classList.contains('selected');
+        backdrop.querySelectorAll('.eg-family-card').forEach((c) => {
+          c.classList.remove('selected');
+          c.setAttribute('aria-pressed', 'false');
+        });
+        if (!already) {
+          card.classList.add('selected');
+          card.setAttribute('aria-pressed', 'true');
+          selectedGroup = card.dataset.value || '';
+        } else {
+          selectedGroup = '';
+        }
+      });
+    });
 
     const rankListEl = backdrop.querySelector('#eg-rank-list');
     renderRankingInto(rankListEl, null);
@@ -973,7 +1025,7 @@
 
     saveBtn.addEventListener('click', async () => {
       const nombreReal = (nameInput.value || '').trim();
-      const grupo = (backdrop.querySelector('#eg-player-group').value || '').trim().slice(0, 38);
+      const grupo = selectedGroup.trim().slice(0, 38);
       if (!nombreReal) {
         nameErr.textContent = '⚠️ Escribe un nombre o alias antes de guardar.';
         nameInput.focus();
