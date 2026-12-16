@@ -3018,7 +3018,7 @@
         (function buildFold() {
           const c = createChamber('fold', {
             title: 'El Recodo Imposible',
-            hint: 'Sube por la rampa oeste y atraviesa el arco desde su cara roja, hacia el este.',
+            hint: 'El arco tiene dos caras y recuerda por cuál lo cruzaste. Una sola pasada no basta.',
             accent: '#f43f5e',
             spawn: { x: -5.2, y: 0, z: 5.4, yaw: 0 },
             bounds: { minX: -7.5, maxX: 14.5, minZ: -7.5, maxZ: 7.5 }
@@ -3049,7 +3049,7 @@
           blueFace.position.set(0.04, 3.4, -5.4);
           c.group.add(redFace, blueFace);
 
-          let folded = false, prevX = -5.2;
+          let folded = false, prevX = -5.2, armed = false, flashT = 0;
           c.addBarrier(7.8, 0, -5.4, 4.6, 7.2, 'z', '#38bdf8', () => !folded, 'wall');
           const secretG = new THREE.Group();
           secretG.visible = false;
@@ -3066,12 +3066,22 @@
           c.addDust(120, '#f43f5e', { minX: -7.5, maxX: 7.5, minY: 0.4, maxY: 6.8, minZ: -7.5, maxZ: 7.5 });
           const portal = c.addPortal(12.6, 1.6, -5.4, -90, '🌀 CRUZAR EL UMBRAL PLEGADO', () => { if (folded) advanceChamber(true); }, '#5af5c8', secretG);
 
-          c.onEnter = () => { folded = false; prevX = c.spawn.x; secretG.visible = false; };
+          c.onEnter = () => { folded = false; armed = false; flashT = 0; prevX = c.spawn.x; secretG.visible = false; };
           c.update = (dt, now, p) => {
             redFace.material.map.offset.y = (now * 0.1) % 1;
             // Cruce real de la línea x = 0 (de oeste a este) dentro del arco.
             // El original exigía saltar de x ≤ 0 a x > 0,15 en un solo fotograma: casi nunca ocurría.
-            if (!folded && p.y > 1.2 && Math.abs(p.z + 5.4) < 2.0 && prevX < 0 && p.x >= 0) {
+            // Paso 1: cruzar de ESTE a OESTE (cara azul) "arma" el arco.
+            // Paso 2: solo entonces, cruzar de OESTE a ESTE (cara roja) pliega el espacio.
+            const inArch = p.y > 1.2 && Math.abs(p.z + 5.4) < 2.0;
+            if (!folded && inArch && prevX > 0 && p.x <= 0 && !armed) {
+              armed = true; flashT = 1.2;
+              SFX.chime();
+              showToast('EL UMBRAL RECUERDA', 'Has cruzado por su cara azul. Ahora falta la otra pasada.', '#38bdf8');
+            }
+            blueFace.material.opacity = 0.35 + (armed ? 0.25 : 0) + Math.max(0, flashT) * 0.3;
+            if (flashT > 0) flashT -= dt;
+            if (!folded && armed && inArch && prevX < 0 && p.x >= 0) {
               folded = true; secretG.visible = true;
               SFX.solve(); spawnBurst(7.8, 3.0, -5.4, '#5af5c8', 24);
               showToast('EL ESPACIO SE PLIEGA', 'Algo se ha abierto al final del pasillo este', '#5af5c8');
