@@ -1,6 +1,6 @@
 /**
  * egibide-run.js (v6)
- * - Temporizador de 5 minutos en modo aleatorio (visible en todas las salas y el Nexo).
+ * - Temporizador de 5 minutos por defecto en modo aleatorio (visible en todas las salas y el Nexo).
  * - Sistema de puntos: +100 pts por sala superada, -50 pts por saltar sala con penalización.
  * - Botón "Saltar sala (-50 pts)" en HUD 2D y en pared 3D junto a "Reiniciar objetos".
  * - Intercepta y oculta menús de "Sala completada / Volver al menú / Siguiente sala"
@@ -578,6 +578,7 @@
     if (timerInterval) clearInterval(timerInterval);
 
     const run = loadRun() || { completed: [], skipped: [], startedAt: Date.now(), durationSec: DEFAULT_MINUTOS * 60 };
+    const minutosPartida = Math.max(1, Math.round((run.durationSec || DEFAULT_MINUTOS * 60) / 60));
     const segundosUsados = Math.min(
       run.durationSec || DEFAULT_MINUTOS * 60,
       Math.max(1, Math.round((Date.now() - (run.startedAt || Date.now())) / 1000))
@@ -595,7 +596,7 @@
     backdrop.innerHTML = `
       <div class="eg-modal-card">
         <h2>${allCleared ? '🎉 ¡Circuito completado!' : '⏱️ ¡Tiempo finalizado!'}</h2>
-        <p>${allCleared ? 'Has recorrido todas las salas disponibles.' : 'Se agotaron los 5 minutos de la partida aleatoria. Guarda tu puntuación en el ranking.'}</p>
+        <p>${allCleared ? 'Has recorrido todas las salas disponibles.' : `Se agotaron los ${minutosPartida} minutos de la partida aleatoria. Guarda tu puntuación en el ranking.`}</p>
 
         <div class="eg-stat-grid">
           <div class="eg-stat-box">
@@ -716,7 +717,7 @@
     if (run && run.active) {
       hud.innerHTML = `
         <div class="eg-hud-row">
-          <span class="eg-hud-clock" id="eg-hud-clock">⏱️ 5:00</span>
+          <span class="eg-hud-clock" id="eg-hud-clock">⏱️ ${DEFAULT_MINUTOS}:00</span>
           <span class="eg-hud-pts" id="eg-hud-pts">⭐ 0 pts</span>
           <span id="eg-hud-rooms">🏆 0</span>
         </div>
