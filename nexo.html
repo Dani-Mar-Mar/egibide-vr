@@ -775,6 +775,75 @@
           'redblue', 'cubes', 'laser', 'filters', 'fizzler', 'precipice'
         ];
 
+        /* --- Integración con la partida aleatoria (egibide-run.js) --- */
+        const RUN_PARAMS = new URLSearchParams(location.search);
+        const NEXT_ROOM_URL = RUN_PARAMS.get('next') || '';
+        const IS_TRANSITION_MODE = Boolean(NEXT_ROOM_URL);
+        const RUN_STORAGE_KEY = 'egibide_random_run_v2';
+
+        function loadGlobalRun() {
+          try {
+            const raw = localStorage.getItem(RUN_STORAGE_KEY) || sessionStorage.getItem(RUN_STORAGE_KEY);
+            return raw ? JSON.parse(raw) : null;
+          } catch (e) { return null; }
+        }
+
+        function saveGlobalRun(run) {
+          try {
+            if (!run) return;
+            const str = JSON.stringify(run);
+            localStorage.setItem(RUN_STORAGE_KEY, str);
+            sessionStorage.setItem(RUN_STORAGE_KEY, str);
+          } catch (e) {}
+        }
+
+        function pickRandomNexoChamber() {
+          const run = loadGlobalRun();
+          const used = (run && Array.isArray(run.nexoUsed)) ? run.nexoUsed : [];
+          const pool = ALL_IDS.filter((id) => !used.includes(id));
+          const list = pool.length ? pool : ALL_IDS;
+          return list[Math.floor(Math.random() * list.length)];
+        }
+
+        function finishNexoTransition(completedLegit) {
+          if (STATE.exitingToNext) return;
+          STATE.exitingToNext = true;
+          STATE.transitioning = true;
+
+          const chId = STATE.activeId;
+          const chTitle = (chambers[chId] && chambers[chId].title) ? chambers[chId].title : chId;
+          const run = loadGlobalRun();
+          if (run && run.active) {
+            run.completed = run.completed || [];
+            run.skipped = run.skipped || [];
+            run.nexoUsed = run.nexoUsed || [];
+            if (!run.nexoUsed.includes(chId)) run.nexoUsed.push(chId);
+
+            const entry = { path: 'nexo:' + chId, nombre: 'Nexo · ' + chTitle, ts: Date.now() };
+            if (completedLegit) run.completed.push(entry);
+            else run.skipped.push(entry);
+            saveGlobalRun(run);
+          }
+
+          if (completedLegit) {
+            SFX.portal();
+            showToast('+100 PUNTOS', '¡Cámara superada! Pasando a la siguiente sala...', '#5af5c8');
+          } else {
+            SFX.deny();
+            showToast('-50 PUNTOS', 'Cámara saltada · Pasando a la siguiente sala...', '#f87171');
+          }
+
+          if (document.pointerLockElement && document.exitPointerLock) {
+            try { document.exitPointerLock(); } catch (e) {}
+          }
+          veil2d.style.opacity = '1';
+          if (STATE.inVR) {
+            vrVeil.setAttribute('visible', 'true');
+            vrVeil.setAttribute('material', 'opacity', '0.92');
+          }
+          setTimeout(() => { location.href = NEXT_ROOM_URL; }, 900);
+        }
+
         const chambers = {};
         const STATE = {
           sequence: ALL_IDS.slice(),
@@ -782,6 +851,7 @@
           heldCube: null,
           inVR: false,
           transitioning: false,
+          exitingToNext: false,
           score: 0,
           skipped: 0,
           penaltySec: 0,
@@ -848,7 +918,11 @@
           hudPenalties.textContent = `SALTOS ${STATE.skipped}`;
           const armed = Date.now() < STATE.skipArmedUntil;
           btnSkip.classList.toggle('armed', armed);
-          btnSkip.textContent = armed ? '⚠️ CONFIRMAR SALTO (-50 pts / +30s)' : '⏭️ Saltar (-50 pts / +30s)';
+          if (IS_TRANSITION_MODE) {
+            btnSkip.textContent = armed ? '⚠️ CONFIRMAR SALTO (-50 pts)' : '⏭️ Saltar cámara (-50 pts)';
+          } else {
+            btnSkip.textContent = armed ? '⚠️ CONFIRMAR SALTO (-50 pts / +30s)' : '⏭️ Saltar (-50 pts / +30s)';
+          }
           const total = STATE.sequence.length;
           const done = STATE.sequence.filter((id) => STATE.solvedSet.has(id)).length;
           hudBarFill.style.width = `${Math.round((done / total) * 100)}%`;
@@ -862,6 +936,7 @@
         }
 
         function requestSkipWithPenalty() {
+          if (STATE.exitingToNext) return;
           if (STATE.activeId === 'atrium' || STATE.activeId === 'exit') {
             advanceChamber(false);
             return;
@@ -869,6 +944,10 @@
           const now = Date.now();
           if (now < STATE.skipArmedUntil) {
             STATE.skipArmedUntil = 0;
+            if (IS_TRANSITION_MODE) {
+              finishNexoTransition(false);
+              return;
+            }
             STATE.score -= 50;
             STATE.skipped += 1;
             STATE.penaltySec += 30;
@@ -879,12 +958,23 @@
           } else {
             STATE.skipArmedUntil = now + 4500;
             SFX.click();
-            showToast('CONFIRMAR SALTO', 'Pulsa de nuevo para pasar con penalización (-50 pts / +30s)', '#facc15');
+            showToast(
+              'CONFIRMAR SALTO',
+              IS_TRANSITION_MODE
+                ? 'Pulsa de nuevo para pasar a la siguiente sala (-50 pts)'
+                : 'Pulsa de nuevo para pasar con penalización (-50 pts / +30s)',
+              '#facc15'
+            );
             updateHUDStats();
           }
         }
 
         function advanceChamber(completedLegit = true) {
+          if (STATE.exitingToNext) return;
+          if (IS_TRANSITION_MODE && STATE.activeId !== 'atrium' && STATE.activeId !== 'exit') {
+            finishNexoTransition(Boolean(completedLegit));
+            return;
+          }
           if (completedLegit && STATE.activeId !== 'atrium' && STATE.activeId !== 'exit') {
             if (!STATE.solvedSet.has(STATE.activeId)) {
               STATE.solvedSet.add(STATE.activeId);
@@ -898,7 +988,6 @@
           }
           let curIdx = STATE.sequence.indexOf(STATE.activeId);
           if (curIdx < 0) {
-            // Cámara elegida en el menú que no está en la ruta: siguiente de la lista completa
             const all = ALL_IDS.indexOf(STATE.activeId);
             const next = ALL_IDS.slice(all + 1).find((id) => STATE.sequence.includes(id));
             goToChamber(next || 'exit');
@@ -1214,12 +1303,13 @@
             bReset.rotation.x = deg(-20);
             g.add(bReset);
             ctx.registerInteractive(bReset, () => '🔄 REINICIAR CÁMARA ACTUAL [E / Clic]', () => goToChamber(ctx.id, true), '#38bdf8', 4.2);
-            const bSkip = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.34, 0.08), new THREE.MeshBasicMaterial({ map: makeButtonTex('#450a0a', '#f87171', 'SALTAR', '-50 pts / +30s') }));
+            const skipCostText = IS_TRANSITION_MODE ? '-50 pts' : '-50 pts / +30s';
+            const bSkip = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.34, 0.08), new THREE.MeshBasicMaterial({ map: makeButtonTex('#450a0a', '#f87171', 'SALTAR', skipCostText) }));
             bSkip.position.set(0.34, 1.24, 0.09);
             bSkip.rotation.x = deg(-20);
             g.add(bSkip);
             ctx.registerInteractive(bSkip,
-              () => (Date.now() < STATE.skipArmedUntil ? '⚠️ CONFIRMAR SALTO (-50 pts / +30s)' : '⏭️ SALTAR NIVEL (-50 pts / +30s)'),
+              () => (Date.now() < STATE.skipArmedUntil ? `⚠️ CONFIRMAR SALTO (${skipCostText})` : `⏭️ SALTAR NIVEL (${skipCostText})`),
               () => requestSkipWithPenalty(), '#f87171', 4.2);
             ctx.solids.push({ minX: x - 0.72, maxX: x + 0.72, minY: y, maxY: y + 1.5, minZ: z - 0.45, maxZ: z + 0.45 });
             return g;
@@ -3784,7 +3874,17 @@
           hovered() { return hovered ? hovered.getLabel() : null; }
         };
 
-        goToChamber('atrium', true);
+        if (IS_TRANSITION_MODE) {
+          const randomId = pickRandomNexoChamber();
+          STATE.sequence = [randomId];
+          introEl.classList.add('hidden');
+          const statsRow = document.querySelector('.hud-stats');
+          if (statsRow) statsRow.style.display = 'none';
+          if (selectEl && selectEl.parentElement) selectEl.parentElement.style.display = 'none';
+          goToChamber(randomId, true);
+        } else {
+          goToChamber('atrium', true);
+        }
         setInterval(updateHUDStats, 500);
       }
 
