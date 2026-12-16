@@ -14,7 +14,7 @@
       font-family: system-ui, -apple-system, sans-serif;
     }
     header {
-      max-width: 1160px; margin: 0 auto 18px;
+      max-width: 1220px; margin: 0 auto 18px;
       display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
     }
     h1 { margin: 0; color: #5af5c8; font-size: 26px; }
@@ -25,11 +25,15 @@
     }
     .btn-sec { background: #334155; color: #fff; }
     #status-bar {
-      max-width: 1160px; margin: 0 auto 16px; font-size: 13px; color: #94a3b8;
+      max-width: 1220px; margin: 0 auto 16px; font-size: 13px; color: #94a3b8;
     }
     .grid {
-      max-width: 1160px; margin: 0 auto;
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 20px;
+      max-width: 1220px; margin: 0 auto;
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 20px;
+      align-items: start;
+    }
+    .stack {
+      display: flex; flex-direction: column; gap: 20px;
     }
     .card {
       background: #0f1b2e; border: 1.5px solid #1e3a5f; border-radius: 16px; padding: 20px;
@@ -39,17 +43,25 @@
       margin-bottom: 14px;
     }
     .card h2 { margin: 0; color: #facc15; font-size: 18px; }
+    .card-best h2 { color: #5af5c8; }
+    .card-worst h2 { color: #fca5a5; }
     .filter-select {
       background: #091220; color: #f8fafc; border: 1.5px solid #334155;
       border-radius: 9px; padding: 7px 10px; font-size: 12.5px; max-width: 100%;
     }
     table { width: 100%; border-collapse: collapse; font-size: 14px; }
-    th, td { text-align: left; padding: 9px 6px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); vertical-align: top; }
+    th, td {
+      text-align: left; padding: 9px 6px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08); vertical-align: top;
+    }
     th { color: #94a3b8; font-size: 11.5px; text-transform: uppercase; white-space: nowrap; }
     .pts { color: #5af5c8; font-weight: 900; white-space: nowrap; }
-    .stars { color: #facc15; font-weight: 800; white-space: nowrap; }
+    .pts-neg { color: #fca5a5; font-weight: 900; white-space: nowrap; }
+    .stars-good { color: #5af5c8; font-weight: 800; white-space: nowrap; }
+    .stars-bad { color: #fca5a5; font-weight: 800; white-space: nowrap; }
     .fam { display: inline-block; margin-top: 3px; font-size: 11.5px; color: #94a3b8; }
     .comment { font-size: 12px; color: #cbd5e1; margin-top: 4px; }
+    .skip-tag { font-size: 11px; color: #fca5a5; margin-top: 3px; }
   </style>
 </head>
 <body>
@@ -66,16 +78,17 @@
   <div id="status-bar">Conectando con Firebase...</div>
 
   <div class="grid">
+    <!-- Columna izquierda: Clasificación ordenada por puntuación -->
     <section class="card">
       <div class="card-head">
-        <h2>🏆 Clasificación Modo Aleatorio</h2>
+        <h2>🏆 Clasificación por puntuación</h2>
         <select id="family-filter" class="filter-select" aria-label="Filtrar por familia profesional">
           <option value="">🏫 Todas las familias</option>
         </select>
       </div>
       <table>
         <thead>
-          <tr><th>#</th><th>Jugador / Familia</th><th>Puntos</th><th>Salas</th><th>Tiempo</th></tr>
+          <tr><th>#</th><th>Jugador / Familia</th><th>Puntuación</th><th>Salas</th><th>Tiempo</th></tr>
         </thead>
         <tbody id="rank-body">
           <tr><td colspan="5">Cargando...</td></tr>
@@ -83,19 +96,36 @@
       </table>
     </section>
 
-    <section class="card">
-      <div class="card-head">
-        <h2>⭐ Valoración media por sala</h2>
-      </div>
-      <table>
-        <thead>
-          <tr><th>Sala</th><th>Media</th><th>Votos</th></tr>
-        </thead>
-        <tbody id="ratings-body">
-          <tr><td colspan="3">Cargando...</td></tr>
-        </tbody>
-      </table>
-    </section>
+    <!-- Columna derecha: Salas mejor y peor valoradas -->
+    <div class="stack">
+      <section class="card card-best">
+        <div class="card-head">
+          <h2>🌟 Salas mejor valoradas</h2>
+        </div>
+        <table>
+          <thead>
+            <tr><th>Sala</th><th>Media</th><th>Votos</th></tr>
+          </thead>
+          <tbody id="best-ratings-body">
+            <tr><td colspan="3">Cargando...</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="card card-worst">
+        <div class="card-head">
+          <h2>⚠️ Salas peor valoradas</h2>
+        </div>
+        <table>
+          <thead>
+            <tr><th>Sala</th><th>Media</th><th>Votos</th></tr>
+          </thead>
+          <tbody id="worst-ratings-body">
+            <tr><td colspan="3">Cargando...</td></tr>
+          </tbody>
+        </table>
+      </section>
+    </div>
   </div>
 
   <script>
@@ -145,7 +175,10 @@
     }
 
     function getPts(r) {
-      return typeof r.puntos === 'number' ? r.puntos : (Number(r.salasSuperadas) || 0) * 100;
+      if (typeof r.puntos === 'number') return r.puntos;
+      const ok = Number(r.salasSuperadas) || 0;
+      const sk = Number(r.salasSaltadas) || 0;
+      return ok * 100 - sk * 50;
     }
 
     FAMILIAS.forEach((f) => {
@@ -178,20 +211,40 @@
         const grp = famText ? `<br><span class="fam">${esc(famText)}</span>` : '';
         const pos = i < 3 ? ['🥇', '🥈', '🥉'][i] : (i + 1);
         const pts = getPts(r);
+        const ptsClass = pts < 0 ? 'pts-neg' : 'pts';
         const ok = Number(r.salasSuperadas) || 0;
         const sk = Number(r.salasSaltadas) || 0;
         const salasInfo = sk > 0 ? `${ok} <small style="color:#fca5a5">(${sk} salt.)</small>` : `${ok}`;
         return `<tr>
           <td><strong>${pos}</strong></td>
           <td><strong>${esc(r.nombre || 'A*****')}</strong>${grp}</td>
-          <td class="pts">${pts} pts</td>
-          <td class="stars">${salasInfo}</td>
+          <td class="${ptsClass}">${pts} pts</td>
+          <td>${salasInfo}</td>
           <td>${m}:${s}</td>
         </tr>`;
       }).join('');
     }
 
     familyFilter.addEventListener('change', renderRankingTable);
+
+    function renderRoomRatingRows(tbody, list, isBest) {
+      if (!list.length) {
+        tbody.innerHTML = '<tr><td colspan="3">Aún no hay valoraciones.</td></tr>';
+        return;
+      }
+      const badgeClass = isBest ? 'stars-good' : 'stars-bad';
+      tbody.innerHTML = list.map((s) => `
+        <tr>
+          <td>
+            <strong>${esc(s.name)}</strong>
+            ${s.skippedCount > 0 ? `<div class="skip-tag">Saltada ${s.skippedCount} ${s.skippedCount === 1 ? 'vez' : 'veces'}</div>` : ''}
+            ${s.comments.map((c) => `<div class="comment">“${esc(c)}”</div>`).join('')}
+          </td>
+          <td class="${badgeClass}">${s.avg.toFixed(1)} ★</td>
+          <td>${s.count}</td>
+        </tr>
+      `).join('');
+    }
 
     function conectarPanel() {
       statusBar.textContent = '🟢 Conectado en directo · Se actualiza automáticamente al terminar cada partida.';
@@ -220,13 +273,14 @@
         rawRatings = [];
         const summary = [];
         snap.forEach((roomSnap) => {
-          let sum = 0, count = 0, name = roomSnap.key, comments = [];
+          let sum = 0, count = 0, skippedCount = 0, name = roomSnap.key, comments = [];
           roomSnap.forEach((vSnap) => {
             const v = vSnap.val();
             if (!v || !v.estrellas) return;
             name = v.sala || name;
             sum += Number(v.estrellas);
             count++;
+            if (v.saltada) skippedCount++;
             if (v.comentario) comments.push(v.comentario);
             rawRatings.push({
               sala: name,
@@ -237,25 +291,27 @@
               fecha: new Date(v.fecha || 0).toLocaleString('es-ES')
             });
           });
-          if (count > 0) summary.push({ name, avg: sum / count, count, comments: comments.slice(-3) });
+          if (count > 0) {
+            summary.push({
+              name,
+              avg: sum / count,
+              count,
+              skippedCount,
+              comments: comments.slice(-2)
+            });
+          }
         });
 
-        summary.sort((a, b) => b.avg - a.avg);
-        const tbody = document.getElementById('ratings-body');
-        if (!summary.length) {
-          tbody.innerHTML = '<tr><td colspan="3">Aún no hay valoraciones.</td></tr>';
-          return;
-        }
-        tbody.innerHTML = summary.map((s) => `
-          <tr>
-            <td>
-              <strong>${esc(s.name)}</strong>
-              ${s.comments.map((c) => `<div class="comment">“${esc(c)}”</div>`).join('')}
-            </td>
-            <td class="stars">${s.avg.toFixed(1)} ★</td>
-            <td>${s.count}</td>
-          </tr>
-        `).join('');
+        const bestList = summary
+          .slice()
+          .sort((a, b) => (b.avg - a.avg) || (b.count - a.count));
+
+        const worstList = summary
+          .slice()
+          .sort((a, b) => (a.avg - b.avg) || (b.count - a.count));
+
+        renderRoomRatingRows(document.getElementById('best-ratings-body'), bestList, true);
+        renderRoomRatingRows(document.getElementById('worst-ratings-body'), worstList, false);
       });
     }
 
@@ -292,7 +348,7 @@
     };
 
     document.getElementById('btn-csv-rank').onclick = () => {
-      const header = 'Posicion,Nombre,Familia,Puntos,SalasSuperadas,SalasSaltadas,Segundos,Fecha\n';
+      const header = 'Posicion,Nombre,Familia,Puntuacion,SalasSuperadas,SalasSaltadas,Segundos,Fecha\n';
       const body = allRankRows.map((r, idx) =>
         `${idx + 1},"${String(r.nombre || '').replace(/"/g, '""')}","${formatFamilia(r.grupo).replace(/"/g, '""')}",${getPts(r)},${Number(r.salasSuperadas) || 0},${Number(r.salasSaltadas) || 0},${Number(r.segundosUsados) || 0},"${new Date(r.fecha || 0).toLocaleString('es-ES')}"`
       ).join('\n');
