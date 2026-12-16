@@ -59,7 +59,7 @@
               const partes = item.path.split('/');
               const carpeta = partes[0].charAt(0).toUpperCase() + partes[0].slice(1);
               const archivo = partes[partes.length - 1].replace(/\.html$/i, '').replace(/[-_]+/g, ' ');
-              return { path: item.path, nombre: `${carpeta} ·${archivo}` };
+              return { path: item.path, nombre: `${carpeta} · ${archivo}` };
             });
 
           if (salas.length > 0) {
