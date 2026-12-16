@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Escape Room VR EGIBIDE — Automoción Realista, Ventana al Callejón y Boss Fight</title>
+  <title>Escape Room VR EGIBIDE — Taller de Automoción y Salida Segura</title>
   <!-- A-Frame 1.6.0 compatible con WebXR y Pico Neo 3 Pro -->
   <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
   <style>
@@ -289,7 +289,7 @@
 
   <!-- HUD Superior -->
   <div id="pcHudTop">
-    <div id="pcHudTitle">EGIBIDE · Taller Estructural, Ventana al Callejón y Boss Fight</div>
+    <div id="pcHudTitle">EGIBIDE · Taller de Automoción y Salida Segura</div>
     <div id="pcHudMeta">
       <span id="pcHudStep">Progreso: 0/6</span>
       <span id="pcHudTimer">Tiempo: 10:00</span>
@@ -309,7 +309,7 @@
   <div id="completedOverlay" role="dialog" aria-modal="true" aria-labelledby="completedTitle">
     <div id="completedCard">
       <h2 id="completedTitle">¡SALA TERMINADA!</h2>
-      <p id="completedSummary">Has equipado la máscara de gas y encendido el carbón en el callejón navideño: el Grinch y Rayo McQueen (#95) se han ahogado y el escape ha sido un éxito.</p>
+      <p id="completedSummary">Has reparado el vehículo, limpiado los charcos y completado la salida segura del taller.</p>
       <div class="completed-actions">
         <button id="btnNextRoom" class="btn-primary" type="button">SIGUIENTE SALA</button>
         <button id="btnReplayRoom" class="btn-secondary" type="button">Jugar de nuevo</button>
@@ -323,8 +323,8 @@
       <div class="menu-hero">
         <div>
           <div class="menu-kicker">EGIBIDE Automoción VR · 10:00 Minutos · WebXR / Pico Neo 3 Pro</div>
-          <h1>Escape Room VR: Taller Estructural, Ventana al Callejón y Boss Fight</h1>
-          <p class="menu-lead">Recorre un taller de automoción estructurado con paredes reales, ventana directa al callejón navideño, coches aparcados, elevadores y abundante herramienta decorativa. Repara a Rayo McQueen (#95) sin que te persiga antes de tiempo, limpia el agua con el único trapero, entra al foso con la escalera portátil y afronta el Boss Fight en el callejón navideño.</p>
+          <h1>Escape Room VR: Taller de Automoción y Salida Segura</h1>
+          <p class="menu-lead">Recorre el taller, usa la escalera para acceder al foso, repara el vehículo y limpia los charcos antes de salir al callejón navideño.</p>
           <div class="intro-actions">
             <button id="btnStartPc" class="btn-primary" type="button">Entrar al Taller VR</button>
             <button id="btnStartVr" class="btn-secondary" type="button">Iniciar directamente en VR</button>
@@ -334,9 +334,9 @@
           <h3>Mecánicas Clave de la Sala</h3>
           <ul>
             <li><strong>Ventana al Callejón:</strong> mira desde el taller hacia el callejón navideño iluminado antes de abrir la puerta de salida.</li>
-            <li><strong>Rayo McQueen (#95) y Capó:</strong> empieza sin la rueda trasera derecha y quieto. Abre su capó para poner el refrigerante en el motor y móntale la rueda de la Sala de Ruedas. Al quedar reparado, te perseguirá.</li>
+            <li><strong>Rayo McQueen (#95) y Capó:</strong> abre el capó, añade refrigerante y monta la rueda de la Sala de Ruedas.</li>
             <li><strong>Foso y Sala del Trapero:</strong> usa la escalera portátil para bajar al foso a por el refrigerante y usa el único trapero para secar el agua (incluida la cercana a la salida).</li>
-            <li><strong>Boss Fight en el Callejón Navideño:</strong> el Grinch se sube a Rayo McQueen (#95) y lanza 10 carbones. Ponte la máscara de gas y enciende el carbón para ahogar a ambos.</li>
+            <li><strong>Salida segura:</strong> termina la reparación y limpia los dos charcos antes de abrir la puerta al callejón navideño.</li>
           </ul>
         </div>
       </div>
@@ -454,18 +454,6 @@
     <!-- Charco de agua cerca de la puerta de salida al callejón (sin texto flotante) -->
     <a-cylinder id="puddleNearExit" class="clickable" position="16.5 0.015 -14.8" radius="1.55" height="0.02" color="#38bdf8" opacity="0.62" material="transparent: true; roughness: 0.08; metalness: 0.35"></a-cylinder>
 
-    <!-- Máscara de gas y encendedor cerca de la salida / callejón para el Boss Fight -->
-    <a-entity id="gasMaskItem" class="clickable" position="12.2 0.95 -16.2">
-      <a-box position="0 0 0" width="0.26" height="0.16" depth="0.16" color="#1e293b" material="roughness: 0.5"></a-box>
-      <a-cylinder position="-0.08 -0.03 0.09" rotation="90 0 0" radius="0.045" height="0.05" color="#0f172a"></a-cylinder>
-      <a-cylinder position="0.08 -0.03 0.09" rotation="90 0 0" radius="0.045" height="0.05" color="#0f172a"></a-cylinder>
-    </a-entity>
-
-    <a-entity id="igniterItem" class="clickable" position="13.2 0.95 -16.2">
-      <a-box position="0 0 0" width="0.08" height="0.16" depth="0.06" color="#ef4444" material="roughness: 0.35"></a-box>
-      <a-box position="0 0.1 0" width="0.04" height="0.05" depth="0.04" color="#cbd5e1" material="metalness: 0.85"></a-box>
-    </a-entity>
-
     <!-- ===================================================================== -->
     <!-- 3. FOSO DEL TALLER REAL DE 1 METRO DE PROFUNDIDAD (y = -1.0m)        -->
     <!-- ===================================================================== -->
@@ -506,15 +494,9 @@
       </a-entity>
     </a-entity>
 
-    <!-- Rig de jugador con cámara, HUD de máscara de gas y manos Pico Neo 3 Pro -->
+    <!-- Rig de jugador con cámara y manos Pico Neo 3 Pro -->
     <a-entity id="playerRig" position="0 0 11" rotation="0 0 0">
       <a-camera id="headCam" position="0 1.68 0" look-controls="pointerLockEnabled: false" wasd-controls="enabled: false">
-        <a-entity id="equippedGasMaskHud" position="0 -0.06 -0.35" visible="false">
-          <a-box width="0.22" height="0.11" depth="0.06" color="#1e293b" opacity="0.85" material="transparent: true"></a-box>
-          <a-cylinder position="-0.06 -0.02 0.04" rotation="90 0 0" radius="0.028" height="0.03" color="#0f172a"></a-cylinder>
-          <a-cylinder position="0.06 -0.02 0.04" rotation="90 0 0" radius="0.028" height="0.03" color="#0f172a"></a-cylinder>
-        </a-entity>
-
         <!-- Anclaje de objeto sostenido en mano -->
         <a-entity id="heldItemAnchor" position="0.34 -0.26 -0.62">
           <a-entity id="heldVisualGroup"></a-entity>
@@ -616,20 +598,10 @@
         </a-entity>
       </a-entity>
 
-      <!-- El Grinch subido encima de Rayo McQueen (#95) cuando empieza el Boss Fight en el callejón -->
-      <a-entity id="grinchRider" position="0 1.28 -0.15" visible="false">
-        <a-cylinder position="0 0.35 0" radius="0.24" height="0.68" color="#15803d" material="roughness: 0.85"></a-cylinder>
-        <a-sphere position="0 0.84 0" radius="0.22" color="#16a34a" material="roughness: 0.8"></a-sphere>
-        <a-cone position="-0.04 1.12 -0.04" radius-bottom="0.18" radius-top="0.02" height="0.34" rotation="0 0 18" color="#dc2626"></a-cone>
-        <a-sphere position="-0.11 1.27 -0.05" radius="0.05" color="#ffffff"></a-sphere>
-        <a-sphere position="-0.08 0.87 0.19" radius="0.04" color="#facc15" emissive="#eab308" emissiveIntensity="0.8"></a-sphere>
-        <a-sphere position="0.08 0.87 0.19" radius="0.04" color="#facc15" emissive="#eab308" emissiveIntensity="0.8"></a-sphere>
-        <a-cylinder position="0.32 0.48 0.12" rotation="65 0 -25" radius="0.065" height="0.46" color="#15803d"></a-cylinder>
-      </a-entity>
     </a-entity>
 
     <!-- ===================================================================== -->
-    <!-- MINI CALLEJÓN NAVIDEÑO EXTERIOR (z < -18) Y ZONA DE CARBÓN BOSS FIGHT  -->
+    <!-- MINI CALLEJÓN NAVIDEÑO EXTERIOR (z < -18) -->
     <!-- ===================================================================== -->
     <a-entity id="christmasAlley" position="12 0 -31">
       <!-- Suelo nevado / pavimentado del callejón navideño -->
@@ -670,17 +642,6 @@
       <a-box position="6.2 0.3 -4.2" width="0.6" height="0.6" depth="0.6" color="#16a34a"></a-box>
       <a-box position="6.2 0.31 -4.2" width="0.64" height="0.1" depth="0.64" color="#ef4444"></a-box>
 
-      <!-- Pila de carbón acumulado en el callejón (el Grinch lanza 10 carbones; al encenderlo con máscara de gas ahoga al Grinch y a Rayo) -->
-      <a-entity id="alleyCoalPile" class="clickable" position="0 0.14 -2.5">
-        <a-dodecahedron position="0 0.08 0" radius="0.22" color="#18181b" material="roughness: 0.9"></a-dodecahedron>
-        <a-dodecahedron position="-0.22 0.06 0.12" radius="0.16" color="#27272a" material="roughness: 0.9"></a-dodecahedron>
-        <a-dodecahedron position="0.2 0.06 -0.1" radius="0.17" color="#09090b" material="roughness: 0.9"></a-dodecahedron>
-        <!-- Llama al encender el carbón -->
-        <a-cone id="coalFireEffect" position="0 0.36 0" radius-bottom="0.34" radius-top="0.04" height="0.65" color="#f97316" emissive="#ea580c" emissiveIntensity="1.4" visible="false"></a-cone>
-      </a-entity>
-
-      <!-- Contenedor donde se irán apilando visualmente los 10 carbones lanzados -->
-      <a-entity id="thrownCoalsContainer" position="0 0.08 -2.5"></a-entity>
     </a-entity>
 
     <!-- ===================================================================== -->
@@ -979,7 +940,6 @@
           grab: () => { tone(360, 'triangle', 0.09, 0.08, 0); tone(520, 'triangle', 0.1, 0.07, 0.05); },
           ok: () => { tone(523.25, 'sine', 0.12, 0.09, 0); tone(659.25, 'sine', 0.14, 0.09, 0.08); tone(783.99, 'sine', 0.2, 0.1, 0.16); },
           warn: () => { tone(180, 'sawtooth', 0.18, 0.09, 0); tone(140, 'sawtooth', 0.22, 0.09, 0.14); },
-          coal: () => { tone(120, 'square', 0.09, 0.07, 0); tone(85, 'triangle', 0.12, 0.08, 0.04); },
           win: () => { tone(523.25, 'triangle', 0.14, 0.1, 0); tone(659.25, 'triangle', 0.14, 0.1, 0.12); tone(783.99, 'triangle', 0.16, 0.1, 0.24); tone(1046.5, 'sine', 0.35, 0.12, 0.36); }
         };
       })();
@@ -999,13 +959,10 @@
       const playerRigEl = document.getElementById('playerRig');
       const headCamEl = document.getElementById('headCam');
       const heldVisualGroupEl = document.getElementById('heldVisualGroup');
-      const equippedGasMaskHudEl = document.getElementById('equippedGasMaskHud');
 
       const spareWheelItemEl = document.getElementById('spareWheelItem');
       const singleMopItemEl = document.getElementById('singleMopItem');
       const portableLadderItemEl = document.getElementById('portableLadderItem');
-      const gasMaskItemEl = document.getElementById('gasMaskItem');
-      const igniterItemEl = document.getElementById('igniterItem');
       const coolantItemEl = document.getElementById('coolantItem');
 
       const pitLadderSlotEl = document.getElementById('pitLadderSlot');
@@ -1020,12 +977,6 @@
       const mcQueenCoolantCapEl = document.getElementById('mcQueenCoolantCap');
       const mcQueenMissingWheelSlotEl = document.getElementById('mcQueenMissingWheelSlot');
       const mcQueenMountedRearRightWheelEl = document.getElementById('mcQueenMountedRearRightWheel');
-      const grinchRiderEl = document.getElementById('grinchRider');
-
-      const alleyCoalPileEl = document.getElementById('alleyCoalPile');
-      const coalFireEffectEl = document.getElementById('coalFireEffect');
-      const thrownCoalsContainerEl = document.getElementById('thrownCoalsContainer');
-
       const leftHandEl = document.getElementById('leftHand');
       const rightHandEl = document.getElementById('rightHand');
 
@@ -1033,8 +984,7 @@
         started: false,
         roomNumber: 1,
         timeLeft: 600,
-        heldItem: null, // 'wheel' | 'mop' | 'ladder' | 'coolant' | 'gasMask' | 'igniter'
-        gasMaskEquipped: false,
+        heldItem: null, // 'wheel' | 'mop' | 'ladder' | 'coolant'
         ladderInPit: false,
         coolantCollected: false,
         coolantInEngine: false,
@@ -1043,13 +993,8 @@
         mcQueenRepaired: false,
         puddle1Clean: false,
         puddle2Clean: false,
-        inAlley: false,
-        bossActive: false,
-        coalsThrown: 0,
-        coalIgnited: false,
         completed: false,
-        lastPenaltyAt: 0,
-        lastCoalThrowAt: 0
+        lastPenaltyAt: 0
       };
 
       let toastTimer = null;
@@ -1082,8 +1027,8 @@
         if (game.ladderInPit) done++;
         if (game.coolantInEngine) done++;
         if (game.wheelMounted) done++;
-        if (game.puddle1Clean && game.puddle2Clean) done++;
-        if (game.coalsThrown >= 10) done++;
+        if (game.puddle1Clean) done++;
+        if (game.puddle2Clean) done++;
         if (game.completed) done++;
         return done;
       }
@@ -1097,17 +1042,7 @@
         else if (game.timeLeft <= 180) hudTimerEl.classList.add('warn');
 
         if (game.completed) {
-          hudHintEl.textContent = '¡Sala terminada! El Grinch y Rayo McQueen (#95) se han ahogado con el carbón encendido.';
-          return;
-        }
-        if (game.inAlley) {
-          if (game.coalsThrown < 10) {
-            hudHintEl.textContent = `Callejón Navideño: el Grinch en Rayo #95 ha lanzado ${game.coalsThrown}/10 carbones. Esquiva y espera los 10 carbones.`;
-          } else if (!game.gasMaskEquipped) {
-            hudHintEl.textContent = '¡10 carbones lanzados! Ponte la máscara de gas (cógela o ve al taller) antes de encender el carbón.';
-          } else if (!game.coalIgnited) {
-            hudHintEl.textContent = 'Máscara de gas puesta. Coge el encendedor y haz clic en el carbón acumulado para encenderlo y ahogar al Grinch y a Rayo.';
-          }
+          hudHintEl.textContent = '¡Sala terminada! El vehículo está reparado y los charcos están limpios.';
           return;
         }
         if (!game.ladderInPit) {
@@ -1119,7 +1054,7 @@
         } else if (!game.puddle1Clean || !game.puddle2Clean) {
           hudHintEl.textContent = 'Usa el único trapero (Sala del Trapero) para secar el agua del taller y el agua cerca de la puerta al callejón.';
         } else {
-          hudHintEl.textContent = '¡Rayo #95 reparado y te persigue! Cruza la puerta al Callejón Navideño para el Boss Fight contra el Grinch.';
+          hudHintEl.textContent = '¡Vehículo reparado y suelo limpio! Abre la puerta o sal al callejón navideño para terminar.';
         }
       }
 
@@ -1173,20 +1108,6 @@
           jug.setAttribute('height', '0.26');
           jug.setAttribute('color', '#ec4899');
           heldVisualGroupEl.appendChild(jug);
-        } else if (game.heldItem === 'gasMask') {
-          const mask = document.createElement('a-box');
-          mask.setAttribute('width', '0.2');
-          mask.setAttribute('height', '0.12');
-          mask.setAttribute('depth', '0.12');
-          mask.setAttribute('color', '#1e293b');
-          heldVisualGroupEl.appendChild(mask);
-        } else if (game.heldItem === 'igniter') {
-          const lig = document.createElement('a-box');
-          lig.setAttribute('width', '0.06');
-          lig.setAttribute('height', '0.13');
-          lig.setAttribute('depth', '0.04');
-          lig.setAttribute('color', '#ef4444');
-          heldVisualGroupEl.appendChild(lig);
         }
       }
 
@@ -1209,12 +1130,6 @@
         } else if (game.heldItem === 'coolant' && !game.coolantInEngine) {
           coolantItemEl.setAttribute('position', `${fx.toFixed(2)} 0.25 ${fz.toFixed(2)}`);
           coolantItemEl.setAttribute('visible', 'true');
-        } else if (game.heldItem === 'gasMask' && !game.gasMaskEquipped) {
-          gasMaskItemEl.setAttribute('position', `${fx.toFixed(2)} 0.25 ${fz.toFixed(2)}`);
-          gasMaskItemEl.setAttribute('visible', 'true');
-        } else if (game.heldItem === 'igniter' && !game.coalIgnited) {
-          igniterItemEl.setAttribute('position', `${fx.toFixed(2)} 0.25 ${fz.toFixed(2)}`);
-          igniterItemEl.setAttribute('visible', 'true');
         }
         game.heldItem = null;
         renderHeldVisual();
@@ -1226,17 +1141,6 @@
         if (game.heldItem && game.heldItem !== itemType) {
           dropHeldItemOnFloor();
         }
-        if (itemType === 'gasMask') {
-          game.gasMaskEquipped = true;
-          game.heldItem = null;
-          gasMaskItemEl.setAttribute('visible', 'false');
-          equippedGasMaskHudEl.setAttribute('visible', 'true');
-          renderHeldVisual();
-          sfx.ok();
-          showToast('¡Máscara de gas puesta! Ya estás protegido contra el humo y el carbón.');
-          updateHud();
-          return;
-        }
         game.heldItem = itemType;
         renderHeldVisual();
         sfx.grab();
@@ -1244,8 +1148,7 @@
           wheel: 'Rueda trasera derecha cogida. Llévala a Rayo McQueen (#95).',
           mop: 'Único trapero cogido. Úsalo en los charcos de agua del taller y cerca de la salida.',
           ladder: 'Escalera portátil cogida. Colócala en el foso del taller para bajar.',
-          coolant: 'Refrigerante recogido. Abre el capó de Rayo McQueen (#95) y ponlo en el motor.',
-          igniter: 'Encendedor cogido. Úsalo en el carbón del callejón cuando tengas la máscara puesta.'
+          coolant: 'Refrigerante recogido. Abre el capó de Rayo McQueen (#95) y ponlo en el motor.'
         };
         showToast(names[itemType] || 'Objeto cogido.');
         updateHud();
@@ -1270,17 +1173,6 @@
         e.stopPropagation();
         portableLadderItemEl.setAttribute('visible', 'false');
         pickUpItem('ladder');
-      });
-
-      gasMaskItemEl.addEventListener('click', (e) => {
-        e.stopPropagation();
-        pickUpItem('gasMask');
-      });
-
-      igniterItemEl.addEventListener('click', (e) => {
-        e.stopPropagation();
-        igniterItemEl.setAttribute('visible', 'false');
-        pickUpItem('igniter');
       });
 
       pitLadderSlotEl.addEventListener('click', (e) => {
@@ -1377,8 +1269,8 @@
       function checkRepaired() {
         if (game.coolantInEngine && game.wheelMounted && !game.mcQueenRepaired) {
           game.mcQueenRepaired = true;
-          sfx.warn();
-          showToast('¡Rayo McQueen (#95) está reparado y ahora te sigue por el taller!');
+          sfx.ok();
+          showToast('¡Rayo McQueen (#95) está reparado! Limpia los charcos antes de salir.');
         }
       }
 
@@ -1411,77 +1303,28 @@
       });
 
       /* =====================================================================
-         PUERTA AL CALLEJÓN NAVIDEÑO Y BOSS FIGHT (GRINCH + RAYO + 10 CARBONES)
+         SALIDA SEGURA AL CALLEJÓN NAVIDEÑO
          ===================================================================== */
       function enterChristmasAlley() {
-        if (game.inAlley) return;
-        game.inAlley = true;
+        if (!game.started || game.completed) return false;
+        if (!game.mcQueenRepaired || !game.puddle1Clean || !game.puddle2Clean) {
+          showToast('Antes de salir, repara el vehículo y limpia los dos charcos.');
+          return false;
+        }
         playerRigEl.setAttribute('position', '15.5 0 -21.5');
         playerRigEl.setAttribute('rotation', '0 165 0');
-
-        // El Grinch se sube encima de Rayo McQueen (#95) y empieza el Boss Fight en el callejón
-        game.bossActive = true;
-        mcQueenEntityEl.setAttribute('position', '12 0 -26.5');
-        grinchRiderEl.setAttribute('visible', 'true');
-        game.lastCoalThrowAt = performance.now() - 1600;
-        sfx.warn();
-        showToast('¡Has salido al Callejón Navideño! El Grinch se sube a Rayo McQueen (#95) y te lanza 10 carbones.');
+        game.completed = true;
+        sfx.win();
+        showToast('¡Vehículo reparado y salida segura completada!');
+        completedSummaryEl.textContent = `Tiempo restante: ${formatTime(game.timeLeft)}. Has reparado el vehículo, limpiado los charcos y completado la salida segura del taller.`;
+        completedOverlayEl.classList.add('active');
         updateHud();
+        return true;
       }
 
       document.getElementById('alleyExitDoor').addEventListener('click', (e) => {
         e.stopPropagation();
         enterChristmasAlley();
-      });
-
-      function spawnThrownCoalVisual(index) {
-        const coal = document.createElement('a-dodecahedron');
-        const angle = (index / 10) * Math.PI * 2;
-        const dist = 0.25 + (index % 3) * 0.16;
-        coal.setAttribute('position', `${(Math.cos(angle) * dist).toFixed(2)} ${(0.08 + Math.floor(index / 4) * 0.11).toFixed(2)} ${(Math.sin(angle) * dist).toFixed(2)}`);
-        coal.setAttribute('radius', '0.11');
-        coal.setAttribute('color', '#18181b');
-        coal.setAttribute('material', 'roughness: 0.9');
-        thrownCoalsContainerEl.appendChild(coal);
-      }
-
-      function throwCoalFromGrinch() {
-        if (!game.bossActive || game.completed || game.coalsThrown >= 10) return;
-        game.coalsThrown++;
-        spawnThrownCoalVisual(game.coalsThrown - 1);
-        sfx.coal();
-        showToast(`El Grinch lanza carbón (${game.coalsThrown}/10).`);
-        updateHud();
-      }
-
-      function igniteCoalAndSuffocateBoss() {
-        if (game.completed) return;
-        if (game.coalsThrown < 10) {
-          showToast(`Aún faltan carbones por lanzar (${game.coalsThrown}/10). Espera los 10 carbones del Grinch.`);
-          return;
-        }
-        if (!game.gasMaskEquipped) {
-          applyPenalty(45, '¡Encendiste el carbón sin ponerte la máscara de gas!');
-          return;
-        }
-        if (game.heldItem !== 'igniter') {
-          showToast('Coge el encendedor para poder encender el carbón.');
-          return;
-        }
-        game.coalIgnited = true;
-        game.bossActive = false;
-        game.completed = true;
-        coalFireEffectEl.setAttribute('visible', 'true');
-        sfx.win();
-        showToast('¡El carbón arde con tu máscara puesta! El Grinch y Rayo McQueen se ahogan. ¡SALA TERMINADA!');
-        completedSummaryEl.textContent = `Tiempo restante: ${formatTime(game.timeLeft)}. Has reunido los 10 carbones, equipado la máscara de gas y encendido el carbón en el callejón navideño para ahogar al Grinch y a Rayo McQueen (#95).`;
-        completedOverlayEl.classList.add('active');
-        updateHud();
-      }
-
-      alleyCoalPileEl.addEventListener('click', (e) => {
-        e.stopPropagation();
-        igniteCoalAndSuffocateBoss();
       });
 
       /* =====================================================================
@@ -1669,7 +1512,6 @@
         if (nextRoom) game.roomNumber++;
         game.timeLeft = 600;
         game.heldItem = null;
-        game.gasMaskEquipped = false;
         game.ladderInPit = false;
         game.coolantCollected = false;
         game.coolantInEngine = false;
@@ -1678,14 +1520,9 @@
         game.mcQueenRepaired = false;
         game.puddle1Clean = false;
         game.puddle2Clean = false;
-        game.inAlley = false;
-        game.bossActive = false;
-        game.coalsThrown = 0;
-        game.coalIgnited = false;
         game.completed = false;
 
         renderHeldVisual();
-        equippedGasMaskHudEl.setAttribute('visible', 'false');
         completedOverlayEl.classList.remove('active');
 
         playerRigEl.setAttribute('position', '0 0 11');
@@ -1697,10 +1534,6 @@
         singleMopItemEl.setAttribute('visible', 'true');
         portableLadderItemEl.setAttribute('position', '-19.5 0.72 -14');
         portableLadderItemEl.setAttribute('visible', 'true');
-        gasMaskItemEl.setAttribute('position', '11.5 0.95 -15.5');
-        gasMaskItemEl.setAttribute('visible', 'true');
-        igniterItemEl.setAttribute('position', '12.8 0.95 -15.5');
-        igniterItemEl.setAttribute('visible', 'true');
 
         pitLadderSlotEl.setAttribute('visible', 'true');
         pitPlacedLadderEl.setAttribute('visible', 'false');
@@ -1715,13 +1548,6 @@
         mcQueenHoodHingeEl.setAttribute('rotation', '0 0 0');
         mcQueenEngineBayEl.setAttribute('visible', 'false');
         mcQueenMountedRearRightWheelEl.setAttribute('visible', 'false');
-        grinchRiderEl.setAttribute('visible', 'false');
-
-        while (thrownCoalsContainerEl.firstChild) {
-          thrownCoalsContainerEl.removeChild(thrownCoalsContainerEl.firstChild);
-        }
-        coalFireEffectEl.setAttribute('visible', 'false');
-
         updateHud();
         showToast(nextRoom ? `Cargada Sala ${game.roomNumber}.` : 'Sala reiniciada.');
       }
@@ -1731,7 +1557,7 @@
       document.getElementById('btnNextRoom').addEventListener('click', () => resetRoom(true));
 
       /* =====================================================================
-         BUCLE PRINCIPAL DE SIMULACIÓN (MOVIMIENTO, PERSECUCIÓN DE RAYO Y BOSS)
+         BUCLE PRINCIPAL DE SIMULACIÓN Y MOVIMIENTO
          ===================================================================== */
       let lastTick = performance.now();
       let hudAcc = 0;
@@ -1782,8 +1608,11 @@
             playerRigEl.setAttribute('position', curPos);
 
             // Paso automático al Callejón Navideño al cruzar la puerta norte (z <= -18.1, x entre 14.2 y 18.8)
-            if (!game.inAlley && curPos.z <= -18.1 && curPos.x >= 14.2 && curPos.x <= 18.8) {
-              enterChristmasAlley();
+            if (curPos.z <= -18.1 && curPos.x >= 14.2 && curPos.x <= 18.8) {
+              if (!enterChristmasAlley()) {
+                curPos.z = -17.7;
+                playerRigEl.setAttribute('position', curPos);
+              }
             }
           }
 
@@ -1793,49 +1622,6 @@
           if (Math.abs(pPos.y - targetRigY) > 0.01) {
             pPos.y += (targetRigY - pPos.y) * Math.min(1, dt * 10);
             playerRigEl.setAttribute('position', pPos);
-          }
-
-          // Persecución de Rayo McQueen (#95) solo tras haberlo reparado (y si no está en el Boss Fight del callejón)
-          if (game.mcQueenRepaired && !game.inAlley) {
-            const mPos = mcQueenEntityEl.getAttribute('position');
-            const toX = pPos.x - mPos.x;
-            const toZ = pPos.z - mPos.z;
-            const dist = Math.hypot(toX, toZ);
-            if (dist > 1.85) {
-              const speed = 3.35;
-              const stepX = (toX / dist) * speed * dt;
-              const stepZ = (toZ / dist) * speed * dt;
-              mPos.x += stepX;
-              mPos.z += stepZ;
-              mcQueenEntityEl.setAttribute('position', mPos);
-              const yawDeg = THREE.MathUtils.radToDeg(Math.atan2(toX, toZ));
-              mcQueenEntityEl.setAttribute('rotation', `0 ${yawDeg.toFixed(1)} 0`);
-            } else {
-              applyPenalty(15, '¡Rayo McQueen (#95) te ha alcanzado en el taller!');
-            }
-          }
-
-          // Boss Fight en el Callejón Navideño: el Grinch montado en Rayo #95 lanza 10 carbones
-          if (game.inAlley && game.bossActive) {
-            const mPos = mcQueenEntityEl.getAttribute('position');
-            const targetX = THREE.MathUtils.clamp(pPos.x, 3.0, 21.0);
-            const targetZ = THREE.MathUtils.clamp(pPos.z - 4.2, -39.0, -22.5);
-            const dx = targetX - mPos.x;
-            const dz = targetZ - mPos.z;
-            const dist = Math.hypot(dx, dz);
-            if (dist > 0.25) {
-              const bSpeed = 3.1;
-              mPos.x += (dx / dist) * bSpeed * dt;
-              mPos.z += (dz / dist) * bSpeed * dt;
-              mcQueenEntityEl.setAttribute('position', mPos);
-            }
-            const lookYaw = THREE.MathUtils.radToDeg(Math.atan2(pPos.x - mPos.x, pPos.z - mPos.z));
-            mcQueenEntityEl.setAttribute('rotation', `0 ${lookYaw.toFixed(1)} 0`);
-
-            if (game.coalsThrown < 10 && now - game.lastCoalThrowAt >= 1500) {
-              game.lastCoalThrowAt = now;
-              throwCoalFromGrinch();
-            }
           }
 
           hudAcc += dt;
