@@ -1,11 +1,11 @@
 /**
- * egibide-run.js (v7)
+ * egibide-run.js (v8)
  * - Temporizador en modo aleatorio (visible en todas las salas y el Nexo).
  * - Sistema de puntos: +100 pts por sala superada, -50 pts por saltar sala con penalización.
  * - Botón "Saltar sala (-50 pts)" en HUD 2D y en pared 3D junto a "Reiniciar objetos".
+ * - Filtro anti-insultos (castellano, euskera e inglés + variantes camufladas) en nombre y comentarios.
+ * - Selector con iconos de las 13 familias profesionales de EGIBIDE.
  * - Completa automáticamente métodos faltantes en window.EgibideVR (volverMenu, irSiguiente, registrarVictoria).
- * - Detecta fin de sala (2D, 3D A-Frame y hooks), espera breve (1,8 s) o clic inmediato,
- *   muestra valoración 1-5 ★ y pasa a nexo.html hacia la siguiente sala.
  */
 (function () {
   'use strict';
@@ -24,6 +24,27 @@
     { path: 'electromecanica/Sala3.html', nombre: 'Electromecánica · Sala 3' },
     { path: 'electromecanica/Sala6.html', nombre: 'Electromecánica · Sala 6' }
   ];
+
+  // 13 familias profesionales de EGIBIDE (Grado Medio y Grado Superior) con icono
+  // value <= 36 caracteres para respetar posibles límites de validación en Firebase
+  const FAMILIAS_EGIBIDE = [
+    { value: '💼 Administración y Gestión', label: '💼 Administración y Gestión' },
+    { value: '🛍️ Comercio y Marketing', label: '🛍️ Comercio y Marketing' },
+    { value: '⚡ Electricidad y Electrónica', label: '⚡ Electricidad y Electrónica' },
+    { value: '⚙️ Fabricación Mecánica', label: '⚙️ Fabricación Mecánica' },
+    { value: '🍽️ Hostelería y Turismo', label: '🍽️ Hostelería y Turismo' },
+    { value: '✂️ Imagen Personal', label: '✂️ Imagen Personal' },
+    { value: '💻 Informática y Comunicaciones', label: '💻 Informática y Comunicaciones' },
+    { value: '🔧 Instalación y Mantenimiento', label: '🔧 Instalación y Mantenimiento' },
+    { value: '🧪 Química', label: '🧪 Química' },
+    { value: '🩺 Sanidad', label: '🩺 Sanidad' },
+    { value: '🌿 Seguridad y Medioambiente', label: '🌿 Seguridad y Medioambiente' },
+    { value: '🤝 Serv. Socioculturales y Comunidad', label: '🤝 Servicios Socioculturales y a la Comunidad' },
+    { value: '🚗 Transporte y Mant. de Vehículos', label: '🚗 Transporte y Mantenimiento de Vehículos' },
+    { value: '🎓 Otro grupo / Visitante', label: '🎓 Otro grupo / Visitante' }
+  ];
+
+  const FAMILIA_LABEL_MAP = Object.fromEntries(FAMILIAS_EGIBIDE.map((f) => [f.value, f.label]));
 
   const DEFAULT_MINUTOS = 5;
   const NEXO_CAMARAS_TRANSICION = 1;
@@ -47,6 +68,146 @@
   let pageLoadedAt = Date.now();
   let freeStartMs = Date.now();
   let wallButtonInjected = false;
+
+  /* ---------- Filtro anti-insultos (ES / EU / EN + camuflajes) ---------- */
+  const INSULTOS_EXACTOS = [
+    // Castellano
+    'puta', 'puto', 'putas', 'putos', 'puton', 'putero', 'putera', 'putilla', 'putita',
+    'zorra', 'zorras', 'zorron', 'guarra', 'guarro', 'guarras', 'guarros', 'perra', 'perras',
+    'cabron', 'cabrona', 'cabrones', 'cabronazo', 'capullo', 'capulla', 'capullos',
+    'gilipollas', 'gilipolla', 'subnormal', 'subnormales', 'retrasado', 'retrasada',
+    'imbecil', 'imbeciles', 'idiota', 'idiotas', 'estupido', 'estupida', 'tonto', 'tonta',
+    'tontos', 'tontas', 'tontolaba', 'tontopolla', 'mongolo', 'mongola', 'mongolico',
+    'anormal', 'tarado', 'tarada', 'deficiente', 'inutil', 'pringado', 'pringada', 'pringao',
+    'basura', 'escoria', 'asqueroso', 'asquerosa', 'malnacido', 'malnacida', 'bastardo',
+    'bastarda', 'desgraciado', 'desgraciada', 'miserable', 'cerdo', 'cerda', 'marrano',
+    'marrana', 'baboso', 'babosa', 'pervertido', 'pervertida', 'violador', 'violadora',
+    'pedofilo', 'pederasta', 'nazi', 'nazis', 'hitler', 'fascista', 'terrorista', 'racista',
+    'sudaca', 'panchito', 'negrata', 'maricon', 'maricona', 'maricones', 'marica', 'maricas',
+    'bollera', 'bolleras', 'polla', 'pollas', 'poya', 'poyas', 'cipote', 'verga', 'vergas',
+    'nabo', 'pene', 'penes', 'coño', 'coños', 'conyo', 'coñazo', 'chocho', 'chichi', 'vagina',
+    'teta', 'tetas', 'culo', 'culos', 'ojete', 'ano', 'mierda', 'mierdas', 'caca',
+    'joder', 'jodete', 'jodido', 'jodida', 'follar', 'follador', 'follarte', 'follando',
+    'paja', 'pajas', 'pajero', 'pajera', 'semen', 'mamada', 'mamadas', 'mamar',
+    'chupamela', 'chupapollas', 'comepollas', 'comemierda', 'lameculos', 'soplapollas',
+    'carapolla', 'caraculo', 'pagafantas', 'hijoputa', 'hijaputa', 'hdp', 'hp', 'ptm', 'ctm',
+    'hostia', 'ostia', 'cojones', 'cojon', 'huevos', 'carajo', 'chingar', 'chinga',
+    'pendejo', 'pendeja', 'culero', 'culera', 'pinche', 'pelotudo', 'pelotuda', 'boludo',
+    'boluda', 'forro', 'conchetumare', 'malparido', 'malparida', 'gonorrea', 'carechimba',
+    'mamaguevo', 'pudrete', 'matate', 'muerete', 'prostituta', 'ramera', 'furcia', 'golfa',
+    'payaso', 'payasa', 'bocachancla', 'porno', 'porn', 'xxx', 'hentai', 'milf',
+    // Euskera
+    'txoriburu', 'ergel', 'ergela', 'tentel', 'tentela', 'tontolapiko', 'kaiku', 'kaikua',
+    'kirten', 'kirtena', 'kabroi', 'kabroia', 'putakume', 'putakumea', 'zakil', 'zakila',
+    'alua', 'ipurdia', 'kaka', 'kakazaharra', 'txotxolo', 'txotxoloa', 'astakilo',
+    'astakiloa', 'astaputz', 'astaputza', 'lelo', 'leloa', 'zoro', 'zoroa', 'babalore',
+    'babalorea', 'marikoi', 'marikoia', 'urdanga', 'urdangak', 'pikutara', 'izorra',
+    'izorratu', 'madarikatu', 'madarikatua', 'txoropito', 'txatxu', 'txatxua',
+    // Inglés
+    'fuck', 'fucker', 'fucking', 'fucked', 'motherfucker', 'shit', 'shitty', 'bullshit',
+    'bitch', 'bitches', 'asshole', 'assholes', 'bastard', 'dick', 'dicks', 'dickhead',
+    'cock', 'cocks', 'pussy', 'cunt', 'whore', 'slut', 'faggot', 'fag', 'nigger', 'nigga',
+    'retard', 'retarded', 'dumbass', 'jackass', 'wanker', 'twat', 'prick', 'boobs', 'tits',
+    'penis', 'stfu', 'wtf', 'kys'
+  ];
+
+  // Raíces inequívocas para detectar insultos pegados o con separadores (sin falsos positivos)
+  const RAICES_FUERTES = [
+    'gilipoll', 'hijoput', 'hijodeput', 'hijaput', 'hijadeput', 'hijosdeput', 'subnormal',
+    'imbecil', 'cabron', 'capullo', 'maricon', 'bollera', 'chupapoll', 'comepoll', 'soplapoll',
+    'carapoll', 'tontopoll', 'comemierd', 'lamecul', 'caracul', 'mierda', 'joder', 'jodete',
+    'follar', 'follador', 'follarte', 'cipote', 'cojones', 'coño', 'coñazo', 'chocho',
+    'zorron', 'putero', 'putera', 'puton', 'putakume', 'pendej', 'pelotud', 'conchetumar',
+    'malparid', 'mamaguev', 'txoriburu', 'tontolapiko', 'astakilo', 'astaputz', 'kakazaharr',
+    'marikoi', 'motherfuck', 'fuck', 'asshole', 'bitch', 'nigger', 'faggot', 'bullshit',
+    'violador', 'pedofil', 'pederast', 'hitler'
+  ];
+
+  // Variantes censuradas con asteriscos o símbolos (p*ta, m*erda, f*ck...)
+  const PATRONES_CENSURADOS = [
+    /(^|[^a-zñ])p[*_@#x]t[ao]s?(?=$|[^a-zñ])/i,
+    /(^|[^a-zñ])m[*_@#]erdas?(?=$|[^a-zñ])/i,
+    /(^|[^a-zñ])f[*_@#]ck/i,
+    /(^|[^a-zñ])c[*_@#]br[o0]n/i,
+    /(^|[^a-zñ])g[*_@#]l[*_@#]p[o0]ll/i,
+    /(^|[^a-zñ])h[*_@#]j[o0]p[*_@#]t/i,
+    /(^|[^a-zñ])p[*_@#]ll[ao]s?(?=$|[^a-zñ])/i,
+    /(^|[^a-zñ])c[*_@#][ñn][o0]s?(?=$|[^a-zñ])/i,
+    /(^|[^a-zñ])z[*_@#]rr[ao]s?(?=$|[^a-zñ])/i
+  ];
+
+  const EXACT_SET = new Set(INSULTOS_EXACTOS);
+  // Solo palabras sin letras dobles originales (evita que "perro" bloquee "pero" o "bollera" bloquee "bolera")
+  const EXACT_DEDUP_SET = new Set(
+    INSULTOS_EXACTOS.filter((w) => !/(.)\1/.test(w))
+  );
+
+  function normalizeForProfanity(str) {
+    // Preserva la ñ antes de quitar tildes para no confundir "año" con "ano" ni "cono" con "coño"
+    return String(str || '')
+      .toLowerCase()
+      .replace(/ñ/g, '\u0001')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/\u0001/g, 'ñ')
+      .replace(/0/g, 'o')
+      .replace(/[1!|]/g, 'i')
+      .replace(/3/g, 'e')
+      .replace(/[4@]/g, 'a')
+      .replace(/[5$]/g, 's')
+      .replace(/7/g, 't');
+  }
+
+  function tokenIsProfane(tok) {
+    if (!tok) return false;
+    if (EXACT_SET.has(tok)) return true;
+
+    const vSingle = tok.replace(/([aeiou])\1+/g, '$1').replace(/([^aeiou])\1{2,}/g, '$1');
+    const vDouble = tok.replace(/([aeiou])\1+/g, '$1').replace(/([^aeiou])\1{2,}/g, '$1$1');
+    if (EXACT_SET.has(vSingle) || EXACT_SET.has(vDouble)) return true;
+
+    const dedup = tok.replace(/(.)\1+/g, '$1');
+    if (EXACT_DEDUP_SET.has(dedup)) return true;
+
+    return false;
+  }
+
+  function contieneInsulto(texto) {
+    const raw = String(texto || '').trim();
+    if (!raw) return false;
+
+    const rawLow = raw.toLowerCase();
+    for (const rx of PATRONES_CENSURADOS) {
+      if (rx.test(rawLow)) return true;
+    }
+
+    const norm = normalizeForProfanity(raw);
+
+    // 1. Comprobar palabra por palabra
+    const tokens = norm.split(/[^a-zñ]+/).filter(Boolean);
+    for (const t of tokens) {
+      if (tokenIsProfane(t)) return true;
+    }
+
+    // 2. Comprobar letras sueltas separadas por espacios o signos (ej: "p u t a", "h.d.p.")
+    const spacedRuns = norm.match(/(?:^|[^a-zñ])([a-zñ](?:[\s._*\-]+[a-zñ]){2,})(?=$|[^a-zñ])/g) || [];
+    for (const run of spacedRuns) {
+      const joined = run.replace(/[^a-zñ]/g, '');
+      if (tokenIsProfane(joined)) return true;
+    }
+
+    // 3. Comprobar raíces fuertes sobre el texto compacto (sin espacios ni símbolos)
+    const compact = norm.replace(/[^a-zñ]/g, '');
+    const compactV1 = compact.replace(/([aeiou])\1+/g, '$1').replace(/([^aeiou])\1{2,}/g, '$1');
+    const compactV2 = compact.replace(/([aeiou])\1+/g, '$1').replace(/([^aeiou])\1{2,}/g, '$1$1');
+    for (const root of RAICES_FUERTES) {
+      if (compact.includes(root) || compactV1.includes(root) || compactV2.includes(root)) {
+        return true;
+      }
+    }
+
+    return false;
+  }
 
   /* ---------- Carga de SDKs y Autenticación Anónima ---------- */
   function loadScriptOnce(src) {
@@ -233,6 +394,11 @@
       .replace(/'/g, amp + '#39;');
   }
 
+  function formatFamiliaDisplay(grupo) {
+    const g = String(grupo || '').trim();
+    return FAMILIA_LABEL_MAP[g] || g;
+  }
+
   /* ---------- Anonimización RGPD: primera, central y última letra ---------- */
   function anonimizarPalabra(w) {
     if (/^\d+$/.test(w)) return w;
@@ -316,6 +482,11 @@
         color: #fff; font-size: 14px; outline: none;
       }
       .eg-input:focus { border-color: #5af5c8; }
+      .eg-input.invalid { border-color: #ef4444 !important; background: #260d14; }
+      .eg-error-msg {
+        color: #fca5a5; font-size: 12px; font-weight: 700;
+        margin: -2px 0 6px; min-height: 16px;
+      }
       .eg-btn {
         padding: 11px 18px; border-radius: 10px; border: none;
         font-weight: 800; font-size: 14px; cursor: pointer; margin: 6px 4px 0;
@@ -338,7 +509,7 @@
         max-height: 210px; overflow-y: auto;
       }
       .eg-rank-row {
-        display: flex; justify-content: space-between; align-items: center;
+        display: flex; justify-content: space-between; align-items: center; gap: 8px;
         padding: 6px 4px; border-bottom: 1px solid rgba(255,255,255,0.07); font-size: 13px;
       }
       .eg-rank-row:last-child { border-bottom: none; }
@@ -416,6 +587,7 @@
         <div id="eg-star-text" style="font-size:13px;color:#facc15;min-height:20px;font-weight:700"></div>
         <input id="eg-comment" class="eg-input" type="text" maxlength="120"
           placeholder="${wasSkipped ? '¿Qué falló o por qué la saltaste? (opcional)' : 'Comentario breve opcional (qué te gustó o qué mejorarías)'}" />
+        <div id="eg-comment-error" class="eg-error-msg"></div>
         <div>
           <button id="eg-send-rating" class="eg-btn eg-btn-primary" disabled>Enviar y continuar</button>
           <button id="eg-skip-rating" class="eg-btn eg-btn-secondary">Omitir</button>
@@ -428,7 +600,16 @@
     const labels = ['', '1 ★ · Muy mejorable / Con fallos', '2 ★ · Regular', '3 ★ · Bien', '4 ★ · Muy buena', '5 ★ · ¡Espectacular!'];
     const starBtns = backdrop.querySelectorAll('.eg-star-btn');
     const starText = backdrop.querySelector('#eg-star-text');
+    const commentInput = backdrop.querySelector('#eg-comment');
+    const commentErr = backdrop.querySelector('#eg-comment-error');
     const sendBtn = backdrop.querySelector('#eg-send-rating');
+
+    function updateSendState() {
+      const badComment = contieneInsulto(commentInput.value);
+      commentInput.classList.toggle('invalid', badComment);
+      commentErr.textContent = badComment ? '⚠️ Por favor, usa un lenguaje respetuoso en el comentario.' : '';
+      sendBtn.disabled = !selectedStars || badComment;
+    }
 
     function paintStars(n) {
       starBtns.forEach((b) => b.classList.toggle('active', Number(b.dataset.val) <= n));
@@ -439,9 +620,11 @@
       btn.addEventListener('click', () => {
         selectedStars = Number(btn.dataset.val);
         paintStars(selectedStars);
-        sendBtn.disabled = false;
+        updateSendState();
       });
     });
+
+    commentInput.addEventListener('input', updateSendState);
 
     function closeAndContinue() {
       if (pauseStartMs > 0) {
@@ -460,9 +643,14 @@
 
     sendBtn.addEventListener('click', async () => {
       if (!selectedStars) return;
+      const comment = (commentInput.value || '').trim().slice(0, 145);
+      if (contieneInsulto(comment)) {
+        updateSendState();
+        commentInput.focus();
+        return;
+      }
       sendBtn.disabled = true;
       sendBtn.textContent = 'Guardando...';
-      const comment = (backdrop.querySelector('#eg-comment').value || '').trim().slice(0, 145);
       try {
         const database = await ensureDB();
         await database.ref(`valoraciones/${roomSlug}`).push({
@@ -558,11 +746,12 @@
 
       container.innerHTML = items.slice(0, 15).map((item, idx) => {
         const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`;
-        const grp = item.grupo ? ` <span style="color:#94a3b8;font-size:11px">(${escapeHtml(item.grupo)})</span>` : '';
+        const grpLabel = item.grupo ? formatFamiliaDisplay(item.grupo) : '';
+        const grp = grpLabel ? `<div style="color:#94a3b8;font-size:11px;margin-top:2px">${escapeHtml(grpLabel)}</div>` : '';
         const pts = getPts(item);
         return `
           <div class="eg-rank-row ${item.id === highlightId ? 'me' : ''}">
-            <span><strong>${medal}</strong> ${escapeHtml(item.nombre || 'A*****')}${grp}</span>
+            <div><strong>${medal}</strong> ${escapeHtml(item.nombre || 'A*****')}${grp}</div>
             <span class="eg-badge-rooms">⭐ ${pts} pts · ${item.salasSuperadas || 0} salas</span>
           </div>
         `;
@@ -594,6 +783,10 @@
 
     saveRun(null);
 
+    const familyOptionsHtml = FAMILIAS_EGIBIDE
+      .map((f) => `<option value="${escapeHtml(f.value)}">${escapeHtml(f.label)}</option>`)
+      .join('');
+
     const backdrop = document.createElement('div');
     backdrop.id = 'eg-timeup-backdrop';
     backdrop.className = 'eg-modal-backdrop';
@@ -619,17 +812,13 @@
 
         <div id="eg-form-box">
           <input id="eg-player-name" class="eg-input" type="text" maxlength="32" placeholder="Escribe tu nombre o alias del equipo" />
+          <div id="eg-name-error" class="eg-error-msg"></div>
           <div id="eg-privacy-preview" style="font-size:12px;color:#5af5c8;margin:-2px 0 6px;min-height:18px;">
             🔒 Por privacidad, solo se guardarán 3 letras por palabra (primera, central y última).
           </div>
           <select id="eg-player-group" class="eg-input">
-            <option value="">Selecciona tu ciclo / departamento (opcional)</option>
-            <option value="Electromecánica">Electromecánica</option>
-            <option value="Automoción">Automoción</option>
-            <option value="Soldadura">Soldadura</option>
-            <option value="Pintura">Pintura</option>
-            <option value="Sostenibilidad">Sostenibilidad</option>
-            <option value="Otro grupo">Otro grupo</option>
+            <option value="">🏫 Selecciona tu familia profesional (opcional)</option>
+            ${familyOptionsHtml}
           </select>
           <button id="eg-save-rank" class="eg-btn eg-btn-primary" style="width:100%;">🏆 Guardar en el Ranking</button>
         </div>
@@ -649,19 +838,40 @@
     renderRankingInto(rankListEl, null);
 
     const nameInput = backdrop.querySelector('#eg-player-name');
+    const nameErr = backdrop.querySelector('#eg-name-error');
     const previewEl = backdrop.querySelector('#eg-privacy-preview');
-    nameInput.addEventListener('input', () => {
-      const oculto = anonimizarNombre(nameInput.value);
+    const saveBtn = backdrop.querySelector('#eg-save-rank');
+
+    function validatePlayerName() {
+      const val = (nameInput.value || '').trim();
+      const bad = contieneInsulto(val);
+      nameInput.classList.toggle('invalid', bad);
+      if (bad) {
+        nameErr.textContent = '⚠️ Nombre no permitido: no se admiten insultos ni palabras malsonantes.';
+        previewEl.textContent = '';
+        saveBtn.disabled = true;
+        return false;
+      }
+      nameErr.textContent = '';
+      saveBtn.disabled = false;
+      const oculto = anonimizarNombre(val);
       previewEl.textContent = oculto
         ? `🔒 En el ranking aparecerás como: ${oculto}`
         : '🔒 Por privacidad, solo se guardarán 3 letras por palabra (primera, central y última).';
-    });
+      return true;
+    }
 
-    const saveBtn = backdrop.querySelector('#eg-save-rank');
+    nameInput.addEventListener('input', validatePlayerName);
+
     saveBtn.addEventListener('click', async () => {
       const nombreReal = (nameInput.value || '').trim();
       const grupo = (backdrop.querySelector('#eg-player-group').value || '').trim().slice(0, 38);
       if (!nombreReal) {
+        nameErr.textContent = '⚠️ Escribe un nombre o alias antes de guardar.';
+        nameInput.focus();
+        return;
+      }
+      if (!validatePlayerName()) {
         nameInput.focus();
         return;
       }
@@ -1094,7 +1304,6 @@
     window.EgibideVR.volverMenu = function () {
       const run = loadRun();
       if (run && run.active && !isSpecialPage()) {
-        // Si ya ha terminado la sala (o está en el cartel final), avanzar al Nexo / siguiente sala
         if (victoryRegistered || victoryAutoTimer || findVictoryMatch()) {
           markCurrentRoomFinished({ skipped: false });
           return;
@@ -1137,7 +1346,9 @@
 
     terminarAhora() {
       showTimeUpModal(false);
-    }
+    },
+
+    contieneInsulto
   };
 
   /* ---------- Auto-arranque ---------- */
