@@ -587,6 +587,12 @@
           this.resetRoom();
         } else if (action === 'skip-level') {
           this.handleSkipButton();
+        } else if (action === 'skip-room') {
+          if (window.EgibideRun && typeof window.EgibideRun.saltarSalaConPenalizacion === 'function') {
+            window.EgibideRun.saltarSalaConPenalizacion();
+          } else {
+            setBanner('El sistema de partidas no está disponible. Inténtalo de nuevo.', 3500);
+          }
         } else if (action === 'victory-primary') {
           if (window.EgibideVR) {
             if (CarState.victoryInfo && CarState.victoryInfo.haySiguiente) window.EgibideVR.irSiguiente();
@@ -1426,6 +1432,10 @@
             <a-box id="btn-skip" class="interactable clickable" data-action="skip-level" data-label="Saltar nivel (+120s penalización)" width="0.17" height="0.09" depth="0.035" material="color: #475569; emissive: #1e293b; emissiveIntensity: 0.4"></a-box>
             <a-plane id="btn-skip-tex" position="0 0 0.02" width="0.16" height="0.08" material="shader: flat"></a-plane>
           </a-entity>
+
+          <a-box id="eg-wall-skip-btn" class="interactable clickable" data-action="skip-room" data-label="Saltar sala (-50 puntos)" position="0.37 0.01 0.035" width="0.25" height="0.13" depth="0.035" material="color: #7f1d1d; shader: flat">
+            <a-text value="SALTAR SALA&#10;-50 puntos" position="0 0 0.019" align="center" width="0.7" color="#ffffff"></a-text>
+          </a-box>
         </a-entity>
 
         <a-entity id="obj-coolant" class="interactable grabbable" position="0.38 0.62 0.16"
