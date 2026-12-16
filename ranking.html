@@ -53,6 +53,41 @@
       background: #091220; color: #f8fafc; border: 1.5px solid #334155;
       border-radius: 9px; padding: 7px 10px; font-size: 12.5px; max-width: 100%;
     }
+
+    /* Líneas del ranking con icono de borrar encima de cada línea */
+    .rank-list {
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .rank-line {
+      background: #091220; border: 1px solid #1e293b; border-radius: 12px;
+      padding: 8px 12px 10px;
+    }
+    .rank-line-top {
+      display: flex; justify-content: space-between; align-items: center;
+      padding-bottom: 6px; margin-bottom: 6px;
+      border-bottom: 1px dashed rgba(255, 255, 255, 0.08);
+    }
+    .rank-pos {
+      font-weight: 900; font-size: 13px; color: #e2e8f0;
+    }
+    .row-del-btn {
+      background: rgba(239, 68, 68, 0.14); color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.45); border-radius: 7px;
+      padding: 3px 8px; font-size: 12px; line-height: 1.2;
+      cursor: pointer; transition: background 0.12s, color 0.12s, transform 0.1s;
+    }
+    .row-del-btn:hover:not(:disabled) {
+      background: #ef4444; color: #fff; border-color: #ef4444; transform: scale(1.04);
+    }
+    .row-del-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .rank-line-main {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;
+      font-size: 14px;
+    }
+    .rank-meta {
+      display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: #cbd5e1; white-space: nowrap;
+    }
+
     table { width: 100%; border-collapse: collapse; font-size: 14px; }
     th, td {
       text-align: left; padding: 9px 6px;
@@ -63,11 +98,11 @@
     .pts-neg { color: #fca5a5; font-weight: 900; white-space: nowrap; }
     .stars-good { color: #5af5c8; font-weight: 800; white-space: nowrap; }
     .stars-bad { color: #fca5a5; font-weight: 800; white-space: nowrap; }
-    .fam { display: inline-block; margin-top: 3px; font-size: 11.5px; color: #94a3b8; }
+    .fam { display: inline-block; margin-top: 2px; font-size: 11.5px; color: #94a3b8; }
     .comment { font-size: 12px; color: #cbd5e1; margin-top: 4px; }
     .skip-tag { font-size: 11px; color: #fca5a5; margin-top: 3px; }
 
-    /* Modal oscuro elegante para borrar datos */
+    /* Modal oscuro para vaciar todo / por bloques */
     .modal-backdrop {
       position: fixed; inset: 0; z-index: 9999;
       background: rgba(5, 11, 22, 0.86); backdrop-filter: blur(6px);
@@ -136,14 +171,9 @@
           <option value="">🏫 Todas las familias</option>
         </select>
       </div>
-      <table>
-        <thead>
-          <tr><th>#</th><th>Jugador / Familia</th><th>Puntuación</th><th>Salas</th><th>Tiempo</th></tr>
-        </thead>
-        <tbody id="rank-body">
-          <tr><td colspan="5">Cargando...</td></tr>
-        </tbody>
-      </table>
+      <div class="rank-list" id="rank-list">
+        <div style="color:#94a3b8;padding:8px;">Cargando...</div>
+      </div>
     </section>
 
     <!-- Columna derecha: Salas mejor y peor valoradas -->
@@ -178,7 +208,7 @@
     </div>
   </div>
 
-  <!-- Modal elegante para borrar datos -->
+  <!-- Modal para vaciar por bloques o todo -->
   <div class="modal-backdrop" id="delete-modal" role="dialog" aria-modal="true" aria-labelledby="del-modal-title">
     <div class="modal-box">
       <h3 id="del-modal-title">🗑️ Borrar registros</h3>
@@ -213,7 +243,7 @@
       <div class="confirm-zone" id="confirm-zone" style="display:none;">
         <div id="confirm-text"></div>
         <div id="type-confirm-wrap" style="display:none;">
-          <input type="text" class="confirm-input" id="confirm-word-input" placeholder='Escribe BORRAR para confirmar' autocomplete="off" />
+          <input type="text" class="confirm-input" id="confirm-word-input" placeholder="Escribe BORRAR para confirmar" autocomplete="off" />
         </div>
       </div>
 
@@ -288,41 +318,77 @@
     let allRankRows = [];
     let rawRatings = [];
 
-    function renderRankingTable() {
+    function renderRankingList() {
       const selectedFamily = familyFilter.value;
       const rows = selectedFamily
         ? allRankRows.filter((r) => String(r.grupo || '').trim() === selectedFamily)
         : allRankRows;
 
-      const tbody = document.getElementById('rank-body');
+      const listEl = document.getElementById('rank-list');
       if (!rows.length) {
-        tbody.innerHTML = '<tr><td colspan="5">No hay partidas registradas para este filtro.</td></tr>';
+        listEl.innerHTML = '<div style="color:#94a3b8;padding:8px;">No hay partidas registradas para este filtro.</div>';
         return;
       }
 
-      tbody.innerHTML = rows.slice(0, 50).map((r, i) => {
+      listEl.innerHTML = rows.slice(0, 50).map((r, i) => {
         const seg = Number(r.segundosUsados) || 0;
         const m = Math.floor(seg / 60);
         const s = String(seg % 60).padStart(2, '0');
         const famText = formatFamilia(r.grupo);
-        const grp = famText ? `<br><span class="fam">${esc(famText)}</span>` : '';
-        const pos = i < 3 ? ['🥇', '🥈', '🥉'][i] : (i + 1);
+        const grp = famText ? `<span class="fam">${esc(famText)}</span>` : '';
+        const pos = i < 3 ? ['🥇', '🥈', '🥉'][i] : `#${i + 1}`;
         const pts = getPts(r);
         const ptsClass = pts < 0 ? 'pts-neg' : 'pts';
         const ok = Number(r.salasSuperadas) || 0;
         const sk = Number(r.salasSaltadas) || 0;
-        const salasInfo = sk > 0 ? `${ok} <small style="color:#fca5a5">(${sk} salt.)</small>` : `${ok}`;
-        return `<tr>
-          <td><strong>${pos}</strong></td>
-          <td><strong>${esc(r.nombre || 'A*****')}</strong>${grp}</td>
-          <td class="${ptsClass}">${pts} pts</td>
-          <td>${salasInfo}</td>
-          <td>${m}:${s}</td>
-        </tr>`;
+        const salasInfo = sk > 0 ? `${ok} salas <small style="color:#fca5a5">(${sk} salt.)</small>` : `${ok} salas`;
+
+        return `
+          <div class="rank-line" data-id="${esc(r.id)}">
+            <div class="rank-line-top">
+              <span class="rank-pos">${pos}</span>
+              <button type="button" class="row-del-btn" data-del-id="${esc(r.id)}" title="Borrar esta línea del ranking" aria-label="Borrar esta línea del ranking">🗑️</button>
+            </div>
+            <div class="rank-line-main">
+              <div>
+                <strong>${esc(r.nombre || 'A*****')}</strong>
+                ${grp ? `<div>${grp}</div>` : ''}
+              </div>
+              <div class="rank-meta">
+                <span>${salasInfo}</span>
+                <span>⏱️ ${m}:${s}</span>
+                <span class="${ptsClass}">${pts} pts</span>
+              </div>
+            </div>
+          </div>
+        `;
       }).join('');
     }
 
-    familyFilter.addEventListener('change', renderRankingTable);
+    document.getElementById('rank-list').addEventListener('click', async (e) => {
+      const btn = e.target.closest('.row-del-btn');
+      if (!btn) return;
+      const entryId = btn.dataset.delId;
+      if (!entryId) return;
+
+      const rowObj = allRankRows.find((x) => x.id === entryId);
+      const labelName = rowObj ? (rowObj.nombre || 'esta entrada') : 'esta entrada';
+      if (!confirm(`¿Borrar la línea de "${labelName}" del ranking?`)) return;
+
+      btn.disabled = true;
+      btn.textContent = '⏳';
+      try {
+        await db.ref(`ranking/${entryId}`).remove();
+      } catch (err) {
+        btn.disabled = false;
+        btn.textContent = '🗑️';
+        statusBar.textContent = '⚠️ No se pudo borrar la línea: revisa las Reglas de Firebase Realtime Database.';
+        statusBar.style.color = '#fca5a5';
+        console.error(err);
+      }
+    });
+
+    familyFilter.addEventListener('change', renderRankingList);
 
     function renderRoomRatingRows(tbody, list, isBest) {
       if (!list.length) {
@@ -351,7 +417,7 @@
         const rows = [];
         snap.forEach((c) => {
           const val = c.val();
-          if (val) rows.push(val);
+          if (val) rows.push({ id: c.key, ...val });
         });
         rows.sort((a, b) =>
           (getPts(b) - getPts(a)) ||
@@ -360,7 +426,7 @@
         );
         allRankRows = rows;
         document.getElementById('count-ranking').textContent = `${rows.length} ${rows.length === 1 ? 'entrada' : 'entradas'}`;
-        renderRankingTable();
+        renderRankingList();
       }, (err) => {
         statusBar.textContent = '⚠️ Sin permiso de lectura en Firebase (revisa las Reglas de Realtime Database).';
         statusBar.style.color = '#fca5a5';
@@ -455,7 +521,7 @@
       downloadCSV('ranking-escape-vr.csv', header + body);
     };
 
-    /* ---------- Lógica del modal elegante de borrado ---------- */
+    /* ---------- Modal para borrar por bloques o todo ---------- */
     const delModal = document.getElementById('delete-modal');
     const confirmZone = document.getElementById('confirm-zone');
     const confirmText = document.getElementById('confirm-text');
