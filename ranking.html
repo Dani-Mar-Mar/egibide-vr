@@ -22,7 +22,10 @@
     .btn {
       background: #2ce8b5; color: #05261d; border: none; border-radius: 10px;
       padding: 10px 16px; font-weight: 800; cursor: pointer; text-decoration: none; font-size: 13px;
+      transition: transform 0.1s, opacity 0.15s, background 0.15s;
     }
+    .btn:hover:not(:disabled) { transform: translateY(-1px); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
     .btn-sec { background: #334155; color: #fff; }
     .btn-del { background: #ef4444; color: #fff; }
     #status-bar {
@@ -63,6 +66,51 @@
     .fam { display: inline-block; margin-top: 3px; font-size: 11.5px; color: #94a3b8; }
     .comment { font-size: 12px; color: #cbd5e1; margin-top: 4px; }
     .skip-tag { font-size: 11px; color: #fca5a5; margin-top: 3px; }
+
+    /* Modal oscuro elegante para borrar datos */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 9999;
+      background: rgba(5, 11, 22, 0.86); backdrop-filter: blur(6px);
+      display: none; align-items: center; justify-content: center; padding: 18px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      width: 100%; max-width: 460px;
+      background: #0f1b2e; border: 1.5px solid #ef4444; border-radius: 18px;
+      padding: 24px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+    }
+    .modal-box h3 { margin: 0 0 6px; font-size: 20px; color: #fca5a5; }
+    .modal-sub { margin: 0 0 16px; font-size: 13.5px; color: #cbd5e1; line-height: 1.45; }
+    .del-options { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
+    .del-option {
+      width: 100%; text-align: left;
+      background: #091220; border: 1.5px solid #263852; border-radius: 12px;
+      padding: 12px 14px; color: #f8fafc; cursor: pointer;
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      transition: border-color 0.12s, background 0.12s;
+    }
+    .del-option:hover { border-color: #f87171; background: #131c31; }
+    .del-option.selected { border-color: #ef4444; background: rgba(239, 68, 68, 0.16); }
+    .del-opt-title { font-weight: 800; font-size: 14px; }
+    .del-opt-desc { font-size: 12px; color: #94a3b8; margin-top: 2px; }
+    .del-opt-badge {
+      font-size: 11px; font-weight: 800; padding: 4px 8px; border-radius: 999px;
+      background: rgba(239, 68, 68, 0.2); color: #fca5a5; white-space: nowrap;
+    }
+    .confirm-zone {
+      background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.35);
+      border-radius: 12px; padding: 12px 14px; margin-bottom: 16px; font-size: 13px; color: #fecaca;
+    }
+    .confirm-input {
+      width: 100%; margin-top: 8px; padding: 9px 12px;
+      border-radius: 9px; border: 1.5px solid #475569;
+      background: #091220; color: #fff; font-size: 13.5px; outline: none;
+    }
+    .confirm-input:focus { border-color: #ef4444; }
+    .modal-feedback {
+      min-height: 20px; font-size: 12.5px; font-weight: 700; margin-bottom: 10px; color: #fca5a5;
+    }
+    .modal-footer { display: flex; justify-content: flex-end; gap: 10px; }
   </style>
 </head>
 <body>
@@ -127,6 +175,54 @@
           </tbody>
         </table>
       </section>
+    </div>
+  </div>
+
+  <!-- Modal elegante para borrar datos -->
+  <div class="modal-backdrop" id="delete-modal" role="dialog" aria-modal="true" aria-labelledby="del-modal-title">
+    <div class="modal-box">
+      <h3 id="del-modal-title">🗑️ Borrar registros</h3>
+      <p class="modal-sub">Elige qué datos quieres eliminar de Firebase. Esta acción no se puede deshacer.</p>
+
+      <div class="del-options" id="del-options">
+        <button type="button" class="del-option" data-target="ranking">
+          <div>
+            <div class="del-opt-title">🏆 Solo Ranking</div>
+            <div class="del-opt-desc">Elimina todas las puntuaciones y tiempos guardados</div>
+          </div>
+          <span class="del-opt-badge" id="count-ranking">0 entradas</span>
+        </button>
+
+        <button type="button" class="del-option" data-target="valoraciones">
+          <div>
+            <div class="del-opt-title">⭐ Solo Valoraciones</div>
+            <div class="del-opt-desc">Elimina las estrellas, comentarios y saltos de salas</div>
+          </div>
+          <span class="del-opt-badge" id="count-valoraciones">0 votos</span>
+        </button>
+
+        <button type="button" class="del-option" data-target="todo">
+          <div>
+            <div class="del-opt-title">💣 Ranking y Valoraciones</div>
+            <div class="del-opt-desc">Vacía por completo ambos apartados</div>
+          </div>
+          <span class="del-opt-badge">Todo</span>
+        </button>
+      </div>
+
+      <div class="confirm-zone" id="confirm-zone" style="display:none;">
+        <div id="confirm-text"></div>
+        <div id="type-confirm-wrap" style="display:none;">
+          <input type="text" class="confirm-input" id="confirm-word-input" placeholder='Escribe BORRAR para confirmar' autocomplete="off" />
+        </div>
+      </div>
+
+      <div class="modal-feedback" id="modal-feedback"></div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-sec" id="btn-cancel-del">Cancelar</button>
+        <button type="button" class="btn btn-del" id="btn-confirm-del" disabled>Eliminar seleccionados</button>
+      </div>
     </div>
   </div>
 
@@ -263,6 +359,7 @@
           ((Number(a.segundosUsados) || 99999) - (Number(b.segundosUsados) || 99999))
         );
         allRankRows = rows;
+        document.getElementById('count-ranking').textContent = `${rows.length} ${rows.length === 1 ? 'entrada' : 'entradas'}`;
         renderRankingTable();
       }, (err) => {
         statusBar.textContent = '⚠️ Sin permiso de lectura en Firebase (revisa las Reglas de Realtime Database).';
@@ -302,6 +399,8 @@
             });
           }
         });
+
+        document.getElementById('count-valoraciones').textContent = `${rawRatings.length} ${rawRatings.length === 1 ? 'voto' : 'votos'}`;
 
         const bestList = summary
           .slice()
@@ -356,34 +455,110 @@
       downloadCSV('ranking-escape-vr.csv', header + body);
     };
 
-    document.getElementById('btn-reset').onclick = async () => {
-      const choice = prompt(
-        '¿Qué quieres borrar?\n' +
-        '1 = Solo Ranking\n' +
-        '2 = Solo Valoraciones\n' +
-        '3 = Ranking y Valoraciones\n' +
-        'Escribe 1, 2 o 3 (o cancela):'
-      );
-      if (!['1', '2', '3'].includes((choice || '').trim())) return;
+    /* ---------- Lógica del modal elegante de borrado ---------- */
+    const delModal = document.getElementById('delete-modal');
+    const confirmZone = document.getElementById('confirm-zone');
+    const confirmText = document.getElementById('confirm-text');
+    const typeConfirmWrap = document.getElementById('type-confirm-wrap');
+    const confirmWordInput = document.getElementById('confirm-word-input');
+    const modalFeedback = document.getElementById('modal-feedback');
+    const confirmDelBtn = document.getElementById('btn-confirm-del');
+    const cancelDelBtn = document.getElementById('btn-cancel-del');
+    let selectedTarget = null;
 
-      const label = choice === '1'
-        ? 'el RANKING'
-        : choice === '2'
-          ? 'las VALORACIONES'
-          : 'TODO (Ranking y Valoraciones)';
+    function refreshConfirmState() {
+      if (!selectedTarget) {
+        confirmZone.style.display = 'none';
+        confirmDelBtn.disabled = true;
+        return;
+      }
 
-      if (!confirm(`⚠️ ¿Seguro que quieres borrar ${label}? Esta acción no se puede deshacer.`)) return;
-      if (!confirm(`Última confirmación: se eliminarán de Firebase ${label}. ¿Continuar?`)) return;
+      confirmZone.style.display = 'block';
+      modalFeedback.textContent = '';
+
+      if (selectedTarget === 'ranking') {
+        confirmText.innerHTML = `Se borrarán <strong>${allRankRows.length}</strong> registros del ranking.`;
+        typeConfirmWrap.style.display = 'none';
+        confirmDelBtn.disabled = false;
+      } else if (selectedTarget === 'valoraciones') {
+        confirmText.innerHTML = `Se borrarán <strong>${rawRatings.length}</strong> valoraciones de salas.`;
+        typeConfirmWrap.style.display = 'none';
+        confirmDelBtn.disabled = false;
+      } else {
+        confirmText.innerHTML = `Se borrarán <strong>todos los datos</strong> (${allRankRows.length} del ranking y ${rawRatings.length} valoraciones). Escribe <strong>BORRAR</strong> para confirmar:`;
+        typeConfirmWrap.style.display = 'block';
+        confirmDelBtn.disabled = confirmWordInput.value.trim().toUpperCase() !== 'BORRAR';
+      }
+    }
+
+    function openDeleteModal() {
+      selectedTarget = null;
+      confirmWordInput.value = '';
+      modalFeedback.style.color = '#fca5a5';
+      modalFeedback.textContent = '';
+      document.querySelectorAll('.del-option').forEach((el) => el.classList.remove('selected'));
+      refreshConfirmState();
+      delModal.classList.add('open');
+    }
+
+    function closeDeleteModal() {
+      delModal.classList.remove('open');
+      selectedTarget = null;
+      confirmWordInput.value = '';
+    }
+
+    document.getElementById('btn-reset').addEventListener('click', openDeleteModal);
+    cancelDelBtn.addEventListener('click', closeDeleteModal);
+    delModal.addEventListener('click', (e) => {
+      if (e.target === delModal) closeDeleteModal();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && delModal.classList.contains('open')) closeDeleteModal();
+    });
+
+    document.querySelectorAll('.del-option').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        selectedTarget = btn.dataset.target;
+        document.querySelectorAll('.del-option').forEach((el) => {
+          el.classList.toggle('selected', el === btn);
+        });
+        refreshConfirmState();
+        if (selectedTarget === 'todo') {
+          setTimeout(() => confirmWordInput.focus(), 40);
+        }
+      });
+    });
+
+    confirmWordInput.addEventListener('input', refreshConfirmState);
+
+    confirmDelBtn.addEventListener('click', async () => {
+      if (!selectedTarget || confirmDelBtn.disabled) return;
+      confirmDelBtn.disabled = true;
+      cancelDelBtn.disabled = true;
+      modalFeedback.style.color = '#94a3b8';
+      modalFeedback.textContent = 'Eliminando registros en Firebase...';
 
       try {
-        if (choice === '1' || choice === '3') await db.ref('ranking').remove();
-        if (choice === '2' || choice === '3') await db.ref('valoraciones').remove();
-        alert('✅ Datos borrados correctamente.');
+        if (selectedTarget === 'ranking' || selectedTarget === 'todo') {
+          await db.ref('ranking').remove();
+        }
+        if (selectedTarget === 'valoraciones' || selectedTarget === 'todo') {
+          await db.ref('valoraciones').remove();
+        }
+        modalFeedback.style.color = '#5af5c8';
+        modalFeedback.textContent = '✅ Datos eliminados correctamente.';
+        setTimeout(() => {
+          cancelDelBtn.disabled = false;
+          closeDeleteModal();
+        }, 650);
       } catch (err) {
-        alert('⚠️ No se pudo borrar: revisa que las Reglas de Firebase permitan escribir en ranking y valoraciones.');
+        cancelDelBtn.disabled = false;
+        confirmDelBtn.disabled = false;
+        modalFeedback.style.color = '#fca5a5';
+        modalFeedback.textContent = '⚠️ No se pudo borrar: revisa que las Reglas de Firebase permitan escribir en ranking y valoraciones.';
         console.error(err);
       }
-    };
+    });
   </script>
 </body>
 </html>
