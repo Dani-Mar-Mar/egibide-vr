@@ -23,22 +23,52 @@
       padding: 10px 16px; font-weight: 800; cursor: pointer; text-decoration: none; font-size: 13px;
     }
     .btn-sec { background: #334155; color: #fff; }
+    .btn-danger { background: #dc2626; color: #fff; }
+    .btn-danger:hover { background: #b91c1c; }
     .grid {
       max-width: 1100px; margin: 0 auto;
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 20px;
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 20px;
     }
     .card {
       background: #0f1b2e; border: 1.5px solid #1e3a5f; border-radius: 16px; padding: 20px;
+      overflow-x: auto;
     }
     .card h2 { margin: 0 0 14px; color: #facc15; font-size: 18px; }
     table { width: 100%; border-collapse: collapse; font-size: 14px; }
     th, td { text-align: left; padding: 9px 6px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
     th { color: #94a3b8; font-size: 12px; text-transform: uppercase; }
     .stars { color: #facc15; font-weight: 800; }
+    .pts { color: #5af5c8; font-weight: 800; }
+    .skips { color: #fca5a5; }
     .comment { font-size: 12px; color: #cbd5e1; margin-top: 4px; }
     #status-bar {
       max-width: 1100px; margin: 0 auto 14px; font-size: 13px; color: #94a3b8;
     }
+
+    /* Modal de reinicio */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(4, 9, 20, 0.8);
+      display: none; place-items: center; padding: 16px; z-index: 9999;
+    }
+    .modal-backdrop.open { display: grid; }
+    .modal-box {
+      width: 100%; max-width: 420px; background: #0f1b2e;
+      border: 1.5px solid #ef4444; border-radius: 16px; padding: 22px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+    }
+    .modal-box h3 { margin: 0 0 8px; color: #fca5a5; font-size: 18px; }
+    .modal-box p { margin: 0 0 14px; font-size: 13px; color: #cbd5e1; line-height: 1.45; }
+    .modal-input {
+      width: 100%; box-sizing: border-box; padding: 10px 12px; margin-bottom: 12px;
+      background: #070d18; border: 1px solid #334155; border-radius: 10px;
+      color: #f8fafc; font-size: 14px;
+    }
+    .modal-check {
+      display: flex; align-items: center; gap: 8px; font-size: 13px; color: #cbd5e1;
+      margin-bottom: 14px; cursor: pointer;
+    }
+    .modal-msg { min-height: 18px; font-size: 12px; margin-bottom: 12px; color: #fca5a5; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
   </style>
 </head>
 <body>
@@ -46,6 +76,7 @@
     <h1>🏆 Ranking y Valoraciones · Egibide VR</h1>
     <div class="actions">
       <button class="btn" id="btn-csv">📥 Exportar Valoraciones (CSV)</button>
+      <button class="btn btn-danger" id="btn-reset">🗑️ Reiniciar Ranking</button>
       <a class="btn btn-sec" href="./jugar.html">🔀 Modo Aleatorio</a>
       <a class="btn btn-sec" href="./index.html">🏠 Menú</a>
     </div>
@@ -58,10 +89,10 @@
       <h2>🏆 Clasificación Modo Aleatorio</h2>
       <table>
         <thead>
-          <tr><th>#</th><th>Jugador / Equipo</th><th>Salas</th><th>Tiempo</th></tr>
+          <tr><th>#</th><th>Jugador / Equipo</th><th>Puntos</th><th>Salas</th><th>Saltadas</th><th>Tiempo</th></tr>
         </thead>
         <tbody id="rank-body">
-          <tr><td colspan="4">Cargando...</td></tr>
+          <tr><td colspan="6">Cargando...</td></tr>
         </tbody>
       </table>
     </section>
@@ -79,7 +110,28 @@
     </section>
   </div>
 
+  <!-- Modal de confirmación para reiniciar ranking -->
+  <div class="modal-backdrop" id="reset-modal" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <h3>⚠️ Reiniciar Ranking</h3>
+      <p>Esta acción eliminará todas las puntuaciones actuales de Firebase. Para confirmar, escribe la clave de profesorado.</p>
+      <input type="password" id="reset-pin" class="modal-input" placeholder="Clave de confirmación" autocomplete="off" />
+      <label class="modal-check">
+        <input type="checkbox" id="reset-ratings-too" />
+        <span>Borrar también las valoraciones de las salas</span>
+      </label>
+      <div class="modal-msg" id="reset-msg"></div>
+      <div class="modal-actions">
+        <button class="btn btn-sec" id="btn-reset-cancel" type="button">Cancelar</button>
+        <button class="btn btn-danger" id="btn-reset-confirm" type="button">Confirmar borrado</button>
+      </div>
+    </div>
+  </div>
+
   <script>
+    // Cambia esta clave si quieres usar otro PIN para reiniciar el ranking
+    const CLAVE_REINICIO = 'EGIBIDE';
+
     firebase.initializeApp({
       apiKey: 'AIzaSyDwleXaZ4CG35fQYvBhZD1T6Mtpun2ak7c',
       authDomain: 'escape-room-vr-34ee1.firebaseapp.com',
@@ -96,6 +148,8 @@
       '&': '&', '<': '<', '>': '>', '"': '"', "'": '''
     }[m]));
 
+    const getPts = (it) => (typeof it.puntos === 'number' ? it.puntos : (it.salasSuperadas || 0) * 100);
+
     let rawRatings = [];
 
     function conectarPanel() {
@@ -109,13 +163,14 @@
           if (val) rows.push(val);
         });
         rows.sort((a, b) =>
+          (getPts(b) - getPts(a)) ||
           ((b.salasSuperadas || 0) - (a.salasSuperadas || 0)) ||
           ((a.segundosUsados || 99999) - (b.segundosUsados || 99999))
         );
 
         const tbody = document.getElementById('rank-body');
         if (!rows.length) {
-          tbody.innerHTML = '<tr><td colspan="4">Aún no hay partidas registradas.</td></tr>';
+          tbody.innerHTML = '<tr><td colspan="6">Aún no hay partidas registradas.</td></tr>';
           return;
         }
         tbody.innerHTML = rows.slice(0, 30).map((r, i) => {
@@ -123,10 +178,14 @@
           const s = String((r.segundosUsados || 0) % 60).padStart(2, '0');
           const grp = r.grupo ? `<br><small style="color:#94a3b8">${esc(r.grupo)}</small>` : '';
           const pos = i < 3 ? ['🥇', '🥈', '🥉'][i] : (i + 1);
+          const pts = getPts(r);
+          const saltadas = r.salasSaltadas || 0;
           return `<tr>
             <td><strong>${pos}</strong></td>
             <td>${esc(r.nombre)}${grp}</td>
+            <td class="pts">${pts}</td>
             <td class="stars">${r.salasSuperadas || 0}</td>
+            <td class="skips">${saltadas}</td>
             <td>${m}:${s}</td>
           </tr>`;
         }).join('');
@@ -194,16 +253,71 @@
       }
     });
 
+    /* ---------- Exportar CSV ---------- */
     document.getElementById('btn-csv').onclick = () => {
       const header = 'Sala,Estrellas,Comentario,Modo,Fecha\n';
       const body = rawRatings.map((r) =>
-        `"${r.sala.replace(/"/g, '""')}",${r.estrellas},"${r.comentario.replace(/"/g, '""')}",${r.modo},"${r.fecha}"`
+        `"${String(r.sala || '').replace(/"/g, '""')}",${r.estrellas},"${String(r.comentario || '').replace(/"/g, '""')}",${r.modo},"${r.fecha}"`
       ).join('\n');
       const blob = new Blob([header + body], { type: 'text/csv;charset=utf-8;' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = 'valoraciones-escape-vr.csv';
       a.click();
+    };
+
+    /* ---------- Reiniciar Ranking ---------- */
+    const resetModal = document.getElementById('reset-modal');
+    const resetPin = document.getElementById('reset-pin');
+    const resetRatingsToo = document.getElementById('reset-ratings-too');
+    const resetMsg = document.getElementById('reset-msg');
+    const btnResetConfirm = document.getElementById('btn-reset-confirm');
+
+    function closeResetModal() {
+      resetModal.classList.remove('open');
+      resetPin.value = '';
+      resetRatingsToo.checked = false;
+      resetMsg.textContent = '';
+      btnResetConfirm.disabled = false;
+      btnResetConfirm.textContent = 'Confirmar borrado';
+    }
+
+    document.getElementById('btn-reset').onclick = () => {
+      resetModal.classList.add('open');
+      setTimeout(() => resetPin.focus(), 50);
+    };
+
+    document.getElementById('btn-reset-cancel').onclick = closeResetModal;
+    resetModal.onclick = (e) => {
+      if (e.target === resetModal) closeResetModal();
+    };
+
+    btnResetConfirm.onclick = async () => {
+      if (resetPin.value.trim().toUpperCase() !== CLAVE_REINICIO.toUpperCase()) {
+        resetMsg.textContent = '❌ Clave incorrecta.';
+        return;
+      }
+
+      btnResetConfirm.disabled = true;
+      btnResetConfirm.textContent = 'Borrando...';
+      resetMsg.textContent = '';
+
+      try {
+        await db.ref('ranking').remove();
+        if (resetRatingsToo.checked) {
+          await db.ref('valoraciones').remove();
+        }
+        statusBar.textContent = resetRatingsToo.checked
+          ? '🗑️ Ranking y valoraciones reiniciados correctamente.'
+          : '🗑️ Ranking reiniciado correctamente.';
+        statusBar.style.color = '#facc15';
+        closeResetModal();
+      } catch (err) {
+        console.error(err);
+        resetMsg.textContent = '⚠️ Firebase rechazó el borrado. Revisa las reglas de escritura en Realtime Database.';
+        btnResetConfirm.disabled = false;
+        btnResetConfirm.textContent = 'Confirmar borrado';
+      }
     };
   </script>
 </body>
