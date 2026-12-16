@@ -24,6 +24,7 @@
       padding: 10px 16px; font-weight: 800; cursor: pointer; text-decoration: none; font-size: 13px;
     }
     .btn-sec { background: #334155; color: #fff; }
+    .btn-del { background: #ef4444; color: #fff; }
     #status-bar {
       max-width: 1220px; margin: 0 auto 16px; font-size: 13px; color: #94a3b8;
     }
@@ -70,6 +71,7 @@
     <div class="actions">
       <button class="btn" id="btn-csv-rank">📥 Exportar Ranking (CSV)</button>
       <button class="btn" id="btn-csv">📥 Exportar Valoraciones (CSV)</button>
+      <button class="btn btn-del" id="btn-reset">🗑️ Borrar datos</button>
       <a class="btn btn-sec" href="./jugar.html">🔀 Modo Aleatorio</a>
       <a class="btn btn-sec" href="./index.html">🏠 Menú</a>
     </div>
@@ -161,7 +163,6 @@
     const statusBar = document.getElementById('status-bar');
     const familyFilter = document.getElementById('family-filter');
 
-    // Sin entidades HTML literales para evitar errores al copiar y pegar
     function esc(s) {
       const d = document.createElement('div');
       d.textContent = String(s || '');
@@ -353,6 +354,35 @@
         `${idx + 1},"${String(r.nombre || '').replace(/"/g, '""')}","${formatFamilia(r.grupo).replace(/"/g, '""')}",${getPts(r)},${Number(r.salasSuperadas) || 0},${Number(r.salasSaltadas) || 0},${Number(r.segundosUsados) || 0},"${new Date(r.fecha || 0).toLocaleString('es-ES')}"`
       ).join('\n');
       downloadCSV('ranking-escape-vr.csv', header + body);
+    };
+
+    document.getElementById('btn-reset').onclick = async () => {
+      const choice = prompt(
+        '¿Qué quieres borrar?\n' +
+        '1 = Solo Ranking\n' +
+        '2 = Solo Valoraciones\n' +
+        '3 = Ranking y Valoraciones\n' +
+        'Escribe 1, 2 o 3 (o cancela):'
+      );
+      if (!['1', '2', '3'].includes((choice || '').trim())) return;
+
+      const label = choice === '1'
+        ? 'el RANKING'
+        : choice === '2'
+          ? 'las VALORACIONES'
+          : 'TODO (Ranking y Valoraciones)';
+
+      if (!confirm(`⚠️ ¿Seguro que quieres borrar ${label}? Esta acción no se puede deshacer.`)) return;
+      if (!confirm(`Última confirmación: se eliminarán de Firebase ${label}. ¿Continuar?`)) return;
+
+      try {
+        if (choice === '1' || choice === '3') await db.ref('ranking').remove();
+        if (choice === '2' || choice === '3') await db.ref('valoraciones').remove();
+        alert('✅ Datos borrados correctamente.');
+      } catch (err) {
+        alert('⚠️ No se pudo borrar: revisa que las Reglas de Firebase permitan escribir en ranking y valoraciones.');
+        console.error(err);
+      }
     };
   </script>
 </body>
