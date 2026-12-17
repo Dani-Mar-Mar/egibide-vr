@@ -3,39 +3,337 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Iniciando Escape Room Egibide...</title>
+  <title>Iniciar Escape Room · Egibide VR</title>
+  <link rel="icon" type="image/png" href="./logo-egibide.png">
   <style>
+    * { box-sizing: border-box; }
     body {
-      background: #070d18; color: #f8fafc; font-family: system-ui, -apple-system, sans-serif;
-      display: grid; place-items: center; height: 100vh; margin: 0; text-align: center;
+      margin: 0;
+      min-height: 100vh;
+      padding: 28px 16px;
+      background: radial-gradient(circle at top, #13223b 0%, #070d18 65%);
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      display: grid;
+      place-items: center;
     }
-    #estado {
-      background: #0f1b2e; border: 1.5px solid #5af5c8; border-radius: 14px;
-      padding: 20px 28px; font-size: 16px; font-weight: 700; color: #5af5c8;
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+    .panel {
+      width: 100%;
+      max-width: 720px;
+      background: rgba(15, 27, 46, 0.94);
+      border: 1.5px solid #263c5e;
+      border-radius: 20px;
+      padding: 30px 26px 24px;
+      box-shadow: 0 20px 55px rgba(0, 0, 0, 0.55);
+      text-align: center;
+    }
+    .logo {
+      max-height: 54px;
+      margin-bottom: 10px;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 1.65rem;
+      color: #f8fafc;
+      letter-spacing: -0.01em;
+    }
+    .sub {
+      margin: 0 0 20px;
+      color: #cbd5e1;
+      font-size: 0.98rem;
+      line-height: 1.45;
+    }
+    .sub strong {
+      color: #5af5c8;
+    }
+    .estado {
+      min-height: 24px;
+      margin: 0 0 14px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: #5af5c8;
+    }
+    .estado.aviso {
+      color: #fbbf24;
+    }
+    .opcion-todas {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 18px 22px;
+      margin-bottom: 14px;
+      border-radius: 14px;
+      border: 2px solid #5af5c8;
+      background: linear-gradient(135deg, rgba(90, 245, 200, 0.16), rgba(56, 189, 248, 0.10));
+      color: #f8fafc;
+      font-family: inherit;
+      text-align: left;
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+    }
+    .opcion-todas:hover:not(:disabled) {
+      transform: translateY(-2px);
+      background: linear-gradient(135deg, rgba(90, 245, 200, 0.25), rgba(56, 189, 248, 0.16));
+      box-shadow: 0 8px 24px rgba(90, 245, 200, 0.2);
+    }
+    .grid-carpetas {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+    }
+    .opcion-carpeta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 16px 18px;
+      border-radius: 14px;
+      border: 1.5px solid var(--acento, #38bdf8);
+      background: rgba(15, 23, 42, 0.85);
+      color: #f8fafc;
+      font-family: inherit;
+      text-align: left;
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+    }
+    .opcion-carpeta:hover:not(:disabled) {
+      transform: translateY(-2px);
+      background: rgba(30, 41, 59, 0.96);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+    }
+    button:disabled {
+      opacity: 0.55;
+      cursor: wait;
+      transform: none !important;
+    }
+    .opcion-izq {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+    .opcion-icono {
+      font-size: 1.65rem;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+    .opcion-texto {
+      min-width: 0;
+    }
+    .opcion-titulo {
+      display: block;
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: #f8fafc;
+    }
+    .opcion-carpeta .opcion-titulo {
+      color: var(--acento, #f8fafc);
+    }
+    .opcion-desc {
+      display: block;
+      margin-top: 2px;
+      font-size: 0.8rem;
+      color: #94a3b8;
+    }
+    .badge {
+      flex-shrink: 0;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      background: rgba(255, 255, 255, 0.08);
+      color: #e2e8f0;
+      white-space: nowrap;
+    }
+    .opcion-todas .badge {
+      background: rgba(90, 245, 200, 0.2);
+      color: #5af5c8;
+    }
+    .acciones-pie {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 22px;
+      padding-top: 16px;
+      border-top: 1px solid rgba(148, 163, 184, 0.16);
+    }
+    .link-pie {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 1px solid #334155;
+      background: rgba(30, 41, 59, 0.65);
+      color: #cbd5e1;
+      text-decoration: none;
+      font-size: 0.86rem;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+    }
+    .link-pie:hover:not(:disabled) {
+      background: #334155;
+      color: #f8fafc;
+    }
+    @media (max-width: 520px) {
+      .panel { padding: 22px 16px 18px; }
+      h1 { font-size: 1.4rem; }
+      .opcion-todas { padding: 15px 16px; }
     }
   </style>
 </head>
 <body>
-  <div id="estado">🌀 Preparando recorrido aleatorio...</div>
+  <main class="panel">
+    <img class="logo" src="./logo-egibide.png" alt="Egibide" onerror="this.style.display='none'">
+    <h1>¿Qué salas quieres probar?</h1>
+    <p class="sub" id="subtitulo">Elige un recorrido aleatorio con <strong>5 minutos</strong> para superar el máximo de salas posible.</p>
+
+    <div class="estado" id="estado">🔎 Buscando salas disponibles...</div>
+    <div id="selector"></div>
+
+    <div class="acciones-pie">
+      <button type="button" class="link-pie" id="btn-refrescar">🔄 Actualizar lista</button>
+      <a class="link-pie" href="./index.html">← Volver al menú</a>
+      <a class="link-pie" href="./ranking.html">🏆 Ver ranking</a>
+    </div>
+  </main>
 
   <script>
     const REPO = 'dani-mar-mar/egibide-vr';
-    const CARPETAS = ['automocion', 'soldadura', 'electromecanica', 'pintura', 'sostenibilidad'];
+    const RAMA = 'main';
 
     const MINUTOS_PARTIDA = 5;
     const CAMARAS_NEXO = 1;
-    const MAX_NIVELES = 0; // 0 = todas las salas disponibles
+    const MAX_NIVELES = 0; // 0 = todas las salas disponibles de la selección
+
+    const ORDEN_CARPETAS = ['automocion', 'soldadura', 'electromecanica', 'sostenibilidad', 'pintura'];
+    const INFO_CARPETAS = {
+      automocion: { nombre: 'Automoción', icono: '🚗', color: '#38bdf8' },
+      soldadura: { nombre: 'Soldadura', icono: '🔥', color: '#fb923c' },
+      electromecanica: { nombre: 'Electromecánica', icono: '⚡', color: '#4ade80' },
+      sostenibilidad: { nombre: 'Sostenibilidad', icono: '🌱', color: '#2dd4bf' },
+      pintura: { nombre: 'Pintura', icono: '🎨', color: '#f472b6' }
+    };
 
     const SALAS_RESPALDO = [
-      { path: 'electromecanica/Sala3.html', nombre: 'Electromecanica · Sala3' },
-      { path: 'electromecanica/Sala6.html', nombre: 'Electromecanica · Sala6' }
+      { path: "automocion/nivel1.html", nombre: "Automocion · nivel1" },
+      { path: "automocion/sala 2.html", nombre: "Automocion · sala 2" },
+      { path: "automocion/Sala 6.html", nombre: "Automocion · Sala 6" },
+      { path: "automocion/Sala1.html", nombre: "Automocion · Sala1" },
+      { path: "automocion/sala3.html", nombre: "Automocion · sala3" },
+      { path: "automocion/sala4.html", nombre: "Automocion · sala4" },
+      { path: "automocion/sala5.html", nombre: "Automocion · sala5" },
+      { path: "automocion/TOTk.html", nombre: "Automocion · TOTk" },
+      { path: "electromecanica/Sala1.html", nombre: "Electromecanica · Sala1" },
+      { path: "electromecanica/Sala2.HTML", nombre: "Electromecanica · Sala2" },
+      { path: "electromecanica/Sala3.html", nombre: "Electromecanica · Sala3" },
+      { path: "electromecanica/Sala5.html", nombre: "Electromecanica · Sala5" },
+      { path: "electromecanica/Sala6.html", nombre: "Electromecanica · Sala6" },
+      { path: "electromecanica/Sala7.html", nombre: "Electromecanica · Sala7" },
+      { path: "soldadura/sala AX 1.html", nombre: "Soldadura · sala AX 1" },
+      { path: "soldadura/sala AX 2.html", nombre: "Soldadura · sala AX 2" },
+      { path: "soldadura/SALA C(2).html", nombre: "Soldadura · SALA C(2)" },
+      { path: "soldadura/SALA G (2).html", nombre: "Soldadura · SALA G (2)" },
+      { path: "soldadura/SALA G.html", nombre: "Soldadura · SALA G" },
+      { path: "soldadura/Sala GB.html", nombre: "Soldadura · Sala GB" },
+      { path: "soldadura/Sala H.html", nombre: "Soldadura · Sala H" },
+      { path: "soldadura/Sala H3.html", nombre: "Soldadura · Sala H3" },
+      { path: "soldadura/sala N.html", nombre: "Soldadura · sala N" },
+      { path: "soldadura/sala U.html", nombre: "Soldadura · sala U" },
+      { path: "soldadura/SALA.C.html", nombre: "Soldadura · SALA.C" },
+      { path: "soldadura/salaAA.html", nombre: "Soldadura · salaAA" },
+      { path: "Sostenibilidad/ RETO 4 Biodiversidad SALA G.html", nombre: "Sostenibilidad · RETO 4 Biodiversidad SALA G" },
+      { path: "Sostenibilidad/DESPERDICIO DE AGUA.html", nombre: "Sostenibilidad · DESPERDICIO DE AGUA" },
+      { path: "Sostenibilidad/reto 3 revertir.html", nombre: "Sostenibilidad · reto 3 revertir" },
+      { path: "Sostenibilidad/reto ciudades.html", nombre: "Sostenibilidad · reto ciudades" },
+      { path: "Sostenibilidad/RETO DESPERDICIO DE AGUA.html", nombre: "Sostenibilidad · RETO DESPERDICIO DE AGUA" },
+      { path: "Sostenibilidad/Reto2.html", nombre: "Sostenibilidad · Reto2" },
+      { path: "Sostenibilidad/Reto4 limpiar el mar.html", nombre: "Sostenibilidad · Reto4 limpiar el mar" }
     ];
 
-    const CACHE_KEY = 'egibide_salas_cache_v1';
+    const CACHE_KEY = 'egibide_salas_cache_v2';
     const CACHE_TTL_MS = 10 * 60 * 1000;
+    const RUN_STORAGE_KEY = 'egibide_random_run_v2';
+
+    const estadoEl = document.getElementById('estado');
+    const selectorEl = document.getElementById('selector');
+    const btnRefrescar = document.getElementById('btn-refrescar');
+    const subtituloEl = document.getElementById('subtitulo');
+    subtituloEl.innerHTML = '';
+    subtituloEl.append(
+      'Elige jugar con todas las salas o solo las de una carpeta. Tendrás ',
+      Object.assign(document.createElement('strong'), { textContent: `${MINUTOS_PARTIDA} minutos` }),
+      ' para superar el máximo posible.'
+    );
+
+    let todasLasSalas = [];
+    let iniciando = false;
+
+    function normalizar(texto) {
+      return String(texto || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .trim();
+    }
+
+    function obtenerClaveCarpeta(path) {
+      const partes = String(path || '').split('/');
+      if (partes.length < 2) return '';
+      const norm = normalizar(partes[0]);
+      if (norm === 'sostenbilidad') return 'sostenibilidad';
+      return norm;
+    }
+
+    function obtenerMetaCarpeta(clave, nombreOriginal) {
+      if (INFO_CARPETAS[clave]) return INFO_CARPETAS[clave];
+      const base = nombreOriginal || clave || 'Otros';
+      return {
+        nombre: base.charAt(0).toUpperCase() + base.slice(1),
+        icono: '📁',
+        color: '#c084fc'
+      };
+    }
+
+    function textoCantidad(n) {
+      return n === 1 ? '1 sala' : `${n} salas`;
+    }
+
+    function agruparPorCarpeta(salas) {
+      const mapa = new Map();
+      salas.forEach((sala) => {
+        const partes = String(sala.path || '').split('/');
+        if (partes.length < 2) return;
+        const clave = obtenerClaveCarpeta(sala.path);
+        if (!clave) return;
+        if (!mapa.has(clave)) {
+          mapa.set(clave, {
+            clave,
+            meta: obtenerMetaCarpeta(clave, partes[0]),
+            salas: []
+          });
+        }
+        mapa.get(clave).salas.push(sala);
+      });
+
+      return Array.from(mapa.values()).sort((a, b) => {
+        const ia = ORDEN_CARPETAS.indexOf(a.clave);
+        const ib = ORDEN_CARPETAS.indexOf(b.clave);
+        if (ia !== -1 && ib !== -1) return ia - ib;
+        if (ia !== -1) return -1;
+        if (ib !== -1) return 1;
+        return a.meta.nombre.localeCompare(b.meta.nombre, 'es');
+      });
+    }
 
     function cargarRunUltimo() {
+      if (window.EgibideRun && typeof window.EgibideRun.iniciarModoAleatorio === 'function') {
+        return Promise.resolve();
+      }
       return new Promise((resolve) => {
         const s = document.createElement('script');
         s.src = './egibide-run.js?t=' + Date.now();
@@ -45,37 +343,36 @@
       });
     }
 
-    async function obtenerSalas() {
-      try {
-        const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
-        if (cached && Array.isArray(cached.salas) && cached.salas.length && (Date.now() - cached.ts < CACHE_TTL_MS)) {
-          return cached.salas;
-        }
-      } catch (e) {}
+    async function obtenerSalas(forzar = false) {
+      if (!forzar) {
+        try {
+          const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
+          if (cached && Array.isArray(cached.salas) && cached.salas.length && (Date.now() - cached.ts < CACHE_TTL_MS)) {
+            return { salas: cached.salas, origen: 'cache' };
+          }
+        } catch (e) {}
+      }
 
       try {
-        const res = await fetch(`https://api.github.com/repos/${REPO}/git/trees/main?recursive=1`);
+        const res = await fetch(`https://api.github.com/repos/${REPO}/git/trees/${RAMA}?recursive=1`, { cache: 'no-store' });
         if (res.ok) {
           const data = await res.json();
-          const carpetasLower = CARPETAS.map((c) => c.toLowerCase());
           const salas = (data.tree || [])
-            .filter((item) => item.type === 'blob' && item.path.toLowerCase().endsWith('.html'))
-            .filter((item) => {
-              const partes = item.path.split('/');
-              return partes.length >= 2 && carpetasLower.includes(partes[0].toLowerCase());
-            })
+            .filter((item) => item.type === 'blob' && /\.html?$/i.test(item.path))
+            .filter((item) => item.path.split('/').length >= 2)
             .map((item) => {
               const partes = item.path.split('/');
-              const carpeta = partes[0].charAt(0).toUpperCase() + partes[0].slice(1);
-              const archivo = partes[partes.length - 1].replace(/\.html$/i, '').replace(/[-_]+/g, ' ');
-              return { path: item.path, nombre: `${carpeta} · ${archivo}` };
+              const clave = obtenerClaveCarpeta(item.path);
+              const meta = obtenerMetaCarpeta(clave, partes[0]);
+              const archivo = partes[partes.length - 1].replace(/\.html?$/i, '').replace(/[-_]+/g, ' ').trim();
+              return { path: item.path, nombre: `${meta.nombre} · ${archivo}` };
             });
 
           if (salas.length > 0) {
             try {
               localStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), salas }));
             } catch (e) {}
-            return salas;
+            return { salas, origen: 'github' };
           }
         }
       } catch (e) {
@@ -84,28 +381,51 @@
 
       try {
         const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
-        if (cached && Array.isArray(cached.salas) && cached.salas.length) return cached.salas;
+        if (cached && Array.isArray(cached.salas) && cached.salas.length) {
+          return { salas: cached.salas, origen: 'cache-antigua' };
+        }
       } catch (e) {}
 
-      return SALAS_RESPALDO;
+      return { salas: SALAS_RESPALDO, origen: 'respaldo' };
     }
 
-    async function iniciarRecorrido() {
-      const estadoEl = document.getElementById('estado');
-      const [salas] = await Promise.all([obtenerSalas(), cargarRunUltimo()]);
+    function limpiarPartidaAnterior() {
+      try {
+        localStorage.removeItem(RUN_STORAGE_KEY);
+        sessionStorage.removeItem(RUN_STORAGE_KEY);
+        localStorage.removeItem('egibide_modo');
+      } catch (e) {}
+    }
 
-      if (!salas.length) {
-        estadoEl.textContent = 'No se encontraron niveles disponibles.';
+    function setBotonesDeshabilitados(deshabilitado) {
+      selectorEl.querySelectorAll('button').forEach((b) => { b.disabled = deshabilitado; });
+      btnRefrescar.disabled = deshabilitado;
+    }
+
+    async function iniciarRecorrido(salasSeleccionadas, etiqueta) {
+      if (iniciando) return;
+      if (!salasSeleccionadas || !salasSeleccionadas.length) {
+        estadoEl.className = 'estado aviso';
+        estadoEl.textContent = 'No hay salas disponibles en esa selección.';
         return;
       }
 
-      const barajadas = salas.slice();
+      iniciando = true;
+      setBotonesDeshabilitados(true);
+      estadoEl.className = 'estado';
+      estadoEl.textContent = `🌀 Preparando recorrido aleatorio (${etiqueta})...`;
+
+      const barajadas = salasSeleccionadas.slice();
       for (let i = barajadas.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
         [barajadas[i], barajadas[j]] = [barajadas[j], barajadas[i]];
       }
 
       const seleccion = MAX_NIVELES > 0 ? barajadas.slice(0, MAX_NIVELES) : barajadas;
+
+      // Limpiamos cualquier partida previa antes de cargar egibide-run.js para evitar que salte un modal antiguo
+      limpiarPartidaAnterior();
+      await cargarRunUltimo();
 
       localStorage.setItem('egibide_modo', 'aleatorio');
       localStorage.setItem('egibide_cola', JSON.stringify(seleccion.map((s) => s.path)));
@@ -118,11 +438,116 @@
           salas: seleccion
         });
       } else {
-        window.location.href = seleccion[0].path;
+        window.location.href = new URL(seleccion[0].path, window.location.href).href;
       }
     }
 
-    iniciarRecorrido();
+    function crearContenidoOpcion(icono, titulo, descripcion, textoBadge) {
+      const izq = document.createElement('span');
+      izq.className = 'opcion-izq';
+
+      const icoEl = document.createElement('span');
+      icoEl.className = 'opcion-icono';
+      icoEl.textContent = icono;
+
+      const txt = document.createElement('span');
+      txt.className = 'opcion-texto';
+
+      const tit = document.createElement('span');
+      tit.className = 'opcion-titulo';
+      tit.textContent = titulo;
+
+      const desc = document.createElement('span');
+      desc.className = 'opcion-desc';
+      desc.textContent = descripcion;
+
+      txt.append(tit, desc);
+      izq.append(icoEl, txt);
+
+      const badge = document.createElement('span');
+      badge.className = 'badge';
+      badge.textContent = textoBadge;
+
+      return [izq, badge];
+    }
+
+    function pintarSelector(salas) {
+      selectorEl.innerHTML = '';
+      const grupos = agruparPorCarpeta(salas);
+
+      if (!grupos.length) {
+        estadoEl.className = 'estado aviso';
+        estadoEl.textContent = 'No se encontraron salas disponibles.';
+        return;
+      }
+
+      const btnTodas = document.createElement('button');
+      btnTodas.type = 'button';
+      btnTodas.className = 'opcion-todas';
+      btnTodas.append(...crearContenidoOpcion(
+        '🎲',
+        'Todas las salas',
+        `Recorrido aleatorio mezclando las ${grupos.length} carpetas`,
+        textoCantidad(salas.length)
+      ));
+      btnTodas.addEventListener('click', () => iniciarRecorrido(salas, 'Todas las salas'));
+      selectorEl.appendChild(btnTodas);
+
+      const grid = document.createElement('div');
+      grid.className = 'grid-carpetas';
+
+      grupos.forEach((grupo) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'opcion-carpeta';
+        btn.style.setProperty('--acento', grupo.meta.color);
+        btn.append(...crearContenidoOpcion(
+          grupo.meta.icono,
+          grupo.meta.nombre,
+          `Solo salas de ${grupo.meta.nombre}`,
+          textoCantidad(grupo.salas.length)
+        ));
+        btn.addEventListener('click', () => iniciarRecorrido(grupo.salas, grupo.meta.nombre));
+        grid.appendChild(btn);
+      });
+
+      selectorEl.appendChild(grid);
+    }
+
+    async function cargarOpciones(forzar = false) {
+      iniciando = false;
+      btnRefrescar.disabled = true;
+      estadoEl.className = 'estado';
+      estadoEl.textContent = forzar ? '🔄 Actualizando lista desde GitHub...' : '🔎 Buscando salas disponibles...';
+
+      const { salas, origen } = await obtenerSalas(forzar);
+      todasLasSalas = salas;
+      pintarSelector(todasLasSalas);
+      btnRefrescar.disabled = false;
+
+      if (origen === 'respaldo') {
+        estadoEl.className = 'estado aviso';
+        estadoEl.textContent = 'Mostrando lista local de respaldo (sin conexión con GitHub).';
+      } else if (origen === 'cache-antigua') {
+        estadoEl.className = 'estado aviso';
+        estadoEl.textContent = 'Mostrando la última lista guardada en el navegador.';
+      } else {
+        estadoEl.textContent = '';
+      }
+    }
+
+    btnRefrescar.addEventListener('click', () => cargarOpciones(true));
+
+    // Si el usuario vuelve atrás con el navegador, reactivamos los botones
+    window.addEventListener('pageshow', () => {
+      if (iniciando) {
+        iniciando = false;
+        setBotonesDeshabilitados(false);
+        estadoEl.textContent = '';
+      }
+    });
+
+    cargarOpciones(false);
   </script>
 </body>
 </html>
