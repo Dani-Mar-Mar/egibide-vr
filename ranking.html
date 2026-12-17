@@ -99,7 +99,6 @@
     .stars-good { color: #5af5c8; font-weight: 800; white-space: nowrap; }
     .stars-bad { color: #fca5a5; font-weight: 800; white-space: nowrap; }
     .fam { display: inline-block; margin-top: 2px; font-size: 11.5px; color: #94a3b8; }
-    .comment { font-size: 12px; color: #cbd5e1; margin-top: 4px; }
     .skip-tag { font-size: 11px; color: #fca5a5; margin-top: 3px; }
 
     /* Modal oscuro para vaciar todo / por bloques */
@@ -401,7 +400,6 @@
           <td>
             <strong>${esc(s.name)}</strong>
             ${s.skippedCount > 0 ? `<div class="skip-tag">Saltada ${s.skippedCount} ${s.skippedCount === 1 ? 'vez' : 'veces'}</div>` : ''}
-            ${s.comments.map((c) => `<div class="comment">“${esc(c)}”</div>`).join('')}
           </td>
           <td class="${badgeClass}">${s.avg.toFixed(1)} ★</td>
           <td>${s.count}</td>
@@ -437,7 +435,7 @@
         rawRatings = [];
         const summary = [];
         snap.forEach((roomSnap) => {
-          let sum = 0, count = 0, skippedCount = 0, name = roomSnap.key, comments = [];
+          let sum = 0, count = 0, skippedCount = 0, name = roomSnap.key;
           roomSnap.forEach((vSnap) => {
             const v = vSnap.val();
             if (!v || !v.estrellas) return;
@@ -445,7 +443,6 @@
             sum += Number(v.estrellas);
             count++;
             if (v.saltada) skippedCount++;
-            if (v.comentario) comments.push(v.comentario);
             rawRatings.push({
               sala: name,
               estrellas: v.estrellas,
@@ -460,8 +457,7 @@
               name,
               avg: sum / count,
               count,
-              skippedCount,
-              comments: comments.slice(-2)
+              skippedCount
             });
           }
         });
