@@ -484,7 +484,7 @@
       </div>
     </div>
     <div class="controls-footer">
-      PC: WASD Mover · Ratón Mirar · Clic Coger/Usar · G Soltar · R Reiniciar &nbsp;|&nbsp; Pico Neo 3 Pro: Joystick + Grip/Gatillo
+      PC: WASD Mover · Shift Correr · Ratón Mirar · Clic Coger/Usar · G Soltar · R Reiniciar &nbsp;|&nbsp; Pico Neo 3 Pro: Joystick + Grip/Gatillo
     </div>
   </div>
 
@@ -508,7 +508,7 @@
     <div id="hud-toast" class="hud-toast" role="status" aria-live="polite"></div>
     <div id="hud-reticle-tip" class="hud-reticle-tip"></div>
     <div id="hud-held-badge" class="hud-held-badge"></div>
-    <div class="hud-bottom-hint">WASD Mover · Arrastrar Ratón Mirar · Clic Coger / Interactuar · G Soltar Objeto · R Reiniciar</div>
+    <div class="hud-bottom-hint">WASD Mover · Shift Correr · Arrastrar Ratón Mirar · Clic Coger / Interactuar · G Soltar Objeto · R Reiniciar</div>
   </div>
 
   <!-- VICTORY MODAL (PC / ACCESSIBLE MIRROR OF 3D VICTORY PANEL) -->
@@ -545,7 +545,7 @@
   >
     <a-assets id="assets"></a-assets>
 
-    <!-- LIGHTING RIG (BRIGHT, WARM/COOL CONTRAST FOR WORKSHOP & VAULT) -->
+    <!-- LIGHTING RIG -->
     <a-entity light="type: hemisphere; color: #e2eeff; groundColor: #475569; intensity: 0.95"></a-entity>
     <a-entity id="key-light" light="type: directional; color: #fff7ed; intensity: 1.05; castShadow: false" position="1.8 3.0 1.4"></a-entity>
     <a-entity id="workbench-light" light="type: point; color: #fef3c7; intensity: 1.25; distance: 5.5; decay: 1.4" position="0 2.55 -1.8"></a-entity>
@@ -554,26 +554,19 @@
     <a-entity id="vault-light" light="type: point; color: #fffbeb; intensity: 2.2; distance: 4.5; decay: 1.2" position="3.82 2.28 -0.80"></a-entity>
     <a-entity id="victory-light" light="type: point; color: #22c55e; intensity: 0; distance: 8; decay: 1.2" position="0 2.4 0"></a-entity>
 
-    <!-- ROOM GEOMETRY: 6m x 6m x 3.2m MAIN WORKSHOP + SMALL VAULT ALCOVE -->
+    <!-- ROOM GEOMETRY -->
     <a-entity id="room-structure">
-      <!-- Floor (6m x 6m) -->
       <a-plane id="main-floor" position="0 0 0" rotation="-90 0 0" width="6" height="6"></a-plane>
-      <!-- Ceiling (6m x 6m at y=3.2) -->
       <a-plane id="main-ceiling" position="0 3.2 0" rotation="90 0 0" width="6" height="6" material="color: #cbd5e1; roughness: 0.85; metalness: 0.05"></a-plane>
 
-      <!-- North Wall (z=-3, 6m wide x 3.2m high) -->
       <a-box id="wall-north" position="0 1.6 -3.05" width="6.2" height="3.2" depth="0.1"></a-box>
-      <!-- South Wall (z=+3) -->
       <a-box id="wall-south" position="0 1.6 3.05" width="6.2" height="3.2" depth="0.1"></a-box>
-      <!-- West Wall (x=-3) -->
       <a-box id="wall-west" position="-3.05 1.6 0" width="0.1" height="3.2" depth="6.2"></a-box>
 
-      <!-- East Wall (x=+3) SPLIT AROUND ARMORED DOORWAY (z from -1.42 to -0.18, y from 0 to 2.35) -->
       <a-box id="wall-east-north" position="3.05 1.6 -2.21" width="0.1" height="3.2" depth="1.58"></a-box>
       <a-box id="wall-east-south" position="3.05 1.6 1.41" width="0.1" height="3.2" depth="3.18"></a-box>
       <a-box id="wall-east-header" position="3.05 2.775 -0.80" width="0.1" height="0.85" depth="1.24"></a-box>
 
-      <!-- Industrial Ceiling Beams & Emissive Fluorescent Tubes -->
       <a-entity id="ceiling-fixtures">
         <a-box position="0 3.12 -1.35" width="4.8" height="0.12" depth="0.18" material="color: #334155; metalness: 0.6; roughness: 0.4"></a-box>
         <a-box position="-1.1 3.04 -1.35" width="1.5" height="0.05" depth="0.12" material="color: #ffffff; emissive: #f8fafc; emissiveIntensity: 1.6"></a-box>
@@ -584,16 +577,13 @@
         <a-box position="1.1 3.04 1.25" width="1.5" height="0.05" depth="0.12" material="color: #ffffff; emissive: #f8fafc; emissiveIntensity: 1.6"></a-box>
       </a-entity>
 
-      <!-- SMALL BRIGHTLY LIT VAULT ALCOVE BEHIND ARMORED DOOR (x: 3.0 to 4.55, z: -1.65 to +0.05) -->
       <a-entity id="vault-alcove">
         <a-plane position="3.78 0.005 -0.80" rotation="-90 0 0" width="1.6" height="1.75" material="color: #e2e8f0; roughness: 0.35; metalness: 0.2"></a-plane>
         <a-plane position="3.78 2.48 -0.80" rotation="90 0 0" width="1.6" height="1.75" material="color: #f8fafc; emissive: #fef3c7; emissiveIntensity: 0.35"></a-plane>
         <a-box position="4.58 1.24 -0.80" width="0.1" height="2.5" depth="1.8" material="color: #e2e8f0; roughness: 0.3; metalness: 0.25"></a-box>
         <a-box position="3.78 1.24 -1.68" width="1.6" height="2.5" depth="0.1" material="color: #cbd5e1; roughness: 0.35; metalness: 0.25"></a-box>
         <a-box position="3.78 1.24 0.08" width="1.6" height="2.5" depth="0.1" material="color: #cbd5e1; roughness: 0.35; metalness: 0.25"></a-box>
-        <!-- Vault Glowing Halo Panel -->
         <a-plane position="4.52 1.45 -0.80" rotation="0 -90 0" width="0.95" height="0.55" material="color: #fef3c7; emissive: #fde68a; emissiveIntensity: 0.65"></a-plane>
-        <!-- Velvet Pedestal for Golden Key -->
         <a-entity id="vault-pedestal" position="3.85 0 -0.80">
           <a-cylinder position="0 0.04 0" radius="0.26" height="0.08" material="color: #334155; metalness: 0.8; roughness: 0.3"></a-cylinder>
           <a-cylinder position="0 0.48 0" radius="0.11" height="0.82" material="color: #475569; metalness: 0.75; roughness: 0.35"></a-cylinder>
@@ -603,15 +593,12 @@
       </a-entity>
     </a-entity>
 
-    <!-- EGIBIDE ILLUMINATED CORPORATE SIGN (MAIN NORTH WALL) -->
+    <!-- EGIBIDE ILLUMINATED CORPORATE SIGN -->
     <a-entity id="egibide-sign" position="0.58 2.50 -2.97">
-      <!-- Outer Brushed Aluminum Lightbox Frame -->
       <a-box position="0 0 -0.02" width="2.46" height="0.60" depth="0.06" material="color: #1e293b; metalness: 0.8; roughness: 0.25"></a-box>
       <a-box position="0 0.30 0" width="2.48" height="0.03" depth="0.08" material="color: #f59e0b; emissive: #d97706; emissiveIntensity: 0.55"></a-box>
       <a-box position="0 -0.30 0" width="2.48" height="0.03" depth="0.08" material="color: #f59e0b; emissive: #d97706; emissiveIntensity: 0.55"></a-box>
-      <!-- Backlit Corporate Header Canvas -->
       <a-plane id="egibide-banner-plane" position="0 0 0.015" width="2.38" height="0.52"></a-plane>
-      <!-- Required EGIBIDE PNG Logo Mount -->
       <a-image
         id="egibide-logo-img"
         src="https://dani-mar-mar.github.io/egibide-vr/logo-egibide.png"
@@ -623,27 +610,22 @@
       ></a-image>
     </a-entity>
 
-    <!-- WORKSHOP PROGRESS MONITOR (NORTH WALL LEFT) -->
+    <!-- WORKSHOP PROGRESS MONITOR -->
     <a-entity id="progress-monitor" position="-1.68 2.48 -2.95">
       <a-box position="0 0 -0.02" width="1.16" height="0.64" depth="0.07" material="color: #0f172a; metalness: 0.7; roughness: 0.35"></a-box>
       <a-plane id="monitor-screen-plane" position="0 0 0.02" width="1.08" height="0.55"></a-plane>
     </a-entity>
 
-    <!-- ERGONOMIC WORKBENCH (HEIGHT 0.85m, CENTER NORTH) -->
+    <!-- ERGONOMIC WORKBENCH -->
     <a-entity id="workbench" position="0 0 -2.42">
-      <!-- Butcher-block Wooden Top -->
       <a-box id="workbench-top" position="0 0.82 0" width="2.30" height="0.06" depth="0.86"></a-box>
-      <!-- Steel Frame Apron & Trim -->
       <a-box position="0 0.76 0" width="2.24" height="0.07" depth="0.80" material="color: #1e293b; metalness: 0.75; roughness: 0.35"></a-box>
-      <!-- 4 Heavy Steel Legs + Rubber Feet -->
       <a-box position="-1.05 0.39 -0.35" width="0.07" height="0.74" depth="0.07" material="color: #334155; metalness: 0.7; roughness: 0.4"></a-box>
       <a-box position="1.05 0.39 -0.35" width="0.07" height="0.74" depth="0.07" material="color: #334155; metalness: 0.7; roughness: 0.4"></a-box>
       <a-box position="-1.05 0.39 0.35" width="0.07" height="0.74" depth="0.07" material="color: #334155; metalness: 0.7; roughness: 0.4"></a-box>
       <a-box position="1.05 0.39 0.35" width="0.07" height="0.74" depth="0.07" material="color: #334155; metalness: 0.7; roughness: 0.4"></a-box>
-      <!-- Lower Storage Shelf -->
       <a-box position="0 0.22 0" width="2.14" height="0.03" depth="0.72" material="color: #475569; metalness: 0.7; roughness: 0.45"></a-box>
 
-      <!-- Industrial Bench Vise (Tornillo de Banco) on Left Corner -->
       <a-entity position="-0.88 0.85 0.24">
         <a-box position="0 0.03 0" width="0.16" height="0.06" depth="0.18" material="color: #1d4ed8; metalness: 0.5; roughness: 0.45"></a-box>
         <a-box position="0 0.09 -0.04" width="0.12" height="0.08" depth="0.05" material="color: #1e40af; metalness: 0.5; roughness: 0.45"></a-box>
@@ -652,20 +634,16 @@
         <a-cylinder position="0 0.08 0.16" rotation="0 0 90" radius="0.008" height="0.16" material="color: #e2e8f0; metalness: 0.9; roughness: 0.2"></a-cylinder>
       </a-entity>
 
-      <!-- Decorative Multimeter & Screwdriver on Bench -->
       <a-entity position="-0.56 0.85 0.18" rotation="0 18 0">
         <a-box position="0 0.02 0" width="0.10" height="0.04" depth="0.16" material="color: #eab308; roughness: 0.5"></a-box>
         <a-box position="0 0.042 -0.035" width="0.075" height="0.005" depth="0.05" material="color: #0f172a"></a-box>
         <a-cylinder position="0 0.045 0.02" radius="0.022" height="0.012" material="color: #1e293b"></a-cylinder>
       </a-entity>
 
-      <!-- ELECTROMECÁNICA 24V TEST RIG (PATH B TO OBTAIN CODE "ARRIAGA") -->
       <a-entity id="test-rig-24v" position="0.08 0.85 -0.06">
-        <!-- Steel Chassis Box -->
         <a-box position="0 0.07 0" width="0.76" height="0.14" depth="0.40" material="color: #1e293b; metalness: 0.75; roughness: 0.35"></a-box>
         <a-box position="0 0.145 0" width="0.72" height="0.01" depth="0.36" material="color: #334155; metalness: 0.8; roughness: 0.3"></a-box>
 
-        <!-- Snap Zone 1: Fuse Holder -->
         <a-entity id="snap-fuse" class="clickable" position="-0.22 0.17 0.04" snap-target="item: fuse; label: Zócalo Fusible 24V">
           <a-box position="0 0 0" width="0.14" height="0.03" depth="0.07" material="color: #0f172a; metalness: 0.6; roughness: 0.4"></a-box>
           <a-box position="-0.055 0.02 0" width="0.02" height="0.03" depth="0.04" material="color: #f59e0b; metalness: 0.85; roughness: 0.25"></a-box>
@@ -673,7 +651,6 @@
           <a-ring class="snap-halo" position="0 0.045 0" rotation="-90 0 0" radius-inner="0.055" radius-outer="0.078" material="color: #38bdf8; emissive: #38bdf8; emissiveIntensity: 0.8; transparent: true; opacity: 0.45"></a-ring>
         </a-entity>
 
-        <!-- Snap Zone 2: 3-Phase Copper Jumper Socket -->
         <a-entity id="snap-jumper" class="clickable" position="0.04 0.17 0.04" snap-target="item: jumper; label: Borne Puente Trifásico">
           <a-box position="0 0 0" width="0.14" height="0.03" depth="0.09" material="color: #0f172a; metalness: 0.6; roughness: 0.4"></a-box>
           <a-cylinder position="-0.035 0.015 0" radius="0.014" height="0.02" material="color: #d97706; metalness: 0.9; roughness: 0.2"></a-cylinder>
@@ -681,7 +658,6 @@
           <a-ring class="snap-halo" position="0 0.045 0" rotation="-90 0 0" radius-inner="0.055" radius-outer="0.078" material="color: #38bdf8; emissive: #38bdf8; emissiveIntensity: 0.8; transparent: true; opacity: 0.45"></a-ring>
         </a-entity>
 
-        <!-- Visible 24V DC Motor with Rotating Rotor -->
         <a-entity position="0.25 0.20 0.03">
           <a-cylinder rotation="0 0 90" radius="0.055" height="0.13" material="color: #2563eb; metalness: 0.7; roughness: 0.3"></a-cylinder>
           <a-cylinder position="0.08 0 0" rotation="0 0 90" radius="0.012" height="0.05" material="color: #e2e8f0; metalness: 0.95; roughness: 0.15"></a-cylinder>
@@ -691,40 +667,33 @@
           </a-entity>
         </a-entity>
 
-        <!-- Status LED + Output Note Plaque -->
         <a-sphere id="rig-pilot-led" position="-0.31 0.17 -0.11" radius="0.018" material="color: #7f1d1d; emissive: #ef4444; emissiveIntensity: 0.8"></a-sphere>
         <a-plane id="rig-note-plane" position="0 0.27 -0.18" rotation="-18 0 0" width="0.62" height="0.22"></a-plane>
       </a-entity>
     </a-entity>
 
-    <!-- METAL SHELVING UNIT (WEST WALL) -->
+    <!-- METAL SHELVING UNIT -->
     <a-entity id="metal-shelf" position="-2.52 0 -0.35">
-      <!-- 4 Slotted Angle Uprights -->
       <a-box position="-0.26 0.90 -0.56" width="0.04" height="1.80" depth="0.04" material="color: #334155; metalness: 0.75; roughness: 0.35"></a-box>
       <a-box position="0.26 0.90 -0.56" width="0.04" height="1.80" depth="0.04" material="color: #334155; metalness: 0.75; roughness: 0.35"></a-box>
       <a-box position="-0.26 0.90 0.56" width="0.04" height="1.80" depth="0.04" material="color: #334155; metalness: 0.75; roughness: 0.35"></a-box>
       <a-box position="0.26 0.90 0.56" width="0.04" height="1.80" depth="0.04" material="color: #334155; metalness: 0.75; roughness: 0.35"></a-box>
-      <!-- 3 Shelf Decks (y=0.48, 0.96, 1.44) -->
       <a-box position="0 0.47 0" width="0.54" height="0.025" depth="1.16" material="color: #64748b; metalness: 0.7; roughness: 0.4"></a-box>
       <a-box position="0 0.95 0" width="0.54" height="0.025" depth="1.16" material="color: #64748b; metalness: 0.7; roughness: 0.4"></a-box>
       <a-box position="0 1.43 0" width="0.54" height="0.025" depth="1.16" material="color: #64748b; metalness: 0.7; roughness: 0.4"></a-box>
-      <!-- Decorative Workshop Bins & Copper Spools -->
       <a-box position="0.02 0.56 -0.28" width="0.34" height="0.16" depth="0.28" material="color: #1d4ed8; roughness: 0.55"></a-box>
       <a-box position="0.02 0.56 0.22" width="0.34" height="0.16" depth="0.28" material="color: #ca8a04; roughness: 0.55"></a-box>
       <a-cylinder position="0.04 1.54 -0.25" radius="0.11" height="0.18" material="color: #b45309; metalness: 0.8; roughness: 0.25"></a-cylinder>
       <a-box position="0.02 1.51 0.24" width="0.26" height="0.14" depth="0.24" material="color: #334155; metalness: 0.6; roughness: 0.4"></a-box>
     </a-entity>
 
-    <!-- TRIVIA KIOSK: CULTURA GENERAL DE VITORIA / ÁLAVA / PAÍS VASCO (PATH A FOR CODE "ARRIAGA") -->
+    <!-- TRIVIA KIOSK -->
     <a-entity id="trivia-kiosk" position="-1.58 0 -1.48" rotation="0 34 0">
-      <!-- Industrial Pedestal Base & Stand -->
       <a-box position="0 0.03 0" width="0.52" height="0.06" depth="0.44" material="color: #1e293b; metalness: 0.75; roughness: 0.35"></a-box>
       <a-box position="0 0.58 -0.06" width="0.14" height="1.08" depth="0.14" material="color: #334155; metalness: 0.75; roughness: 0.35"></a-box>
-      <!-- Slanted Console Head -->
       <a-entity position="0 1.24 0.02" rotation="-22 0 0">
         <a-box position="0 0 -0.03" width="0.86" height="0.62" depth="0.08" material="color: #0f172a; metalness: 0.7; roughness: 0.35"></a-box>
         <a-plane id="trivia-screen-plane" position="0 0.06 0.015" width="0.78" height="0.44"></a-plane>
-        <!-- 3 Clickable Answer Buttons (A, B, C) -->
         <a-box id="trivia-btn-0" class="clickable" position="-0.25 -0.22 0.025" width="0.22" height="0.09" depth="0.03" material="color: #1d4ed8; roughness: 0.4" trivia-btn="0">
           <a-plane id="trivia-lbl-0" position="0 0 0.017" width="0.21" height="0.08"></a-plane>
         </a-box>
@@ -737,27 +706,22 @@
       </a-entity>
     </a-entity>
 
-    <!-- CHRISTMAS ELECTROMECÁNICA TREE (SOUTH-WEST CORNER) -->
+    <!-- CHRISTMAS ELECTROMECÁNICA TREE -->
     <a-entity id="christmas-tree" position="-2.28 0 2.18">
-      <!-- Gear & Brake-Disc Base -->
       <a-cylinder position="0 0.05 0" radius="0.40" height="0.10" material="color: #334155; metalness: 0.85; roughness: 0.3"></a-cylinder>
       <a-cylinder position="0 0.95 0" radius="0.06" height="1.80" material="color: #78350f; metalness: 0.4; roughness: 0.6"></a-cylinder>
-      <!-- 4 Conical Industrial Tiers -->
       <a-cone position="0 0.56 0" radius-bottom="0.56" radius-top="0.18" height="0.62" material="color: #14532d; roughness: 0.65; metalness: 0.15"></a-cone>
       <a-cone position="0 0.98 0" radius-bottom="0.45" radius-top="0.14" height="0.54" material="color: #166534; roughness: 0.65; metalness: 0.15"></a-cone>
       <a-cone position="0 1.36 0" radius-bottom="0.34" radius-top="0.09" height="0.46" material="color: #15803d; roughness: 0.65; metalness: 0.15"></a-cone>
       <a-cone position="0 1.68 0" radius-bottom="0.22" radius-top="0.02" height="0.38" material="color: #16a34a; roughness: 0.65; metalness: 0.15"></a-cone>
-      <!-- Copper Wire Garland Rings -->
       <a-torus position="0 0.64 0" rotation="82 8 0" radius="0.44" radius-tubular="0.014" material="color: #f59e0b; metalness: 0.9; roughness: 0.2"></a-torus>
       <a-torus position="0 1.08 0" rotation="82 -10 0" radius="0.33" radius-tubular="0.013" material="color: #f59e0b; metalness: 0.9; roughness: 0.2"></a-torus>
       <a-torus position="0 1.44 0" rotation="82 12 0" radius="0.22" radius-tubular="0.011" material="color: #f59e0b; metalness: 0.9; roughness: 0.2"></a-torus>
-      <!-- Glowing LED Ornaments -->
       <a-sphere class="xmas-bulb" position="0.42 0.56 0.16" radius="0.04" material="color: #ef4444; emissive: #ef4444; emissiveIntensity: 1.3"></a-sphere>
       <a-sphere class="xmas-bulb" position="-0.34 0.62 0.30" radius="0.04" material="color: #fbbf24; emissive: #fbbf24; emissiveIntensity: 1.3"></a-sphere>
       <a-sphere class="xmas-bulb" position="0.28 1.02 -0.24" radius="0.038" material="color: #38bdf8; emissive: #38bdf8; emissiveIntensity: 1.3"></a-sphere>
       <a-sphere class="xmas-bulb" position="-0.26 1.08 0.22" radius="0.038" material="color: #ef4444; emissive: #ef4444; emissiveIntensity: 1.3"></a-sphere>
       <a-sphere class="xmas-bulb" position="0.18 1.42 0.18" radius="0.035" material="color: #fbbf24; emissive: #fbbf24; emissiveIntensity: 1.3"></a-sphere>
-      <!-- Golden Cogwheel Topper Star -->
       <a-entity id="tree-star" position="0 1.96 0">
         <a-torus radius="0.09" radius-tubular="0.022" material="color: #fbbf24; emissive: #f59e0b; emissiveIntensity: 0.9; metalness: 0.9; roughness: 0.15"></a-torus>
         <a-box width="0.24" height="0.035" depth="0.035" material="color: #fde68a; emissive: #f59e0b; emissiveIntensity: 0.9"></a-box>
@@ -765,33 +729,26 @@
       </a-entity>
     </a-entity>
 
-    <!-- WARM CHRISTMAS LED GARLAND AROUND UPPER WALLS -->
     <a-entity id="led-garland"></a-entity>
 
-    <!-- ARMORED DOOR ASSEMBLY (EAST WALL, z=-0.80) -->
+    <!-- ARMORED DOOR ASSEMBLY -->
     <a-entity id="armored-door-assembly" position="2.96 0 -0.80" rotation="0 -90 0">
-      <!-- Heavy Riveted Steel Frame -->
       <a-box position="-0.64 1.20 0" width="0.12" height="2.42" depth="0.22" material="color: #1e293b; metalness: 0.85; roughness: 0.3"></a-box>
       <a-box position="0.64 1.20 0" width="0.12" height="2.42" depth="0.22" material="color: #1e293b; metalness: 0.85; roughness: 0.3"></a-box>
       <a-box position="0 2.38 0" width="1.44" height="0.16" depth="0.22" material="color: #1e293b; metalness: 0.85; roughness: 0.3"></a-box>
-      <!-- Door Status Beacon -->
       <a-sphere id="door-status-led" position="0 2.38 0.13" radius="0.045" material="color: #dc2626; emissive: #ef4444; emissiveIntensity: 1.5"></a-sphere>
 
-      <!-- Sliding Armored Door Leaf -->
       <a-entity id="door-leaf" position="0 1.15 0">
         <a-box id="door-slab" width="1.18" height="2.28" depth="0.12"></a-box>
-        <!-- Armor Reinforcement Ribs -->
         <a-box position="0 0.68 0.07" width="1.08" height="0.10" depth="0.03" material="color: #1e293b; metalness: 0.8; roughness: 0.3"></a-box>
         <a-box position="0 0 0.07" width="1.08" height="0.10" depth="0.03" material="color: #1e293b; metalness: 0.8; roughness: 0.3"></a-box>
         <a-box position="0 -0.68 0.07" width="1.08" height="0.10" depth="0.03" material="color: #1e293b; metalness: 0.8; roughness: 0.3"></a-box>
-        <!-- Vault Wheel & Force Interaction -->
         <a-entity id="door-wheel" position="0 0.05 0.11">
           <a-torus radius="0.18" radius-tubular="0.022" material="color: #cbd5e1; metalness: 0.92; roughness: 0.2"></a-torus>
           <a-cylinder rotation="90 0 0" radius="0.045" height="0.07" material="color: #94a3b8; metalness: 0.9; roughness: 0.25"></a-cylinder>
           <a-box width="0.34" height="0.028" depth="0.028" material="color: #e2e8f0; metalness: 0.9; roughness: 0.2"></a-box>
           <a-box width="0.028" height="0.34" depth="0.028" material="color: #e2e8f0; metalness: 0.9; roughness: 0.2"></a-box>
         </a-entity>
-        <!-- Clickable "FORZAR PUERTA" Lever + Crowbar Snap Zone -->
         <a-box id="door-force-btn" class="clickable" position="-0.36 -0.28 0.09" width="0.34" height="0.13" depth="0.05" material="color: #b91c1c; roughness: 0.4" force-door-btn>
           <a-plane id="door-force-lbl" position="0 0 0.027" width="0.32" height="0.11"></a-plane>
         </a-box>
@@ -802,7 +759,7 @@
       </a-entity>
     </a-entity>
 
-    <!-- ALPHANUMERIC 3D KEYPAD FOR DOOR CODE ("ARRIAGA") -->
+    <!-- ALPHANUMERIC 3D KEYPAD -->
     <a-entity id="keypad-panel" position="2.93 1.38 0.18" rotation="0 -90 0">
       <a-box position="0 0 -0.02" width="0.54" height="0.66" depth="0.06" material="color: #0f172a; metalness: 0.75; roughness: 0.3"></a-box>
       <a-plane id="keypad-screen-plane" position="0 0.21 0.015" width="0.46" height="0.15"></a-plane>
@@ -817,18 +774,16 @@
       <a-plane id="emergency-reset-lbl" position="0 -0.10 0.015" width="0.42" height="0.09"></a-plane>
     </a-entity>
 
-    <!-- 8 FRAMED PAINTINGS + 8 HIDDEN LOCK CYLINDERS (BOMBINES) CONTAINER -->
+    <!-- 8 FRAMED PAINTINGS + 8 HIDDEN LOCK CYLINDERS -->
     <a-entity id="paintings-container"></a-entity>
 
     <!-- GRABBABLE OBJECTS -->
-    <!-- 1. Palanca de Acero (Crowbar) on Workbench -->
     <a-entity id="item-crowbar" class="grabbable" position="0.78 0.89 -2.24" rotation="0 28 0" grabbable-physics="itemId: crowbar; label: Palanca de Acero; halfH: 0.03">
       <a-box position="0 0 0" width="0.42" height="0.024" depth="0.024" material="color: #dc2626; metalness: 0.55; roughness: 0.35"></a-box>
       <a-box position="0.22 0.015 0" rotation="0 0 28" width="0.09" height="0.018" depth="0.026" material="color: #94a3b8; metalness: 0.9; roughness: 0.2"></a-box>
       <a-box position="-0.21 0.022 0" rotation="0 0 -42" width="0.08" height="0.02" depth="0.026" material="color: #94a3b8; metalness: 0.9; roughness: 0.2"></a-box>
     </a-entity>
 
-    <!-- 2. Fusible Industrial 24V on Workbench Left -->
     <a-entity id="item-fuse" class="grabbable" position="-0.62 0.88 -2.52" grabbable-physics="itemId: fuse; label: Fusible 24V; halfH: 0.025">
       <a-cylinder rotation="0 0 90" radius="0.022" height="0.09" material="color: #34d399; emissive: #059669; emissiveIntensity: 0.35; opacity: 0.85; transparent: true"></a-cylinder>
       <a-cylinder position="-0.048 0 0" rotation="0 0 90" radius="0.024" height="0.022" material="color: #f59e0b; metalness: 0.9; roughness: 0.2"></a-cylinder>
@@ -836,7 +791,6 @@
       <a-cylinder rotation="0 0 90" radius="0.005" height="0.08" material="color: #fef08a; emissive: #facc15; emissiveIntensity: 1.0"></a-cylinder>
     </a-entity>
 
-    <!-- 3. Puente Trifásico on Metal Shelf Middle Tier (y=0.96) -->
     <a-entity id="item-jumper" class="grabbable" position="-2.46 0.99 -0.32" grabbable-physics="itemId: jumper; label: Puente Trifásico; halfH: 0.03">
       <a-box position="0 0.02 0" width="0.11" height="0.032" depth="0.038" material="color: #ef4444; roughness: 0.45"></a-box>
       <a-cylinder position="-0.035 -0.015 0" radius="0.009" height="0.04" material="color: #f59e0b; metalness: 0.92; roughness: 0.18"></a-cylinder>
@@ -844,8 +798,10 @@
       <a-box position="0 0.02 0" width="0.05" height="0.036" depth="0.042" material="color: #1e293b; roughness: 0.6"></a-box>
     </a-entity>
 
-    <!-- 4. LLAVE DE ORO (Inside Brightly Lit Vault Alcove on Velvet Pedestal) -->
-    <a-entity id="item-golden-key" class="grabbable" position="3.85 0.985 -0.80" rotation="0 -90 0" grabbable-physics="itemId: golden-key; label: Llave de Oro; halfH: 0.03">
+    <!-- 4. LLAVE DE ORO (Con hitbox invisible amplia para agarrar fácilmente) -->
+    <a-entity id="item-golden-key" class="grabbable clickable" position="3.85 0.985 -0.80" rotation="0 -90 0" grabbable-physics="itemId: golden-key; label: Llave de Oro; halfH: 0.03">
+      <!-- Hitbox invisible generosa para facilitar clic/agarre -->
+      <a-box position="0.02 0 0" width="0.38" height="0.22" depth="0.24" material="opacity: 0; transparent: true; depthWrite: false"></a-box>
       <!-- Ornate Golden Bow -->
       <a-torus position="-0.08 0 0" rotation="90 0 0" radius="0.042" radius-tubular="0.011" material="color: #fbbf24; emissive: #d97706; emissiveIntensity: 0.45; metalness: 0.95; roughness: 0.12"></a-torus>
       <a-torus position="-0.08 0 0" rotation="90 0 0" radius="0.022" radius-tubular="0.006" material="color: #fde68a; metalness: 0.95; roughness: 0.12"></a-torus>
@@ -857,22 +813,19 @@
       <a-box position="0.108 0 0.018" width="0.012" height="0.012" depth="0.024" material="color: #fbbf24; metalness: 0.95; roughness: 0.12"></a-box>
     </a-entity>
 
-    <!-- 3D VICTORY PANEL (DEPLOYED IN FRONT OF PLAYER ON COMPLETION) -->
+    <!-- 3D VICTORY PANEL -->
     <a-entity id="victory-panel-3d" visible="false" position="0 -10 0">
       <a-box position="0 0 -0.02" width="1.65" height="0.98" depth="0.05" material="color: #0f172a; metalness: 0.7; roughness: 0.3"></a-box>
       <a-box position="0 0.48 0" width="1.68" height="0.03" depth="0.07" material="color: #22c55e; emissive: #22c55e; emissiveIntensity: 0.8"></a-box>
       <a-plane id="win3d-header-plane" position="0 0.24 0.015" width="1.50" height="0.34"></a-plane>
-      <!-- Primary Green Button -->
       <a-box id="win3d-btn-primary" class="clickable" position="0 -0.07 0.03" width="1.25" height="0.18" depth="0.04" material="color: #16a34a; emissive: #15803d; emissiveIntensity: 0.35">
         <a-plane id="win3d-btn-primary-plane" position="0 0 0.023" width="1.20" height="0.15"></a-plane>
       </a-box>
-      <!-- Secondary Smaller Blue Button -->
       <a-box id="win3d-btn-secondary" class="clickable" position="0 -0.30 0.03" width="0.88" height="0.13" depth="0.04" material="color: #2563eb; emissive: #1d4ed8; emissiveIntensity: 0.3">
         <a-plane id="win3d-btn-secondary-plane" position="0 0 0.023" width="0.84" height="0.11"></a-plane>
       </a-box>
     </a-entity>
 
-    <!-- SPARK PARTICLE BURST CONTAINER -->
     <a-entity id="spark-fx"></a-entity>
 
     <!-- PLAYER RIG: PICO NEO 3 PRO + PC CONTROLS -->
@@ -886,7 +839,6 @@
           material="color: #fbbf24; shader: flat; opacity: 0.9"
           position="0 0 -1"
         ></a-cursor>
-        <!-- PC Hand Anchor for Carried Grabbable Objects -->
         <a-entity id="pc-hold-anchor" position="0.22 -0.20 -0.58"></a-entity>
       </a-camera>
 
@@ -894,7 +846,7 @@
       <a-entity
         id="leftHand"
         hand-controls="hand: left; handModelStyle: lowPoly; color: #cbd5e1"
-        raycaster="objects: .clickable; far: 2.5; showLine: true; lineColor: #38bdf8"
+        raycaster="objects: .clickable, .grabbable; far: 3.0; showLine: true; lineColor: #38bdf8"
         cursor="rayOrigin: entity; fuse: false"
         vr-hand-grab="hand: left"
       ></a-entity>
@@ -903,7 +855,7 @@
       <a-entity
         id="rightHand"
         hand-controls="hand: right; handModelStyle: lowPoly; color: #cbd5e1"
-        raycaster="objects: .clickable; far: 2.5; showLine: true; lineColor: #fbbf24"
+        raycaster="objects: .clickable, .grabbable; far: 3.0; showLine: true; lineColor: #fbbf24"
         cursor="rayOrigin: entity; fuse: false"
         vr-hand-grab="hand: right"
       ></a-entity>
@@ -914,11 +866,8 @@
     (function () {
       'use strict';
 
-      // =========================================================================
-      // 1. PURE STATE & PUZZLE LOGIC (TESTABLE / DETERMINISTIC)
-      // =========================================================================
       const CORRECT_CODE = 'ARRIAGA';
-      const WINNING_PAINTING_INDEX = 5; // Cuadro #6 (0-based index 5: Parque de Arriaga)
+      const WINNING_PAINTING_INDEX = 5;
 
       const TRIVIA_QUESTIONS = [
         {
@@ -953,7 +902,7 @@
       ];
 
       const GameState = {
-        phase: 'title', // 'title' | 'playing' | 'gameover'
+        phase: 'title',
         startTimeMs: 0,
         elapsedSec: 0,
         muted: false,
@@ -979,9 +928,6 @@
         return count;
       }
 
-      // =========================================================================
-      // 2. WEB AUDIO API PROCEDURAL SOUND SYNTHESIZER
-      // =========================================================================
       const SoundFX = (() => {
         let ctx = null;
         function ensureCtx() {
@@ -1031,9 +977,6 @@
         };
       })();
 
-      // =========================================================================
-      // 3. PROCEDURAL CANVAS TEXTURES (CONCRETE, WOOD, BRUSHED STEEL, ARTWORKS)
-      // =========================================================================
       function makeCanvas(w, h) {
         const c = document.createElement('canvas');
         c.width = w;
@@ -1056,7 +999,6 @@
         const ctx = c.getContext('2d');
         ctx.fillStyle = '#535d6b';
         ctx.fillRect(0, 0, 512, 512);
-        // Subtle mottled concrete noise
         for (let i = 0; i < 4200; i++) {
           const x = (i * 73) % 512;
           const y = ((i * 197) + Math.floor(i / 7)) % 512;
@@ -1064,18 +1006,15 @@
           ctx.fillStyle = `rgb(${v},${v + 6},${v + 12})`;
           ctx.fillRect(x, y, 2, 2);
         }
-        // Expansion joints
         ctx.strokeStyle = 'rgba(20, 28, 38, 0.45)';
         ctx.lineWidth = 3;
         for (let g = 128; g < 512; g += 128) {
           ctx.beginPath(); ctx.moveTo(g, 0); ctx.lineTo(g, 512); ctx.stroke();
           ctx.beginPath(); ctx.moveTo(0, g); ctx.lineTo(512, g); ctx.stroke();
         }
-        // Yellow workshop safety border markings
         ctx.strokeStyle = '#eab308';
         ctx.lineWidth = 10;
         ctx.strokeRect(22, 22, 468, 468);
-        // Hazard zone hatch near right armored door
         ctx.save();
         ctx.beginPath();
         ctx.rect(420, 150, 74, 130);
@@ -1099,19 +1038,15 @@
       function buildWallTexture() {
         const c = makeCanvas(512, 512);
         const ctx = c.getContext('2d');
-        // Bright upper workshop wall
         ctx.fillStyle = '#d4dde8';
         ctx.fillRect(0, 0, 512, 344);
-        // Subtle panel seams
         ctx.strokeStyle = 'rgba(100, 116, 139, 0.25)';
         ctx.lineWidth = 2;
         for (let x = 128; x < 512; x += 128) {
           ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 344); ctx.stroke();
         }
-        // Industrial Yellow Safety Band
         ctx.fillStyle = '#eab308';
         ctx.fillRect(0, 344, 512, 16);
-        // Dark Steel Industrial Lower Zocalo
         ctx.fillStyle = '#1e293b';
         ctx.fillRect(0, 360, 512, 152);
         ctx.fillStyle = '#273549';
@@ -1161,14 +1096,12 @@
         ctx.fillStyle = grad;
         ctx.fillRect(0, 0, 1024, 256);
 
-        // Clean Ivory Backlit Badge for logo-egibide.png
         ctx.strokeStyle = '#f59e0b';
         ctx.lineWidth = 5;
         ctx.strokeRect(36, 36, 184, 184);
         ctx.fillStyle = '#f8fafc';
         ctx.fillRect(40, 40, 176, 176);
 
-        // Main Sign Text (sized cleanly to never clip on right edge)
         ctx.textAlign = 'left';
         ctx.fillStyle = '#ffffff';
         ctx.font = '800 42px sans-serif';
@@ -1177,7 +1110,6 @@
         ctx.font = '700 22px sans-serif';
         ctx.fillText('ESPECIALIDAD ELECTROMECÁNICA · VITORIA-GASTEIZ', 250, 174);
 
-        // Festive accent lights along top edge
         const bulbCols = ['#ef4444', '#22c55e', '#fbbf24', '#38bdf8'];
         for (let i = 0; i < 15; i++) {
           ctx.fillStyle = bulbCols[i % bulbCols.length];
@@ -1192,7 +1124,6 @@
         const c = makeCanvas(512, 384);
         const ctx = c.getContext('2d');
 
-        // Background gradient per theme
         const bg = ctx.createLinearGradient(0, 0, 0, 384);
         if (meta.theme === 'motor' || meta.theme === 'transformer' || meta.theme === 'plc') {
           bg.addColorStop(0, '#0c2340');
@@ -1211,7 +1142,6 @@
         ctx.fillStyle = bg;
         ctx.fillRect(0, 0, 512, 384);
 
-        // Blueprint grid for technical frames
         if (['motor', 'transformer', 'ohm', 'plc'].includes(meta.theme)) {
           ctx.strokeStyle = 'rgba(56, 189, 248, 0.16)';
           ctx.lineWidth = 1;
@@ -1223,7 +1153,6 @@
           }
         }
 
-        // Theme Illustration
         if (meta.theme === 'motor') {
           ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 5;
           ctx.beginPath(); ctx.arc(256, 180, 96, 0, Math.PI * 2); ctx.stroke();
@@ -1252,7 +1181,6 @@
             ctx.beginPath(); ctx.arc(366, 132 + i * 24, 14, -Math.PI * 0.5, Math.PI * 0.5); ctx.stroke();
           }
         } else if (meta.theme === 'plaza') {
-          // Virgen Blanca festive lanterns & snow
           ctx.fillStyle = '#f8fafc';
           ctx.fillRect(0, 278, 512, 106);
           ctx.fillStyle = '#334155';
@@ -1272,7 +1200,6 @@
           ctx.font = '700 28px sans-serif';
           ctx.fillText('24V DC · SEGURIDAD ELÉCTRICA', 256, 236);
         } else if (meta.theme === 'arriaga') {
-          // Parque de Arriaga: lake, bridge, trees, subtle golden keyhole glint
           ctx.fillStyle = '#0ea5e9';
           ctx.fillRect(0, 240, 512, 85);
           ctx.fillStyle = '#78350f';
@@ -1284,7 +1211,6 @@
           ctx.fillRect(222, 142, 68, 82);
           ctx.fillStyle = '#b45309';
           ctx.beginPath(); ctx.moveTo(212, 142); ctx.lineTo(256, 98); ctx.lineTo(300, 142); ctx.closePath(); ctx.fill();
-          // Subtle golden key silhouette watermark
           ctx.fillStyle = 'rgba(251, 191, 36, 0.25)';
           ctx.beginPath(); ctx.arc(256, 186, 12, 0, Math.PI * 2); ctx.fill();
         } else if (meta.theme === 'plc') {
@@ -1303,7 +1229,6 @@
           ctx.fillText('EGIBIDE', 256, 190);
         }
 
-        // Caption Bar at bottom
         ctx.fillStyle = 'rgba(10, 16, 26, 0.88)';
         ctx.fillRect(0, 326, 512, 58);
         ctx.fillStyle = '#fbbf24';
@@ -1314,9 +1239,6 @@
         return toTex(c, 1, 1);
       }
 
-      // =========================================================================
-      // 4. DYNAMIC CANVAS SCREENS (MONITOR, TRIVIA, KEYPAD, 24V NOTE)
-      // =========================================================================
       const monitorCanvas = makeCanvas(1024, 512);
       const monitorTex = toTex(monitorCanvas);
       function refreshMonitorScreen() {
@@ -1357,7 +1279,6 @@
         ctx.fillStyle = '#cbd5e1';
         ctx.fillText(line2, 44, 345);
 
-        // Progress bar
         ctx.fillStyle = '#1e293b';
         ctx.fillRect(44, 405, 936, 42);
         ctx.fillStyle = prog === 3 ? '#22c55e' : '#f59e0b';
@@ -1396,7 +1317,6 @@
           const item = TRIVIA_QUESTIONS[GameState.triviaIndex];
           ctx.fillStyle = '#ffffff';
           ctx.font = '700 36px sans-serif';
-          // Wrap question cleanly
           const words = item.q.split(' ');
           let line = '';
           let y = 148;
@@ -1472,9 +1392,6 @@
         rigNoteTex.needsUpdate = true;
       }
 
-      // =========================================================================
-      // 5. UI HELPERS (TOASTS, HUD SYNC, PARTICLE SPARKS)
-      // =========================================================================
       let toastTimer = null;
       function showToast(msg, kind = '') {
         const el = document.getElementById('hud-toast');
@@ -1538,9 +1455,6 @@
         }
       }
 
-      // =========================================================================
-      // 6. PUZZLE ACTIONS (UNLOCK DOOR, TRIVIA, KEYPAD, PAINTINGS, LOCKS, WIN)
-      // =========================================================================
       function triggerDoorForce() {
         SoundFX.clang();
         const doorLeaf = document.getElementById('door-leaf');
@@ -1565,7 +1479,6 @@
 
         const leaf = document.getElementById('door-leaf');
         if (leaf) {
-          // Slide door up/aside cleanly into wall recess
           leaf.setAttribute('animation__open', 'property: position; to: -1.25 1.15 -0.05; dur: 950; easing: easeInOutCubic');
         }
         spawnSparks(new THREE.Vector3(2.85, 1.35, -0.80), '#4ade80', 18);
@@ -1638,11 +1551,9 @@
         }
 
         if (idx === WINNING_PAINTING_INDEX) {
-          // WIN CONDITION!
           GameState.winningLockOpened = true;
           const lockSlot = document.getElementById(`lock-slot-${idx}`);
           if (held && lockSlot) {
-            // Snap golden key into winning keyhole and turn it
             held.setAttribute('grabbable-physics', 'locked: true');
             GameState.heldByPC = null;
             GameState.heldByHand.left = null;
@@ -1671,16 +1582,13 @@
         document.body.dataset.state = 'gameover';
         document.exitPointerLock?.();
 
-        // Green celebration lighting
         const winLight = document.getElementById('victory-light');
         if (winLight) winLight.setAttribute('light', 'intensity: 1.85');
         SoundFX.victory();
         updateHUD();
 
-        // Mandatory EgibideVR integration call
         const info = window.EgibideVR ? window.EgibideVR.registrarVictoria() : { haySiguiente: false };
 
-        // Configure 3D Victory Panel buttons
         const pBtn = document.getElementById('win3d-btn-primary');
         const sBtn = document.getElementById('win3d-btn-secondary');
         const pBtnPlane = document.getElementById('win3d-btn-primary-plane');
@@ -1712,7 +1620,6 @@
         if (domPrimary) domPrimary.onclick = onPrimaryAction;
         if (domSecondary) domSecondary.onclick = onMenuAction;
 
-        // Deploy 3D panel directly in front of player
         const cam = document.getElementById('player-cam');
         const panel = document.getElementById('victory-panel-3d');
         if (cam && panel) {
@@ -1739,23 +1646,33 @@
         if (winTimeEl) winTimeEl.textContent = timeStr;
       }
 
-      // =========================================================================
-      // 7. A-FRAME CUSTOM COMPONENTS (LOCOMOTION, PHYSICS, VR GRAB, INTERACT)
-      // =========================================================================
+      // Obstáculos sólidos (AABB: [minX, maxX, minZ, maxZ])
+      const SOLID_OBSTACLES = [
+        [-1.30, 1.30, -2.95, -1.78],   // Banco de trabajo
+        [-2.95, -2.05, -1.10, 0.40],   // Estantería metálica
+        [-2.05, -1.15, -1.95, -1.05],  // Kiosco Trivia
+        [-2.85, -1.70, 1.60, 2.75],    // Árbol de Navidad
+        [3.45, 4.25, -1.20, -0.40]     // Pedestal de la Llave de Oro
+      ];
 
-      // Unified Room Boundary Clamp (6x6 main room + vault alcove when unlocked)
-      function clampRigPosition(pos) {
-        if (GameState.doorUnlocked && pos.z > -1.42 && pos.z < -0.18 && pos.x > 2.55) {
-          pos.x = THREE.MathUtils.clamp(pos.x, -2.65, 4.15);
-          pos.z = THREE.MathUtils.clamp(pos.z, -1.35, -0.25);
+      function isBlocked(x, z) {
+        const inVaultOpening = GameState.doorUnlocked && z > -1.32 && z < -0.28;
+        if (x < -2.65 || z < -2.65 || z > 2.65) return true;
+        if (inVaultOpening) {
+          if (x > 4.15) return true;
+          if (x > 2.65 && (z < -1.32 || z > -0.28)) return true;
         } else {
-          pos.x = THREE.MathUtils.clamp(pos.x, -2.65, 2.65);
-          pos.z = THREE.MathUtils.clamp(pos.z, -2.65, 2.65);
-          // Keep out of workbench footprint
-          if (pos.z < -1.72 && pos.x > -1.35 && pos.x < 1.35) {
-            pos.z = -1.72;
-          }
+          if (x > 2.65) return true;
         }
+        for (const [minX, maxX, minZ, maxZ] of SOLID_OBSTACLES) {
+          if (x > minX && x < maxX && z > minZ && z < maxZ) return true;
+        }
+        return false;
+      }
+
+      function moveWithCollision(pos, dx, dz) {
+        if (!isBlocked(pos.x + dx, pos.z)) pos.x += dx;
+        if (!isBlocked(pos.x, pos.z + dz)) pos.z += dz;
       }
 
       const pcKeys = new Set();
@@ -1793,7 +1710,6 @@
           const dt = Math.min((rawDt || 16) / 1000, 0.05);
           if (this.snapCooldown > 0) this.snapCooldown -= dt;
 
-          // Title Screen Live World Camera Tour
           if (GameState.phase === 'title') {
             this.tourAngle += dt * 0.22;
             const rigObj = this.el.object3D;
@@ -1803,14 +1719,12 @@
           }
           if (GameState.phase !== 'playing') return;
 
-          // Update game timer
           GameState.elapsedSec = Math.floor((performance.now() - GameState.startTimeMs) / 1000);
           const mins = String(Math.floor(GameState.elapsedSec / 60)).padStart(2, '0');
           const secs = String(GameState.elapsedSec % 60).padStart(2, '0');
           const timerEl = document.getElementById('hud-timer');
           if (timerEl) timerEl.textContent = `${mins}:${secs}`;
 
-          // Compute movement vector from WASD + Pico Left Thumbstick
           let moveX = this.stickMove.x;
           let moveZ = this.stickMove.y;
           if (pcKeys.has('KeyA')) moveX -= 1;
@@ -1818,7 +1732,6 @@
           if (pcKeys.has('KeyW') || pcKeys.has('ArrowUp')) moveZ -= 1;
           if (pcKeys.has('KeyS') || pcKeys.has('ArrowDown')) moveZ += 1;
 
-          // PC ArrowLeft / ArrowRight / Q / E yaw turn
           if (pcKeys.has('KeyQ') || pcKeys.has('ArrowLeft')) this.el.object3D.rotation.y += 1.8 * dt;
           if (pcKeys.has('KeyE') || pcKeys.has('ArrowRight')) this.el.object3D.rotation.y -= 1.8 * dt;
 
@@ -1830,16 +1743,18 @@
             if (this._fwd.lengthSq() > 0.0001) this._fwd.normalize();
             this._right.crossVectors(this._fwd, this._up).normalize();
 
-            const speed = 2.35;
+            const isVR = this.el.sceneEl && this.el.sceneEl.is('vr-mode');
+            const sprint = pcKeys.has('ShiftLeft') || pcKeys.has('ShiftRight');
+            const speed = isVR ? 1.85 : (sprint ? 5.0 : 3.4);
+
             const pos = this.el.object3D.position;
-            pos.addScaledVector(this._fwd, -moveZ * speed * dt);
-            pos.addScaledVector(this._right, moveX * speed * dt);
-            clampRigPosition(pos);
+            const dx = (this._fwd.x * -moveZ + this._right.x * moveX) * speed * dt;
+            const dz = (this._fwd.z * -moveZ + this._right.z * moveX) * speed * dt;
+            moveWithCollision(pos, dx, dz);
           }
         }
       });
 
-      // Custom Lightweight Physics + Snap Check for .grabbable objects
       AFRAME.registerComponent('grabbable-physics', {
         schema: {
           itemId: { type: 'string' },
@@ -1854,10 +1769,8 @@
           this._wp = new THREE.Vector3();
           this._tp = new THREE.Vector3();
 
-          // PC Click to Grab
           this.el.addEventListener('click', (evt) => {
             if (GameState.phase !== 'playing' || this.data.locked) return;
-            // Ignore clicks originating from VR raycaster if hand already handles grip
             if (evt.detail && evt.detail.cursorEl && evt.detail.cursorEl.id !== 'pc-cursor') return;
             if (GameState.heldByPC === this.el) return;
             if (GameState.heldByPC) dropFromPC();
@@ -1868,7 +1781,6 @@
           if (this.data.locked) return;
           const dt = Math.min((rawDt || 16) / 1000, 0.05);
 
-          // Check proximity to active Snap Zones while held
           if (this.isHeld) {
             this.el.object3D.getWorldPosition(this._wp);
             checkSnapProximity(this.el, this.data.itemId, this._wp, false);
@@ -1877,34 +1789,26 @@
 
           if (!this.isFalling) return;
 
-          // Gravity -9.8 m/s^2
           this.vel.y -= 9.8 * dt;
           const obj = this.el.object3D;
           const prevY = obj.position.y;
           obj.position.addScaledVector(this.vel, dt);
 
-          // Room wall bounds
           obj.position.x = THREE.MathUtils.clamp(obj.position.x, -2.85, GameState.doorUnlocked ? 4.35 : 2.85);
           obj.position.z = THREE.MathUtils.clamp(obj.position.z, -2.85, 2.85);
 
-          // Support Surfaces (Workbench, Metal Shelf, Pedestal, Floor)
           let supportY = 0;
           const x = obj.position.x;
           const z = obj.position.z;
           const halfH = this.data.halfH;
 
-          // Workbench top (x: -1.15..1.15, z: -2.85..-1.98, y=0.85)
           if (x > -1.15 && x < 1.15 && z > -2.85 && z < -1.98 && prevY >= 0.83) {
             supportY = 0.85;
-          }
-          // Metal Shelf tiers (x: -2.80..-2.24, z: -0.95..0.25)
-          else if (x > -2.80 && x < -2.24 && z > -0.95 && z < 0.25) {
+          } else if (x > -2.80 && x < -2.24 && z > -0.95 && z < 0.25) {
             if (prevY >= 1.42) supportY = 1.445;
             else if (prevY >= 0.94) supportY = 0.965;
             else if (prevY >= 0.46) supportY = 0.485;
-          }
-          // Vault Pedestal (x: 3.60..4.10, z: -1.05..-0.55, y=0.955)
-          else if (x > 3.60 && x < 4.10 && z > -1.05 && z < -0.55 && prevY >= 0.92) {
+          } else if (x > 3.60 && x < 4.10 && z > -1.05 && z < -0.55 && prevY >= 0.92) {
             supportY = 0.955;
           }
 
@@ -1966,7 +1870,6 @@
         updateHUD();
       }
 
-      // Snap Zone Manager
       const registeredSnaps = [];
       AFRAME.registerComponent('snap-target', {
         schema: {
@@ -2015,7 +1918,6 @@
           return;
         }
 
-        // Lock Fuse or Jumper into 24V test rig
         phys.data.locked = true;
         phys.isHeld = false;
         phys.isFalling = false;
@@ -2075,7 +1977,6 @@
         return false;
       }
 
-      // Pico Neo 3 Pro Hand Grab + Throw Velocity
       AFRAME.registerComponent('vr-hand-grab', {
         schema: { hand: { type: 'string' } },
         init: function () {
@@ -2087,10 +1988,9 @@
 
           const tryGrab = (evt) => {
             if (this.heldEl || GameState.phase !== 'playing') return;
-            if (evt && evt.type === 'triggerdown' && this.el.components.raycaster?.intersectedEls?.length) return;
             this.el.object3D.getWorldPosition(this.currWorldPos);
             let best = null;
-            let bestDist = 0.28;
+            let bestDist = 0.45;
             document.querySelectorAll('.grabbable').forEach((g) => {
               const phys = g.components['grabbable-physics'];
               if (!phys || phys.data.locked) return;
@@ -2101,6 +2001,10 @@
                 best = g;
               }
             });
+            if (!best && this.el.components.raycaster?.intersectedEls?.length) {
+              const hit = this.el.components.raycaster.intersectedEls.find(el => el.classList.contains('grabbable'));
+              if (hit) best = hit;
+            }
             if (best) {
               this.heldEl = best;
               GameState.heldByHand[this.data.hand] = best;
@@ -2150,7 +2054,6 @@
         }
       });
 
-      // Button Components
       AFRAME.registerComponent('force-door-btn', {
         init: function () {
           this.el.addEventListener('click', () => {
@@ -2191,9 +2094,6 @@
         }
       });
 
-      // =========================================================================
-      // 8. MAIN SCENE BUILDER (TEXTURES, 8 PAINTINGS + BOMBINES, KEYPAD, GARLAND)
-      // =========================================================================
       AFRAME.registerComponent('workshop-game', {
         init: function () {
           const scene = this.el;
@@ -2214,14 +2114,12 @@
             }
           });
 
-          // Apply procedural textures to room & hero surfaces
           const concreteTex = buildConcreteTexture();
           const wallTex = buildWallTexture();
           const woodTex = buildWoodBenchTexture();
           const steelTex = buildBrushedSteelTexture();
           const bannerTex = buildEgibideBannerTexture();
 
-          // Helper for crisp canvas-drawn 3D labels (eliminates MSDF glyph box artifacts)
           function makeLabelTex(text, bg, fg, w = 256, h = 128, font = '800 44px sans-serif') {
             const c = makeCanvas(w, h);
             const ctx = c.getContext('2d');
@@ -2275,7 +2173,6 @@
           applyMat('keypad-screen-plane', { map: keypadTex, emissiveMap: keypadTex, emissive: '#ffffff', emissiveIntensity: 0.7, roughness: 0.25 });
           applyMat('rig-note-plane', { map: rigNoteTex, emissiveMap: rigNoteTex, emissive: '#ffffff', emissiveIntensity: 0.55, roughness: 0.3 });
 
-          // Static Crisp Canvas Labels (replacing MSDF a-text)
           const forceTex = makeLabelTex('FORZAR PUERTA', '#991b1b', '#ffffff', 384, 128, '800 36px sans-serif');
           applyMat('door-force-lbl', { map: forceTex, emissiveMap: forceTex, emissive: '#ffffff', emissiveIntensity: 0.35, roughness: 0.4 });
 
@@ -2307,7 +2204,6 @@
           const winSecTex = makeLabelTex('VOLVER AL MENU', '#2563eb', '#ffffff', 512, 96, '800 34px sans-serif');
           applyMat('win3d-btn-secondary-plane', { map: winSecTex, emissiveMap: winSecTex, emissive: '#ffffff', emissiveIntensity: 0.4, roughness: 0.35 });
 
-          // Build 3D Keypad Buttons (A R I G E B O L N T ⌫ OK)
           const keypadRoot = document.getElementById('keypad-buttons');
           const chars = ['A', 'R', 'I', 'G', 'E', 'B', 'O', 'L', 'N', 'T', '⌫', 'OK'];
           chars.forEach((ch, idx) => {
@@ -2338,7 +2234,6 @@
             keypadRoot.appendChild(btn);
           });
 
-          // Build 8 Framed Paintings + 8 Hidden Lock Cylinders (Bombines)
           const pContainer = document.getElementById('paintings-container');
           PAINTINGS_META.forEach((meta, idx) => {
             const group = document.createElement('a-entity');
@@ -2346,7 +2241,6 @@
             group.setAttribute('position', `${meta.pos[0]} ${meta.pos[1]} ${meta.pos[2]}`);
             group.setAttribute('rotation', `${meta.rot[0]} ${meta.rot[1]} ${meta.rot[2]}`);
 
-            // 1. HIDDEN LOCK CYLINDER ("BOMBÍN") FLUSH AGAINST WALL
             const bombin = document.createElement('a-entity');
             bombin.setAttribute('id', `lock-slot-${idx}`);
             bombin.setAttribute('class', 'clickable');
@@ -2401,14 +2295,12 @@
 
             group.appendChild(bombin);
 
-            // 2. REMOVABLE FRAMED PAINTING COVERING THE BOMBÍN
             const frame = document.createElement('a-entity');
             frame.setAttribute('id', `painting-frame-${idx}`);
             frame.setAttribute('class', 'clickable');
             frame.setAttribute('position', '0 0 0.055');
             frame.setAttribute('data-painting-idx', String(idx));
 
-            // 4 Frame Trim Bars (Dark Walnut + Brass Accent)
             const topBar = document.createElement('a-box');
             topBar.setAttribute('position', '0 0.31 0'); topBar.setAttribute('width', '0.84'); topBar.setAttribute('height', '0.05'); topBar.setAttribute('depth', '0.045');
             topBar.setAttribute('material', 'color: #451a03; roughness: 0.45; metalness: 0.15');
@@ -2429,7 +2321,6 @@
             rightBar.setAttribute('material', 'color: #451a03; roughness: 0.45; metalness: 0.15');
             frame.appendChild(rightBar);
 
-            // Canvas Plane with Procedural Artwork (bound after A-Frame loaded)
             const artPlane = document.createElement('a-plane');
             artPlane.setAttribute('width', '0.74');
             artPlane.setAttribute('height', '0.57');
@@ -2446,7 +2337,6 @@
             pContainer.appendChild(group);
           });
 
-          // Build Festive LED Garland around Upper Perimeter
           const garlandRoot = document.getElementById('led-garland');
           const gColors = ['#fbbf24', '#ef4444', '#22c55e', '#38bdf8'];
           let bIdx = 0;
@@ -2464,7 +2354,6 @@
             });
           }
 
-          // Reticle hover tip for PC testing
           const cursorEl = document.getElementById('pc-cursor');
           const tipEl = document.getElementById('hud-reticle-tip');
           if (cursorEl && tipEl) {
@@ -2497,7 +2386,6 @@
             });
           }
 
-          // Rotate 24V DC Motor Rotor & Christmas Star gently
           this.motorEl = document.getElementById('motor-rotor');
           this.starEl = document.getElementById('tree-star');
           this.bulbs = null;
@@ -2513,9 +2401,6 @@
         }
       });
 
-      // =========================================================================
-      // 9. START HANDSHAKE, KEYBOARD SHORTCUTS & FOCUS HYGIENE
-      // =========================================================================
       function startGame() {
         document.getElementById('title-overlay').classList.remove('help-open');
         if (GameState.phase === 'playing') return;
@@ -2523,7 +2408,6 @@
         GameState.startTimeMs = performance.now();
         document.body.dataset.state = 'playing';
 
-        // Reset rig from title tour back to spawn facing workbench
         const rig = document.getElementById('rig');
         if (rig) {
           rig.object3D.position.set(0, 0, 1.45);
@@ -2545,7 +2429,6 @@
         e.currentTarget.blur();
       });
 
-      // VR headset auto-starts gameplay if user enters VR directly
       document.getElementById('scene').addEventListener('enter-vr', startGame);
 
       window.addEventListener('keydown', (e) => {
@@ -2575,7 +2458,6 @@
       if (scene.hasLoaded) startGame();
       else scene.addEventListener('loaded', startGame, { once: true });
 
-      // Expose test hooks purely on window.__escapeDebug for automated verification (no UI)
       window.__escapeState = GameState;
       window.__escapeActions = {
         startGame,
@@ -2592,4 +2474,3 @@
   </script>
 </body>
 </html>
-
