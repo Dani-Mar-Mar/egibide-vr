@@ -612,7 +612,6 @@
           currentRoom: 1,
           riddleIndex: 0,
           mistakes: 0,
-          scareActive: false,
           rodSpawned: false,
           electrodeFished: false,
           electrodeDelivered: false
@@ -632,7 +631,7 @@
               'D) Un trineo sin pasar la ITV'
             ],
             ok: 0,
-            roast: '¡JA! ¡Ni en los talleres del Polo Norte piden eso!'
+            roast: 'Piensa en qué material utiliza un soldador.'
           },
           {
             q: 'Si Santa abusa de los polvorones, ¿qué necesita su trineo?',
@@ -643,18 +642,18 @@
               'D) Que tiren los renos con carretilla'
             ],
             ok: 1,
-            roast: '¡ERROR! ¡Así acabas soldando el suelo con tus botas!'
+            roast: 'Busca una solución que mantenga los frenos y refuerce el trineo.'
           },
           {
-            q: '¿Por qué odio los villancicos en este taller mecánico?',
+            q: '¿Qué protección es importante al trabajar en un taller?',
             opts: [
-              'A) Porque el torno baila solo',
-              'B) Porque prefiero soldar a oscuras',
-              'C) Porque suenan peor que un taladro sin lubricar',
-              'D) Porque los renos no llevan gafas'
+              'A) Trabajar sin iluminación',
+              'B) Usar ropa suelta cerca de máquinas',
+              'C) Usar protección ocular adecuada',
+              'D) Retirar las protecciones de las máquinas'
             ],
             ok: 2,
-            roast: '¡MAL! ¡Si acumulas 8 fallos te va a visitar mi primo verde!'
+            roast: 'Piensa en cómo proteger los ojos durante el trabajo.'
           }
         ];
 
@@ -790,8 +789,8 @@
         renderPanel(document.getElementById('guardian-bubble'), {
           w: 640, h: 240,
           bg: '#ecfdf5', border: '#15803d', borderW: 8,
-          title: 'GUARDIÁN GRUÑÓN', titleSize: 26, titleColor: '#166534',
-          body: '¡Bah! Odio los turrones y los villancicos. ¡Acierta mis 3 acertijos o no pasas a por la caña!',
+          title: 'GUÍA DEL TALLER', titleSize: 26, titleColor: '#166534',
+          body: 'Resuelve los tres acertijos para conseguir la caña. Si fallas, puedes volver a intentarlo.',
           bodySize: 23, bodyColor: '#1e293b', bodyBold: true
         });
 
@@ -1050,7 +1049,7 @@
         renderPanel(document.getElementById('riddle-question-panel'), {
           w: 768, h: 256,
           bg: '#0f172a', border: '#f59e0b', borderW: 8,
-          header: `ACERTIJO ${this.state.riddleIndex + 1}/3  ·  FALLOS: ${this.state.mistakes}/8`,
+          header: `ACERTIJO ${this.state.riddleIndex + 1}/3  ·  INTENTOS: ${this.state.mistakes}`,
           headerBg: '#1e293b', headerColor: '#fbbf24', headerSize: 24,
           body: r.q,
           bodySize: 28, bodyColor: '#ffffff', bodyBold: true
@@ -1067,7 +1066,7 @@
       },
 
       onAnswerRiddle(choice) {
-        if (this.state.gameLocked || this.state.scareActive || this.state.rodSpawned) return;
+        if (this.state.gameLocked || this.state.rodSpawned) return;
         const r = this.riddles[this.state.riddleIndex];
         if (choice === r.ok) {
           AudioFX.playCorrect();
@@ -1083,8 +1082,8 @@
             renderPanel(document.getElementById('guardian-bubble'), {
               w: 640, h: 240,
               bg: '#dcfce7', border: '#16a34a', borderW: 8,
-              title: '¡ME RINDO!', titleSize: 30, titleColor: '#15803d',
-              body: '¡Toma la caña de pescar del soporte y llévatela a la Sala 3! ¡Y cierra al salir!',
+              title: '¡BIEN HECHO!', titleSize: 30, titleColor: '#15803d',
+              body: 'Coge la caña del soporte y llévala a la Sala 3.',
               bodySize: 23, bodyColor: '#1e293b', bodyBold: true
             });
             renderPanel(document.getElementById('riddle-question-panel'), {
@@ -1103,51 +1102,24 @@
             renderPanel(document.getElementById('guardian-bubble'), {
               w: 640, h: 240,
               bg: '#fef9c3', border: '#eab308', borderW: 8,
-              title: 'GUARDIÁN GRUÑÓN', titleSize: 26, titleColor: '#a16207',
-              body: '¡Grrr! Suerte de principiante... A ver si aciertas el siguiente acertijo.',
+              title: 'GUÍA DEL TALLER', titleSize: 26, titleColor: '#a16207',
+              body: '¡Respuesta correcta! Continúa con el siguiente acertijo.',
               bodySize: 23, bodyColor: '#1e293b', bodyBold: true
             });
             this.renderRiddleUI();
           }
         } else {
           this.state.mistakes++;
-          if (this.state.mistakes >= 8) {
-            this.triggerGrinchScare();
-          } else {
-            AudioFX.playWrong();
-            renderPanel(document.getElementById('guardian-bubble'), {
-              w: 640, h: 240,
-              bg: '#fee2e2', border: '#dc2626', borderW: 8,
-              title: `¡FALLO ${this.state.mistakes}/8!`, titleSize: 28, titleColor: '#b91c1c',
-              body: r.roast,
-              bodySize: 23, bodyColor: '#1e293b', bodyBold: true
-            });
-            this.renderRiddleUI();
-          }
+          AudioFX.playWrong();
+          renderPanel(document.getElementById('guardian-bubble'), {
+            w: 640, h: 240,
+            bg: '#fee2e2', border: '#dc2626', borderW: 8,
+            title: 'INTÉNTALO DE NUEVO', titleSize: 28, titleColor: '#b91c1c',
+            body: r.roast,
+            bodySize: 23, bodyColor: '#1e293b', bodyBold: true
+          });
+          this.renderRiddleUI();
         }
-      },
-
-      triggerGrinchScare() {
-        this.state.scareActive = true;
-        AudioFX.playScare();
-        const grinch = document.getElementById('grinch-scare');
-        if (grinch) grinch.setAttribute('visible', true);
-
-        renderPanel(document.getElementById('guardian-bubble'), {
-          w: 640, h: 240,
-          bg: '#450a0a', border: '#ef4444', borderW: 8,
-          title: '¡8 FALLOS! ¡SUSTO NAVIDEÑO!', titleSize: 28, titleColor: '#fca5a5',
-          body: '¡Te lo advertí! ¡Vuelves a empezar los acertijos!',
-          bodySize: 24, bodyColor: '#ffffff', bodyBold: true
-        });
-
-        setTimeout(() => {
-          if (grinch) grinch.setAttribute('visible', false);
-          this.state.scareActive = false;
-          this.state.mistakes = 0;
-          this.state.riddleIndex = 0;
-          if (!this.state.gameLocked) this.renderRiddleUI();
-        }, 2000);
       },
 
       catchElectrode() {
@@ -1385,8 +1357,8 @@
           bg: '#091526', border: '#f59e0b', borderW: 8,
           header: 'SALA 2/3 · PROGRESO: ' + (this.state.rodSpawned ? 'COMPLETADA' : `${this.state.riddleIndex}/3 ACERTIJOS`),
           headerBg: '#1e293b', headerColor: this.state.rodSpawned ? '#4ade80' : '#fbbf24',
-          title: 'EL GUARDIÁN GRUÑÓN', titleSize: 30,
-          body: 'Responde 3 acertijos navideños. ¡Cuidado: si acumulas 8 fallos recibirás un susto y reiniciarás!',
+          title: 'GUÍA DEL TALLER', titleSize: 30,
+          body: 'Responde 3 preguntas del taller. Puedes volver a intentarlo si te equivocas.',
           bodySize: 22,
           footer: timeStr
         });
@@ -1564,7 +1536,7 @@
     background="color: #0b111a"
     vr-mode-ui="enabled: true">
 
-    <!-- PLAYER RIG (#rig) + CAMERA + BLUR OVERLAY + HUD + GRINCH SCARE -->
+    <!-- PLAYER RIG (#rig) + CAMERA + BLUR OVERLAY + HUD -->
     <a-entity id="rig" position="0 0 1.85" player-rig="speed: 2.6; snapAngle: 30">
       <a-entity id="camera" camera position="0 1.6 0" look-controls="pointerLockEnabled: false">
         <a-cursor
@@ -1593,22 +1565,6 @@
           material="shader: flat; transparent: true; depthTest: false">
         </a-plane>
 
-        <a-entity id="grinch-scare" position="0 -0.02 -0.58" visible="false">
-          <a-sphere radius="0.22" color="#15803d" roughness="0.6" scale="0.95 1.15 0.85"></a-sphere>
-          <a-cone radius-bottom="0.06" radius-top="0.005" height="0.14" color="#166534" position="-0.14 0.21 0.04" rotation="0 0 28"></a-cone>
-          <a-cone radius-bottom="0.06" radius-top="0.005" height="0.14" color="#166534" position="0.14 0.21 0.04" rotation="0 0 -28"></a-cone>
-          <a-cone radius-bottom="0.05" radius-top="0.005" height="0.15" color="#166534" position="0 0.25 0.04"></a-cone>
-          <a-sphere radius="0.042" color="#ef4444" emissive="#ff0000" emissive-intensity="2.5" position="-0.08 0.05 0.18"></a-sphere>
-          <a-sphere radius="0.042" color="#ef4444" emissive="#ff0000" emissive-intensity="2.5" position="0.08 0.05 0.18"></a-sphere>
-          <a-sphere radius="0.015" color="#000000" position="-0.08 0.05 0.218"></a-sphere>
-          <a-sphere radius="0.015" color="#000000" position="0.08 0.05 0.218"></a-sphere>
-          <a-box width="0.11" height="0.025" depth="0.03" color="#052e16" position="-0.08 0.11 0.19" rotation="0 0 -24"></a-box>
-          <a-box width="0.11" height="0.025" depth="0.03" color="#052e16" position="0.08 0.11 0.19" rotation="0 0 24"></a-box>
-          <a-box width="0.21" height="0.05" depth="0.04" color="#450a0a" position="0 -0.09 0.17"></a-box>
-          <a-cone radius-bottom="0.018" radius-top="0.002" height="0.035" color="#fef08a" position="-0.06 -0.075 0.195" rotation="180 0 0"></a-cone>
-          <a-cone radius-bottom="0.018" radius-top="0.002" height="0.035" color="#fef08a" position="0 -0.075 0.195" rotation="180 0 0"></a-cone>
-          <a-cone radius-bottom="0.018" radius-top="0.002" height="0.035" color="#fef08a" position="0.06 -0.075 0.195" rotation="180 0 0"></a-cone>
-        </a-entity>
       </a-entity>
 
       <a-entity
@@ -1770,7 +1726,7 @@
       </a-entity>
     </a-entity>
 
-    <!-- SALA 2: EL GUARDIÁN GRUÑÓN (z: -3 to -9) -->
+    <!-- SALA 2: GUÍA DEL TALLER (z: -3 to -9) -->
     <a-entity id="sala-2">
       <a-plane class="tex-floor" position="0 0 -6" rotation="-90 0 0" width="6" height="6" roughness="0.85" metalness="0.1"></a-plane>
       <a-plane position="0 3.2 -6" rotation="90 0 0" width="6" height="6" color="#1e293b" roughness="0.9"></a-plane>

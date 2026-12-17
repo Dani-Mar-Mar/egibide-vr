@@ -232,7 +232,7 @@ const HEMI_C=hemi.color.clone();
    ESTADO GLOBAL
    ============================================================ */
 const G={mode:'boot',job:null,progress:0,timeLeft:120,liftT:0,liftTarget:0,dark:0,tut:0,waitFor:null,tutText:'',clock:0,chaseT:0,
-  subText:'',subWho:'SOLOMEO',subAngry:false,subUntil:0,winT:0,hb:0,stepT:0,monT:0,music:true,lastBeat:0};
+  subText:'',subWho:'GUÍA DEL TALLER',subAngry:false,subUntil:0,winT:0,hb:0,stepT:0,monT:0,music:true,lastBeat:0};
 const OBST=[],SURF=[];
 const TL=[]; function later(s,fn){TL.push({t:G.clock+s,fn:fn});}
 const JOBS={
@@ -522,7 +522,7 @@ function blinkBulbs(t){if(!bulbIM||t-bulbT<.2)return;bulbT=t;const mode=Math.flo
 buildBulbs();bake(world);
 
 /* ============================================================
-   SOLOMEO: bajito, calvo y delgado
+   GUÍA DEL TALLER
    ============================================================ */
 const bigM=new THREE.Group();sc.object3D.add(bigM);
 const MP={legL:null,legR:null,armL:null,armR:null,head:null,mouth:null,body:null,eyes:null,bulbs:[]};
@@ -615,7 +615,7 @@ function speak(text,angry){
     const vs=speechSynthesis.getVoices().filter(v=>/^es/i.test(v.lang));if(vs.length)u.voice=vs.find(v=>/male|hombre|jorge|diego|pablo|enrique|raul/i.test(v.name))||vs[0];speechSynthesis.speak(u);}catch(e){}}
 
 /* ============================================================
-   HUD: subtítulos de SOLOMEO + fundidos
+   HUD: subtítulos del guía + fundidos
    ============================================================ */
 const camEl=$('cam'),rigEl=$('rig'),handL=$('handL'),handR=$('handR'),pcHand=$('pcHand'),cursorEl=$('cursor');
 const subMesh=new THREE.Mesh(new THREE.PlaneGeometry(1.1,.275),new THREE.MeshBasicMaterial({map:T('sub'),transparent:true,depthTest:false,depthWrite:false}));
@@ -623,9 +623,9 @@ subMesh.position.set(0,-.34,-1.0);subMesh.renderOrder=1000;subMesh.visible=false
 const ovMat=new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:0,depthTest:false,depthWrite:false});
 const ovMesh=new THREE.Mesh(new THREE.PlaneGeometry(.8,.8),ovMat);ovMesh.position.set(0,0,-.1);ovMesh.renderOrder=998;ovMesh.visible=false;camEl.object3D.add(ovMesh);
 function overlay(color,op){ovMat.color.setHex(color);ovMat.opacity=op;ovMesh.visible=op>.003;}
-function say(text,ms,who,angry){G.subText=text;G.subWho=who||'SOLOMEO';G.subAngry=!!angry;G.subUntil=G.clock+(ms||4000)/1000;drawSub();if((who||'SOLOMEO')==='SOLOMEO')speak(text,angry);}
+function say(text,ms,who,angry){G.subText=text;G.subWho=who||'GUÍA DEL TALLER';G.subAngry=!!angry;G.subUntil=G.clock+(ms||4000)/1000;drawSub();if(G.subWho==='GUÍA DEL TALLER')speak(text,angry);}
 function drawSub(){const x=CANV.sub.x;x.clearRect(0,0,1024,256);if(!G.subText){subMesh.visible=false;return;}subMesh.visible=true;
-  x.fillStyle='rgba(8,8,12,.86)';rrect(x,6,6,1012,244,26);x.fill();x.lineWidth=6;x.strokeStyle=G.subWho==='SOLOMEO'?(G.subAngry?'#ff3b30':'#ffd34d'):'#6ee7ff';x.stroke();
+  x.fillStyle='rgba(8,8,12,.86)';rrect(x,6,6,1012,244,26);x.fill();x.lineWidth=6;x.strokeStyle=G.subWho==='GUÍA DEL TALLER'?'#ffd34d':'#6ee7ff';x.stroke();
   x.fillStyle=x.strokeStyle;x.textAlign='left';x.font='bold 32px Arial';x.fillText(G.subWho+':',34,58);
   x.fillStyle='#fff';x.font='bold '+(G.subAngry?40:36)+'px Arial';const ls=wrap(x,G.subText,950).slice(0,3);ls.forEach((l,i)=>x.fillText(l,34,112+i*48));touch('sub');}
 
@@ -639,7 +639,7 @@ function drawMonitor(){
   x.fillStyle='#0b3d91';x.fillRect(0,0,W,78);x.fillStyle='#fff';x.textAlign='left';x.font='bold 40px Arial';x.fillText('EGIBIDE · DIAGNÓSTICO',28,54);
   x.textAlign='right';x.fillStyle='#ffd34d';x.fillText(G.mode==='tutorial'?'TUTORIAL':'TALLER',W-28,54);
   let l1='',l2='',pr='',col='#7dffa8';const J=G.job?JOBS[G.job]:null;
-  if(G.mode==='tutorial'){l1='TUTORIAL · SOLOMEO TE ENSEÑA';l2=G.tutText||'Escucha a SOLOMEO';pr='Tutorial: '+Math.min(3,Math.max(0,G.tut-2))+'/3';}
+  if(G.mode==='tutorial'){l1='TUTORIAL · GUÍA DEL TALLER';l2=G.tutText||'Escucha las indicaciones';pr='Tutorial: '+Math.min(3,Math.max(0,G.tut-2))+'/3';}
   else if(G.mode==='job'){l1='AVERÍA: '+J.title;l2=(G.progress+1<=3?(G.progress+1)+') ':'')+(G.progress===0?J.s1:G.progress===1?J.s2:J.s3);pr='Progreso: '+G.progress+'/3';}
   else if(G.mode==='win'){l1='¡SALA TERMINADA!';l2='Reparación completada. ¡Feliz Navidad!';pr='Progreso: 3/3';col='#ffd34d';}
   else{l1='SISTEMA';l2='Preparando taller...';pr='';}
@@ -769,15 +769,15 @@ function setDark(v){G.dark=v;hemi.intensity=LBASE[0]*(1-v);pl1.intensity=LBASE[1
 function startTutorial(){G.mode='tutorial';G.tut=0;G.job=null;G.progress=0;G.waitFor=null;G.hasTut=true;
   setDark(0);hemi.color.copy(HEMI_C);resetWorld();bigMSpot();overlay(0,0);tutNext();}
 function tutNext(){if(G.mode!=='tutorial')return;G.tut++;const n=G.tut;G.waitFor=null;
-  if(n===1){G.tutText='Escucha a SOLOMEO';say('Eh, tú. Soy SOLOMEO, el jefe de este taller. Escucha bien, que no lo repito.',5200);later(5.6,tutNext);}
+  if(n===1){G.tutText='Escucha las indicaciones';say('Te doy la bienvenida al taller. Vamos a aprender a reparar el vehículo paso a paso.',5200);later(5.6,tutNext);}
   else if(n===2){G.tutText='Joystick izq. mover · der. girar (PC: WASD + ratón)';say('Muévete con el joystick izquierdo y gira con el derecho. En el ordenador, WASD y ratón.',6500);later(7,tutNext);}
   else if(n===3){G.tutText='Coge la bola roja y déjala en el círculo del banco';zTut.active=true;say('Acércate al banco. Coge la bola con Grip o Gatillo, o clic en el PC, y déjala en el círculo verde.',8000);G.waitFor='ball';}
   else if(n===4){G.tutText='Pulsa el botón verde SUBIR del elevador';say('Muy bien. Ahora pulsa el botón verde del elevador, junto al banco.',6000);if(G.liftT>=.99){later(2,tutNext);}else G.waitFor='lift';}
-  else if(n===5){G.tutText='Pieza vieja → bandeja · pieza nueva → montarla';say('Así se trabaja: quitas la pieza vieja, a la bandeja, y montas la nueva. Si te equivocas o se acaba el tiempo, apago las luces... y voy a por ti.',12500);later(13,tutNext);}
+  else if(n===5){G.tutText='Pieza vieja → bandeja · pieza nueva → montarla';say('Retira la pieza vieja, colócala en la bandeja y monta la nueva. Si te equivocas o se acaba el tiempo, podrás volver a intentarlo.',9000);later(9.5,tutNext);}
   else if(n===6){startJob();}
   drawMonitor();}
 function startJob(job){G.job=job||pickJob();G.mode='job';G.progress=0;G.timeLeft=120;G.waitFor=null;resetWorld();setDark(0);hemi.color.copy(HEMI_C);overlay(0,0);bigMSpot();
-  const J=JOBS[G.job];say('¡A trabajar! Tienes dos minutos para '+J.nm+'. Y no toques lo que no debes.',6000);drawMonitor();}
+  const J=JOBS[G.job];say('Tienes dos minutos para '+J.nm+'. Sigue los pasos indicados en el monitor.',6000);drawMonitor();}
 function onProgress(fromLift){
   if(fromLift)G.progress=1;else G.progress++;
   const J=JOBS[G.job];sfx.snap();
@@ -785,25 +785,8 @@ function onProgress(fromLift){
   else if(G.progress===2){zTray.active=false;const z=ZBY[J.zone];z.active=true;z.accepts=[J.neu];}
   else if(G.progress>=3){win();return;}
   drawMonitor();}
-function fail(reason){if(G.mode!=='job')return;G.mode='fail';releaseAll();sfx.fail();say(reason+' ¡Has fallado!',3000,'SISTEMA');zTray.active=false;ZN.forEach(z=>{z.active=false;});drawMonitor();
-  stopMusic();later(.9,()=>{setDark(.9);});later(1.1,()=>{setDark(0);});later(1.3,()=>{setDark(.95);sfx.down();});later(1.5,()=>{setDark(0);});later(1.7,blackout);}
-function pickSpawn(){headWorld(_hv);const c=[V(0,0,-2.55),V(-1.8,0,2.5),V(1.7,0,2.55),V(-1.85,0,-1.2),V(1.85,0,-2.5)];let best=c[0],bd=-1;c.forEach(p=>{const d=Math.hypot(p.x-_hv.x,p.z-_hv.z);if(d>bd){bd=d;best=p;}});return best.clone();}
-function blackout(){G.mode='chase';G.chaseT=0;setDark(1);sfx.down();overlay(0,0);G.subText='';drawSub();
-  M.pos.copy(pickSpawn());M.delay=2.8;M.spd=1.05;bigM.position.copy(M.pos);M.mode='chase';bigMShow(true);pBigM.intensity=1.1*PK;G.hb=0;G.stepT=0;
-  bigM.visible=true;speak('Te voy a encontrar.',true);}
-function survive(){G.mode='relief';M.mode='idle';bigMShow(false);pBigM.intensity=0;setDark(0);hemi.color.copy(HEMI_C);playMusic();
-  say('Uf... has tenido suerte. ¡Otra vez, y esta vez con cabeza!',5000,'SOLOMEO',true);later(5.5,()=>{startJob(G.job);});}
-function caught(){G.mode='scold';M.mode='yell';releaseAll();M.yell=true;sfx.roar();
-  headWorld(_hv);camEl.object3D.getWorldQuaternion(_q);_f.set(0,0,-1).applyQuaternion(_q);_f.y=0;_f.normalize();
-  M.pos.set(_hv.x+_f.x*.95,0,_hv.z+_f.z*.95);pushOut(M.pos,.1);bigM.position.copy(M.pos);bigM.rotation.y=Math.atan2(_hv.x-M.pos.x,_hv.z-M.pos.z);
-  setDark(.45);pBigM.intensity=1.4*PK;bigMShow(true);
-  const A=[['¡PERO QUÉ HAS HECHO, INÚTIL!','¡UN NIÑO DE PRIMARIA LO HABRÍA HECHO MEJOR!'],['¡MIRA ESE DESASTRE!','¡MI ABUELA REPARA COCHES CON LOS PIES Y LO HACE MEJOR QUE TÚ!'],['¡ESTO ES UN TALLER, NO UN FESTIVAL DE PARVULARIO!','¡TIENES MENOS MAÑA QUE UN POLLO CON GUANTES!']];
-  const pick=A[Math.floor(Math.random()*A.length)];
-  say(pick[0],3200,'SOLOMEO',true);later(3.3,()=>{say(pick[1],3600,'SOLOMEO',true);sfx.roar();});later(7.1,()=>{say('¡OTRA VEZ! ¡DESDE EL PRINCIPIO!',2600,'SOLOMEO',true);});
-  later(10,()=>{G.fade=1;});later(11,()=>{G.fade=0;restartAll();});}
-function restartAll(){M.yell=false;M.mode='idle';bigMShow(false);pBigM.intensity=0;G.subText='';drawSub();G.fade=0;overlay(0,0);
-  headWorld(_hv);rigEl.object3D.rotation.y=0;rigEl.object3D.position.set(0,0,2.3);rigEl.object3D.updateMatrixWorld(true);
-  setDark(0);hemi.color.copy(HEMI_C);playMusic();startTutorial();}
+function fail(reason){if(G.mode!=='job')return;G.mode='fail';releaseAll();sfx.fail();say(reason+' Revisa los pasos y vuelve a intentarlo.',4000,'SISTEMA');zTray.active=false;ZN.forEach(z=>{z.active=false;});drawMonitor();
+  later(4,()=>{if(G.mode==='fail')startJob(G.job);});}
 function bigMSpot(){M.pos.set(0,0,-2.55);bigM.position.copy(M.pos);M.mode='idle';M.yell=false;bigMShow(false);pBigM.intensity=0;}
 // Victoria
 let panelEl=null;
@@ -811,7 +794,7 @@ function win(){G.mode='win';sfx.win();zTray.active=false;
   hemi.color.setHex(0x9dffb4);pl1.color.setHex(0x55ff88);pl3.color.setHex(0x55ff88);G.winT=5;
   const p=V(0,1.1,-.3);spark(p,0x55ff88,40);spark(V(.8,1.2,-1.4),0xffd34d,30);flash(V(0,1.8,0),0x44ff77);
   let info={haySiguiente:false};try{info=window.EgibideVR?window.EgibideVR.registrarVictoria():{haySiguiente:false};}catch(e){console.warn(e);}
-  say('¡Vaya, no lo has hecho mal! Feliz Navidad.',5000,'SOLOMEO');drawMonitor();showPanel(info||{haySiguiente:false});}
+  say('¡Buen trabajo! Has completado la reparación. Feliz Navidad.',5000);drawMonitor();showPanel(info||{haySiguiente:false});}
 function showPanel(info){
   if(panelEl){panelEl.parentNode&&panelEl.parentNode.removeChild(panelEl);}
   const g=new THREE.Group(),e=mkCanvas('panelWin'+Date.now(),1024,640),x=e.x;
@@ -834,28 +817,8 @@ function showPanel(info){
    ============================================================ */
 let started=false;
 function bigMUpdate(t,dt){
-  const w=t*6;let walk=false;
-  if(M.mode==='chase'){
-    G.chaseT+=dt;headWorld(_hv);
-    if(M.delay>0){M.delay-=dt;}
-    else{M.spd=Math.min(2.0,1.05+G.chaseT*.035);const tg=V(_hv.x,0,_hv.z);let goal=tg;
-      if(blocked(M.pos,tg)){let bd=1e9,bw=null;WAY.forEach(c=>{if(blocked(M.pos,c))return;const d=M.pos.distanceTo(c)+c.distanceTo(tg)+(blocked(c,tg)?8:0);if(d<bd){bd=d;bw=c;}});if(bw)goal=bw;}
-      _d.set(goal.x-M.pos.x,0,goal.z-M.pos.z);const L=_d.length();if(L>.05){_d.multiplyScalar(1/L);M.pos.addScaledVector(_d,Math.min(L,M.spd*dt));pushOut(M.pos,.3);bigM.rotation.y=Math.atan2(_d.x,_d.z);}walk=true;
-      bigM.position.copy(M.pos);
-      const dist=Math.hypot(_hv.x-M.pos.x,_hv.z-M.pos.z);
-      G.stepT-=dt;if(G.stepT<=0){G.stepT=.5;camEl.object3D.getWorldQuaternion(_q);_f.set(0,0,-1).applyQuaternion(_q);_f.y=0;_f.normalize();const rel=V(M.pos.x-_hv.x,0,M.pos.z-_hv.z);const pan=clamp((rel.x*-_f.z+rel.z*_f.x)/Math.max(.5,dist),-1,1);sfx.step(clamp(1.1/(dist+.4),.04,.7),pan);}
-      G.hb-=dt;if(G.hb<=0){G.hb=clamp(.35+dist*.12,.38,1.1);sfx.heart(clamp(.9/(dist+.6),.05,.5));}
-      if(dist<.8){caught();return;}
-      if(G.chaseT>34)survive();}
-  }
-  else if(M.mode==='yell'){bigM.position.copy(M.pos);}
-  else{ // quieto vigilando al jugador
-    headWorld(_hv);bigM.rotation.y+=(Math.atan2(_hv.x-bigM.position.x,_hv.z-bigM.position.z)-bigM.rotation.y)*Math.min(1,dt*3);}
-  // animación
-  const sw=walk?Math.sin(w*1.0):0;MP.legL.rotation.x=sw*.6;MP.legR.rotation.x=-sw*.6;MP.armL.rotation.x=-sw*.5;MP.armR.rotation.x=sw*.5;
-  MP.body.position.y=walk?Math.abs(Math.sin(w))*.05:Math.sin(t*1.6)*.01;
-  if(M.yell){MP.head.rotation.x=-.2+Math.sin(t*22)*.1;MP.head.rotation.y=Math.sin(t*9)*.15;MP.mouth.scale.y=1+(Math.sin(t*26)*.5+.5)*4.5;MP.armL.rotation.x=-1.2+Math.sin(t*14)*.3;MP.armR.rotation.x=-1.2-Math.sin(t*14)*.3;bigM.scale.set(0.95,0.88,0.95);}
-  else{MP.head.rotation.set(0,0,0);MP.mouth.scale.y=1;bigM.scale.set(0.85,0.78,0.85);}
+  headWorld(_hv);bigM.rotation.y+=(Math.atan2(_hv.x-bigM.position.x,_hv.z-bigM.position.z)-bigM.rotation.y)*Math.min(1,dt*3);
+  MP.body.position.y=Math.sin(t*1.6)*.01;
   MP.bulbs.forEach((b,i)=>{b.material.color.setHex(PAL[(i+Math.floor(t*3))%PAL.length]);});
   pBigM.position.set(bigM.position.x,1.5,bigM.position.z);}
 function runTL(){for(let i=TL.length-1;i>=0;i--){if(TL[i].t<=G.clock){const f=TL[i].fn;TL.splice(i,1);try{f();}catch(e){console.error(e);}}}}
@@ -870,9 +833,7 @@ function update(t,dt){
   blinkBulbs(t);flakes.forEach(f=>{f.rotation.y+=f.userData.sp*dt;});
   for(let i=sparks.length-1;i>=0;i--){const s=sparks[i];s.l-=dt;s.v.y-=4*dt;s.m.position.addScaledVector(s.v,dt);if(s.l<=0){sc.object3D.remove(s.m);sparks.splice(i,1);}}
   if(flashT>0){flashT-=dt;pFlash.intensity=Math.max(0,flashT/.35)*2.2*PK;}
-  if(G.fade){ovMat.color.setHex(0);ovMesh.visible=true;ovMat.opacity=Math.min(1,ovMat.opacity+dt*1.4);}
-  else if(G.mode==='scold'){overlay(0xff0000,.12+.1*Math.sin(t*14));}
-  else if(ovMat.opacity>0&&G.mode!=='scold'&&!G.fade){ovMat.opacity=Math.max(0,ovMat.opacity-dt*1.5);if(ovMat.opacity<=.003)ovMesh.visible=false;}
+  if(ovMat.opacity>0){ovMat.opacity=Math.max(0,ovMat.opacity-dt*1.5);if(ovMat.opacity<=.003)ovMesh.visible=false;}
 }
 window.__EG={update:update};
 
