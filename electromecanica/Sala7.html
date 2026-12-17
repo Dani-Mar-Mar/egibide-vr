@@ -66,8 +66,8 @@
     <span id="loading-status">Iniciando taller...</span>
   </div>
   <div id="pc-hud">
-    <span><strong>PC:</strong> WASD mover · Arrastra ratón para mirar · <strong>Clic / E</strong> coger, soltar o pulsar</span>
-    <span id="pc-target-hint">Apunta con el aro central a la consola</span>
+    <span><strong>PC:</strong> WASD mover · Arrastra ratón para mirar · <strong>Clic directo (o E)</strong> pulsar, coger o lanzar</span>
+    <span id="pc-target-hint">Haz clic en la respuesta correcta en la consola (3 seguidas)</span>
   </div>
 
   <script>
@@ -95,8 +95,9 @@
 
       function hideLoader() {
         if (!overlay || overlay.style.display === 'none') return;
+        overlay.style.pointerEvents = 'none';
         overlay.style.opacity = '0';
-        setTimeout(() => { overlay.style.display = 'none'; }, 280);
+        setTimeout(() => { overlay.style.display = 'none'; }, 260);
       }
 
       function setPcHint(text) {
@@ -109,6 +110,16 @@
           const gp = tc && tc.controller;
           if (gp && gp.hapticActuators && gp.hapticActuators[0]) gp.hapticActuators[0].pulse(strength, ms);
         } catch (_) {}
+      }
+
+      function isEntityVisible(el) {
+        let cur = el;
+        while (cur && cur.tagName !== 'A-SCENE') {
+          if (cur.getAttribute && cur.getAttribute('visible') === false) return false;
+          if (cur.object3D && !cur.object3D.visible) return false;
+          cur = cur.parentNode;
+        }
+        return true;
       }
 
       // =========================================================
@@ -303,7 +314,7 @@
         { minX: -3.70, maxX: -2.60, minY: 0.0,  maxY: 0.25, minZ: -1.48, maxZ: 0.78, isSupport: true },
         { minX: -0.41, maxX: 0.71,  minY: 0.0,  maxY: 0.78, minZ: -2.86, maxZ: -2.04, isSupport: true },
         { minX: -0.10, maxX: 0.40,  minY: 0.78, maxY: 1.22, minZ: -2.72, maxZ: -2.30, isSupport: false },
-        { minX: -2.08, maxX: -1.22, minY: 0.0,  maxY: 0.95, minZ: 1.45,  maxZ: 2.25, isSupport: true },
+        { minX: -1.72, maxX: -0.78, minY: 0.0,  maxY: 0.95, minZ: 1.05,  maxZ: 1.85, isSupport: true }, // Consola
         { minX: 3.25,  maxX: 3.85,  minY: 0.0,  maxY: 0.92, minZ: -1.32, maxZ: -0.28, isSupport: true },
         { minX: 3.45,  maxX: 3.95,  minY: 0.0,  maxY: 0.58, minZ: 0.95,  maxZ: 1.75, isSupport: true },
         { minX: 1.44,  maxX: 3.06,  minY: 0.0,  maxY: 0.85, minZ: -3.86, maxZ: -3.24, isSupport: true },
@@ -612,7 +623,7 @@
       });
 
       // =========================================================
-      // 4. CONTROLES PICO NEO 3 PRO + RIG SUAVE + MODO PC ESTABLE
+      // 4. CONTROLES PICO NEO 3 PRO + RIG SUAVE + CLIC DIRECTO DE RATÓN
       // =========================================================
       AFRAME.registerComponent('vr-hand-grab', {
         schema: { hand: { type: 'string', default: 'left' } },
@@ -693,7 +704,7 @@
       const PLAYER_OBSTACLES = [
         { minX: -3.85, maxX: -2.50, minZ: -1.65, maxZ: 0.95 },
         { minX: -0.45, maxX: 0.75, minZ: -2.95, maxZ: -2.02 },
-        { minX: -2.12, maxX: -1.18, minZ: 1.38, maxZ: 2.32 },
+        { minX: -1.72, maxX: -0.78, minZ: 1.05, maxZ: 1.85 },
         { minX: 3.15, maxX: 3.95, minZ: -1.45, maxZ: -0.15 },
         { minX: -3.75, maxX: -2.55, minZ: -3.75, maxZ: -2.55 },
         { minX: 1.30, maxX: 1.48, minZ: -3.95, maxZ: -2.92 },
@@ -798,37 +809,97 @@
           this.holdVel = new THREE.Vector3();
           this._camPos = new THREE.Vector3();
           this._itemPos = new THREE.Vector3();
-          this._lastCol = '#38bdf8';
+          this._ray = new THREE.Raycaster();
+          this._ndc = new THREE.Vector2();
           this._downX = 0;
           this._downY = 0;
+          this._hoveredBtn = null;
+          this._lastHoverCheck = 0;
 
-          const interact = (allowClickable) => {
-            SoundFX.init();
-            if (this.el.sceneEl.is('vr-mode')) return;
-            const cursor = document.getElementById('pc-cursor');
-            const rc = cursor && cursor.components.raycaster;
-            const hits = (rc && rc.intersectedEls) ? rc.intersectedEls : [];
+          const findTaggedParent = (obj3d, cls) => {
+            let cur = obj3d;
+            while (cur) {
+              if (cur.el && cur.el.classList && cur.el.classList.contains(cls) && isEntityVisible(cur.el)) {
+                return cur.el;
+              }
+              cur = cur.parent;
+            }
+            return null;
+          };
 
-            if (allowClickable && hits.length > 0 && hits[0].classList && hits[0].classList.contains('clickable')) {
-              hits[0].emit('click');
-              return;
+          const raycastFromScreen = (clientX, clientY, selector, maxDist = 5.5) => {
+            const scene = this.el.sceneEl;
+            const camObj = scene.camera;
+            const canvas = scene.canvas;
+            if (!camObj || !canvas) return null;
+
+            if (clientX === null || clientY === null) {
+              this._ndc.set(0, 0);
+            } else {
+              const rect = canvas.getBoundingClientRect();
+              this._ndc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+              this._ndc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
             }
 
+            this._ray.setFromCamera(this._ndc, camObj);
+            this._ray.far = maxDist;
+
+            const targets = [];
+            document.querySelectorAll('.' + selector).forEach((el) => {
+              if (isEntityVisible(el) && el.object3D) targets.push(el.object3D);
+            });
+            const hits = this._ray.intersectObjects(targets, true);
+            for (const h of hits) {
+              const found = findTaggedParent(h.object, selector);
+              if (found) return found;
+            }
+            return null;
+          };
+
+          const setHoveredBtn = (btn) => {
+            if (this._hoveredBtn === btn) return;
+            if (this._hoveredBtn && this._hoveredBtn.components['hover-glow']) {
+              this._hoveredBtn.setAttribute('material', 'opacity', this._hoveredBtn.components['hover-glow'].data.base);
+            }
+            this._hoveredBtn = btn;
+            if (btn && btn.components['hover-glow']) {
+              btn.setAttribute('material', 'opacity', btn.components['hover-glow'].data.hover);
+            }
+            if (this.el.sceneEl.canvas) {
+              this.el.sceneEl.canvas.style.cursor = btn ? 'pointer' : 'grab';
+            }
+          };
+
+          const interact = (clientX, clientY, allowClickable) => {
+            SoundFX.init();
+            if (this.el.sceneEl.is('vr-mode')) return;
+
+            // 1) Intentar pulsar botón .clickable donde apunta el ratón (o en centro si tecla E)
+            if (allowClickable) {
+              const btn = raycastFromScreen(clientX, clientY, 'clickable', 6.0) || raycastFromScreen(null, null, 'clickable', 5.0);
+              if (btn) {
+                btn.emit('click');
+                return;
+              }
+            }
+
+            // 2) Si llevamos un objeto, lanzarlo/soltarlo
             if (this.heldComp) {
               document.getElementById('camera').object3D.getWorldDirection(this.camDir).negate();
               const throwVec = this.camDir.multiplyScalar(2.6).addScaledVector(this.holdVel, 0.45);
               this.heldComp.release(throwVec);
               this.heldComp = null;
-              setPcHint('Objeto lanzado');
+              setPcHint('Objeto soltado');
               return;
             }
 
-            for (const hit of hits) {
-              const target = (hit.classList && hit.classList.contains('grabbable')) ? hit : (hit.closest && hit.closest('.grabbable'));
-              const comp = target && target.components['grabbable-item'];
+            // 3) Intentar coger .grabbable bajo el ratón o en el centro
+            const hitGrab = raycastFromScreen(clientX, clientY, 'grabbable', 4.2) || raycastFromScreen(null, null, 'grabbable', 3.8);
+            if (hitGrab) {
+              const comp = hitGrab.components['grabbable-item'];
               if (comp && comp.data.enabled && !comp.locked) {
                 if (comp.startGrab(document.getElementById('pc-hold').object3D)) {
-                  target.object3D.position.set(0, 0, 0);
+                  hitGrab.object3D.position.set(0, 0, 0);
                   this.heldComp = comp;
                   setPcHint(`Llevando: ${comp.data.label} (acércalo a su zona o pulsa E/Clic para lanzar)`);
                   return;
@@ -836,6 +907,7 @@
               }
             }
 
+            // 4) Respaldo cercano mirando hacia una llave/objeto
             const cam = document.getElementById('camera');
             cam.object3D.getWorldPosition(this._camPos);
             cam.object3D.getWorldDirection(this.camDir).negate();
@@ -844,9 +916,9 @@
               if (!b.data.enabled || b.locked) continue;
               b.el.object3D.getWorldPosition(this._itemPos);
               const dist = this._camPos.distanceTo(this._itemPos);
-              if (dist > 1.75) continue;
+              if (dist > 1.85) continue;
               const dirTo = this._itemPos.clone().sub(this._camPos).normalize();
-              if (dirTo.dot(this.camDir) > 0.86 && dist < bestScore) {
+              if (dirTo.dot(this.camDir) > 0.85 && dist < bestScore) {
                 bestScore = dist;
                 bestComp = b;
               }
@@ -858,6 +930,29 @@
             }
           };
 
+          window.addEventListener('mousemove', (e) => {
+            if (this.el.sceneEl.is('vr-mode')) return;
+            const now = performance.now();
+            if (now - this._lastHoverCheck < 50) return;
+            this._lastHoverCheck = now;
+
+            const btn = raycastFromScreen(e.clientX, e.clientY, 'clickable', 6.0);
+            setHoveredBtn(btn);
+            if (!this.heldComp) {
+              if (btn) {
+                setPcHint('Haz clic para pulsar');
+              } else {
+                const gr = raycastFromScreen(e.clientX, e.clientY, 'grabbable', 4.2);
+                const c = gr && gr.components['grabbable-item'];
+                if (c && c.data.enabled && !c.locked) {
+                  setPcHint(`Clic o E para coger: ${c.data.label}`);
+                } else {
+                  setPcHint('WASD mover · Arrastra ratón para mirar · Clic directo en opciones o llaves');
+                }
+              }
+            }
+          });
+
           window.addEventListener('mousedown', (e) => {
             if (e.button !== 0 || this.el.sceneEl.is('vr-mode')) return;
             this._downX = e.clientX;
@@ -865,10 +960,12 @@
           });
           window.addEventListener('mouseup', (e) => {
             if (e.button !== 0 || this.el.sceneEl.is('vr-mode')) return;
-            if (Math.hypot(e.clientX - this._downX, e.clientY - this._downY) < 8) interact(true);
+            if (Math.hypot(e.clientX - this._downX, e.clientY - this._downY) < 8) {
+              interact(e.clientX, e.clientY, true);
+            }
           });
           window.addEventListener('keydown', (e) => {
-            if (e.code === 'KeyE') interact(false);
+            if (e.code === 'KeyE') interact(null, null, true);
           });
           window.addEventListener('force-detach-item', (e) => {
             if (this.heldComp && this.heldComp.el === e.detail.itemEl) {
@@ -885,36 +982,6 @@
             holdEl.object3D.getWorldPosition(this.holdCurr);
             this.holdVel.copy(this.holdCurr).sub(this.holdPrev).divideScalar(dt).clampLength(0, 4);
             this.holdPrev.copy(this.holdCurr);
-          }
-
-          const cursor = document.getElementById('pc-cursor');
-          if (!cursor || !cursor.components.raycaster) return;
-          const hits = cursor.components.raycaster.intersectedEls;
-          let col = '#38bdf8';
-
-          if (this.heldComp) {
-            col = '#22c55e';
-            if (hits && hits.length > 0 && hits[0] && hits[0].classList && hits[0].classList.contains('clickable')) col = '#4ade80';
-          } else if (hits && hits.length > 0 && hits[0]) {
-            const top = hits[0];
-            if (top.classList && top.classList.contains('clickable')) {
-              col = '#4ade80';
-              setPcHint('Clic para pulsar botón');
-            } else {
-              const g = (top.classList && top.classList.contains('grabbable')) ? top : (top.closest && top.closest('.grabbable'));
-              const c = g && g.components['grabbable-item'];
-              if (c && c.data.enabled && !c.locked) {
-                col = '#facc15';
-                setPcHint(`Clic o E para coger: ${c.data.label}`);
-              }
-            }
-          } else {
-            setPcHint('WASD mover · Arrastra ratón para mirar · Sigue el aro guía del suelo');
-          }
-
-          if (col !== this._lastCol) {
-            this._lastCol = col;
-            cursor.setAttribute('material', 'color', col);
           }
         }
       });
@@ -1041,7 +1108,7 @@
 
           this.updateMonitor('1/4: Acierta 3 preguntas seguidas (si fallas se reinicia).', '#38bdf8');
           this.renderQuiz();
-          this.moveBeacon(-1.65, 1.85, '#38bdf8');
+          this.moveBeacon(-1.25, 1.45, '#38bdf8');
 
           this.el.addEventListener('enter-vr', () => { const h = document.getElementById('pc-hud'); if (h) h.style.display = 'none'; });
           this.el.addEventListener('exit-vr', () => { const h = document.getElementById('pc-hud'); if (h) h.style.display = 'block'; });
@@ -1112,7 +1179,6 @@
 
           if (this.step === 0) {
             const q = this.currentQ;
-            // Barra superior: título + racha 0/3
             ctx.fillStyle = '#111c33'; ctx.fillRect(10, 10, canvas.width - 20, 38);
             ctx.fillStyle = '#fbbf24'; ctx.font = 'bold 17px sans-serif'; ctx.textAlign = 'left';
             ctx.fillText('ACCESO · ACIERTA 3 SEGUIDAS', 22, 35);
@@ -1127,7 +1193,6 @@
               ctx.fillText(String(s + 1), bx + 13, 35);
             }
 
-            // Pregunta envuelta en 2 líneas
             ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 20px sans-serif'; ctx.textAlign = 'center';
             let l1 = '', l2 = '';
             for (const w of q.q.split(' ')) {
@@ -1137,7 +1202,6 @@
             ctx.fillText(l1, canvas.width / 2, 78);
             ctx.fillText(l2, canvas.width / 2, 106);
 
-            // 3 botones de respuesta alineados con quiz-btn-0..2
             q.opts.forEach((opt, i) => {
               const y = 136 + i * 62;
               let fill = '#1e293b';
@@ -1149,7 +1213,6 @@
               ctx.fillText(opt, canvas.width / 2, y + 32);
             });
 
-            // Pie de estado
             ctx.font = 'bold 15px sans-serif';
             if (feedbackIdx !== null && !isCorrectFeedback) {
               ctx.fillStyle = '#f87171';
@@ -1167,8 +1230,8 @@
             ctx.fillStyle = '#fbbf24'; ctx.font = 'bold 26px sans-serif'; ctx.textAlign = 'center';
             ctx.fillText('BANDEJA DE ENTREGA FINAL', canvas.width / 2, 92);
             ctx.fillStyle = '#e2e8f0'; ctx.font = 'bold 20px sans-serif';
-            ctx.fillText(`Martillo Aplana Cristales: ${this.delivered.martillo ? 'OK ✓' : 'Pendiente'}`, canvas.width / 2, 168);
-            ctx.fillText(`Bote de Grasa Rusa: ${this.delivered.grasa ? 'OK ✓' : 'Pendiente'}`, canvas.width / 2, 214);
+            ctx.fillText(`Martillo Aplana Cristales: ${this.delivered.martillo ? 'OK' : 'Pendiente'}`, canvas.width / 2, 168);
+            ctx.fillText(`Bote de Grasa Rusa: ${this.delivered.grasa ? 'OK' : 'Pendiente'}`, canvas.width / 2, 214);
           }
           tex.needsUpdate = true;
         },
@@ -1208,7 +1271,6 @@
               }, 280);
             }
           } else {
-            // Fallo: reinicia progreso/racha a 0
             SoundFX.wrong();
             this.streak = 0;
             this.progress = 0;
@@ -1274,7 +1336,7 @@
           document.getElementById('snap-grasa').setAttribute('snap-zone', 'active: true');
           this.renderQuiz();
           this.updateMonitor('4/4: Entrega Martillo Aplana Cristales y Grasa Rusa en el puesto.', '#fbbf24');
-          this.moveBeacon(-1.20, 1.55, '#fbbf24');
+          this.moveBeacon(-0.85, 1.15, '#fbbf24');
         },
         checkDeliveryComplete() {
           this.renderQuiz();
@@ -1363,31 +1425,30 @@
     <a-light id="main-light" type="directional" position="1.8 3.5 1.5" color="#fff7ed" intensity="0.82"></a-light>
 
     <!-- JUGADOR (#rig) PICO NEO 3 PRO + MODO PC ESTABLE -->
-    <a-entity id="rig" position="0 0 2.75" rig-locomotion pc-interactor>
+    <a-entity id="rig" position="0 0 2.75" rotation="0 18 0" rig-locomotion pc-interactor>
       <a-camera id="camera" position="0 1.6 0" look-controls="pointerLockEnabled: false; magicWindowTrackingEnabled: false">
         <a-entity id="pc-cursor" position="0 0 -1"
-          raycaster="objects: .clickable, .grabbable; far: 4.0; interval: 80"
-          geometry="primitive: ring; radiusInner: 0.008; radiusOuter: 0.015; segmentsTheta: 14"
-          material="color: #38bdf8; shader: flat; opacity: 0.9"></a-entity>
+          geometry="primitive: ring; radiusInner: 0.008; radiusOuter: 0.014; segmentsTheta: 14"
+          material="color: #38bdf8; shader: flat; opacity: 0.7"></a-entity>
         <a-entity id="pc-hold" position="0.14 -0.14 -0.54"></a-entity>
       </a-camera>
 
       <a-entity id="leftHand" hand-controls="hand: left; handModelStyle: lowPoly; color: #38bdf8" vr-hand-grab="hand: left">
         <a-sphere class="palm-cue" radius="0.022" segments-width="6" segments-height="5" material="color: #38bdf8; opacity: 0.28; transparent: true; shader: flat"></a-sphere>
         <a-entity position="0 0 -0.02" rotation="-20 0 0"
-          raycaster="objects: .clickable; far: 3.0; interval: 80; showLine: true"
+          raycaster="objects: .clickable; far: 3.5; interval: 80; showLine: true"
           line="color: #38bdf8; opacity: 0.55"></a-entity>
       </a-entity>
       <a-entity id="rightHand" hand-controls="hand: right; handModelStyle: lowPoly; color: #38bdf8" vr-hand-grab="hand: right">
         <a-sphere class="palm-cue" radius="0.022" segments-width="6" segments-height="5" material="color: #38bdf8; opacity: 0.28; transparent: true; shader: flat"></a-sphere>
         <a-entity position="0 0 -0.02" rotation="-20 0 0"
-          raycaster="objects: .clickable; far: 3.0; interval: 80; showLine: true"
+          raycaster="objects: .clickable; far: 3.5; interval: 80; showLine: true"
           line="color: #38bdf8; opacity: 0.55"></a-entity>
       </a-entity>
     </a-entity>
 
     <!-- BALIZA GUÍA EN EL SUELO -->
-    <a-ring id="guide-beacon" position="-1.65 0.015 1.85" rotation="-90 0 0" radius-inner="0.34" radius-outer="0.43" segments-theta="16"
+    <a-ring id="guide-beacon" position="-1.25 0.015 1.45" rotation="-90 0 0" radius-inner="0.34" radius-outer="0.43" segments-theta="16"
       material="color: #38bdf8; emissive: #38bdf8; shader: flat; opacity: 0.72; transparent: true"></a-ring>
 
     <!-- SALA INDUSTRIAL (8m x 8m x 3.6m) -->
@@ -1462,7 +1523,7 @@
     </a-entity>
 
     <!-- ESTACIÓN 1: CONSOLA DE 50 PREGUNTAS (RACHA 3) + ENTREGA FINAL -->
-    <a-entity id="console-pedestal" position="-1.65 0 1.85" rotation="0 38 0">
+    <a-entity id="console-pedestal" position="-1.25 0 1.45" rotation="0 32 0">
       <a-box position="0 0.46 0" width="0.86" height="0.92" depth="0.60" material="color: #1e293b"></a-box>
       <a-box position="0 0.93 0" width="0.90" height="0.04" depth="0.64" material="color: #64748b" proc-tex="kind: metal"></a-box>
       <a-entity position="0 1.32 -0.14" rotation="-18 0 0">
