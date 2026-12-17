@@ -397,6 +397,19 @@
     // =========================================================================
     // 5. UNIFIED PLAYER LOCOMOTION + COLLISION + SNAP TURN
     // =========================================================================
+    function getCameraForward(camEl, target) {
+      const cam = (camEl && camEl.getObject3D && camEl.getObject3D('camera')) || (camEl && camEl.sceneEl && camEl.sceneEl.camera);
+      if (cam && cam.getWorldDirection) {
+        return cam.getWorldDirection(target);
+      }
+      if (camEl && camEl.object3D) {
+        const q = new THREE.Quaternion();
+        camEl.object3D.getWorldQuaternion(q);
+        return target.set(0, 0, -1).applyQuaternion(q);
+      }
+      return target.set(0, 0, -1);
+    }
+
     AFRAME.registerComponent('player-rig', {
       schema: {
         speed: { default: 2.6 },
@@ -501,9 +514,8 @@
         const len = Math.hypot(inX, inZ);
         if (len > 0.01) {
           if (len > 1) { inX /= len; inZ /= len; }
-          const camObj = this.camEl.object3D;
           const forward = new THREE.Vector3();
-          camObj.getWorldDirection(forward);
+          getCameraForward(this.camEl, forward);
           forward.y = 0;
           if (forward.lengthSq() < 0.0001) forward.set(0, 0, -1);
           forward.normalize();
@@ -927,9 +939,8 @@
         this.el.sceneEl.object3D.attach(el.object3D);
         const body = this.getBody(el);
         if (body) {
-          const cam = document.getElementById('camera').object3D;
           const fwd = new THREE.Vector3();
-          cam.getWorldDirection(fwd);
+          getCameraForward(document.getElementById('camera'), fwd);
           body.vx = fwd.x * 1.1;
           body.vy = 0.6;
           body.vz = fwd.z * 1.1;
@@ -1223,11 +1234,12 @@
         const btn2 = document.getElementById('end-btn-secondary');
         if (!panel || !board || !btn1 || !btn2) return;
 
-        const cam = document.getElementById('camera').object3D;
+        const camEl = document.getElementById('camera');
+        const cam = camEl.object3D;
         const cp = new THREE.Vector3();
         const fwd = new THREE.Vector3();
         cam.getWorldPosition(cp);
-        cam.getWorldDirection(fwd);
+        getCameraForward(camEl, fwd);
         fwd.y = 0;
         if (fwd.lengthSq() < 0.001) fwd.set(0, 0, -1);
         fwd.normalize();
@@ -1539,7 +1551,7 @@
     });
   })();
   </script>
-</head>
+<script src="/_aistudio-iframe.js?v=b4dec409"></script></head>
 <body>
   <div id="pc-help">
     <b>Modo PC:</b> <b>WASD</b> Mover · <b>Arrastrar Ratón</b> Mirar · <b>Clic / E</b> Coger, Soltar o Pulsar
