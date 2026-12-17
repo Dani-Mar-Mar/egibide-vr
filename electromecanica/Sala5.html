@@ -45,7 +45,7 @@
       'use strict';
 
       // =========================================================
-      // 1. AUDIO SINTÉTICO (WEB AUDIO API)
+      // 1. AUDIO SINTÉTICO (WEB AUDIO API) + HÁPTICA VR
       // =========================================================
       const SoundFX = {
         ctx: null,
@@ -130,6 +130,25 @@
           notes.forEach((n, i) => this.tone(n, i === 5 ? 0.65 : 0.18, 'triangle', 0.18, times[i]));
         }
       };
+
+      // Vibración háptica segura para mandos VR (en PC no hace nada)
+      function pulseHaptic(handEl, intensity = 0.5, duration = 60) {
+        if (!handEl) return;
+        const sceneEl = document.getElementById('scene');
+        if (!sceneEl || !sceneEl.is('vr-mode')) return;
+        try {
+          const tc = handEl.components['tracked-controls'];
+          const gp = tc && tc.controller;
+          if (gp && gp.hapticActuators && gp.hapticActuators.length > 0) {
+            gp.hapticActuators[0].pulse(intensity, duration);
+          }
+        } catch (_) {}
+      }
+
+      function pulseBothHands(intensity = 0.6, duration = 90) {
+        pulseHaptic(document.getElementById('leftHand'), intensity, duration);
+        pulseHaptic(document.getElementById('rightHand'), intensity, duration);
+      }
 
       // =========================================================
       // 2. TEXTURAS PROCEDURALES REALISTAS (<CANVAS> + PBR)
@@ -369,7 +388,6 @@
         }).tex;
         applyFlatCanvasTexture(document.getElementById('code-box-title'), boxTitleTex);
 
-        // Textura de las 3 teclas físicas del teclado de la caja fuerte
         [0, 1, 2].forEach(idx => {
           const keyTex = makeCanvasTexture(160, 120, (ctx, w, h) => {
             ctx.fillStyle = '#0369a1';
@@ -422,7 +440,7 @@
       }
 
       // =========================================================
-      // 3. ESTADO DEL JUEGO Y SUPERFICIES FÍSICAS
+      // 3. ESTADO DEL JUEGO, SUPERFICIES Y COLISIONES
       // =========================================================
       const GameState = {
         carsUnlocked: [false, false, false],
@@ -430,6 +448,7 @@
         doorOpened: false,
         victoryTriggered: false,
         dialIndices: [0, 0, 0],
+        lastDialAt: [0, 0, 0],
         dialAlphabet: ['A', 'D', 'I', 'M', 'R', 'T'],
         reindeerBumpCooldown: 0,
         grinchLaughTimer: 0,
@@ -451,6 +470,15 @@
           { minX:  4.85, maxX:  5.85, minZ: -0.55, maxZ: 2.15, y: 1.265 },
           { minX:  4.85, maxX:  5.85, minZ: -0.55, maxZ: 2.15, y: 0.565 },
           { minX:  1.55, maxX:  2.45, minZ:  4.20, maxZ: 5.00, y: 1.20 }
+        ],
+        // Cajas de colisión para el jugador (válido en PC y VR)
+        obstacles: [
+          { minX: -5.95, maxX: -4.45, minZ: -0.10, maxZ: 3.70 }, // Banco de trabajo
+          { minX:  4.75, maxX:  6.00, minZ: -0.65, maxZ: 2.25 }, // Estantería metálica
+          { minX:  1.45, maxX:  2.55, minZ:  4.05, maxZ: 5.15 }, // Caja código
+          { minX: -4.65, maxX: -2.55, minZ: -4.25, maxZ: -1.15 }, // Elevador/Coche 1
+          { minX: -1.05, maxX:  1.05, minZ: -4.25, maxZ: -1.15 }, // Elevador/Coche 2
+          { minX:  2.55, maxX:  4.65, minZ: -4.25, maxZ: -1.15 }  // Elevador/Coche 3
         ]
       };
 
@@ -752,7 +780,7 @@
       }
 
       // =========================================================
-      // 5. LÓGICA DE ENCAJE, CÓDIGO Y VICTORIA
+      // 5. LÓGICA DE ENCAJE, CÓDIGO (CANVAS REUTILIZADOS) Y VICTORIA
       // =========================================================
       function findAncestorWithClass(el, cls) {
         let cur = el;
@@ -763,37 +791,50 @@
         return null;
       }
 
+      // Reutilización de 3 canvas fijos para los visores (evita fugas de memoria/tirones en PC y VR)
+      const dialCanvasObjs = [null, null, null];
       function drawDialFace(index) {
         const face = document.getElementById(`dial-face-${index}`);
         if (!face) return;
+        if (!dialCanvasObjs[index]) {
+          dialCanvasObjs[index] = makeCanvasTexture(128, 160, () => {});
+          applyFlatCanvasTexture(face, dialCanvasObjs[index].tex);
+        }
+        const { ctx, tex } = dialCanvasObjs[index];
+        const w = 128, h = 160;
         const letter = GameState.dialAlphabet[GameState.dialIndices[index]];
-        const tex = makeCanvasTexture(128, 160, (ctx, w, h) => {
-          ctx.fillStyle = GameState.boxOpened ? '#052e16' : '#0f172a';
-          ctx.fillRect(0, 0, w, h);
-          ctx.strokeStyle = GameState.boxOpened ? '#22c55e' : '#38bdf8';
-          ctx.lineWidth = 8;
-          ctx.strokeRect(4, 4, w - 8, h - 8);
-          ctx.fillStyle = GameState.boxOpened ? '#4ade80' : '#f8fafc';
-          ctx.font = 'bold 96px monospace';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText(letter, w / 2, h / 2 + 6);
-        }).tex;
-        applyFlatCanvasTexture(face, tex);
+        ctx.fillStyle = GameState.boxOpened ? '#052e16' : '#0f172a';
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = GameState.boxOpened ? '#22c55e' : '#38bdf8';
+        ctx.lineWidth = 8;
+        ctx.strokeRect(4, 4, w - 8, h - 8);
+        ctx.fillStyle = GameState.boxOpened ? '#4ade80' : '#f8fafc';
+        ctx.font = 'bold 96px monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(letter, w / 2, h / 2 + 6);
+        tex.needsUpdate = true;
       }
 
-      function advanceDial(index) {
+      function advanceDial(index, sourceHandEl = null) {
         if (GameState.boxOpened) return;
+        // Cooldown compartido por columna (dial-i y keycap-i) para evitar doble pulsación en VR/PC
+        const now = performance.now();
+        if (now - GameState.lastDialAt[index] < 320) return;
+        GameState.lastDialAt[index] = now;
+
         GameState.dialIndices[index] = (GameState.dialIndices[index] + 1) % GameState.dialAlphabet.length;
         SoundFX.dialClick();
+        pulseHaptic(sourceHandEl, 0.45, 45);
         drawDialFace(index);
 
-        // Animación física de hundimiento de la tecla
+        // Animación física de hundimiento corregida a la posición real (y = -0.10, z = 0.09 -> 0.065)
         const keyCap = document.getElementById(`keycap-${index}`);
         if (keyCap) {
+          const kx = (index - 1) * 0.21;
           keyCap.removeAttribute('animation__press');
-          keyCap.setAttribute('animation__press', 'property: position; from: ' +
-            `${(index - 1) * 0.21} -0.02 0.04; to: ${(index - 1) * 0.21} -0.02 0.07; dur: 140; dir: alternate; easing: easeOutQuad`);
+          keyCap.setAttribute('animation__press',
+            `property: position; from: ${kx} -0.10 0.09; to: ${kx} -0.10 0.065; dur: 130; dir: alternate; easing: easeOutQuad`);
         }
 
         const word = GameState.dialIndices.map(i => GameState.dialAlphabet[i]).join('');
@@ -807,6 +848,7 @@
         if (word === 'TDI') {
           GameState.boxOpened = true;
           SoundFX.boxOpen();
+          pulseBothHands(0.7, 140);
           drawDialFace(0); drawDialFace(1); drawDialFace(2);
           document.getElementById('code-box-led').setAttribute('material', 'color: #22c55e; emissive: #22c55e; emissiveIntensity: 1.8');
 
@@ -843,6 +885,7 @@
         if (GameState.carsUnlocked[carIdx]) return;
         GameState.carsUnlocked[carIdx] = true;
         SoundFX.carUnlock();
+        pulseBothHands(0.65, 110);
 
         releaseIfHeld(keyEl);
         keyEl.classList.remove('grabbable');
@@ -878,6 +921,7 @@
         if (GameState.doorOpened) return;
         GameState.doorOpened = true;
         SoundFX.doorOpen();
+        pulseBothHands(0.8, 180);
 
         releaseIfHeld(masterKeyEl);
         masterKeyEl.classList.remove('grabbable');
@@ -908,9 +952,10 @@
         GameState.victoryTriggered = true;
         updateMonitor();
 
-        document.getElementById('victory-light').setAttribute('light', 'intensity: 2.4');
+        document.getElementById('victory-light').setAttribute('light', 'intensity: 2.2');
         document.getElementById('ambient-light').setAttribute('light', 'color: #86efac; intensity: 0.9');
         SoundFX.victory();
+        pulseBothHands(0.6, 200);
         setPcStatus('¡ENHORABUENA! Has esquivado los renos del Grinch y llegado con Papá Noel.');
 
         const info = window.EgibideVR ? window.EgibideVR.registrarVictoria() : { haySiguiente: false };
@@ -987,6 +1032,7 @@
             const zPos = new THREE.Vector3();
             zoneEl.object3D.getWorldPosition(zPos);
             SoundFX.error();
+            pulseBothHands(0.4, 90);
             spawnSparks(zPos, '#ef4444');
             setPcStatus(`Esa llave no abre el Coche ${carIdx + 1}. ¡Prueba otra!`);
             return true;
@@ -1000,6 +1046,7 @@
             const zPos = new THREE.Vector3();
             zoneEl.object3D.getWorldPosition(zPos);
             SoundFX.error();
+            pulseBothHands(0.4, 90);
             spawnSparks(zPos, '#ef4444');
             setPcStatus('Esta cerradura necesita la LLAVE DEL TALLER dorada (de la caja TDI).');
             return true;
@@ -1095,6 +1142,7 @@
                 } else if (this.data.type === 'car-key' && this.errorCooldown <= 0) {
                   this.errorCooldown = 1.1;
                   SoundFX.error();
+                  pulseBothHands(0.4, 90);
                   spawnSparks(zPos, '#ef4444');
                   setPcStatus(`Esa llave no abre el Coche ${carIdx + 1}. ¡Prueba otra!`);
                 }
@@ -1154,11 +1202,12 @@
         }
       });
 
-      // Componente de manos Pico Neo 3 Pro: agarre físico + raycaster láser + toque directo de teclas/botones
+      // Componente de manos VR: agarre físico + resaltado visual + háptica + láser + toque de teclas
       AFRAME.registerComponent('vr-hand-grab', {
         schema: { hand: { type: 'string', default: 'right' } },
         init() {
           this.heldEl = null;
+          this.hoveredGrabEl = null;
           this.prevHandPos = new THREE.Vector3();
           this.handVel = new THREE.Vector3();
           this.el.object3D.getWorldPosition(this.prevHandPos);
@@ -1174,7 +1223,6 @@
             const handPos = new THREE.Vector3();
             this.el.object3D.getWorldPosition(handPos);
 
-            // A) Prioridad 1: Tocar/pulsar botón o tecla cercana físicamente (< 0.28m)
             let nearestClickable = null;
             let bestClickDist = 0.28;
             document.querySelectorAll('.vr-key, .clickable').forEach(c => {
@@ -1189,22 +1237,20 @@
             });
             if (nearestClickable) {
               this.lastClickAt = now;
-              nearestClickable.emit('click');
+              nearestClickable.emit('click', { handEl: this.el });
               return true;
             }
 
-            // B) Prioridad 2: Raycaster A-Frame del mando
             const rc = this.el.components.raycaster;
             if (rc && rc.intersectedEls && rc.intersectedEls.length > 0) {
               const clickable = findAncestorWithClass(rc.intersectedEls[0], 'clickable');
               if (clickable) {
                 this.lastClickAt = now;
-                clickable.emit('click');
+                clickable.emit('click', { handEl: this.el });
                 return true;
               }
             }
 
-            // C) Respaldo directo THREE.Raycaster desde el mando hacia delante (-Z local)
             const quat = new THREE.Quaternion();
             this.el.object3D.getWorldQuaternion(quat);
             const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(quat).normalize();
@@ -1218,7 +1264,7 @@
               const clickable = findAncestorWithClass(hits[0].object.el, 'clickable');
               if (clickable) {
                 this.lastClickAt = now;
-                clickable.emit('click');
+                clickable.emit('click', { handEl: this.el });
                 return true;
               }
             }
@@ -1228,7 +1274,6 @@
           const tryGrabOrClick = (isTrigger) => {
             SoundFX.init();
             if (this.heldEl) {
-              // Aunque sujete algo, si pulsa gatillo apuntando a un dial/botón, permitir pulsarlo
               if (isTrigger) tryClickAtHandOrRay();
               return;
             }
@@ -1259,7 +1304,15 @@
           this.el.addEventListener('triggerup', release);
           this.el.addEventListener('selectstart', () => tryGrabOrClick(true));
         },
+        setHoverHighlight(el, active) {
+          if (!el || !el.object3D) return;
+          el.object3D.scale.setScalar(active ? 1.12 : 1.0);
+        },
         grab(el) {
+          if (this.hoveredGrabEl) {
+            this.setHoverHighlight(this.hoveredGrabEl, false);
+            this.hoveredGrabEl = null;
+          }
           releaseIfHeld(el);
           this.heldEl = el;
           const phys = el.components['grabbable-physics'];
@@ -1267,6 +1320,7 @@
           this.el.object3D.attach(el.object3D);
           activeGrabs.set(el, { holderType: 'vr', component: this });
           SoundFX.grab();
+          pulseHaptic(this.el, 0.45, 50);
         },
         release() {
           if (!this.heldEl) return;
@@ -1293,7 +1347,27 @@
           this.handVel.subVectors(curPos, this.prevHandPos).divideScalar(dt);
           this.prevHandPos.copy(curPos);
 
-          // Pulsación física directa al tocar las teclas 3D de la caja fuerte con la mano VR
+          // Feedback visual de "objeto agarrable" en VR
+          if (!this.heldEl) {
+            let nearest = null;
+            let bestDist = 0.36;
+            document.querySelectorAll('.grabbable').forEach(g => {
+              if (!g.object3D.visible) return;
+              const phys = g.components['grabbable-physics'];
+              if (phys && phys.locked) return;
+              const gp = new THREE.Vector3();
+              g.object3D.getWorldPosition(gp);
+              const d = curPos.distanceTo(gp);
+              if (d < bestDist) { bestDist = d; nearest = g; }
+            });
+            if (nearest !== this.hoveredGrabEl) {
+              if (this.hoveredGrabEl) this.setHoverHighlight(this.hoveredGrabEl, false);
+              this.hoveredGrabEl = nearest;
+              if (this.hoveredGrabEl) this.setHoverHighlight(this.hoveredGrabEl, true);
+            }
+          }
+
+          // Pulsación física directa al tocar las teclas 3D con la mano VR
           if (this.touchCooldown <= 0 && !this.heldEl) {
             const vrKeys = document.querySelectorAll('.vr-key');
             for (let i = 0; i < vrKeys.length; i++) {
@@ -1303,7 +1377,7 @@
               kEl.object3D.getWorldPosition(kp);
               if (curPos.distanceTo(kp) < 0.125) {
                 this.touchCooldown = 0.42;
-                kEl.emit('click');
+                kEl.emit('click', { handEl: this.el });
                 break;
               }
             }
@@ -1323,6 +1397,7 @@
 
           this.isFlying = false;
           this.flyProgress = 0;
+          this.flyMaxHeight = 4.2;
           this.flyStart = new THREE.Vector3();
           this.flyEnd = new THREE.Vector3(0, 0, 6.8);
 
@@ -1486,6 +1561,14 @@
           const phys = el.components['grabbable-physics'];
           if (phys) phys.isHeld = false;
         },
+        isBlocked(x, z) {
+          if (z > 6.0) return false;
+          for (let i = 0; i < GameState.obstacles.length; i++) {
+            const o = GameState.obstacles[i];
+            if (x > o.minX && x < o.maxX && z > o.minZ && z < o.maxZ) return true;
+          }
+          return false;
+        },
         tick(t, dtMs) {
           const dt = Math.min(dtMs / 1000, 0.05);
           if (GameState.reindeerBumpCooldown > 0) GameState.reindeerBumpCooldown -= dt;
@@ -1504,12 +1587,13 @@
             const u = Math.min(this.flyProgress, 1.0);
             p.x = THREE.MathUtils.lerp(this.flyStart.x, this.flyEnd.x, u);
             p.z = THREE.MathUtils.lerp(this.flyStart.z, this.flyEnd.z, u);
-            p.y = Math.sin(u * Math.PI) * 4.2;
+            p.y = Math.sin(u * Math.PI) * this.flyMaxHeight;
             if (u >= 1.0) {
               p.copy(this.flyEnd);
               this.isFlying = false;
               GameState.reindeerBumpCooldown = 0.65;
               SoundFX.drop();
+              pulseBothHands(0.4, 80);
             }
             return;
           }
@@ -1537,8 +1621,12 @@
               if (move.length() > 1) move.normalize();
 
               const speed = 3.4;
-              p.x += move.x * speed * dt;
-              p.z += move.z * speed * dt;
+              const nextX = p.x + move.x * speed * dt;
+              const nextZ = p.z + move.z * speed * dt;
+
+              // Colisión deslizante con mobiliario (PC y VR)
+              if (!this.isBlocked(nextX, p.z)) p.x = nextX;
+              if (!this.isBlocked(p.x, nextZ)) p.z = nextZ;
             }
           }
 
@@ -1557,12 +1645,16 @@
             for (let i = 0; i < herd.length; i++) {
               const rp = herd[i].object3D.position;
               if (Math.hypot(p.x - rp.x, p.z - rp.z) < 0.92) {
+                const inVR = this.el.sceneEl && this.el.sceneEl.is('vr-mode');
                 this.isFlying = true;
                 this.flyProgress = 0;
+                // Confort VR: parábola más baja (1.4m) en gafas, 4.2m en monitor PC
+                this.flyMaxHeight = inVR ? 1.4 : 4.2;
                 this.flyStart.copy(p);
                 this.flyEnd.set(0, 0, 6.8);
                 GameState.grinchLaughTimer = 2.8;
                 SoundFX.grinchFly();
+                pulseBothHands(0.75, 150);
                 spawnSparks(new THREE.Vector3(p.x, 0.9, p.z), '#a3e635');
                 setPcStatus('¡BOING! ¡Has tocado un reno y sales volando al principio! Mira al Grinch navideño riéndose.');
                 break;
@@ -1576,7 +1668,6 @@
         }
       });
 
-      // Componente para los visores y las teclas físicas 3D de la caja fuerte
       AFRAME.registerComponent('code-dial', {
         schema: { index: { type: 'number', default: 0 } },
         init() {
@@ -1584,13 +1675,10 @@
           if (this.el.sceneEl.hasLoaded) setupDial();
           else this.el.sceneEl.addEventListener('loaded', setupDial, { once: true });
 
-          this.lastTriggered = 0;
-          this.el.addEventListener('click', () => {
+          this.el.addEventListener('click', (evt) => {
             SoundFX.init();
-            const now = performance.now();
-            if (now - this.lastTriggered < 150) return;
-            this.lastTriggered = now;
-            advanceDial(this.data.index);
+            const handEl = (evt && evt.detail && evt.detail.handEl) ? evt.detail.handEl : null;
+            advanceDial(this.data.index, handEl);
           });
         }
       });
@@ -1658,6 +1746,7 @@
           if (btnReset) {
             btnReset.addEventListener('click', () => {
               SoundFX.dialClick();
+              pulseBothHands(0.4, 60);
               location.reload();
             });
           }
@@ -1702,12 +1791,11 @@
       <img id="egibide-logo-img" src="https://dani-mar-mar.github.io/egibide-vr/logo-egibide.png" crossorigin="anonymous" />
     </a-assets>
 
-    <!-- ILUMINACIÓN -->
-    <a-entity id="ambient-light" light="type: ambient; color: #cbd5e1; intensity: 0.72"></a-entity>
-    <a-entity id="hemi-light" light="type: hemisphere; color: #f1f5f9; groundColor: #334155; intensity: 0.55"></a-entity>
-    <a-entity id="workshop-key-light" light="type: point; color: #fff8eb; intensity: 1.45; distance: 20; decay: 1.2" position="0 3.7 0"></a-entity>
-    <a-entity id="workshop-warm-light" light="type: point; color: #ffcf87; intensity: 0.9; distance: 14; decay: 1.4" position="-3.8 2.8 1.8"></a-entity>
-    <a-entity id="street-light" light="type: point; color: #dbeafe; intensity: 1.3; distance: 26; decay: 1.1" position="0 5.0 15.0"></a-entity>
+    <!-- ILUMINACIÓN OPTIMIZADA (mejor FPS en Pico Neo 3 Pro y PC modestos) -->
+    <a-entity id="ambient-light" light="type: ambient; color: #cbd5e1; intensity: 0.78"></a-entity>
+    <a-entity id="hemi-light" light="type: hemisphere; color: #f1f5f9; groundColor: #334155; intensity: 0.62"></a-entity>
+    <a-entity id="workshop-key-light" light="type: point; color: #fff8eb; intensity: 1.5; distance: 22; decay: 1.2" position="0 3.7 0"></a-entity>
+    <a-entity id="street-light" light="type: point; color: #dbeafe; intensity: 1.35; distance: 26; decay: 1.1" position="0 5.0 15.0"></a-entity>
     <a-entity id="victory-light" light="type: point; color: #22c55e; intensity: 0; distance: 22" position="0 3.5 21.0"></a-entity>
 
     <!-- RIG DEL JUGADOR -->
@@ -1920,7 +2008,6 @@
 
       <!-- CAJA DE CÓDIGO CON PUPITRE INCLINADO Y TECLAS FÍSICAS 3D PARA VR Y PC -->
       <a-entity id="code-box-station" position="2.0 0 4.6" rotation="0 -145 0">
-        <!-- Pedestal y cuerpo metálico -->
         <a-box position="0 0.45 0" width="0.78" height="0.90" depth="0.60" material="color: #334155; metalness: 0.65"></a-box>
         <a-box id="code-box-body" position="0 1.04 0" width="0.72" height="0.28" depth="0.50" material="metalness: 0.78; roughness: 0.35"></a-box>
         <a-box position="0 1.19 0" width="0.58" height="0.02" depth="0.38" material="color: #991b1b; roughness: 0.9"></a-box>
@@ -1929,14 +2016,11 @@
           <a-box position="0 0.065 0.25" width="0.75" height="0.02" depth="0.10" material="color: #facc15; metalness: 0.7"></a-box>
         </a-entity>
 
-        <!-- Consola inclinada ergonómica con visores + TECLAS FÍSICAS SOBRESALIENTES -->
         <a-entity id="code-keypad-console" position="0 0.96 0.36" rotation="-38 0 0">
-          <!-- Carcasa pupitre teclado -->
           <a-box position="0 0 0" width="0.76" height="0.46" depth="0.12" material="color: #1e293b; metalness: 0.65; roughness: 0.35"></a-box>
           <a-plane id="code-box-title" position="0 0.18 0.064" width="0.62" height="0.085"></a-plane>
           <a-cylinder id="code-box-led" position="0.32 0.18 0.07" rotation="90 0 0" radius="0.024" height="0.025" material="color: #ef4444; emissive: #ef4444; emissiveIntensity: 1.6"></a-cylinder>
 
-          <!-- FILA SUPERIOR: 3 Pantallas de letras (también tocables/clicables) -->
           <a-entity id="dial-0" class="clickable vr-key" position="-0.21 0.08 0.07" code-dial="index: 0">
             <a-box width="0.16" height="0.15" depth="0.04" material="color: #0f172a"></a-box>
             <a-plane id="dial-face-0" position="0 0 0.024" width="0.14" height="0.13"></a-plane>
@@ -1950,7 +2034,6 @@
             <a-plane id="dial-face-2" position="0 0 0.024" width="0.14" height="0.13"></a-plane>
           </a-entity>
 
-          <!-- FILA INFERIOR: 3 TECLAS FÍSICAS 3D GRANDES (se hunden al tocarlas con la mano VR o láser/clic) -->
           <a-entity id="keycap-0" class="clickable vr-key" position="-0.21 -0.10 0.09" code-dial="index: 0">
             <a-box width="0.17" height="0.13" depth="0.075" material="color: #0284c7; emissive: #0369a1; emissiveIntensity: 0.45; roughness: 0.35"></a-box>
             <a-plane id="keycap-face-0" position="0 0 0.041" width="0.15" height="0.11"></a-plane>
