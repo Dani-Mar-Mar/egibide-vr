@@ -1,4 +1,3 @@
-```html
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -143,7 +142,7 @@
   </div>
   <div id="pc-hud">
     <strong>PC:</strong> <b>WASD</b> Mover · <b>Mayús</b> Esprintar · <b>Ratón</b> Mirar (clic para capturar) · <b>F</b> Linterna · <b>E</b> Agarrar / Abrir · <b>Clic Der</b> Colocar / Soltar · <b>Mantener Clic Izq</b> Soldar<br/>
-    <strong>VR:</strong> <b>Joystick Izq</b> Mover (<b>Pulsar</b> Esprintar) · <b>Joystick Der</b> Girar cámara · <b>Gatillos</b> Cajones, Objetos, Colocar y Soldar · <b>Gatillos Internos</b> Linterna · <b>B/Y</b> Soltar
+    <strong>VR:</strong> <b>Joystick Izq</b> Mover (<b>Pulsar</b> Esprintar) · <b>Joystick Der</b> Girar cámara · <b>Gatillos (ambos)</b> Cajones, Armarios, Objetos, Colocar y Soldar · <b>Gatillos Internos (ambos)</b> Linterna en esa mano · <b>B/Y</b> Soltar
   </div>
 
   <a-scene
@@ -166,7 +165,7 @@
       >
         <a-cursor
           id="pc-cursor"
-          raycaster="objects: .clickable, .grabbable, .drawer, .gift, .weld-seam, .snap-zone; far: 4.2"
+          raycaster="objects: .clickable, .grabbable, .drawer, .cabinet-door, .gift, .weld-seam, .snap-zone; far: 4.5"
           geometry="primitive: ring; radiusInner: 0.008; radiusOuter: 0.014"
           material="color: #00e5ff; shader: flat; opacity: 0.9"
           position="0 0 -1"
@@ -184,14 +183,14 @@
       <a-entity
         id="leftHand"
         hand-controls="hand: left; handModelStyle: lowPoly; color: #2b4c7e"
-        raycaster="objects: .clickable, .grabbable, .drawer, .gift, .weld-seam, .snap-zone; far: 3.5; showLine: true; lineColor: #00e5ff; lineOpacity: 0.72"
+        raycaster="objects: .clickable, .grabbable, .drawer, .cabinet-door, .gift, .weld-seam, .snap-zone; far: 4.0; showLine: true; lineColor: #00e5ff; lineOpacity: 0.72"
         vr-hand="hand: left"
       ></a-entity>
 
       <a-entity
         id="rightHand"
         hand-controls="hand: right; handModelStyle: lowPoly; color: #2b4c7e"
-        raycaster="objects: .clickable, .grabbable, .drawer, .gift, .weld-seam, .snap-zone; far: 3.5; showLine: true; lineColor: #00e5ff; lineOpacity: 0.72"
+        raycaster="objects: .clickable, .grabbable, .drawer, .cabinet-door, .gift, .weld-seam, .snap-zone; far: 4.0; showLine: true; lineColor: #00e5ff; lineOpacity: 0.72"
         vr-hand="hand: right"
       ></a-entity>
     </a-entity>
@@ -216,11 +215,19 @@
     'use strict';
 
     // =========================================================================
-    // 1. SINTETIZADOR DE AUDIO WEB AUDIO API
+    // 1. SINTETIZADOR DE AUDIO WEB AUDIO API + MÚSICA DE TENSIÓN
     // =========================================================================
     const SFX = (() => {
       let ctx = null;
       let lastWeldTick = 0;
+
+      // Estado de la música de tensión
+      let tensionActive = false;
+      let tensionTimer = null;
+      let tensionGain = null;
+      let tensionOsc1 = null;
+      let tensionOsc2 = null;
+      let beatStep = 0;
 
       function ensureCtx() {
         if (!ctx) {
@@ -271,8 +278,80 @@
         src.start(now);
       }
 
+      function startTensionMusic() {
+        if (tensionActive) return;
+        const c = ensureCtx();
+        if (!c) return;
+        tensionActive = true;
+        beatStep = 0;
+
+        // Drone disonante continuo de fondo
+        tensionGain = c.createGain();
+        tensionGain.gain.setValueAtTime(0.001, c.currentTime);
+        tensionGain.gain.linearRampToValueAtTime(0.09, c.currentTime + 0.6);
+
+        const filter = c.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = 420;
+
+        tensionOsc1 = c.createOscillator();
+        tensionOsc1.type = 'sawtooth';
+        tensionOsc1.frequency.value = 55; // A1
+
+        tensionOsc2 = c.createOscillator();
+        tensionOsc2.type = 'sawtooth';
+        tensionOsc2.frequency.value = 58.27; // Bb1 (disonancia tensa)
+
+        tensionOsc1.connect(filter);
+        tensionOsc2.connect(filter);
+        filter.connect(tensionGain);
+        tensionGain.connect(c.destination);
+
+        tensionOsc1.start();
+        tensionOsc2.start();
+
+        // Latido / pulso metálico de persecución
+        tensionTimer = setInterval(() => {
+          if (!tensionActive) return;
+          const step = beatStep++ % 4;
+          if (step === 0 || step === 2) {
+            tone(step === 0 ? 78 : 65, 0.22, 'triangle', 0.18, 42);
+            noise(0.06, 900, 0.05);
+          } else {
+            tone(196 + (step === 3 ? 18 : 0), 0.11, 'sawtooth', 0.05, 140);
+          }
+        }, 320);
+      }
+
+      function stopTensionMusic() {
+        if (!tensionActive) return;
+        tensionActive = false;
+        if (tensionTimer) {
+          clearInterval(tensionTimer);
+          tensionTimer = null;
+        }
+        const c = ctx;
+        if (c && tensionGain) {
+          try {
+            const now = c.currentTime;
+            tensionGain.gain.cancelScheduledValues(now);
+            tensionGain.gain.setValueAtTime(tensionGain.gain.value, now);
+            tensionGain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+            const o1 = tensionOsc1, o2 = tensionOsc2;
+            setTimeout(() => {
+              try { if (o1) o1.stop(); if (o2) o2.stop(); } catch (e) {}
+            }, 500);
+          } catch (e) {}
+        }
+        tensionGain = null;
+        tensionOsc1 = null;
+        tensionOsc2 = null;
+      }
+
       return {
         unlock: ensureCtx,
+        startTensionMusic,
+        stopTensionMusic,
         flashlight: (on) => tone(on ? 920 : 620, 0.045, 'square', 0.08, on ? 1200 : 420),
         grab: () => tone(240, 0.07, 'triangle', 0.11, 380),
         drop: () => tone(190, 0.06, 'sine', 0.08, 110),
@@ -587,6 +666,7 @@
       surfaceBoxes: [],
       booths: [],
       drawers: [],
+      cabinets: [],
       drawerSlots: null,
       grabbables: [],
       snapZones: [],
@@ -597,6 +677,7 @@
       seamsWelded: 0,
       stepProgress: 0,
       flashlightOn: true,
+      flashlightHand: 'right',
       inBooth: false,
       caught: false,
       won: false,
@@ -679,7 +760,7 @@
     }
 
     // =========================================================================
-    // 5. LINTERNA (F EN PC / GATILLOS INTERNOS EN VR)
+    // 5. LINTERNA (F EN PC / GATILLOS INTERNOS EN CUALQUIER MANO VR)
     // =========================================================================
     const FLASHLIGHT = { spot: null, beamEl: null, lensEl: null };
 
@@ -706,6 +787,16 @@
       setFlashlightState(true, true);
     }
 
+    function attachFlashlightToHand(side) {
+      const flashlightEl = document.getElementById('flashlight-rig');
+      const targetHand = document.getElementById(side === 'left' ? 'leftHand' : 'rightHand');
+      if (!flashlightEl || !targetHand) return;
+      targetHand.object3D.add(flashlightEl.object3D);
+      flashlightEl.object3D.position.set(0, 0.03, -0.06);
+      flashlightEl.object3D.rotation.set(-0.22, 0, 0);
+      GAME.flashlightHand = side;
+    }
+
     function setFlashlightState(on, silent) {
       GAME.flashlightOn = on;
       if (FLASHLIGHT.spot) FLASHLIGHT.spot.intensity = on ? 4.4 : 0;
@@ -720,11 +811,20 @@
     }
 
     let lastFlashToggleAt = 0;
-    function toggleFlashlight() {
+    function toggleFlashlight(side) {
       if (GAME.caught) return;
       const now = performance.now();
       if (now - lastFlashToggleAt < 180) return;
       lastFlashToggleAt = now;
+
+      const sceneEl = document.getElementById('scene');
+      if (sceneEl && sceneEl.is('vr-mode') && (side === 'left' || side === 'right')) {
+        if (GAME.flashlightHand !== side) {
+          attachFlashlightToHand(side);
+          setFlashlightState(true, false);
+          return;
+        }
+      }
       setFlashlightState(!GAME.flashlightOn, false);
     }
 
@@ -864,11 +964,13 @@
     // =========================================================================
     const HAND_STATE = {
       left: {
+        side: 'left',
         el: null, held: null, prevPos: new THREE.Vector3(), vel: new THREE.Vector3(),
         triggerHeld: false, gripHeld: false, lastTrigAt: 0,
         prevTrigBtn: false, prevGripBtn: false, prevDropBtn: false
       },
       right: {
+        side: 'right',
         el: null, held: null, prevPos: new THREE.Vector3(), vel: new THREE.Vector3(),
         triggerHeld: false, gripHeld: false, lastTrigAt: 0,
         prevTrigBtn: false, prevGripBtn: false, prevDropBtn: false
@@ -915,8 +1017,11 @@
         if (clickableEl) { clickableEl.emit('click'); return; }
         const drawerEl = findAncestorWithClass(hit, 'drawer');
         if (drawerEl) { drawerEl.emit('click'); return; }
+        const cabDoorEl = findAncestorWithClass(hit, 'cabinet-door');
+        if (cabDoorEl) { cabDoorEl.emit('click'); return; }
       }
 
+      // Si ya sostiene un objeto en esta mano, intenta encajarlo en la zona de montaje
       if (handState.held) {
         if (handState.held.id === 'pistola_mig') return;
 
@@ -942,6 +1047,7 @@
         return;
       }
 
+      // Agarrar regalo u objeto por raycast (cualquiera de los dos mandos)
       if (hit) {
         const grabEl = findAncestorWithClass(hit, 'grabbable');
         if (grabEl) {
@@ -949,7 +1055,10 @@
           if (item) {
             if (item.isGift && !item.opened) {
               const revealed = unwrapGift(item);
-              if (revealed) grabItemWithHand(handState, revealed);
+              if (revealed) {
+                // Siempre aparece el componente de la máquina de soldar en la mano izquierda
+                grabItemWithHand(HAND_STATE.left, revealed);
+              }
               return;
             }
             if (!item.snapped && !item.isGift) {
@@ -960,6 +1069,7 @@
         }
       }
 
+      // Interacción por proximidad con la mano
       const handPos = new THREE.Vector3();
       handState.el.object3D.getWorldPosition(handPos);
 
@@ -967,7 +1077,14 @@
         const d = GAME.drawers[i];
         const dPos = new THREE.Vector3();
         d.handleEl.object3D.getWorldPosition(dPos);
-        if (handPos.distanceTo(dPos) < 0.42) { toggleDrawer(d); return; }
+        if (handPos.distanceTo(dPos) < 0.55) { toggleDrawer(d); return; }
+      }
+
+      for (let i = 0; i < GAME.cabinets.length; i++) {
+        const c = GAME.cabinets[i];
+        const cPos = new THREE.Vector3();
+        c.leftDoorEl.object3D.getWorldPosition(cPos);
+        if (handPos.distanceTo(cPos) < 0.65) { toggleCabinet(c); return; }
       }
 
       for (let i = 0; i < GAME.grabbables.length; i++) {
@@ -975,14 +1092,17 @@
         if (!item.isGift || item.opened) continue;
         const iPos = new THREE.Vector3();
         item.el.object3D.getWorldPosition(iPos);
-        if (handPos.distanceTo(iPos) < 0.46) {
+        if (handPos.distanceTo(iPos) < 0.65) {
           const revealed = unwrapGift(item);
-          if (revealed) grabItemWithHand(handState, revealed);
+          if (revealed) {
+            // Siempre aparece el componente de la máquina de soldar en la mano izquierda
+            grabItemWithHand(HAND_STATE.left, revealed);
+          }
           return;
         }
       }
 
-      let best = null, bestDist = 0.46;
+      let best = null, bestDist = 0.65;
       for (let i = 0; i < GAME.grabbables.length; i++) {
         const item = GAME.grabbables[i];
         if (item.snapped || item.isGift || !item.el.object3D.visible) continue;
@@ -1019,7 +1139,7 @@
         this.el.addEventListener('gripdown', () => {
           SFX.unlock();
           state.gripHeld = true;
-          toggleFlashlight();
+          toggleFlashlight(side);
         });
         this.el.addEventListener('gripup', () => {
           state.gripHeld = false;
@@ -1070,6 +1190,9 @@
     // 9. AGARRE, FÍSICAS PROPIAS Y SNAP ZONES
     // =========================================================================
     function grabItemWithHand(handState, item) {
+      if (handState.held && handState.held !== item) {
+        releaseHeldFromHand(handState);
+      }
       if (item.heldByHand) releaseHeldFromHand(item.heldByHand);
       if (GAME.pcHeldEl === item) releasePCHeld();
       item.inDrawer = null;
@@ -1078,6 +1201,7 @@
       item.heldByHand = handState;
       handState.held = item;
       handState.el.object3D.attach(item.el.object3D);
+      item.el.object3D.position.set(0, 0, -0.08);
       SFX.grab();
     }
 
@@ -1241,7 +1365,7 @@
     }
 
     // =========================================================================
-    // 10. PIEZAS, REGALOS Y CAJONES
+    // 10. PIEZAS, REGALOS, CAJONES Y ARMARIOS
     // =========================================================================
     function buildSleighPartMesh(kind) {
       const root = document.createElement('a-entity');
@@ -1403,12 +1527,27 @@
       SFX.drawer();
     }
 
-    function updateDrawers(dt) {
+    function toggleCabinet(cabinet) {
+      cabinet.open = !cabinet.open;
+      cabinet.targetAngle = cabinet.open ? 1.85 : 0;
+      SFX.drawer();
+    }
+
+    function updateDrawersAndCabinets(dt) {
       for (let i = 0; i < GAME.drawers.length; i++) {
         const d = GAME.drawers[i];
         const cur = d.slideEl.object3D.position.z;
         const diff = d.targetOffset - cur;
         if (Math.abs(diff) > 0.002) d.slideEl.object3D.position.z += diff * Math.min(1, dt * 10);
+      }
+      for (let i = 0; i < GAME.cabinets.length; i++) {
+        const c = GAME.cabinets[i];
+        const curL = c.leftHingeEl.object3D.rotation.y;
+        const diffL = -c.targetAngle - curL;
+        if (Math.abs(diffL) > 0.002) {
+          c.leftHingeEl.object3D.rotation.y += diffL * Math.min(1, dt * 8);
+          c.rightHingeEl.object3D.rotation.y -= diffL * Math.min(1, dt * 8);
+        }
       }
     }
 
@@ -1504,14 +1643,26 @@
       cab.setAttribute('rotation', `0 ${rotY} 0`);
       cab.innerHTML = `
         <a-box width="1.15" height="1.96" depth="0.56" position="0 0.98 0" material="color: #343d46; metalness: 0.72; roughness: 0.4"></a-box>
-        <a-box width="0.54" height="1.80" depth="0.03" position="-0.28 0.98 0.285" material="color: ${col}; metalness: 0.6; roughness: 0.38"></a-box>
-        <a-box width="0.54" height="1.80" depth="0.03" position="0.28 0.98 0.285" material="color: ${col}; metalness: 0.6; roughness: 0.38"></a-box>
-        <a-box width="0.04" height="0.24" depth="0.04" position="-0.06 1.02 0.31" material="color: #cfd8dc; metalness: 0.9"></a-box>
-        <a-box width="0.04" height="0.24" depth="0.04" position="0.06 1.02 0.31" material="color: #cfd8dc; metalness: 0.9"></a-box>
+        <a-entity class="cab-hinge-l" position="-0.55 0.98 0.285">
+          <a-box class="cabinet-door clickable" width="0.54" height="1.80" depth="0.03" position="0.27 0 0" material="color: ${col}; metalness: 0.6; roughness: 0.38"></a-box>
+          <a-box class="cabinet-door clickable" width="0.04" height="0.24" depth="0.04" position="0.49 0.04 0.025" material="color: #cfd8dc; metalness: 0.9"></a-box>
+          <a-box width="0.34" height="0.12" depth="0.01" position="0.27 0.60 0.02" material="color: #ffb300; roughness: 0.5"></a-box>
+        </a-entity>
+        <a-entity class="cab-hinge-r" position="0.55 0.98 0.285">
+          <a-box class="cabinet-door clickable" width="0.54" height="1.80" depth="0.03" position="-0.27 0 0" material="color: ${col}; metalness: 0.6; roughness: 0.38"></a-box>
+          <a-box class="cabinet-door clickable" width="0.04" height="0.24" depth="0.04" position="-0.49 0.04 0.025" material="color: #cfd8dc; metalness: 0.9"></a-box>
+        </a-entity>
         <a-box width="1.17" height="0.08" depth="0.58" position="0 1.97 0" material="color: #263238; metalness: 0.75"></a-box>
-        <a-box width="0.34" height="0.12" depth="0.01" position="-0.28 1.58 0.305" material="color: #ffb300; roughness: 0.5"></a-box>
       `;
       root.appendChild(cab);
+
+      const leftHingeEl = cab.querySelector('.cab-hinge-l');
+      const rightHingeEl = cab.querySelector('.cab-hinge-r');
+      const doors = cab.querySelectorAll('.cabinet-door');
+      const cObj = { leftHingeEl, rightHingeEl, leftDoorEl: doors[0], open: false, targetAngle: 0 };
+      doors.forEach(d => d.addEventListener('click', () => toggleCabinet(cObj)));
+      GAME.cabinets.push(cObj);
+
       const isRot90 = Math.abs(rotY % 180) === 90;
       addWallAABB(cx, cz, isRot90 ? 0.62 : 1.18, isRot90 ? 1.18 : 0.62);
     }
@@ -2222,7 +2373,7 @@
     }
 
     // =========================================================================
-    // 14. CRAMPUS + JUMPSCARE Y REINICIO
+    // 14. CRAMPUS (RADAR 60s -> 40s, SIN MENSAJE, CON MÚSICA DE TENSIÓN)
     // =========================================================================
     const KRAMPUS = {
       el: null,
@@ -2232,6 +2383,8 @@
       prevCell: { c: 4, r: 4 },
       chasing: false,
       loseSightTimer: 0,
+      timeSinceSeen: 0,   // Contador de 60 segundos sin cruzarse con el jugador
+      radarTimer: 0,      // Temporizador de 40 segundos sabiendo la posición del jugador
       walkPhase: 0,
       stuckTimer: 0,
       lastCheckPos: new THREE.Vector3()
@@ -2291,6 +2444,9 @@
       KRAMPUS.lastCheckPos.copy(KRAMPUS.pos);
       KRAMPUS.stuckTimer = 0;
       KRAMPUS.chasing = false;
+      KRAMPUS.timeSinceSeen = 0;
+      KRAMPUS.radarTimer = 0;
+      SFX.stopTensionMusic();
       KRAMPUS.prevCell = { c: pick.c, r: pick.r };
       const neigh = getOpenNeighbors(pick.c, pick.r);
       KRAMPUS.targetCell = neigh.length > 0 ? neigh[Math.floor(Math.random() * neigh.length)] : { c: pick.c, r: pick.r };
@@ -2406,6 +2562,13 @@
         d.slideEl.object3D.position.z = 0;
       });
 
+      GAME.cabinets.forEach(c => {
+        c.open = false;
+        c.targetAngle = 0;
+        c.leftHingeEl.object3D.rotation.y = 0;
+        c.rightHingeEl.object3D.rotation.y = 0;
+      });
+
       SPARKS.forEach(s => { s.active = false; s.el.object3D.visible = false; });
 
       GAME.grabbables = [];
@@ -2475,6 +2638,9 @@
       if (GAME.caught) return;
       GAME.caught = true;
       KRAMPUS.chasing = false;
+      KRAMPUS.radarTimer = 0;
+      KRAMPUS.timeSinceSeen = 0;
+      SFX.stopTensionMusic();
       pcWeldingActive = false;
 
       if (KRAMPUS.el) KRAMPUS.el.setAttribute('visible', 'false');
@@ -2555,6 +2721,7 @@
         vrText.setAttribute('color', '#69ff9c');
       } else {
         safeVig.style.opacity = '0';
+        vrBanner.setAttribute('visible', 'false');
       }
 
       const toPlayerX = px - KRAMPUS.pos.x;
@@ -2568,30 +2735,46 @@
       const sightRange = GAME.flashlightOn ? 15.0 : 6.8;
       const canSeePlayer = !hiddenInBooth && distPlayer < sightRange && (dot > 0.56 || distPlayer < 2.4) && !segmentHitsWalls(KRAMPUS.pos.x, KRAMPUS.pos.z, px, pz);
 
+      // Si no te cruzas con el Crampus en 60 segundos, sabe dónde estás durante 40 segundos
       if (canSeePlayer) {
+        KRAMPUS.timeSinceSeen = 0;
         if (!KRAMPUS.chasing) {
           KRAMPUS.chasing = true;
           SFX.alert();
         }
         KRAMPUS.loseSightTimer = 3.2;
-      } else if (KRAMPUS.chasing) {
-        KRAMPUS.loseSightTimer -= dt;
-        if (KRAMPUS.loseSightTimer <= 0 || hiddenInBooth) {
+      } else if (KRAMPUS.radarTimer > 0) {
+        KRAMPUS.radarTimer -= dt;
+        KRAMPUS.timeSinceSeen = 0;
+        if (!hiddenInBooth) {
+          if (!KRAMPUS.chasing) {
+            KRAMPUS.chasing = true;
+            SFX.alert();
+          }
+        } else {
           KRAMPUS.chasing = false;
+        }
+      } else {
+        KRAMPUS.timeSinceSeen += dt;
+        if (KRAMPUS.timeSinceSeen >= 60.0) {
+          KRAMPUS.radarTimer = 40.0;
+          KRAMPUS.timeSinceSeen = 0;
+        }
+        if (KRAMPUS.chasing) {
+          KRAMPUS.loseSightTimer -= dt;
+          if (KRAMPUS.loseSightTimer <= 0 || hiddenInBooth) {
+            KRAMPUS.chasing = false;
+          }
         }
       }
 
       const dangerVig = document.getElementById('danger-vignette');
       if (KRAMPUS.chasing) {
         dangerVig.style.opacity = '1';
-        if (!hiddenInBooth) {
-          vrBanner.setAttribute('visible', 'true');
-          vrText.setAttribute('value', '¡EL CRAMPUS TE PERSIGUE! ¡ESPRINTA O ESCONDETE!');
-          vrText.setAttribute('color', '#ff5252');
-        }
+        SFX.startTensionMusic();
       } else {
         dangerVig.style.opacity = '0';
-        if (!hiddenInBooth) vrBanner.setAttribute('visible', 'false');
+        SFX.stopTensionMusic();
       }
 
       const kCell = worldToCell(KRAMPUS.pos.x, KRAMPUS.pos.z);
@@ -2663,6 +2846,8 @@
       if (GAME.won) return;
       GAME.won = true;
       KRAMPUS.chasing = false;
+      KRAMPUS.radarTimer = 0;
+      SFX.stopTensionMusic();
       document.getElementById('danger-vignette').style.opacity = '0';
       document.getElementById('weld-arc-light').setAttribute('intensity', '0');
 
@@ -2831,10 +3016,7 @@
         document.getElementById('pc-status').style.display = 'none';
         topControls.style.display = 'none';
         cursor.setAttribute('visible', 'false');
-        const rightHand = document.getElementById('rightHand');
-        rightHand.object3D.add(flashlightEl.object3D);
-        flashlightEl.object3D.position.set(0, 0.03, -0.06);
-        flashlightEl.object3D.rotation.set(-0.22, 0, 0);
+        attachFlashlightToHand(GAME.flashlightHand || 'right');
       });
 
       sceneEl.addEventListener('exit-vr', () => {
@@ -2875,7 +3057,6 @@
         return ids;
       }
 
-      // Captura global para que todas las teclas funcionen tanto en ventana normal como en Pantalla Completa
       document.addEventListener('keydown', (e) => {
         const ids = mapKeyIds(e);
         ids.forEach(id => { KEYS[id] = true; });
@@ -2883,7 +3064,6 @@
 
         if (GAME.caught || sceneEl.is('vr-mode')) return;
 
-        // Tecla F: EXCLUSIVA para encender y apagar la linterna (sin activar pantalla completa/VR)
         if (ids.includes('f')) {
           e.preventDefault();
           e.stopPropagation();
@@ -2951,6 +3131,8 @@
           if (clickEl) { clickEl.emit('click'); return; }
           const drawerEl = findAncestorWithClass(hit, 'drawer');
           if (drawerEl) { drawerEl.emit('click'); return; }
+          const cabDoorEl = findAncestorWithClass(hit, 'cabinet-door');
+          if (cabDoorEl) { cabDoorEl.emit('click'); return; }
           const grabEl = findAncestorWithClass(hit, 'grabbable');
           if (grabEl) {
             const item = GAME.grabbables.find(g => g.el === grabEl);
@@ -2988,7 +3170,7 @@
         releasePCHeld();
       }
 
-      // Lectura directa y fiable de WebXR Gamepads (joysticks + gatillos + gatillos internos + click stick)
+      // Lectura directa y fiable de WebXR Gamepads
       function pollWebXRGamepads() {
         XR_POLL.active = false;
         XR_POLL.lx = 0; XR_POLL.ly = 0;
@@ -3040,7 +3222,6 @@
             XR_POLL.ry = sy;
           }
 
-          // Respaldo directo WebXR sincronizado con los eventos de vr-hand para evitar dobles disparos
           const handState = HAND_STATE[side];
           const trigPressed = !!(btns[0] && (btns[0].pressed || btns[0].value > 0.55));
           if (trigPressed && !handState.prevTrigBtn && !handState.triggerHeld) {
@@ -3056,7 +3237,7 @@
           if (gripPressed && !handState.prevGripBtn && !handState.gripHeld) {
             SFX.unlock();
             handState.gripHeld = true;
-            toggleFlashlight();
+            toggleFlashlight(side);
           } else if (!gripPressed && handState.prevGripBtn) {
             handState.gripHeld = false;
           }
@@ -3084,12 +3265,10 @@
         const stickLY = XR_POLL.active ? XR_POLL.ly : VR_AXES.ly;
         const stickRX = XR_POLL.active ? XR_POLL.rx : VR_AXES.rx;
 
-        // Mover/girar cámara con joystick del mando derecho
         if (Math.abs(stickRX) > 0.16) {
           rig.object3D.rotation.y -= stickRX * 2.25 * dt;
         }
 
-        // Movimiento con WASD (PC) o joystick izquierdo (VR) + Esprintar (Mayús / pulsar joystick izquierdo)
         let moveX = 0, moveZ = 0;
         if (KEYS['w'] || KEYS['arrowup']) moveZ -= 1;
         if (KEYS['s'] || KEYS['arrowdown']) moveZ += 1;
@@ -3124,7 +3303,7 @@
           curPos.z = resolved.z;
         }
 
-        updateDrawers(dt);
+        updateDrawersAndCabinets(dt);
         updateItemPhysics(dt);
         updateWelding(dt);
         updateSparks(dt);
@@ -3156,4 +3335,3 @@
   </script>
 </body>
 </html>
-```
