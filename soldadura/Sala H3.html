@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>EGIBIDE ∑ El Sabotaje del TurrÛn Duro (VR)</title>
+  <title>EGIBIDE ¬∑ El Sabotaje del Turr√≥n Duro (VR)</title>
   <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
   <script src="https://dani-mar-mar.github.io/egibide-vr/egibide-core.js"></script>
   <style>
@@ -37,7 +37,7 @@
 </head>
 <body>
   <div id="pc-help">
-    <b>Modo PC:</b> WASD moverse ∑ Arrastrar ratÛn mirar ∑ <b>Clic izq.</b> coger/soltar o pulsar botones ∑ <b>Espacio</b> agitar rodillo ∑ <b>Pico VR:</b> Joystick izq/der + Grip/Gatillo
+    <b>Modo PC:</b> WASD moverse ¬∑ Arrastrar rat√≥n mirar ¬∑ <b>Clic izq.</b> coger/soltar o pulsar botones ¬∑ <b>Espacio</b> agitar rodillo ¬∑ <b>Pico VR:</b> Joystick izq/der + Grip/Gatillo
   </div>
 
   <a-scene
@@ -52,16 +52,16 @@
       <img id="egibide-logo-img" src="https://dani-mar-mar.github.io/egibide-vr/logo-egibide.png" crossorigin="anonymous" />
     </a-assets>
 
-    <!-- JUGADOR RIG + C¡MARA + MANDOS PICO NEO 3 PRO -->
+    <!-- JUGADOR RIG + C√ÅMARA + MANDOS PICO NEO 3 PRO -->
     <a-entity id="rig" position="0 0 2.0" vr-locomotion>
       <a-entity id="camera" camera="fov: 80; near: 0.05" look-controls="pointerLockEnabled: false" position="0 1.6 0">
         <!-- Ancla para sujetar objetos en modo PC -->
         <a-entity id="pc-hold-anchor" position="0.22 -0.18 -0.58"></a-entity>
 
-        <!-- Borde de escarcha transl˙cido Sala 1 (-40 ∞C) -->
+        <!-- Borde de escarcha transl√∫cido Sala 1 (-40 ¬∞C) -->
         <a-plane id="frost-overlay" position="0 0 -0.22" width="0.58" height="0.4" material="shader: flat; transparent: true; opacity: 0.78; depthTest: false; depthWrite: false"></a-plane>
 
-        <!-- HUD discreto de cronÛmetro y sala -->
+        <!-- HUD discreto de cron√≥metro y sala -->
         <a-plane id="hud-timer" position="0 0.24 -0.65" width="0.34" height="0.068" material="shader: flat; transparent: true; depthTest: false"></a-plane>
 
         <!-- Sustazo Hombre de Jengibre (Sala 2, 3 fallos) -->
@@ -82,7 +82,7 @@
           <a-plane id="scare-banner" position="0 -0.52 0.12" width="0.88" height="0.22" material="shader: flat; transparent: true"></a-plane>
         </a-entity>
 
-        <!-- RetÌcula PC -->
+        <!-- Ret√≠cula PC -->
         <a-cursor
           id="pc-cursor"
           fuse="false"
@@ -109,7 +109,7 @@
       </a-entity>
     </a-entity>
 
-    <!-- ILUMINACI”N GLOBAL Y POR SALA -->
+    <!-- ILUMINACI√ìN GLOBAL Y POR SALA -->
     <a-entity light="type: hemisphere; color: #dceeff; groundColor: #334455; intensity: 0.75"></a-entity>
     <a-entity id="room1-light" light="type: point; color: #7cc6ff; intensity: 1.35; distance: 10" position="0 2.85 0"></a-entity>
     <a-entity id="room2-light" light="type: point; color: #fff1dc; intensity: 1.25; distance: 10" position="0 2.85 -6"></a-entity>
@@ -129,13 +129,13 @@
       <a-plane class="tiled-wall-short" position="0 1.6 3" rotation="0 180 0" width="6" height="3.2" material="roughness: 0.35"></a-plane>
       <a-plane class="tiled-wall-short" position="0 1.6 -15" rotation="0 0 0" width="6" height="3.2" material="roughness: 0.35"></a-plane>
 
-      <!-- Z”CALO HIGI…NICO ACERO INOXIDABLE PERIMETRAL -->
+      <!-- Z√ìCALO HIGI√âNICO ACERO INOXIDABLE PERIMETRAL -->
       <a-box position="-2.97 0.09 -6" width="0.06" height="0.18" depth="18" material="color: #7c8996; metalness: 0.72; roughness: 0.28"></a-box>
       <a-box position="2.97 0.09 -6" width="0.06" height="0.18" depth="18" material="color: #7c8996; metalness: 0.72; roughness: 0.28"></a-box>
       <a-box position="0 0.09 2.97" width="6" height="0.18" depth="0.06" material="color: #7c8996; metalness: 0.72; roughness: 0.28"></a-box>
       <a-box position="0 0.09 -14.97" width="6" height="0.18" depth="0.06" material="color: #7c8996; metalness: 0.72; roughness: 0.28"></a-box>
 
-      <!-- LUMINARIAS LED TECHO Y GUIRNALDAS NAVIDE—AS (Generadas proceduralmente) -->
+      <!-- LUMINARIAS LED TECHO Y GUIRNALDAS NAVIDE√ëAS (Generadas proceduralmente) -->
       <a-entity id="ceiling-lights"></a-entity>
       <a-entity id="garlands-container"></a-entity>
 
@@ -151,7 +151,7 @@
         <a-box position="0.82 1.15 -3" width="0.08" height="2.3" depth="0.2" material="color: #546373; metalness: 0.8; roughness: 0.3"></a-box>
         <a-box position="0 2.32 -3" width="1.72" height="0.08" depth="0.2" material="color: #546373; metalness: 0.8; roughness: 0.3"></a-box>
 
-        <!-- PUERTA CORREDERA AUTOM¡TICA 1 -->
+        <!-- PUERTA CORREDERA AUTOM√ÅTICA 1 -->
         <a-entity id="door-1" position="0 1.15 -3">
           <a-box width="1.6" height="2.28" depth="0.08" class="steel-mat" material="color: #9bb0c4; metalness: 0.75; roughness: 0.25"></a-box>
           <a-plane position="0 0.35 0.045" width="0.85" height="0.65" material="color: #2d5575; metalness: 0.2; roughness: 0.1; transparent: true; opacity: 0.65"></a-plane>
@@ -167,27 +167,27 @@
           <a-plane id="egibide-sign-text" position="0.28 0 0.032" width="1.15" height="0.64" material="shader: flat; transparent: true"></a-plane>
         </a-entity>
 
-        <!-- MONITOR DIAGN”STICO SALA 1 -->
+        <!-- MONITOR DIAGN√ìSTICO SALA 1 -->
         <a-entity position="1.9 2.08 -2.91">
           <a-box width="1.85" height="0.92" depth="0.05" material="color: #1b2430; metalness: 0.6; roughness: 0.3"></a-box>
           <a-plane id="monitor-1" position="0 0 0.03" width="1.75" height="0.82" material="shader: flat"></a-plane>
         </a-entity>
 
-        <!-- LECTOR MAGN…TICO (SNAP ZONE LLAVE) -->
+        <!-- LECTOR MAGN√âTICO (SNAP ZONE LLAVE) -->
         <a-entity position="1.05 1.25 -2.9">
           <a-box width="0.28" height="0.38" depth="0.06" material="color: #1f2b38; metalness: 0.7; roughness: 0.3"></a-box>
           <a-plane id="reader-label" position="0 0.11 0.035" width="0.24" height="0.11" material="shader: flat"></a-plane>
           <a-box id="snap-keycard" snap-zone="accept: keycard; radius: 0.38" position="0 -0.05 0.05" width="0.2" height="0.14" depth="0.04" material="color: #00c8ff; emissive: #0088cc; emissiveIntensity: 0.75; transparent: true; opacity: 0.68"></a-box>
         </a-entity>
 
-        <!-- BOT”N ROJO EMERGENCIA REINICIAR (SALA 1) -->
+        <!-- BOT√ìN ROJO EMERGENCIA REINICIAR (SALA 1) -->
         <a-entity position="2.86 1.05 1.4" rotation="0 -90 0">
           <a-box width="0.34" height="0.44" depth="0.08" material="color: #2b323b; metalness: 0.5; roughness: 0.4"></a-box>
           <a-cylinder id="btn-reset-1" class="clickable reset-btn" position="0 0.06 0.06" rotation="90 0 0" radius="0.085" height="0.08" material="color: #e61919; emissive: #aa0000; emissiveIntensity: 0.7"></a-cylinder>
           <a-plane id="reset-label-1" position="0 -0.13 0.045" width="0.28" height="0.1" material="shader: flat"></a-plane>
         </a-entity>
 
-        <!-- C¡MARA FRIGORÕFICA SABOTEADA (-40 ∞C) -->
+        <!-- C√ÅMARA FRIGOR√çFICA SABOTEADA (-40 ¬∞C) -->
         <a-entity position="-2.72 1.2 -1.35" rotation="0 90 0">
           <a-box width="1.45" height="2.4" depth="0.5" class="steel-mat" material="metalness: 0.75; roughness: 0.3"></a-box>
           <a-box position="0 0 0.26" width="1.25" height="2.15" depth="0.05" material="color: #b4cde0; metalness: 0.65; roughness: 0.25"></a-box>
@@ -230,7 +230,7 @@
           <a-box position="0 0.825 0" width="1.9" height="0.05" depth="1.0" class="steel-mat" material="metalness: 0.78; roughness: 0.28"></a-box>
         </a-entity>
 
-        <!-- BLOQUE DE HIELO GIGANTE + LLAVE MAGN…TICA DENTRO -->
+        <!-- BLOQUE DE HIELO GIGANTE + LLAVE MAGN√âTICA DENTRO -->
         <a-entity id="ice-container" position="0 0.85 -0.2">
           <a-entity id="ice-block" position="0 0.34 0">
             <a-box id="ice-outer" width="0.7" height="0.68" depth="0.7" material="transparent: true; opacity: 0.76; roughness: 0.14; metalness: 0.1"></a-box>
@@ -239,7 +239,7 @@
           <a-plane id="melt-progress-plane" position="0 0.86 0" width="0.85" height="0.22" material="shader: flat; transparent: true"></a-plane>
         </a-entity>
 
-        <!-- LLAVE MAGN…TICA (SE LIBERA AL DERRETIR EL HIELO) -->
+        <!-- LLAVE MAGN√âTICA (SE LIBERA AL DERRETIR EL HIELO) -->
         <a-entity id="llave-despensa" position="0 1.16 -0.2" grabbable-item="halfHeight: 0.03; tag: keycard; active: false">
           <a-box width="0.18" height="0.03" depth="0.11" material="color: #00d2ff; emissive: #0077aa; emissiveIntensity: 0.7; metalness: 0.6; roughness: 0.2"></a-box>
           <a-box position="0.05 0.017 0" width="0.05" height="0.01" depth="0.07" material="color: #ffd166; metalness: 0.9"></a-box>
@@ -256,7 +256,7 @@
           <a-box position="0 0.825 0" width="0.9" height="0.05" depth="2.6" class="steel-mat" material="metalness: 0.78; roughness: 0.28"></a-box>
         </a-entity>
 
-        <!-- ESTANTERÕA MET¡LICA IZQUIERDA SALA 1 -->
+        <!-- ESTANTER√çA MET√ÅLICA IZQUIERDA SALA 1 -->
         <a-entity position="-2.55 0 1.4">
           <a-cylinder position="-0.3 0.9 -0.5" radius="0.022" height="1.8" material="color: #7d8a96; metalness: 0.8"></a-cylinder>
           <a-cylinder position="0.3 0.9 -0.5" radius="0.022" height="1.8" material="color: #7d8a96; metalness: 0.8"></a-cylinder>
@@ -272,7 +272,7 @@
         </a-entity>
 
         <!-- 5 UTENSILIOS MANIPULABLES ("grabbable"): SOPLETE + 4 UTENSILIOS -->
-        <!-- 1. Soplete de reposterÌa -->
+        <!-- 1. Soplete de reposter√≠a -->
         <a-entity id="soplete" class="grabbable" position="2.2 0.96 -0.25" grabbable-item="halfHeight: 0.11; tag: soplete">
           <a-cylinder position="0 0 0" radius="0.055" height="0.22" material="color: #1b6ca8; metalness: 0.4; roughness: 0.35"></a-cylinder>
           <a-cylinder position="0 0.13 0" radius="0.032" height="0.05" material="color: #d4af37; metalness: 0.85; roughness: 0.2"></a-cylinder>
@@ -284,13 +284,13 @@
           </a-entity>
         </a-entity>
 
-        <!-- 2. CucharÛn -->
+        <!-- 2. Cuchar√≥n -->
         <a-entity id="tool-cucharon" class="grabbable" position="2.32 0.89 -1.0" rotation="0 25 0" grabbable-item="halfHeight: 0.04; tag: utensil">
           <a-cylinder position="0 0 0.06" rotation="90 0 0" radius="0.014" height="0.34" material="color: #c8d2dc; metalness: 0.85; roughness: 0.2"></a-cylinder>
           <a-sphere position="0 0.01 -0.13" radius="0.055" scale="1 0.55 1" material="color: #c8d2dc; metalness: 0.85; roughness: 0.2"></a-sphere>
         </a-entity>
 
-        <!-- 3. SartÈn -->
+        <!-- 3. Sart√©n -->
         <a-entity id="tool-sarten" class="grabbable" position="2.34 0.89 0.5" rotation="0 -20 0" grabbable-item="halfHeight: 0.04; tag: utensil">
           <a-cylinder position="0 0 0" radius="0.14" height="0.05" material="color: #262c34; metalness: 0.55; roughness: 0.45"></a-cylinder>
           <a-cylinder position="0 0.01 0.22" rotation="90 0 0" radius="0.018" height="0.22" material="color: #181c20; roughness: 0.7"></a-cylinder>
@@ -303,7 +303,7 @@
           <a-torus position="0 0 -0.06" rotation="90 90 0" radius="0.045" radius-tubular="0.005" scale="1.6 1 1" material="color: #d0d7de; metalness: 0.9"></a-torus>
         </a-entity>
 
-        <!-- 5. Esp·tula -->
+        <!-- 5. Esp√°tula -->
         <a-entity id="tool-espatula" class="grabbable" position="0.65 0.88 0.05" rotation="0 -35 0" grabbable-item="halfHeight: 0.03; tag: utensil">
           <a-box position="0 0 0.1" width="0.032" height="0.022" depth="0.16" material="color: #222; roughness: 0.7"></a-box>
           <a-box position="0 0 -0.06" width="0.045" height="0.008" depth="0.18" material="color: #dce4ec; metalness: 0.85; roughness: 0.2"></a-box>
@@ -311,7 +311,7 @@
       </a-entity>
 
       <!-- ========================================================= -->
-      <!-- SALA 2: EL CRÕTICO GASTRON”MICO GRU—”N (Z: -3 a -9)       -->
+      <!-- SALA 2: EL CR√çTICO GASTRON√ìMICO GRU√ë√ìN (Z: -3 a -9)       -->
       <!-- ========================================================= -->
       <a-entity id="sala-2">
         <!-- Pared divisoria Sala 2 -> Sala 3 (Z = -9.0) -->
@@ -322,7 +322,7 @@
         <a-box position="0.82 1.15 -9" width="0.08" height="2.3" depth="0.2" material="color: #546373; metalness: 0.8"></a-box>
         <a-box position="0 2.32 -9" width="1.72" height="0.08" depth="0.2" material="color: #546373; metalness: 0.8"></a-box>
 
-        <!-- PUERTA CORREDERA AUTOM¡TICA 2 -->
+        <!-- PUERTA CORREDERA AUTOM√ÅTICA 2 -->
         <a-entity id="door-2" position="0 1.15 -9">
           <a-box width="1.6" height="2.28" depth="0.08" class="steel-mat" material="color: #9bb0c4; metalness: 0.75; roughness: 0.25"></a-box>
           <a-plane position="0 0.35 0.045" width="0.85" height="0.65" material="color: #2d5575; transparent: true; opacity: 0.65"></a-plane>
@@ -330,20 +330,20 @@
           <a-box id="door-2-led" position="0 1.05 0.05" width="0.9" height="0.07" depth="0.03" material="color: #ff2b2b; emissive: #ff1111; emissiveIntensity: 1.2"></a-box>
         </a-entity>
 
-        <!-- MONITOR DIAGN”STICO SALA 2 -->
+        <!-- MONITOR DIAGN√ìSTICO SALA 2 -->
         <a-entity position="1.9 2.08 -8.91">
           <a-box width="1.85" height="0.92" depth="0.05" material="color: #1b2430; metalness: 0.6"></a-box>
           <a-plane id="monitor-2" position="0 0 0.03" width="1.75" height="0.82" material="shader: flat"></a-plane>
         </a-entity>
 
-        <!-- BOT”N ROJO EMERGENCIA REINICIAR (SALA 2) -->
+        <!-- BOT√ìN ROJO EMERGENCIA REINICIAR (SALA 2) -->
         <a-entity position="2.86 1.05 -4.8" rotation="0 -90 0">
           <a-box width="0.34" height="0.44" depth="0.08" material="color: #2b323b; metalness: 0.5"></a-box>
           <a-cylinder id="btn-reset-2" class="clickable reset-btn" position="0 0.06 0.06" rotation="90 0 0" radius="0.085" height="0.08" material="color: #e61919; emissive: #aa0000; emissiveIntensity: 0.7"></a-cylinder>
           <a-plane id="reset-label-2" position="0 -0.13 0.045" width="0.28" height="0.1" material="shader: flat"></a-plane>
         </a-entity>
 
-        <!-- ¡RBOL DE NAVIDAD HECHO DE MOLDES Y CONOS DE PASTELERÕA -->
+        <!-- √ÅRBOL DE NAVIDAD HECHO DE MOLDES Y CONOS DE PASTELER√çA -->
         <a-entity position="-2.25 0 -7.95">
           <a-cylinder position="0 0.12 0" radius="0.26" height="0.24" material="color: #8b2635; roughness: 0.5"></a-cylinder>
           <a-cone position="0 0.55 0" radius-bottom="0.52" radius-top="0.16" height="0.65" material="color: #1e6b38; metalness: 0.35; roughness: 0.4"></a-cone>
@@ -356,7 +356,7 @@
           <a-sphere position="-0.22 1.02 0.2" radius="0.05" material="color: #ff477e; emissive: #aa1144; emissiveIntensity: 0.5"></a-sphere>
         </a-entity>
 
-        <!-- ENCIMERA IZQUIERDA SALA 2 CON POLVORONES Y ROSC”N -->
+        <!-- ENCIMERA IZQUIERDA SALA 2 CON POLVORONES Y ROSC√ìN -->
         <a-entity position="-2.45 0 -5.8">
           <a-box position="0 0.825 0" width="0.9" height="0.05" depth="2.2" class="steel-mat" material="metalness: 0.78; roughness: 0.28"></a-box>
           <a-cylinder position="-0.38 0.41 -1.0" radius="0.03" height="0.82" class="steel-mat" material="metalness: 0.8"></a-cylinder>
@@ -369,7 +369,7 @@
           <a-torus position="0 0.89 -0.45" rotation="90 0 0" radius="0.16" radius-tubular="0.05" material="color: #d68c45; roughness: 0.7"></a-torus>
         </a-entity>
 
-        <!-- CRÕTICO GASTRON”MICO GRU—”N (NPC MULTIPRIMITIVA) -->
+        <!-- CR√çTICO GASTRON√ìMICO GRU√ë√ìN (NPC MULTIPRIMITIVA) -->
         <a-entity id="critic-npc" position="1.75 0 -6.45" rotation="0 -35 0">
           <a-entity id="critic-body">
             <a-cylinder position="-0.11 0.38 0" radius="0.065" height="0.76" material="color: #1f242d"></a-cylinder>
@@ -439,20 +439,20 @@
       <!-- SALA 3: CINTA DE LOS POLVORONES EXPLOSIVOS (Z: -9 a -15)  -->
       <!-- ========================================================= -->
       <a-entity id="sala-3">
-        <!-- MONITOR DIAGN”STICO SALA 3 -->
+        <!-- MONITOR DIAGN√ìSTICO SALA 3 -->
         <a-entity position="-1.4 2.1 -14.91">
           <a-box width="2.1" height="0.96" depth="0.05" material="color: #1b2430; metalness: 0.6"></a-box>
           <a-plane id="monitor-3" position="0 0 0.03" width="1.98" height="0.86" material="shader: flat"></a-plane>
         </a-entity>
 
-        <!-- BOT”N ROJO EMERGENCIA REINICIAR (SALA 3) -->
+        <!-- BOT√ìN ROJO EMERGENCIA REINICIAR (SALA 3) -->
         <a-entity position="2.86 1.05 -10.8" rotation="0 -90 0">
           <a-box width="0.34" height="0.44" depth="0.08" material="color: #2b323b; metalness: 0.5"></a-box>
           <a-cylinder id="btn-reset-3" class="clickable reset-btn" position="0 0.06 0.06" rotation="90 0 0" radius="0.085" height="0.08" material="color: #e61919; emissive: #aa0000; emissiveIntensity: 0.7"></a-cylinder>
           <a-plane id="reset-label-3" position="0 -0.13 0.045" width="0.28" height="0.1" material="shader: flat"></a-plane>
         </a-entity>
 
-        <!-- ¡RBOL NAVIDE—O DE MOLDES 2 -->
+        <!-- √ÅRBOL NAVIDE√ëO DE MOLDES 2 -->
         <a-entity position="2.25 0 -14.1">
           <a-cylinder position="0 0.12 0" radius="0.26" height="0.24" material="color: #8b2635"></a-cylinder>
           <a-cone position="0 0.55 0" radius-bottom="0.5" radius-top="0.15" height="0.65" material="color: #1e6b38; metalness: 0.35"></a-cone>
@@ -481,7 +481,7 @@
           <!-- Barandillas de seguridad -->
           <a-box position="0 0.89 -0.47" width="4.4" height="0.08" depth="0.04" material="color: #f4a261; metalness: 0.5"></a-box>
           <a-box position="0 0.89 0.47" width="4.4" height="0.08" depth="0.04" material="color: #f4a261; metalness: 0.5"></a-box>
-          <!-- Banda mÛvil con textura procedural -->
+          <!-- Banda m√≥vil con textura procedural -->
           <a-plane id="conveyor-belt" position="0 0.85 0" rotation="-90 0 0" width="4.35" height="0.88" material="roughness: 0.85; metalness: 0.08"></a-plane>
           <!-- Rodillos laterales visibles -->
           <a-cylinder position="-2.2 0.79 0" rotation="90 0 0" radius="0.06" height="0.92" material="color: #99a6b3; metalness: 0.9"></a-cylinder>
@@ -498,7 +498,7 @@
           <a-box position="0 0.96 0.48" width="0.92" height="0.56" depth="0.05" material="color: #1a120d"></a-box>
           <a-plane position="0 0.96 0.51" width="0.82" height="0.46" material="color: #ff6a00; emissive: #ff4500; emissiveIntensity: 2.2"></a-plane>
           <a-entity light="type: point; color: #ff6a00; intensity: 0.9; distance: 4" position="0 0.96 0.75"></a-entity>
-          <!-- Marco met·lico y guirnalda superior -->
+          <!-- Marco met√°lico y guirnalda superior -->
           <a-box position="0 1.4 0.49" width="1.15" height="0.12" depth="0.04" material="color: #a8b6c4; metalness: 0.8"></a-box>
           <a-torus position="0 1.72 0.5" radius="0.18" radius-tubular="0.035" material="color: #1f7a38; roughness: 0.7"></a-torus>
           <a-sphere position="0 1.88 0.53" radius="0.035" material="color: #e63946"></a-sphere>
@@ -510,11 +510,11 @@
         <!-- AVISO FLOTANTE SALA 3 -->
         <a-plane id="sala3-alert" visible="false" position="0 1.65 -11.4" width="1.4" height="0.28" material="shader: flat; transparent: true"></a-plane>
 
-        <!-- ROSC”N DE REYES DORADO GIGANTE (PREMIO FINAL) -->
+        <!-- ROSC√ìN DE REYES DORADO GIGANTE (PREMIO FINAL) -->
         <a-entity id="victory-roscon" visible="false" position="0 1.05 -10.8">
           <a-cylinder position="0 -0.15 0" radius="0.46" height="0.05" material="color: #ffd166; metalness: 0.9; roughness: 0.2"></a-cylinder>
           <a-torus position="0 0 0" rotation="90 0 0" radius="0.34" radius-tubular="0.12" material="color: #e29d3e; emissive: #aa6600; emissiveIntensity: 0.35; roughness: 0.45; metalness: 0.2"></a-torus>
-          <!-- Az˙car y frutas escarchadas -->
+          <!-- Az√∫car y frutas escarchadas -->
           <a-box position="0.34 0.11 0" width="0.09" height="0.04" depth="0.06" rotation="0 20 0" material="color: #e63946; emissive: #990011; emissiveIntensity: 0.4"></a-box>
           <a-box position="-0.34 0.11 0" width="0.09" height="0.04" depth="0.06" rotation="0 -25 0" material="color: #2ec4b6; emissive: #007766; emissiveIntensity: 0.4"></a-box>
           <a-box position="0 0.11 0.34" width="0.09" height="0.04" depth="0.06" rotation="0 80 0" material="color: #ff9f1c; emissive: #aa5500; emissiveIntensity: 0.4"></a-box>
@@ -532,12 +532,12 @@
         <a-box width="2.15" height="1.28" depth="0.06" material="color: #0b192c; metalness: 0.5; roughness: 0.3"></a-box>
         <a-box position="0 0 0.01" width="2.22" height="1.35" depth="0.03" material="color: #ffd166; emissive: #ffb703; emissiveIntensity: 0.4"></a-box>
         <a-plane id="endgame-header" position="0 0.24 0.042" width="1.96" height="0.62" material="shader: flat"></a-plane>
-        <!-- BotÛn principal (Verde en victoria, Rojo/Naranja en timeout) -->
+        <!-- Bot√≥n principal (Verde en victoria, Rojo/Naranja en timeout) -->
         <a-entity id="end-btn-primary" class="clickable" position="0 -0.22 0.055">
           <a-box id="end-btn-primary-box" width="1.55" height="0.24" depth="0.04" material="color: #198754; emissive: #0f5132; emissiveIntensity: 0.45"></a-box>
           <a-plane id="end-btn-primary-tex" position="0 0 0.025" width="1.5" height="0.21" material="shader: flat"></a-plane>
         </a-entity>
-        <!-- BotÛn secundario azul (VOLVER AL MENU) -->
+        <!-- Bot√≥n secundario azul (VOLVER AL MENU) -->
         <a-entity id="end-btn-secondary" class="clickable" position="0 -0.48 0.055">
           <a-box width="1.05" height="0.18" depth="0.04" material="color: #0d6efd; emissive: #084298; emissiveIntensity: 0.45"></a-box>
           <a-plane id="end-btn-secondary-tex" position="0 0 0.025" width="1.0" height="0.16" material="shader: flat"></a-plane>
@@ -552,7 +552,7 @@
       'use strict';
 
       // =========================================================================
-      // 1. GENERADOR DE AUDIO SINT…TICO (WEB AUDIO API)
+      // 1. GENERADOR DE AUDIO SINT√âTICO (WEB AUDIO API)
       // =========================================================================
       const SoundFX = {
         ctx: null,
@@ -659,7 +659,7 @@
         }
       };
 
-      // Desbloqueo autom·tico de audio en cualquier gesto
+      // Desbloqueo autom√°tico de audio en cualquier gesto
       ['click', 'keydown', 'touchstart'].forEach(ev => {
         window.addEventListener(ev, () => SoundFX.init(), { once: false, passive: true });
       });
@@ -794,7 +794,7 @@
         for (let x = 0; x < 512; x += 64) {
           ctx.fillRect(x, 0, 14, 256);
         }
-        // Flechas de direcciÛn hacia la derecha (+X)
+        // Flechas de direcci√≥n hacia la derecha (+X)
         ctx.strokeStyle = '#ff9f1c';
         ctx.lineWidth = 6;
         for (let x = 32; x < 512; x += 128) {
@@ -836,7 +836,7 @@
       }
 
       // =========================================================================
-      // 3. ESTADO GLOBAL DEL ESCAPE ROOM Y CONFIGURACI”N
+      // 3. ESTADO GLOBAL DEL ESCAPE ROOM Y CONFIGURACI√ìN
       // =========================================================================
       const GAME = {
         timeLeft: 180,
@@ -868,41 +868,41 @@
 
       const RIDDLES = [
         {
-          q: '1/3 ∑ øQuÈ fruto seco molido con az˙car forma el alma del mazap·n navideÒo?',
-          options: ['A) Almendra', 'B) PiÒÛn verde', 'C) Pipas de girasol', 'D) Bellota dulce'],
+          q: '1/3 ¬∑ ¬øQu√© fruto seco molido con az√∫car forma el alma del mazap√°n navide√±o?',
+          options: ['A) Almendra', 'B) Pi√±√≥n verde', 'C) Pipas de girasol', 'D) Bellota dulce'],
           correct: 0,
-          criticOk: '°Mmm! Almendra Marcona... Aceptable para ser aprendiz.',
-          criticBad: '°SACRILEGIO! øCÛmo osas fallar eso en un obrador?!'
+          criticOk: '¬°Mmm! Almendra Marcona... Aceptable para ser aprendiz.',
+          criticBad: '¬°SACRILEGIO! ¬øC√≥mo osas fallar eso en un obrador?!'
         },
         {
-          q: '2/3 ∑ øQuÈ aroma cÌtrico y floral da su perfume tradicional al RoscÛn de Reyes?',
-          options: ['A) Esencia de ajo', 'B) Agua de azahar', 'C) Vinagre de MÛdena', 'D) PimentÛn dulce'],
+          q: '2/3 ¬∑ ¬øQu√© aroma c√≠trico y floral da su perfume tradicional al Rosc√≥n de Reyes?',
+          options: ['A) Esencia de ajo', 'B) Agua de azahar', 'C) Vinagre de M√≥dena', 'D) Piment√≥n dulce'],
           correct: 1,
-          criticOk: '°TouchÈ! Agua de azahar. Casi lloro de emociÛn...',
-          criticBad: '°HORROR! °Mi paladar exige una indemnizaciÛn!'
+          criticOk: '¬°Touch√©! Agua de azahar. Casi lloro de emoci√≥n...',
+          criticBad: '¬°HORROR! ¬°Mi paladar exige una indemnizaci√≥n!'
         },
         {
-          q: '3/3 ∑ øQuÈ textura debe tener un polvorÛn bien horneado antes de deshacerse en la boca?',
-          options: ['A) LÌquido', 'B) Gomoso', 'C) Arenoso y tierno', 'D) Duro como turrÛn piedra'],
+          q: '3/3 ¬∑ ¬øQu√© textura debe tener un polvor√≥n bien horneado antes de deshacerse en la boca?',
+          options: ['A) L√≠quido', 'B) Gomoso', 'C) Arenoso y tierno', 'D) Duro como turr√≥n piedra'],
           correct: 2,
-          criticOk: '°Bravo! Toma el rodillo y salva los dulces de la cinta.',
-          criticBad: '°DESASTRE CULINARIO! °Me va a dar algo!'
+          criticOk: '¬°Bravo! Toma el rodillo y salva los dulces de la cinta.',
+          criticBad: '¬°DESASTRE CULINARIO! ¬°Me va a dar algo!'
         }
       ];
 
       const CRITIC_LINES = [
-        '°Estos polvorones est·n m·s secos que el desierto!',
-        'øPasas en el roscÛn? °QuÈ vulgaridad navideÒa!',
-        '°Otro villancico m·s y me como mi propio bloc!'
+        '¬°Estos polvorones est√°n m√°s secos que el desierto!',
+        '¬øPasas en el rosc√≥n? ¬°Qu√© vulgaridad navide√±a!',
+        '¬°Otro villancico m√°s y me como mi propio bloc!'
       ];
 
-      // Superficies de colisiÛn fÌsicas para objetos soltados (AABBs)
+      // Superficies de colisi√≥n f√≠sicas para objetos soltados (AABBs)
       const SURFACES = [
         // Encimera central Sala 1
         { minX: -0.95, maxX: 0.95, minZ: -0.7, maxZ: 0.3, topY: 0.85 },
         // Encimera derecha Sala 1
         { minX: 2.0, maxX: 2.9, minZ: -1.7, maxZ: 0.9, topY: 0.85 },
-        // EstanterÌa Sala 1 (balda superior / media)
+        // Estanter√≠a Sala 1 (balda superior / media)
         { minX: -2.88, maxX: -2.22, minZ: 0.85, maxZ: 1.95, topY: 1.77 },
         // Encimera izquierda Sala 2
         { minX: -2.9, maxX: -2.0, minZ: -6.9, maxZ: -4.7, topY: 0.85 },
@@ -915,7 +915,7 @@
       ];
 
       // =========================================================================
-      // 4. COMPONENTE DE LOCOMOCI”N PICO NEO 3 PRO + MODO PC + LÕMITES DE SALA
+      // 4. COMPONENTE DE LOCOMOCI√ìN PICO NEO 3 PRO + MODO PC + L√çMITES DE SALA
       // =========================================================================
       AFRAME.registerComponent('vr-locomotion', {
         init() {
@@ -983,7 +983,7 @@
           if (this.keys['KeyA'] || this.keys['ArrowLeft']) moveX -= 1;
           if (this.keys['KeyD'] || this.keys['ArrowRight']) moveX += 1;
 
-          // Giro por pasos 30∞ con joystick derecho (o teclas Q/E opcionales)
+          // Giro por pasos 30¬∞ con joystick derecho (o teclas Q/E opcionales)
           if (Math.abs(rx) > 0.65 && this.snapReady) {
             rig.rotation.y -= Math.sign(rx) * THREE.MathUtils.degToRad(30);
             this.snapReady = false;
@@ -991,13 +991,13 @@
             this.snapReady = true;
           }
 
-          // Desplazamiento suave seg˙n direcciÛn horizontal de la c·mara
+          // Desplazamiento suave seg√∫n direcci√≥n horizontal de la c√°mara
           if (Math.abs(moveX) > 0.12 || Math.abs(moveZ) > 0.12) {
             cam.object3D.getWorldDirection(this.fwd);
             this.fwd.y = 0;
             if (this.fwd.lengthSq() > 0.0001) this.fwd.normalize();
-            // getWorldDirection apunta -Z en Three.js camera; invertimos seg˙n convenciÛn
-            // Nota: en Three.js camera.getWorldDirection devuelve hacia donde mira la c·mara!
+            // getWorldDirection apunta -Z en Three.js camera; invertimos seg√∫n convenci√≥n
+            // Nota: en Three.js camera.getWorldDirection devuelve hacia donde mira la c√°mara!
             this.right.crossVectors(this.fwd, new THREE.Vector3(0, 1, 0)).normalize();
 
             const speed = 2.6;
@@ -1009,7 +1009,7 @@
             rig.position.addScaledVector(this.right, nx * speed * dt);
           }
 
-          // ColisiÛn y lÌmites estrictos de las 3 salas y puertas
+          // Colisi√≥n y l√≠mites estrictos de las 3 salas y puertas
           const p = rig.position;
           p.x = THREE.MathUtils.clamp(p.x, -2.58, 2.58);
           p.z = THREE.MathUtils.clamp(p.z, -14.55, 2.58);
@@ -1029,9 +1029,9 @@
             else p.z = -9.34;
           }
 
-          // Obst·culo suave: encimera central Sala 1 (evitar atravesar bloque central)
+          // Obst√°culo suave: encimera central Sala 1 (evitar atravesar bloque central)
           this.pushOutBox(p, -1.12, 1.12, -0.82, 0.42);
-          // Obst·culo suave: cinta transportadora Sala 3
+          // Obst√°culo suave: cinta transportadora Sala 3
           this.pushOutBox(p, -2.42, 2.15, -12.88, -11.72);
 
           // Actualizar sala actual
@@ -1055,7 +1055,7 @@
       });
 
       // =========================================================================
-      // 5. SISTEMA PROPIO DE AGARRE, FÕSICAS Y SNAP ZONES (SIN LIBRERÕAS EXTERNAS)
+      // 5. SISTEMA PROPIO DE AGARRE, F√çSICAS Y SNAP ZONES (SIN LIBRER√çAS EXTERNAS)
       // =========================================================================
       AFRAME.registerComponent('grabbable-item', {
         schema: {
@@ -1099,19 +1099,19 @@
           const dt = Math.min(dtMs / 1000, 0.04);
           const pos = this.el.object3D.position;
 
-          // Gravedad -9.8 m/s≤
+          // Gravedad -9.8 m/s¬≤
           this.vel.y += -9.8 * dt;
           const prevY = pos.y;
           pos.addScaledVector(this.vel, dt);
 
-          // LÌmites laterales de las salas para que no se pierda fuera del obrador
+          // L√≠mites laterales de las salas para que no se pierda fuera del obrador
           pos.x = THREE.MathUtils.clamp(pos.x, -2.85, 2.85);
           pos.z = THREE.MathUtils.clamp(pos.z, -14.85, 2.85);
 
           const h = this.data.halfHeight;
           let resting = false;
 
-          // ColisiÛn contra encimeras y estanterÌas
+          // Colisi√≥n contra encimeras y estanter√≠as
           for (const s of SURFACES) {
             if (pos.x >= s.minX && pos.x <= s.maxX && pos.z >= s.minZ && pos.z <= s.maxZ) {
               if (prevY - h >= s.topY - 0.12 && pos.y - h <= s.topY && this.vel.y <= 0) {
@@ -1170,7 +1170,7 @@
             if (dist < this.data.radius + 0.35) nearCorrect = true;
 
             if (dist < this.data.radius) {
-              // Encaje magnÈtico!
+              // Encaje magn√©tico!
               this.snapped = true;
               comp.isSnapped = true;
               comp.isHeld = false;
@@ -1214,7 +1214,7 @@
 
           const tryGrab = () => {
             SoundFX.init();
-            // Si el raycaster est· sobre un botÛn clickable, priorizar botÛn
+            // Si el raycaster est√° sobre un bot√≥n clickable, priorizar bot√≥n
             const rc = this.el.components.raycaster;
             if (rc && rc.intersectedEls && rc.intersectedEls.length > 0) {
               const hit = rc.intersectedEls.find(el => el.classList.contains('clickable'));
@@ -1355,7 +1355,7 @@
             cl.appendChild(fixture);
           });
 
-          // Guirnaldas LED c·lidas navideÒas en las paredes laterales
+          // Guirnaldas LED c√°lidas navide√±as en las paredes laterales
           const gc = document.getElementById('garlands-container');
           const colors = ['#ffd166', '#ff4d6d', '#4cc9f0', '#52b788'];
           [-2.92, 2.92].forEach(xSide => {
@@ -1372,7 +1372,7 @@
         },
 
         initCanvasPanels() {
-          // Cartel EGIBIDE ∑ OBRADOR DE NAVIDAD
+          // Cartel EGIBIDE ¬∑ OBRADOR DE NAVIDAD
           const sign = createDynamicBoard(document.getElementById('egibide-sign-text'), 512, 256);
           sign.ctx.clearRect(0, 0, 512, 256);
           sign.ctx.fillStyle = '#0e2442';
@@ -1386,18 +1386,18 @@
           sign.ctx.fillText('OBRADOR DE NAVIDAD', 256, 155);
           sign.ctx.fillStyle = '#3c6e71';
           sign.ctx.font = '22px sans-serif';
-          sign.ctx.fillText('HostelerÌa y PastelerÌa ∑ FP', 256, 202);
+          sign.ctx.fillText('Hosteler√≠a y Pasteler√≠a ¬∑ FP', 256, 202);
           sign.tex.needsUpdate = true;
 
-          // Etiquetas pequeÒas
+          // Etiquetas peque√±as
           this.drawBadge('reader-label', 'LECTOR LLAVE', '#081b2e', '#00e5ff');
           this.drawBadge('pedestal-label', 'RODILLO', '#1a2533', '#ffd166');
           ['reset-label-1', 'reset-label-2', 'reset-label-3'].forEach(id => {
             this.drawBadge(id, 'REINICIAR', '#220909', '#ff6b6b');
           });
-          this.drawBadge('scare-banner', '°EST¡ CRUDO!', '#590000', '#ffdd00', 48);
+          this.drawBadge('scare-banner', '¬°EST√Å CRUDO!', '#590000', '#ffdd00', 48);
 
-          // Boards din·micos
+          // Boards din√°micos
           createDynamicBoard(document.getElementById('hud-timer'), 512, 100);
           createDynamicBoard(document.getElementById('monitor-1'), 640, 320);
           createDynamicBoard(document.getElementById('monitor-2'), 640, 320);
@@ -1416,7 +1416,7 @@
           createDynamicBoard(document.getElementById('end-btn-secondary-tex'), 420, 80);
 
           this.drawFreezer(-40);
-          this.drawSpeechBubble('elf-bubble', '°Brrr! °El congelador est· a -40 ∞C! °Usa el soplete en el hielo!', '#102a43', '#bde0fe');
+          this.drawSpeechBubble('elf-bubble', '¬°Brrr! ¬°El congelador est√° a -40 ¬∞C! ¬°Usa el soplete en el hielo!', '#102a43', '#bde0fe');
           this.drawSpeechBubble('critic-bubble', CRITIC_LINES[0], '#2c1428', '#ffe8d6');
           this.updateMeltProgress();
           this.updateHUD();
@@ -1447,9 +1447,9 @@
           b.ctx.fillStyle = temp < 0 ? '#66e3ff' : '#5cff8d';
           b.ctx.font = 'bold 46px monospace';
           b.ctx.textAlign = 'center';
-          b.ctx.fillText(`${temp > 0 ? '+' : ''}${temp} ∞C`, 128, 72);
+          b.ctx.fillText(`${temp > 0 ? '+' : ''}${temp} ¬∞C`, 128, 72);
           b.ctx.font = '18px sans-serif';
-          b.ctx.fillText(temp < 0 ? '°SABOTEADO!' : 'TEMPERATURA OK', 128, 108);
+          b.ctx.fillText(temp < 0 ? '¬°SABOTEADO!' : 'TEMPERATURA OK', 128, 108);
           b.tex.needsUpdate = true;
         },
 
@@ -1524,7 +1524,7 @@
           ctx.fillStyle = '#e0f2fe';
           ctx.font = 'bold 26px sans-serif';
           ctx.textAlign = 'right';
-          ctx.fillText(`SALA ${GAME.currentRoom}/3 ∑ EGIBIDE`, 484, 59);
+          ctx.fillText(`SALA ${GAME.currentRoom}/3 ¬∑ EGIBIDE`, 484, 59);
           tex.needsUpdate = true;
         },
 
@@ -1561,7 +1561,7 @@
           const p1 = GAME.door1Open ? '2/2 (DESBLOQUEADA)' : (GAME.iceMelted ? '1/2 (Lleva la llave al lector)' : '0/2');
           this.drawMonitor(
             'monitor-1',
-            'SALA 1/3 ∑ COCINA CONGELADA',
+            'SALA 1/3 ¬∑ COCINA CONGELADA',
             `Progreso: ${p1}`,
             [
               '1. Coge el SOPLETE en la encimera derecha.',
@@ -1572,14 +1572,14 @@
           );
 
           // Monitor 2
-          const p2 = GAME.door2Open ? '3/3 (DESBLOQUEADA)' : `${GAME.riddleIdx}/3 ∑ Fallos: ${GAME.riddleErrors}/3`;
+          const p2 = GAME.door2Open ? '3/3 (DESBLOQUEADA)' : `${GAME.riddleIdx}/3 ¬∑ Fallos: ${GAME.riddleErrors}/3`;
           this.drawMonitor(
             'monitor-2',
-            'SALA 2/3 ∑ EL CRÕTICO GRU—”N',
+            'SALA 2/3 ¬∑ EL CR√çTICO GRU√ë√ìN',
             `Acertijos: ${p2}`,
             [
-              '1. Responde los 3 acertijos de reposterÌa.',
-              '2. °Cuidado! 3 fallos activan un susto y reinician.',
+              '1. Responde los 3 acertijos de reposter√≠a.',
+              '2. ¬°Cuidado! 3 fallos activan un susto y reinician.',
               '3. Al ganar, coge el RODILLO GIGANTE del pedestal.'
             ],
             GAME.door2Open ? '#38d399' : '#f4a261'
@@ -1588,12 +1588,12 @@
           // Monitor 3
           this.drawMonitor(
             'monitor-3',
-            'SALA 3/3 ∑ CINTA EXPLOSIVA',
+            'SALA 3/3 ¬∑ CINTA EXPLOSIVA',
             `Sabotajes eliminados: ${GAME.sabotagesCleared}/${GAME.sabotageTarget}`,
             [
               '1. Usa el RODILLO GIGANTE para golpear los',
-              '   turrones rojos y bombas de carbÛn en la cinta.',
-              '2. °No golpees polvorones dorados ni roscones!'
+              '   turrones rojos y bombas de carb√≥n en la cinta.',
+              '2. ¬°No golpees polvorones dorados ni roscones!'
             ],
             GAME.victory ? '#38d399' : '#ff6b6b'
           );
@@ -1613,7 +1613,7 @@
             ctx.fillStyle = '#52e58d';
             ctx.font = 'bold 34px sans-serif';
             ctx.textAlign = 'center';
-            ctx.fillText('°PRUEBA SUPERADA!', canvas.width / 2, 78);
+            ctx.fillText('¬°PRUEBA SUPERADA!', canvas.width / 2, 78);
             ctx.fillStyle = '#ffffff';
             ctx.font = '25px sans-serif';
             ctx.fillText('Coge el RODILLO GIGANTE del pedestal y avanza.', canvas.width / 2, 134);
@@ -1657,7 +1657,7 @@
             });
           });
 
-          // Snap Zone llave magnÈtica Sala 1 -> desbloquea Puerta 1
+          // Snap Zone llave magn√©tica Sala 1 -> desbloquea Puerta 1
           document.getElementById('snap-keycard').addEventListener('snapped', () => {
             if (GAME.door1Open) return;
             GAME.door1Open = true;
@@ -1667,7 +1667,7 @@
             document.getElementById('room1-light').setAttribute('light', 'color: #fff2dc; intensity: 1.3');
             document.getElementById('frost-overlay').setAttribute('visible', 'false');
             this.drawFreezer(4);
-            this.drawSpeechBubble('elf-bubble', '°Hurra! °Ya no tengo frÌo! °Adelante a la Sala 2!', '#103824', '#c8ffdc');
+            this.drawSpeechBubble('elf-bubble', '¬°Hurra! ¬°Ya no tengo fr√≠o! ¬°Adelante a la Sala 2!', '#103824', '#c8ffdc');
             this.updateAllMonitors();
           });
 
@@ -1710,7 +1710,7 @@
             });
           });
 
-          // Modo PC: clic izquierdo para coger/soltar grabbable delante de la c·mara
+          // Modo PC: clic izquierdo para coger/soltar grabbable delante de la c√°mara
           const scene = document.getElementById('scene');
           scene.addEventListener('click', evt => {
             if (GAME.ended) return;
@@ -1728,7 +1728,7 @@
               hitGrabbable = rc.intersectedEls.find(el => el.classList.contains('grabbable'));
             }
 
-            // Si pulsÛ botÛn UI clickable, dejar que el evento click del botÛn haga su trabajo
+            // Si puls√≥ bot√≥n UI clickable, dejar que el evento click del bot√≥n haga su trabajo
             if (hitClickable) return;
 
             // Si ya sostiene un objeto en PC -> soltarlo
@@ -1743,7 +1743,7 @@
               return;
             }
 
-            // Si apunta a un objeto grabbable -> cogerlo al anchor de c·mara
+            // Si apunta a un objeto grabbable -> cogerlo al anchor de c√°mara
             if (hitGrabbable) {
               const comp = hitGrabbable.components['grabbable-item'];
               if (comp && comp.data.active && !comp.isSnapped) {
@@ -1773,7 +1773,7 @@
           const kind = isSabotage ? (Math.random() < 0.5 ? 'bomb' : 'turron') : (Math.random() < 0.5 ? 'polvoron' : 'roscon');
 
           if (kind === 'bomb') {
-            // Bomba de carbÛn humeante
+            // Bomba de carb√≥n humeante
             el.innerHTML = `
               <a-sphere position="0 0.12 0" radius="0.12" material="color: #1c1f24; roughness: 0.9"></a-sphere>
               <a-cylinder position="0 0.24 0" radius="0.025" height="0.05" material="color: #555; metalness: 0.8"></a-cylinder>
@@ -1781,21 +1781,21 @@
               <a-sphere position="0.03 0.36 0" radius="0.045" material="color: #777; transparent: true; opacity: 0.45"></a-sphere>
             `;
           } else if (kind === 'turron') {
-            // TurrÛn-ladrillo rojo parpadeante
+            // Turr√≥n-ladrillo rojo parpadeante
             el.innerHTML = `
               <a-box position="0 0.08 0" width="0.28" height="0.12" depth="0.14" material="color: #b80c09; emissive: #ff1e00; emissiveIntensity: 0.9; roughness: 0.5"></a-box>
               <a-box position="0 0.145 0" width="0.24" height="0.015" depth="0.06" material="color: #ffd166; emissive: #ffaa00; emissiveIntensity: 0.8"></a-box>
               <a-sphere class="fuse-spark" position="0 0.18 0" radius="0.032" material="color: #ff0000; emissive: #ff2200; emissiveIntensity: 2.5"></a-sphere>
             `;
           } else if (kind === 'polvoron') {
-            // PolvorÛn dorado bueno en bandeja
+            // Polvor√≥n dorado bueno en bandeja
             el.innerHTML = `
               <a-cylinder position="0 0.015 0" radius="0.15" height="0.02" material="color: #d9e2ec; metalness: 0.75"></a-cylinder>
               <a-cylinder position="-0.04 0.06 0" radius="0.055" height="0.05" material="color: #e4b56e; roughness: 0.85"></a-cylinder>
               <a-cylinder position="0.06 0.06 0.03" radius="0.055" height="0.05" material="color: #e4b56e; roughness: 0.85"></a-cylinder>
             `;
           } else {
-            // Mini RoscÛn navideÒo bueno
+            // Mini Rosc√≥n navide√±o bueno
             el.innerHTML = `
               <a-cylinder position="0 0.015 0" radius="0.16" height="0.02" material="color: #d9e2ec; metalness: 0.75"></a-cylinder>
               <a-torus position="0 0.07 0" rotation="90 0 0" radius="0.1" radius-tubular="0.038" material="color: #d88c3a; roughness: 0.7"></a-torus>
@@ -1866,18 +1866,18 @@
           header.ctx.textAlign = 'center';
 
           if (isVictory) {
-            // ConexiÛn obligatoria con EgibideVR
+            // Conexi√≥n obligatoria con EgibideVR
             const info = window.EgibideVR ? window.EgibideVR.registrarVictoria() : { haySiguiente: false };
 
             header.ctx.fillStyle = '#4ef08e';
             header.ctx.font = 'bold 50px sans-serif';
-            header.ctx.fillText('°SALA TERMINADA!', 350, 78);
+            header.ctx.fillText('¬°SALA TERMINADA!', 350, 78);
             header.ctx.fillStyle = '#ffd166';
             header.ctx.font = 'bold 30px sans-serif';
             header.ctx.fillText(`Tiempo restante: ${this.formatTime(GAME.timeLeft)}`, 350, 140);
             header.ctx.fillStyle = '#d8f3ff';
             header.ctx.font = '24px sans-serif';
-            header.ctx.fillText('Banquete de EGIBIDE salvado con Èxito', 350, 195);
+            header.ctx.fillText('Banquete de EGIBIDE salvado con √©xito', 350, 195);
             header.tex.needsUpdate = true;
 
             pBtnBox.setAttribute('material', 'color: #198754; emissive: #0f5132; emissiveIntensity: 0.5');
@@ -1887,7 +1887,7 @@
             pTex.ctx.font = 'bold 30px sans-serif';
             pTex.ctx.textAlign = 'center';
             pTex.ctx.textBaseline = 'middle';
-            pTex.ctx.fillText(info.haySiguiente ? 'SIGUIENTE SALA' : 'TALLER COMPLETADO ∑ MENU', 280, 45);
+            pTex.ctx.fillText(info.haySiguiente ? 'SIGUIENTE SALA' : 'TALLER COMPLETADO ¬∑ MENU', 280, 45);
             pTex.tex.needsUpdate = true;
 
             pBtn.onclick = null;
@@ -1918,13 +1918,13 @@
           } else {
             header.ctx.fillStyle = '#ff4d4d';
             header.ctx.font = 'bold 50px sans-serif';
-            header.ctx.fillText('°TIEMPO AGOTADO!', 350, 82);
+            header.ctx.fillText('¬°TIEMPO AGOTADO!', 350, 82);
             header.ctx.fillStyle = '#ffe5e5';
             header.ctx.font = '26px sans-serif';
-            header.ctx.fillText('El banquete navideÒo se ha echado a perder.', 350, 146);
+            header.ctx.fillText('El banquete navide√±o se ha echado a perder.', 350, 146);
             header.ctx.fillStyle = '#ffd166';
             header.ctx.font = '24px sans-serif';
-            header.ctx.fillText('Pulsa el botÛn para intentarlo de nuevo', 350, 195);
+            header.ctx.fillText('Pulsa el bot√≥n para intentarlo de nuevo', 350, 195);
             header.tex.needsUpdate = true;
 
             pBtnBox.setAttribute('material', 'color: #d90429; emissive: #800016; emissiveIntensity: 0.5');
@@ -1948,11 +1948,11 @@
           SoundFX.setTorchActive(false);
           SoundFX.playVictory();
 
-          // RoscÛn de Reyes dorado gigante en el centro
+          // Rosc√≥n de Reyes dorado gigante en el centro
           document.getElementById('victory-roscon').setAttribute('visible', 'true');
           spawnSparks(new THREE.Vector3(0, 1.25, -10.8), '#ffd166');
 
-          // IluminaciÛn verde de Èxito en todas las salas
+          // Iluminaci√≥n verde de √©xito en todas las salas
           ['room1-light', 'room2-light', 'room3-light'].forEach(id => {
             document.getElementById(id).setAttribute('light', 'color: #42ff7b; intensity: 1.65');
           });
@@ -1977,7 +1977,7 @@
           }
 
           if (GAME.ended) {
-            // Rotar RoscÛn dorado suavemente
+            // Rotar Rosc√≥n dorado suavemente
             const vr = document.getElementById('victory-roscon');
             if (vr && GAME.victory) vr.object3D.rotation.y += dt * 0.9;
             return;
@@ -2001,7 +2001,7 @@
             this.updateAllMonitors();
           }
 
-          // 2. AnimaciÛn puertas correderas autom·ticas
+          // 2. Animaci√≥n puertas correderas autom√°ticas
           if (GAME.door1Open && GAME.door1X < 1.48) {
             GAME.door1X = Math.min(1.48, GAME.door1X + dt * 1.6);
             document.getElementById('door-1').object3D.position.x = GAME.door1X;
@@ -2033,7 +2033,7 @@
             document.getElementById('soplete-flame').object3D.getWorldPosition(flamePos);
             document.getElementById('ice-block').object3D.getWorldPosition(icePos);
 
-            // TambiÈn comprobamos direcciÛn aproximada o cercanÌa directa (< 0.95m del centro del hielo)
+            // Tambi√©n comprobamos direcci√≥n aproximada o cercan√≠a directa (< 0.95m del centro del hielo)
             if (flamePos.distanceTo(icePos) < 0.95) {
               GAME.iceMeltProgress = Math.min(1, GAME.iceMeltProgress + dt / 3.0);
               const sc = Math.max(0.05, 1 - GAME.iceMeltProgress * 0.95);
@@ -2048,19 +2048,19 @@
                 SoundFX.setTorchActive(false);
                 SoundFX.playSnap();
                 spawnSparks(icePos, '#00e5ff');
-                // Liberar la llave magnÈtica para que sea grabbable y caiga sobre la encimera
+                // Liberar la llave magn√©tica para que sea grabbable y caiga sobre la encimera
                 const key = document.getElementById('llave-despensa');
                 key.classList.add('grabbable');
                 key.setAttribute('grabbable-item', 'halfHeight: 0.03; tag: keycard; active: true');
                 key.components['grabbable-item'].falling = true;
-                this.drawSpeechBubble('elf-bubble', '°Bien! °Coge la llave magnÈtica y acÈrcala al lector!', '#102a43', '#ffd166');
+                this.drawSpeechBubble('elf-bubble', '¬°Bien! ¬°Coge la llave magn√©tica y ac√©rcala al lector!', '#102a43', '#ffd166');
                 this.updateMeltProgress();
                 this.updateAllMonitors();
               }
             }
           }
 
-          // 4. SALA 2: Di·logos cÛmicos del crÌtico + Sustazo 2 segundos
+          // 4. SALA 2: Di√°logos c√≥micos del cr√≠tico + Sustazo 2 segundos
           if (!GAME.door2Open) {
             this.criticCycleTimer += dt;
             if (this.criticCycleTimer > 5.0) {
@@ -2079,13 +2079,13 @@
               GAME.riddleErrors = 0;
               GAME.riddleIdx = 0;
               gb.setAttribute('visible', 'false');
-              this.drawSpeechBubble('critic-bubble', '°Hmpf! °ESTABA CRUDO! Vuelve a empezar, aprendiz.', '#4a1219', '#ffd166');
+              this.drawSpeechBubble('critic-bubble', '¬°Hmpf! ¬°ESTABA CRUDO! Vuelve a empezar, aprendiz.', '#4a1219', '#ffd166');
               this.renderRiddle();
               this.updateAllMonitors();
             }
           }
 
-          // 5. SALA 3: Cinta transportadora animada, dulces y colisiÛn con rodillo
+          // 5. SALA 3: Cinta transportadora animada, dulces y colisi√≥n con rodillo
           if (this.conveyorTex) {
             this.conveyorTex.offset.x -= dt * 0.72;
           }
@@ -2095,7 +2095,7 @@
             if (this.alertTimer <= 0) document.getElementById('sala3-alert').setAttribute('visible', 'false');
           }
 
-          // AnimaciÛn de swing en PC (barra espaciadora)
+          // Animaci√≥n de swing en PC (barra espaciadora)
           if (GAME.pcSwingTimer > 0) {
             GAME.pcSwingTimer -= dt;
             const anchor = document.getElementById('pc-hold-anchor');
@@ -2117,7 +2117,7 @@
             }
           }
 
-          // Calcular posiciÛn y velocidad del rodillo gigante
+          // Calcular posici√≥n y velocidad del rodillo gigante
           const rodillo = document.getElementById('rodillo-gigante');
           const rodilloPos = new THREE.Vector3();
           const rodilloRight = new THREE.Vector3();
@@ -2131,7 +2131,7 @@
             }
             this.rodilloPrevPos.copy(rodilloPos);
             this.rodilloHasPrev = true;
-            // Eje longitudinal local X del rodillo para detectar colisiÛn a lo largo del cilindro
+            // Eje longitudinal local X del rodillo para detectar colisi√≥n a lo largo del cilindro
             rodilloRight.set(1, 0, 0).applyQuaternion(rodillo.object3D.getWorldQuaternion(new THREE.Quaternion()));
           }
 
@@ -2153,7 +2153,7 @@
                 }
               }
 
-              // ColisiÛn con el rodillo gigante (por distancia al segmento + velocidad/sujeciÛn)
+              // Colisi√≥n con el rodillo gigante (por distancia al segmento + velocidad/sujeci√≥n)
               if (rodilloActive && rodilloHeld) {
                 const pA = rodilloPos.clone().addScaledVector(rodilloRight, -0.26);
                 const pB = rodilloPos.clone().addScaledVector(rodilloRight, 0.26);
@@ -2177,7 +2177,7 @@
                     }
                   } else {
                     SoundFX.playHitGood();
-                    this.showSala3Alert('°Cuidado! °Ese dulce navideÒo era bueno!', '#ffd166');
+                    this.showSala3Alert('¬°Cuidado! ¬°Ese dulce navide√±o era bueno!', '#ffd166');
                   }
                 }
               }
