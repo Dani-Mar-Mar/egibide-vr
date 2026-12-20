@@ -373,7 +373,7 @@
     </a-entity>
 
     <!-- ========================================================= -->
-    <!-- CÁMARA SUBTERRÁNEA: PISCINA DE AGUA Y ESQUELETOS (y=-22)  -->
+    <!-- CÁMARA SUBTERRÁNEA: PISCINA DE AGUA Y PUESTOS DE INSPECCIÓN (y=-22) -->
     <!-- ========================================================= -->
     <a-entity id="underground-cistern">
       <!-- Suelo alrededor de la piscina (y = -22, piscina ocupa x: -1.2..1.2, z: 0.35..2.55) -->
@@ -405,31 +405,29 @@
       <a-light id="cisternLight" type="point" color="#38bdf8" intensity="1.5" distance="11" position="0 -19.2 1.0"></a-light>
       <a-light id="rackLight" type="point" color="#fbbf24" intensity="1.1" distance="4.5" position="1.85 -20.6 1.45"></a-light>
 
-      <!-- ARMERÍA / SOPORTE DE ARMAS JUNTO A LA PISCINA (y = -21.20) -->
+      <!-- SOPORTE DE HERRAMIENTAS DE INSPECCIÓN JUNTO A LA PISCINA -->
       <a-entity position="1.85 -22 1.45">
         <a-box position="0 0.40 0" width="0.56" height="0.80" depth="0.85" color="#1e293b" material="metalness: 0.7; roughness: 0.35"></a-box>
-        <a-plane id="weaponRackLabel" position="-0.29 0.50 0" rotation="0 -90 0" width="0.65" height="0.22" material="shader: flat"></a-plane>
+        <a-plane id="inspectionRackLabel" position="-0.29 0.50 0" rotation="0 -90 0" width="0.65" height="0.22" material="shader: flat"></a-plane>
       </a-entity>
 
-      <!-- ARMA 1: MAZA DE CALDERERO (.grabbable) -->
-      <a-entity id="objHammer" class="grabbable" data-half-height="0.07" position="1.80 -21.12 1.25" rotation="0 15 0">
+      <!-- Sonda de inspección para comprobar los sensores -->
+      <a-entity id="objInspectionProbe" class="grabbable" data-half-height="0.07" position="1.80 -21.12 1.25" rotation="0 15 0">
         <a-cylinder position="0 0 0.14" rotation="90 0 0" radius="0.022" height="0.42" color="#78350f" material="roughness: 0.75"></a-cylinder>
-        <a-box position="0 0 -0.10" width="0.18" height="0.10" depth="0.10" color="#475569" material="metalness: 0.9; roughness: 0.25"></a-box>
-        <a-box position="0 0 -0.10" width="0.19" height="0.03" depth="0.11" material="color: #fbbf24; emissive: #f59e0b; emissiveIntensity: 0.8"></a-box>
+        <a-sphere position="0 0 -0.10" radius="0.055" material="color: #38bdf8; emissive: #0ea5e9; emissiveIntensity: 0.8"></a-sphere>
       </a-entity>
 
-      <!-- ARMA 2: LANZA DE PLASMA SOLDADORA (.grabbable) -->
-      <a-entity id="objPlasmaRod" class="grabbable" data-half-height="0.05" position="1.80 -21.14 1.65" rotation="0 -10 0">
-        <a-cylinder position="0 0 0.18" rotation="90 0 0" radius="0.02" height="0.34" color="#1e293b" material="metalness: 0.6; roughness: 0.4"></a-cylinder>
-        <a-cylinder position="0 0 -0.12" rotation="90 0 0" radius="0.015" height="0.32" material="color: #38bdf8; emissive: #0ea5e9; emissiveIntensity: 1.4; metalness: 0.8; roughness: 0.1"></a-cylinder>
-        <a-cone position="0 0 -0.34" rotation="-90 0 0" radius-bottom="0.025" radius-top="0.002" height="0.14" material="color: #e0f2fe; emissive: #38bdf8; emissiveIntensity: 1.8"></a-cone>
+      <!-- Calibre de soldadura para revisar los cordones -->
+      <a-entity id="objWeldGauge" class="grabbable" data-half-height="0.05" position="1.80 -21.14 1.65" rotation="0 -10 0">
+        <a-cylinder position="0 0 0.12" rotation="90 0 0" radius="0.07" height="0.18" color="#1e293b" material="metalness: 0.6; roughness: 0.4"></a-cylinder>
+        <a-cylinder position="0 0 -0.13" rotation="90 0 0" radius="0.018" height="0.34" material="color: #38bdf8; emissive: #0ea5e9; emissiveIntensity: 0.8; metalness: 0.8; roughness: 0.1"></a-cylinder>
       </a-entity>
 
-      <!-- 3 ESQUELETOS SOLDADORES (Aparecen al salir de la piscina) -->
-      <a-entity id="skeletonsContainer"></a-entity>
+      <!-- Tres puestos de comprobación de calidad -->
+      <a-entity id="inspectionStationsContainer"></a-entity>
     </a-entity>
 
-    <!-- CONTENEDOR DE CHISPAS Y HUESOS -->
+    <!-- CONTENEDOR DE PARTÍCULAS DE PROGRESO -->
     <a-entity id="sparksContainer"></a-entity>
 
     <!-- ========================================================= -->
@@ -739,7 +737,7 @@
           createTextBannerTexture('REINICIAR OBJETOS', '#0f172a', '#fca5a5', '', 68)
         );
         applyTex(
-          document.getElementById('weaponRackLabel'),
+          document.getElementById('inspectionRackLabel'),
           createTextBannerTexture('HERRAMIENTAS DE TALLER', '#0f172a', '#fde047', 'Reinicia los sensores', 58)
         );
         applyTex(
@@ -965,7 +963,7 @@
           { minX: -2.86, maxX: -2.24, minZ: -1.40, maxZ: 0.40, topY: 1.15 },
           { minX: -2.86, maxX: -2.24, minZ: -1.40, maxZ: 0.40, topY: 0.55 },
           { minX: 1.15, maxX: 1.68, minZ: -1.32, maxZ: -0.78, topY: 0.88 },
-          // Soporte de armas abajo en la cisterna
+          // Soporte de herramientas de inspección en la cisterna
           { minX: 1.55, maxX: 2.15, minZ: 1.00, maxZ: 1.90, topY: -21.20 }
         ];
 
@@ -1027,10 +1025,9 @@
           return;
         }
 
-        // Si lleva arma en PC y hace clic -> comprobar golpe a esqueletos
-        if (this.pcHeld && (this.pcHeld.id === 'objHammer' || this.pcHeld.id === 'objPlasmaRod')) {
-          this.sceneEl.emit('pc-weapon-swing', { weaponEl: this.pcHeld });
-          if (hitEl && hitEl.classList.contains('skeleton-hit')) return;
+        // En PC, el clic comprueba el sensor al que se acerca la herramienta.
+        if (this.pcHeld && (this.pcHeld.id === 'objInspectionProbe' || this.pcHeld.id === 'objWeldGauge')) {
+          this.sceneEl.emit('pc-sensor-check', { toolEl: this.pcHeld });
         }
 
         if (this.pcHeld) {
@@ -1268,7 +1265,7 @@
     });
 
     // =========================================================================
-    // COMPONENTE 4: GESTOR DEL JUEGO (SOPA DIFÍCIL -> DROP -> PISCINA -> ESQUELETOS)
+    // COMPONENTE 4: GESTOR DEL JUEGO (SOPA -> DROP -> PISCINA -> INSPECCIÓN)
     // =========================================================================
     AFRAME.registerComponent('escape-game-manager', {
       init() {
@@ -1276,12 +1273,12 @@
         this.grabSys = this.sceneEl.components['physics-grab-system'];
         this.locomotion = this.sceneEl.components['vr-locomotion'];
 
-        // step: 0 = sopa + entregar máquina a Santa; 1 = drop por foso; 2 = esqueletos tras salir piscina; 3 = victoria
+        // step: 0 = sopa y entrega; 1 = descenso; 2 = revisar sensores; 3 = victoria
         this.step = 0;
         this.sparks = [];
-        this.skeletons = [];
-        this.skeletonsActive = false;
-        this.skeletonsDefeated = 0;
+        this.inspectionStations = [];
+        this.sensorsActive = false;
+        this.sensorsChecked = 0;
 
         this.iceWelderEl = document.getElementById('objIceWelder');
         this.monitorScreen = document.getElementById('monitorScreen');
@@ -1336,15 +1333,15 @@
           this.spawnParticles(document.getElementById('rig').object3D.position.clone().add(new THREE.Vector3(0, 0.4, 0)), '#38bdf8', 18);
         });
         this.sceneEl.addEventListener('exited-pool', () => {
-          if (this.step === 1) this.advanceToStep2_Skeletons();
+          if (this.step === 1) this.advanceToStep2_Inspection();
         });
 
-        // Interacción PC con herramienta sobre sensores de los autómatas
-        this.sceneEl.addEventListener('pc-weapon-swing', (e) => {
-          if (this.skeletonsActive) this.checkWeaponHitSkeleton(e.detail.weaponEl, 1.55);
+        // Comprobación PC con una herramienta de inspección cerca del sensor
+        this.sceneEl.addEventListener('pc-sensor-check', (e) => {
+          if (this.sensorsActive) this.checkSensor(e.detail.toolEl, 1.55);
         });
 
-        this.initSkeletons();
+        this.initInspectionStations();
         this.updateMonitor();
       },
 
@@ -1595,10 +1592,10 @@
       },
 
       // =======================================================================
-      // PASO 3: SALIR DE LA PISCINA -> ESQUELETOS
+      // PASO 3: SALIR DE LA PISCINA -> COMPROBAR SENSORES
       // =======================================================================
-      initSkeletons() {
-        const container = document.getElementById('skeletonsContainer');
+      initInspectionStations() {
+        const container = document.getElementById('inspectionStationsContainer');
         const spawns = [
           { x: -2.2, z: -1.4 },
           { x: 0.0, z: -1.8 },
@@ -1606,68 +1603,73 @@
         ];
 
         spawns.forEach((sp, idx) => {
-          const sk = document.createElement('a-entity');
-          sk.setAttribute('position', `${sp.x} -22 ${sp.z}`);
-          sk.setAttribute('visible', false);
+          const station = document.createElement('a-entity');
+          station.setAttribute('position', `${sp.x} -22 ${sp.z}`);
+          station.setAttribute('visible', false);
 
           const stand = document.createElement('a-cylinder');
           stand.setAttribute('position', '0 0.5 0');
           stand.setAttribute('radius', '0.08');
           stand.setAttribute('height', '1');
           stand.setAttribute('color', '#475569');
-          sk.appendChild(stand);
+          station.appendChild(stand);
           const sensor = document.createElement('a-sphere');
           sensor.setAttribute('position', '0 1 0');
           sensor.setAttribute('radius', '0.2');
           sensor.setAttribute('material', 'color: #38bdf8; emissive: #0ea5e9; emissiveIntensity: 1.8');
-          sk.appendChild(sensor);
+          station.appendChild(sensor);
+          const label = document.createElement('a-text');
+          label.setAttribute('value', `PUESTO ${idx + 1}`);
+          label.setAttribute('position', '0 1.32 0');
+          label.setAttribute('align', 'center');
+          label.setAttribute('color', '#e0f2fe');
+          label.setAttribute('width', '2');
+          station.appendChild(label);
 
-          container.appendChild(sk);
-          this.skeletons.push({
-            el: sk,
+          container.appendChild(station);
+          this.inspectionStations.push({
+            el: station,
             sensor,
-            alive: true,
-            speed: 0.62 + idx * 0.08,
-            hitCooldown: 0
+            checked: false
           });
         });
       },
 
-      advanceToStep2_Skeletons() {
+      advanceToStep2_Inspection() {
         this.step = 2;
-        this.skeletonsActive = true;
+        this.sensorsActive = true;
         SoundFX.hatchOpen();
-        this.skeletons.forEach((s) => s.el.setAttribute('visible', true));
+        this.inspectionStations.forEach((station) => station.el.setAttribute('visible', true));
         this.updateMonitor();
       },
 
-      checkWeaponHitSkeleton(weaponEl, range = 1.05) {
+      checkSensor(toolEl, range = 1.05) {
         const wPos = new THREE.Vector3();
-        const sPos = new THREE.Vector3();
-        weaponEl.object3D.getWorldPosition(wPos);
+        const sensorPos = new THREE.Vector3();
+        toolEl.object3D.getWorldPosition(wPos);
 
-        for (const sk of this.skeletons) {
-          if (!sk.alive) continue;
-          sk.el.object3D.getWorldPosition(sPos);
-          sPos.y += 1.0;
-          if (wPos.distanceTo(sPos) < range) {
-            this.defeatSkeleton(sk);
+        for (const station of this.inspectionStations) {
+          if (station.checked) continue;
+          station.el.object3D.getWorldPosition(sensorPos);
+          sensorPos.y += 1.0;
+          if (wPos.distanceTo(sensorPos) < range) {
+            this.completeSensorCheck(station);
             return true;
           }
         }
         return false;
       },
 
-      defeatSkeleton(sk) {
-        sk.alive = false;
-        sk.sensor.setAttribute('material', 'color: #22c55e; emissive: #16a34a; emissiveIntensity: 1.2');
+      completeSensorCheck(station) {
+        station.checked = true;
+        station.sensor.setAttribute('material', 'color: #22c55e; emissive: #16a34a; emissiveIntensity: 1.2');
         SoundFX.snap();
-        const pos = sk.el.object3D.position.clone().add(new THREE.Vector3(0, 1.0, 0));
-        this.spawnParticles(pos, '#e2e8f0', 18);
-        this.spawnParticles(pos, '#fbbf24', 10);
+        const pos = station.el.object3D.position.clone().add(new THREE.Vector3(0, 1.0, 0));
+        this.spawnParticles(pos, '#38bdf8', 18);
+        this.spawnParticles(pos, '#4ade80', 10);
 
-        this.skeletonsDefeated++;
-        if (this.skeletonsDefeated >= this.skeletons.length) {
+        this.sensorsChecked++;
+        if (this.sensorsChecked >= this.inspectionStations.length) {
           this.triggerVictory();
         }
       },
@@ -1748,7 +1750,7 @@
 
       triggerVictory() {
         this.step = 3;
-        this.skeletonsActive = false;
+        this.sensorsActive = false;
         this.updateMonitor();
         SoundFX.victory();
 
@@ -1823,18 +1825,18 @@
           s.el.object3D.scale.set(sc, sc, sc);
         }
 
-        // Detección impacto con armas en cisterna
-        if (this.skeletonsActive && this.step === 2) {
-          const hammerEl = document.getElementById('objHammer');
-          const plasmaEl = document.getElementById('objPlasmaRod');
-          const pdH = this.grabSys.physData.get(hammerEl);
-          const pdP = this.grabSys.physData.get(plasmaEl);
+        // Comprueba sensores cuando una herramienta de inspección está en la mano.
+        if (this.sensorsActive && this.step === 2) {
+          const probeEl = document.getElementById('objInspectionProbe');
+          const gaugeEl = document.getElementById('objWeldGauge');
+          const probeData = this.grabSys.physData.get(probeEl);
+          const gaugeData = this.grabSys.physData.get(gaugeEl);
 
-          if (pdH && pdH.heldBy) {
-            this.checkWeaponHitSkeleton(hammerEl, 0.98);
+          if (probeData && probeData.heldBy) {
+            this.checkSensor(probeEl, 0.98);
           }
-          if (pdP && pdP.heldBy) {
-            this.checkWeaponHitSkeleton(plasmaEl, 1.05);
+          if (gaugeData && gaugeData.heldBy) {
+            this.checkSensor(gaugeEl, 1.05);
           }
         }
       }

@@ -2475,56 +2475,24 @@
       const root = document.getElementById('krampus-root');
       const k = document.createElement('a-entity');
       k.innerHTML = `
-        <a-cylinder radius="0.062" height="1.26" position="-0.13 0.63 0" material="color: #141113; roughness: 0.9"></a-cylinder>
-        <a-cylinder radius="0.062" height="1.26" position="0.13 0.63 0" material="color: #141113; roughness: 0.9"></a-cylinder>
-        <a-box width="0.42" height="1.06" depth="0.23" position="0 1.74 0" material="color: #26181c; roughness: 0.85"></a-box>
-        <a-torus radius="0.22" radius-tubular="0.02" rotation="82 14 0" position="0 1.56 0" material="color: #78909c; metalness: 0.85; roughness: 0.35"></a-torus>
-        <a-box width="0.085" height="1.04" depth="0.085" rotation="-22 0 8" position="-0.28 1.68 -0.10" material="color: #1a1416; roughness: 0.85"></a-box>
-        <a-box width="0.085" height="1.04" depth="0.085" rotation="-22 0 -8" position="0.28 1.68 -0.10" material="color: #1a1416; roughness: 0.85"></a-box>
-        <a-sphere radius="0.20" scale="0.86 1.18 0.95" position="0 2.42 -0.04" material="color: #2c1a1e; roughness: 0.75"></a-sphere>
-        <a-box width="0.16" height="0.09" depth="0.12" position="0 2.26 -0.12" material="color: #1d1114; roughness: 0.8"></a-box>
-        ${buildCurvedHornHTML(-1)}
-        ${buildCurvedHornHTML(1)}
+        <a-cylinder radius="0.07" height="1.26" position="-0.13 0.63 0" material="color: #0f766e; roughness: 0.7"></a-cylinder>
+        <a-cylinder radius="0.07" height="1.26" position="0.13 0.63 0" material="color: #0f766e; roughness: 0.7"></a-cylinder>
+        <a-box width="0.48" height="1.02" depth="0.28" position="0 1.72 0" material="color: #14b8a6; metalness: 0.45; roughness: 0.4"></a-box>
+        <a-box width="0.42" height="0.42" depth="0.34" position="0 2.42 -0.02" material="color: #99f6e4; metalness: 0.25; roughness: 0.4"></a-box>
+        <a-sphere radius="0.045" position="-0.09 2.44 -0.20" material="color: #0284c7; emissive: #38bdf8; emissiveIntensity: 0.8"></a-sphere>
+        <a-sphere radius="0.045" position="0.09 2.44 -0.20" material="color: #0284c7; emissive: #38bdf8; emissiveIntensity: 0.8"></a-sphere>
+        <a-box width="0.14" height="0.025" depth="0.02" position="0 2.33 -0.20" material="color: #0f766e"></a-box>
+        <a-cylinder radius="0.025" height="0.20" position="0 2.72 0" material="color: #0f766e"></a-cylinder>
+        <a-sphere radius="0.045" position="0 2.84 0" material="color: #fbbf24; emissive: #fbbf24; emissiveIntensity: 0.6"></a-sphere>
+        <a-text value="ASISTENTE DE TALLER" align="center" width="2.4" position="0 3.12 0" color="#99f6e4"></a-text>
       `;
-
-      const eyeGeom = new THREE.SphereGeometry(0.035, 12, 12);
-      const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff1122, fog: false });
-      const haloGeom = new THREE.SphereGeometry(0.082, 10, 10);
-      const haloMat = new THREE.MeshBasicMaterial({ color: 0xff0022, transparent: true, opacity: 0.44, fog: false, depthWrite: false });
-
-      [[-0.072, 2.46, -0.22], [0.072, 2.46, -0.22]].forEach(([ex, ey, ez]) => {
-        const eyeMesh = new THREE.Mesh(eyeGeom, eyeMat);
-        eyeMesh.position.set(ex, ey, ez);
-        const haloMesh = new THREE.Mesh(haloGeom, haloMat);
-        haloMesh.position.set(ex, ey, ez);
-        k.object3D.add(eyeMesh);
-        k.object3D.add(haloMesh);
-      });
-
-      const eyeLight = new THREE.PointLight(0xff1122, 1.4, 5.8, 1.8);
-      eyeLight.position.set(0, 2.46, -0.34);
-      k.object3D.add(eyeLight);
 
       root.appendChild(k);
       KRAMPUS.el = k;
       respawnKrampusRandom(false);
 
       const jsRig = document.getElementById('krampus-jumpscare-rig');
-      jsRig.innerHTML = `
-        <a-entity rotation="0 180 0" scale="1.28 1.28 1.28">
-          <a-sphere radius="0.21" scale="0.86 1.18 0.95" position="0 0 -0.02" material="color: #2a1418; emissive: #180406; roughness: 0.65"></a-sphere>
-          <a-box width="0.18" height="0.12" depth="0.12" position="0 -0.17 -0.10" material="color: #120608"></a-box>
-          <a-cone radius-bottom="0.015" radius-top="0.002" height="0.05" position="-0.05 -0.13 -0.16" material="color: #eceff1"></a-cone>
-          <a-cone radius-bottom="0.015" radius-top="0.002" height="0.05" position="0.05 -0.13 -0.16" material="color: #eceff1"></a-cone>
-          <a-cone radius-bottom="0.015" radius-top="0.002" height="0.05" position="0 -0.13 -0.16" material="color: #eceff1"></a-cone>
-          <a-sphere radius="0.044" position="-0.075 0.045 -0.20" material="color: #ff1122; emissive: #ff0022; emissiveIntensity: 2.5; shader: flat"></a-sphere>
-          <a-sphere radius="0.044" position="0.075 0.045 -0.20" material="color: #ff1122; emissive: #ff0022; emissiveIntensity: 2.5; shader: flat"></a-sphere>
-          <a-entity position="0 -2.42 0">
-            ${buildCurvedHornHTML(-1)}
-            ${buildCurvedHornHTML(1)}
-          </a-entity>
-        </a-entity>
-      `;
+      jsRig.innerHTML = '';
     }
 
     function setBlackoutOpacity(val) {
@@ -2695,7 +2663,15 @@
     }
 
     function updateKrampus(dt) {
-      if (GAME.won || GAME.caught || !KRAMPUS.el) return;
+      if (!KRAMPUS.el) return;
+      KRAMPUS.chasing = false;
+      KRAMPUS.radarTimer = 0;
+      KRAMPUS.el.object3D.rotation.y = Math.sin(performance.now() * 0.0004) * 0.12;
+      GAME.inBooth = false;
+      document.getElementById('danger-vignette').style.opacity = '0';
+      document.getElementById('safe-vignette').style.opacity = '0';
+      document.getElementById('vr-hud-banner').setAttribute('visible', 'false');
+      return;
 
       const rig = document.getElementById('rig');
       const px = rig.object3D.position.x;

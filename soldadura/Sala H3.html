@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>EGIBIDE · El Sabotaje del Turrón Duro (VR)</title>
+  <title>EGIBIDE · Control de Calidad Navideño (VR)</title>
   <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
   <script src="https://dani-mar-mar.github.io/egibide-vr/egibide-core.js"></script>
   <style>
@@ -37,7 +37,7 @@
 </head>
 <body>
   <div id="pc-help">
-    <b>Modo PC:</b> WASD moverse · Arrastrar ratón mirar · <b>Clic izq.</b> coger/soltar o pulsar botones · <b>Espacio</b> agitar rodillo · <b>Pico VR:</b> Joystick izq/der + Grip/Gatillo
+    <b>Modo PC:</b> WASD moverse · Arrastrar ratón mirar · <b>Clic izq.</b> coger/soltar o pulsar botones · <b>Espacio</b> mover pala clasificadora · <b>Pico VR:</b> Joystick izq/der + Grip/Gatillo
   </div>
 
   <a-scene
@@ -63,24 +63,6 @@
 
         <!-- HUD discreto de cronómetro y sala -->
         <a-plane id="hud-timer" position="0 0.24 -0.65" width="0.34" height="0.068" material="shader: flat; transparent: true; depthTest: false"></a-plane>
-
-        <!-- Sustazo Hombre de Jengibre (Sala 2, 3 fallos) -->
-        <a-entity id="gingerbread-scare" visible="false" position="0 -0.14 -0.9">
-          <a-box position="0 -0.25 0" width="0.54" height="0.5" depth="0.16" material="color: #8b4513; roughness: 0.85"></a-box>
-          <a-cylinder position="-0.36 -0.16 0" radius="0.095" height="0.38" rotation="0 0 55" material="color: #8b4513; roughness: 0.85"></a-cylinder>
-          <a-cylinder position="0.36 -0.16 0" radius="0.095" height="0.38" rotation="0 0 -55" material="color: #8b4513; roughness: 0.85"></a-cylinder>
-          <a-sphere position="0 0.18 0" radius="0.28" scale="1 1.05 0.55" material="color: #9c4d16; roughness: 0.85"></a-sphere>
-          <a-box position="-0.1 0.29 0.14" width="0.14" height="0.032" depth="0.04" rotation="0 0 -24" material="color: #ffffff; emissive: #ffdddd; emissiveIntensity: 0.45"></a-box>
-          <a-box position="0.1 0.29 0.14" width="0.14" height="0.032" depth="0.04" rotation="0 0 24" material="color: #ffffff; emissive: #ffdddd; emissiveIntensity: 0.45"></a-box>
-          <a-sphere position="-0.1 0.22 0.145" radius="0.046" material="color: #ff0000; emissive: #ff1100; emissiveIntensity: 2.6"></a-sphere>
-          <a-sphere position="0.1 0.22 0.145" radius="0.046" material="color: #ff0000; emissive: #ff1100; emissiveIntensity: 2.6"></a-sphere>
-          <a-box position="0 0.08 0.15" width="0.22" height="0.065" depth="0.04" material="color: #160000"></a-box>
-          <a-box position="-0.06 0.1 0.16" width="0.03" height="0.03" depth="0.03" material="color: #ffffff"></a-box>
-          <a-box position="0.06 0.1 0.16" width="0.03" height="0.03" depth="0.03" material="color: #ffffff"></a-box>
-          <a-sphere position="0 -0.14 0.09" radius="0.04" material="color: #ff2a2a; emissive: #aa0000; emissiveIntensity: 0.6"></a-sphere>
-          <a-sphere position="0 -0.28 0.09" radius="0.04" material="color: #2aff55; emissive: #00aa22; emissiveIntensity: 0.6"></a-sphere>
-          <a-plane id="scare-banner" position="0 -0.52 0.12" width="0.88" height="0.22" material="shader: flat; transparent: true"></a-plane>
-        </a-entity>
 
         <!-- Retícula PC -->
         <a-cursor
@@ -418,25 +400,23 @@
           </a-entity>
         </a-entity>
 
-        <!-- PEDESTAL DE RECOMPENSA (RODILLO GIGANTE) -->
-        <a-entity id="rodillo-pedestal" position="-1.2 0 -8.2">
+        <!-- PEDESTAL DE LA PALA CLASIFICADORA -->
+        <a-entity id="paddle-pedestal" position="-1.2 0 -8.2">
           <a-cylinder position="0 0.42 0" radius="0.24" height="0.84" material="color: #2a3a4d; metalness: 0.65; roughness: 0.3"></a-cylinder>
           <a-cylinder position="0 0.86 0" radius="0.28" height="0.04" material="color: #ffd166; emissive: #aa7700; emissiveIntensity: 0.35; metalness: 0.8"></a-cylinder>
           <a-plane id="pedestal-label" position="0 0.52 0.25" width="0.4" height="0.16" material="shader: flat"></a-plane>
         </a-entity>
 
-        <!-- RODILLO DE COCINA GIGANTE (APARECE AL RESOLVER SALA 2) -->
-        <a-entity id="rodillo-gigante" class="grabbable" visible="false" position="-1.2 0.96 -8.2" rotation="0 25 0" grabbable-item="halfHeight: 0.08; tag: rodillo; active: false">
-          <a-cylinder position="0 0 0" rotation="0 0 90" radius="0.075" height="0.52" material="color: #c68b59; roughness: 0.6"></a-cylinder>
-          <a-cylinder position="-0.34 0 0" rotation="0 0 90" radius="0.032" height="0.18" material="color: #8b2635; roughness: 0.5"></a-cylinder>
-          <a-cylinder position="0.34 0 0" rotation="0 0 90" radius="0.032" height="0.18" material="color: #8b2635; roughness: 0.5"></a-cylinder>
-          <a-torus position="-0.25 0 0" rotation="0 90 0" radius="0.078" radius-tubular="0.01" material="color: #ffd166; metalness: 0.8"></a-torus>
-          <a-torus position="0.25 0 0" rotation="0 90 0" radius="0.078" radius-tubular="0.01" material="color: #ffd166; metalness: 0.8"></a-torus>
+        <!-- PALA DE CLASIFICACIÓN (APARECE AL RESOLVER SALA 2) -->
+        <a-entity id="quality-paddle" class="grabbable" visible="false" position="-1.2 0.96 -8.2" rotation="0 25 0" grabbable-item="halfHeight: 0.08; tag: quality-paddle; active: false">
+          <a-box position="0 0 0" width="0.52" height="0.30" depth="0.045" material="color: #38bdf8; metalness: 0.28; roughness: 0.42"></a-box>
+          <a-cylinder position="0 -0.22 0" radius="0.035" height="0.38" material="color: #64748b; metalness: 0.48; roughness: 0.42"></a-cylinder>
+          <a-box position="0 0.09 0.03" width="0.24" height="0.07" depth="0.012" material="color: #f8fafc; shader: flat"></a-box>
         </a-entity>
       </a-entity>
 
       <!-- ========================================================= -->
-      <!-- SALA 3: CINTA DE LOS POLVORONES EXPLOSIVOS (Z: -9 a -15)  -->
+      <!-- SALA 3: CINTA DE CONTROL DE CALIDAD (Z: -9 a -15) -->
       <!-- ========================================================= -->
       <a-entity id="sala-3">
         <!-- MONITOR DIAGNÓSTICO SALA 3 -->
@@ -601,18 +581,6 @@
         },
         playWrong() {
           this.playTone(170, 'sawtooth', 0.25, 0.16, 110);
-        },
-        playScare() {
-          this.playTone(65, 'sawtooth', 1.4, 0.35, 38);
-          this.playTone(920, 'square', 0.9, 0.22, 1380);
-          setTimeout(() => this.playTone(1240, 'sawtooth', 0.8, 0.18, 620), 180);
-        },
-        playHitSabotage() {
-          this.playTone(210, 'square', 0.1, 0.18, 70);
-          setTimeout(() => this.playTone(740, 'triangle', 0.16, 0.16, 1120), 60);
-        },
-        playHitGood() {
-          this.playTone(190, 'sawtooth', 0.22, 0.14, 120);
         },
         playVictory() {
           const notes = [523.25, 659.25, 783.99, 1046.5];
@@ -850,14 +818,12 @@
         // Sala 2
         riddleIdx: 0,
         riddleErrors: 0,
-        scareActive: false,
-        scareTimer: 0,
         door2Open: false,
         door2X: 0,
-        rodilloSpawned: false,
+        qualityPaddleSpawned: false,
         // Sala 3
-        sabotagesCleared: 0,
-        sabotageTarget: 5,
+        itemsSorted: 0,
+        defectTarget: 5,
         victory: false,
         // PC & VR Grabbable tracking
         heldLeft: null,
@@ -872,28 +838,28 @@
           options: ['A) Almendra', 'B) Piñón verde', 'C) Pipas de girasol', 'D) Bellota dulce'],
           correct: 0,
           criticOk: '¡Mmm! Almendra Marcona... Aceptable para ser aprendiz.',
-          criticBad: '¡SACRILEGIO! ¿Cómo osas fallar eso en un obrador?!'
+          criticBad: 'No pasa nada. Revisa las opciones y vuelve a intentarlo.'
         },
         {
           q: '2/3 · ¿Qué aroma cítrico y floral da su perfume tradicional al Roscón de Reyes?',
           options: ['A) Esencia de ajo', 'B) Agua de azahar', 'C) Vinagre de Módena', 'D) Pimentón dulce'],
           correct: 1,
           criticOk: '¡Touché! Agua de azahar. Casi lloro de emoción...',
-          criticBad: '¡HORROR! ¡Mi paladar exige una indemnización!'
+          criticBad: 'Todavía no. Piensa en los ingredientes tradicionales del roscón.'
         },
         {
           q: '3/3 · ¿Qué textura debe tener un polvorón bien horneado antes de deshacerse en la boca?',
           options: ['A) Líquido', 'B) Gomoso', 'C) Arenoso y tierno', 'D) Duro como turrón piedra'],
           correct: 2,
-          criticOk: '¡Bravo! Toma el rodillo y salva los dulces de la cinta.',
-          criticBad: '¡DESASTRE CULINARIO! ¡Me va a dar algo!'
+          criticOk: '¡Bravo! Toma la pala y clasifica los productos de la cinta.',
+          criticBad: 'Casi. Recuerda que el polvorón debe quedar tierno y deshacerse.'
         }
       ];
 
       const CRITIC_LINES = [
-        '¡Estos polvorones están más secos que el desierto!',
-        '¿Pasas en el roscón? ¡Qué vulgaridad navideña!',
-        '¡Otro villancico más y me como mi propio bloc!'
+        'Comprueba que los polvorones mantengan su textura tierna.',
+        'Recuerda añadir el aroma tradicional del roscón.',
+        'Un momento: revisa las proporciones de la receta.'
       ];
 
       // Superficies de colisión físicas para objetos soltados (AABBs)
@@ -906,7 +872,7 @@
         { minX: -2.88, maxX: -2.22, minZ: 0.85, maxZ: 1.95, topY: 1.77 },
         // Encimera izquierda Sala 2
         { minX: -2.9, maxX: -2.0, minZ: -6.9, maxZ: -4.7, topY: 0.85 },
-        // Pedestal rodillo Sala 2
+        // Pedestal de la pala clasificadora
         { minX: -1.48, maxX: -0.92, minZ: -8.48, maxZ: -7.92, topY: 0.88 },
         // Encimera izquierda Sala 3
         { minX: -2.9, maxX: -2.0, minZ: -11.2, maxZ: -9.6, topY: 0.85 },
@@ -928,7 +894,7 @@
 
           window.addEventListener('keydown', e => {
             this.keys[e.code] = true;
-            if ((e.code === 'Space' || e.code === 'KeyF') && GAME.heldPC && GAME.heldPC.dataset.tag === 'rodillo') {
+            if ((e.code === 'Space' || e.code === 'KeyF') && GAME.heldPC && GAME.heldPC.dataset.tag === 'quality-paddle') {
               GAME.pcSwingTimer = 0.32;
             }
           });
@@ -1281,7 +1247,7 @@
       });
 
       // =========================================================================
-      // 6. CHISPAS VISUALES (SNAP / GOLPE / DULCES)
+      // 6. EFECTOS VISUALES DE PROGRESO Y PRODUCTOS
       // =========================================================================
       const activeSparks = [];
       function spawnSparks(worldPos, color) {
@@ -1308,8 +1274,8 @@
           this.conveyorTex = null;
           this.conveyorItems = [];
           this.spawnTimer = 0;
-          this.rodilloPrevPos = new THREE.Vector3();
-          this.rodilloHasPrev = false;
+          this.paddlePrevPos = new THREE.Vector3();
+          this.paddleHasPrev = false;
           this.criticCycleTimer = 0;
           this.criticLineIdx = 0;
           this.alertTimer = 0;
@@ -1391,7 +1357,7 @@
 
           // Etiquetas pequeñas
           this.drawBadge('reader-label', 'LECTOR LLAVE', '#081b2e', '#00e5ff');
-          this.drawBadge('pedestal-label', 'RODILLO', '#1a2533', '#ffd166');
+          this.drawBadge('pedestal-label', 'PALA', '#1a2533', '#ffd166');
           ['reset-label-1', 'reset-label-2', 'reset-label-3'].forEach(id => {
             this.drawBadge(id, 'REINICIAR', '#220909', '#ff6b6b');
           });
@@ -1575,12 +1541,12 @@
           const p2 = GAME.door2Open ? '3/3 (DESBLOQUEADA)' : `${GAME.riddleIdx}/3 · Fallos: ${GAME.riddleErrors}/3`;
           this.drawMonitor(
             'monitor-2',
-            'SALA 2/3 · EL CRÍTICO GRUÑÓN',
+            'SALA 2/3 · CONTROL DE CALIDAD',
             `Acertijos: ${p2}`,
             [
               '1. Responde los 3 acertijos de repostería.',
-              '2. ¡Cuidado! 3 fallos activan un susto y reinician.',
-              '3. Al ganar, coge el RODILLO GIGANTE del pedestal.'
+              '2. Si fallas 3 veces, aparece una pista para continuar.',
+              '3. Al ganar, coge la PALA CLASIFICADORA.'
             ],
             GAME.door2Open ? '#38d399' : '#f4a261'
           );
@@ -1588,12 +1554,12 @@
           // Monitor 3
           this.drawMonitor(
             'monitor-3',
-            'SALA 3/3 · CINTA EXPLOSIVA',
-            `Sabotajes eliminados: ${GAME.sabotagesCleared}/${GAME.sabotageTarget}`,
+            'SALA 3/3 · CINTA DE CONTROL DE CALIDAD',
+            `Productos clasificados: ${GAME.itemsSorted}/${GAME.defectTarget}`,
             [
-              '1. Usa el RODILLO GIGANTE para golpear los',
-              '   turrones rojos y bombas de carbón en la cinta.',
-              '2. ¡No golpees polvorones dorados ni roscones!'
+              '1. Usa la PALA para retirar los productos',
+              '   con etiqueta roja de la cinta.',
+              '2. Deja pasar los productos en buen estado.'
             ],
             GAME.victory ? '#38d399' : '#ff6b6b'
           );
@@ -1616,7 +1582,7 @@
             ctx.fillText('¡PRUEBA SUPERADA!', canvas.width / 2, 78);
             ctx.fillStyle = '#ffffff';
             ctx.font = '25px sans-serif';
-            ctx.fillText('Coge el RODILLO GIGANTE del pedestal y avanza.', canvas.width / 2, 134);
+            ctx.fillText('Coge la PALA CLASIFICADORA y avanza.', canvas.width / 2, 134);
           } else {
             const r = RIDDLES[GAME.riddleIdx];
             ctx.fillStyle = '#ffd166';
@@ -1674,7 +1640,7 @@
           // Botones de acertijos Sala 2
           document.querySelectorAll('.riddle-btn').forEach(btn => {
             btn.addEventListener('click', () => {
-              if (GAME.ended || GAME.door2Open || GAME.scareActive) return;
+              if (GAME.ended || GAME.door2Open) return;
               SoundFX.playClick();
               const idx = parseInt(btn.getAttribute('data-idx'), 10);
               const r = RIDDLES[GAME.riddleIdx];
@@ -1686,12 +1652,12 @@
                 if (GAME.riddleIdx >= RIDDLES.length) {
                   // Superada Sala 2!
                   GAME.door2Open = true;
-                  GAME.rodilloSpawned = true;
+                  GAME.qualityPaddleSpawned = true;
                   SoundFX.playDoorOpen();
                   document.getElementById('door-2-led').setAttribute('material', 'color: #2aff6b; emissive: #00ff44; emissiveIntensity: 1.5');
-                  const rodillo = document.getElementById('rodillo-gigante');
-                  rodillo.setAttribute('visible', 'true');
-                  rodillo.setAttribute('grabbable-item', 'halfHeight: 0.08; tag: rodillo; active: true');
+                  const paddle = document.getElementById('quality-paddle');
+                  paddle.setAttribute('visible', 'true');
+                  paddle.setAttribute('grabbable-item', 'halfHeight: 0.08; tag: quality-paddle; active: true');
                   spawnSparks(new THREE.Vector3(-1.2, 1.0, -8.2), '#ffd166');
                 }
                 this.renderRiddle();
@@ -1701,7 +1667,11 @@
                 SoundFX.playWrong();
                 this.drawSpeechBubble('critic-bubble', r.criticBad, '#4a1219', '#ffd6dc');
                 if (GAME.riddleErrors >= 3) {
-                  this.triggerGingerbreadScare();
+                  GAME.riddleErrors = 0;
+                  SoundFX.playCorrect();
+                  this.drawSpeechBubble('critic-bubble', 'Pista: revisa las opciones con calma y vuelve a intentarlo.', '#102a43', '#ffd166');
+                  this.renderRiddle();
+                  this.updateAllMonitors();
                 } else {
                   this.renderRiddle();
                   this.updateAllMonitors();
@@ -1758,34 +1728,23 @@
           });
         },
 
-        triggerGingerbreadScare() {
-          GAME.scareActive = true;
-          GAME.scareTimer = 2.0;
-          document.getElementById('gingerbread-scare').setAttribute('visible', 'true');
-          SoundFX.playScare();
-        },
-
         spawnConveyorItem() {
           const container = document.getElementById('conveyor-items-container');
           const el = document.createElement('a-entity');
-          // 50% probabilidad de dulce saboteado mientras queden por limpiar
-          const isSabotage = Math.random() < 0.55;
-          const kind = isSabotage ? (Math.random() < 0.5 ? 'bomb' : 'turron') : (Math.random() < 0.5 ? 'polvoron' : 'roscon');
+          const needsReview = Math.random() < 0.55;
+          const kind = needsReview ? (Math.random() < 0.5 ? 'carbon' : 'turron') : (Math.random() < 0.5 ? 'polvoron' : 'roscon');
 
-          if (kind === 'bomb') {
-            // Bomba de carbón humeante
+          if (kind === 'carbon') {
+            // Dulce de carbón con etiqueta de revisión de calidad
             el.innerHTML = `
               <a-sphere position="0 0.12 0" radius="0.12" material="color: #1c1f24; roughness: 0.9"></a-sphere>
-              <a-cylinder position="0 0.24 0" radius="0.025" height="0.05" material="color: #555; metalness: 0.8"></a-cylinder>
-              <a-sphere class="fuse-spark" position="0 0.29 0" radius="0.038" material="color: #ff6a00; emissive: #ff3300; emissiveIntensity: 2.4"></a-sphere>
-              <a-sphere position="0.03 0.36 0" radius="0.045" material="color: #777; transparent: true; opacity: 0.45"></a-sphere>
+              <a-box position="0 0.15 0.11" width="0.18" height="0.08" depth="0.02" material="color: #dc2626"></a-box>
             `;
           } else if (kind === 'turron') {
-            // Turrón-ladrillo rojo parpadeante
+            // Turrón con etiqueta de revisión de calidad
             el.innerHTML = `
-              <a-box position="0 0.08 0" width="0.28" height="0.12" depth="0.14" material="color: #b80c09; emissive: #ff1e00; emissiveIntensity: 0.9; roughness: 0.5"></a-box>
-              <a-box position="0 0.145 0" width="0.24" height="0.015" depth="0.06" material="color: #ffd166; emissive: #ffaa00; emissiveIntensity: 0.8"></a-box>
-              <a-sphere class="fuse-spark" position="0 0.18 0" radius="0.032" material="color: #ff0000; emissive: #ff2200; emissiveIntensity: 2.5"></a-sphere>
+              <a-box position="0 0.08 0" width="0.28" height="0.12" depth="0.14" material="color: #b80c09; roughness: 0.5"></a-box>
+              <a-box position="0 0.15 0" width="0.24" height="0.035" depth="0.08" material="color: #f8fafc"></a-box>
             `;
           } else if (kind === 'polvoron') {
             // Polvorón dorado bueno en bandeja
@@ -1809,7 +1768,8 @@
           container.appendChild(el);
           this.conveyorItems.push({
             el,
-            isSabotage,
+            needsReview,
+            warned: false,
             hit: false,
             vel: new THREE.Vector3(),
             life: 0
@@ -2069,23 +2029,7 @@
               this.drawSpeechBubble('critic-bubble', CRITIC_LINES[this.criticLineIdx], '#2c1428', '#ffe8d6');
             }
           }
-          if (GAME.scareActive) {
-            GAME.scareTimer -= dt;
-            const gb = document.getElementById('gingerbread-scare');
-            gb.object3D.position.x = (Math.random() - 0.5) * 0.07;
-            gb.object3D.position.y = -0.14 + (Math.random() - 0.5) * 0.07;
-            if (GAME.scareTimer <= 0) {
-              GAME.scareActive = false;
-              GAME.riddleErrors = 0;
-              GAME.riddleIdx = 0;
-              gb.setAttribute('visible', 'false');
-              this.drawSpeechBubble('critic-bubble', '¡Hmpf! ¡ESTABA CRUDO! Vuelve a empezar, aprendiz.', '#4a1219', '#ffd166');
-              this.renderRiddle();
-              this.updateAllMonitors();
-            }
-          }
-
-          // 5. SALA 3: Cinta transportadora animada, dulces y colisión con rodillo
+          // 5. SALA 3: Cinta transportadora y clasificación de productos
           if (this.conveyorTex) {
             this.conveyorTex.offset.x -= dt * 0.72;
           }
@@ -2117,25 +2061,24 @@
             }
           }
 
-          // Calcular posición y velocidad del rodillo gigante
-          const rodillo = document.getElementById('rodillo-gigante');
-          const rodilloPos = new THREE.Vector3();
-          const rodilloRight = new THREE.Vector3();
-          let rodilloSpeed = 0;
-          const rodilloActive = GAME.rodilloSpawned;
+          // Calcular posición y velocidad de la pala clasificadora
+          const paddle = document.getElementById('quality-paddle');
+          const paddlePos = new THREE.Vector3();
+          const paddleRight = new THREE.Vector3();
+          let paddleSpeed = 0;
+          const paddleActive = GAME.qualityPaddleSpawned;
 
-          if (rodilloActive) {
-            rodillo.object3D.getWorldPosition(rodilloPos);
-            if (this.rodilloHasPrev) {
-              rodilloSpeed = rodilloPos.distanceTo(this.rodilloPrevPos) / Math.max(0.001, dt);
+          if (paddleActive) {
+            paddle.object3D.getWorldPosition(paddlePos);
+            if (this.paddleHasPrev) {
+              paddleSpeed = paddlePos.distanceTo(this.paddlePrevPos) / Math.max(0.001, dt);
             }
-            this.rodilloPrevPos.copy(rodilloPos);
-            this.rodilloHasPrev = true;
-            // Eje longitudinal local X del rodillo para detectar colisión a lo largo del cilindro
-            rodilloRight.set(1, 0, 0).applyQuaternion(rodillo.object3D.getWorldQuaternion(new THREE.Quaternion()));
+            this.paddlePrevPos.copy(paddlePos);
+            this.paddleHasPrev = true;
+            paddleRight.set(1, 0, 0).applyQuaternion(paddle.object3D.getWorldQuaternion(new THREE.Quaternion()));
           }
 
-          const rodilloHeld = rodillo.components['grabbable-item'] && rodillo.components['grabbable-item'].isHeld;
+          const paddleHeld = paddle.components['grabbable-item'] && paddle.components['grabbable-item'].isHeld;
 
           // Mover y verificar colisiones de dulces en la cinta
           for (let i = this.conveyorItems.length - 1; i >= 0; i--) {
@@ -2144,47 +2087,40 @@
 
             if (!item.hit) {
               pos.x += dt * 0.85;
-              // Parpadeo de bombas/turrones saboteados
-              if (item.isSabotage) {
-                const spark = item.el.querySelector('.fuse-spark');
-                if (spark) {
-                  const s = 0.8 + Math.sin(time * 0.025) * 0.45;
-                  spark.object3D.scale.setScalar(s);
-                }
-              }
-
-              // Colisión con el rodillo gigante (por distancia al segmento + velocidad/sujeción)
-              if (rodilloActive && rodilloHeld) {
-                const pA = rodilloPos.clone().addScaledVector(rodilloRight, -0.26);
-                const pB = rodilloPos.clone().addScaledVector(rodilloRight, 0.26);
+              // Contacto de la pala con un producto para clasificarlo.
+              if (paddleActive && paddleHeld) {
+                const pA = paddlePos.clone().addScaledVector(paddleRight, -0.26);
+                const pB = paddlePos.clone().addScaledVector(paddleRight, 0.26);
                 const dA = pA.distanceTo(pos);
                 const dB = pB.distanceTo(pos);
-                const dC = rodilloPos.distanceTo(pos);
+                const dC = paddlePos.distanceTo(pos);
                 const minDist = Math.min(dA, dB, dC);
 
-                if (minDist < 0.34 && (rodilloSpeed > 0.28 || GAME.pcSwingTimer > 0 || minDist < 0.22)) {
-                  item.hit = true;
-                  const dirZ = Math.random() < 0.5 ? -1 : 1;
-                  item.vel.set((Math.random() - 0.5) * 2.2, 3.2, dirZ * 3.4);
-
-                  if (item.isSabotage) {
-                    GAME.sabotagesCleared++;
-                    SoundFX.playHitSabotage();
-                    spawnSparks(pos, '#ff9f1c');
+                if (minDist < 0.34 && (paddleSpeed > 0.28 || GAME.pcSwingTimer > 0 || minDist < 0.22)) {
+                  if (item.needsReview) {
+                    item.hit = true;
+                    item.vel.set(0, 0, 0);
+                    item.el.setAttribute('visible', false);
+                    GAME.itemsSorted++;
+                    SoundFX.playCorrect();
+                    spawnSparks(pos, '#22c55e');
                     this.updateAllMonitors();
-                    if (GAME.sabotagesCleared >= GAME.sabotageTarget) {
+                    if (GAME.itemsSorted >= GAME.defectTarget) {
                       this.triggerVictory();
                     }
                   } else {
-                    SoundFX.playHitGood();
-                    this.showSala3Alert('¡Cuidado! ¡Ese dulce navideño era bueno!', '#ffd166');
+                    if (!item.warned) {
+                      item.warned = true;
+                      SoundFX.playWrong();
+                      this.showSala3Alert('Producto correcto: déjalo pasar por la cinta.', '#ffd166');
+                    }
                   }
                 }
               }
 
               // Si entra al horno al final de la cinta (X >= 1.95)
               if (!item.hit && pos.x >= 1.95) {
-                if (item.isSabotage) {
+                if (item.needsReview) {
                   SoundFX.playTone(130, 'sawtooth', 0.18, 0.09, 60);
                   spawnSparks(pos, '#ff4d4d');
                 }
@@ -2192,7 +2128,7 @@
                 this.conveyorItems.splice(i, 1);
               }
             } else {
-              // Dulce golpeado saliendo volando de la cinta
+              // Producto retirado de la cinta tras su clasificación
               item.life += dt;
               item.vel.y -= 9.8 * dt;
               pos.addScaledVector(item.vel, dt);
