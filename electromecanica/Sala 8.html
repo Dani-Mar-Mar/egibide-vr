@@ -769,11 +769,11 @@ function setDark(v){G.dark=v;hemi.intensity=LBASE[0]*(1-v);pl1.intensity=LBASE[1
 function startTutorial(){G.mode='tutorial';G.tut=0;G.job=null;G.progress=0;G.waitFor=null;G.hasTut=true;
   setDark(0);hemi.color.copy(HEMI_C);resetWorld();bigMSpot();overlay(0,0);tutNext();}
 function tutNext(){if(G.mode!=='tutorial')return;G.tut++;const n=G.tut;G.waitFor=null;
-  if(n===1){G.tutText='Escucha las indicaciones';say('Te doy la bienvenida al taller. Vamos a aprender a reparar el vehículo paso a paso.',5200);later(5.6,tutNext);}
-  else if(n===2){G.tutText='Joystick izq. mover · der. girar (PC: WASD + ratón)';say('Muévete con el joystick izquierdo y gira con el derecho. En el ordenador, WASD y ratón.',6500);later(7,tutNext);}
+  if(n===1){G.tutText='Bienvenido al taller';say('Bienvenido al taller.',2500);later(3,tutNext);}
+  else if(n===2){G.tutText='Joystick izq. mover · der. girar (PC: WASD + ratón)';say('Muévete con los joysticks, o con WASD y ratón en PC.',3500);later(4,tutNext);}
   else if(n===3){G.tutText='Coge la bola roja y déjala en el círculo del banco';zTut.active=true;say('Acércate al banco. Coge la bola con Grip o Gatillo, o clic en el PC, y déjala en el círculo verde.',8000);G.waitFor='ball';}
   else if(n===4){G.tutText='Pulsa el botón verde SUBIR del elevador';say('Muy bien. Ahora pulsa el botón verde del elevador, junto al banco.',6000);if(G.liftT>=.99){later(2,tutNext);}else G.waitFor='lift';}
-  else if(n===5){G.tutText='Pieza vieja → bandeja · pieza nueva → montarla';say('Retira la pieza vieja, colócala en la bandeja y monta la nueva. Si te equivocas o se acaba el tiempo, podrás volver a intentarlo.',9000);later(9.5,tutNext);}
+  else if(n===5){G.tutText='Pieza vieja → bandeja · pieza nueva → montarla';say('Retira la pieza vieja y monta la nueva.',3500);later(4,tutNext);}
   else if(n===6){startJob();}
   drawMonitor();}
 function startJob(job){G.job=job||pickJob();G.mode='job';G.progress=0;G.timeLeft=120;G.waitFor=null;resetWorld();setDark(0);hemi.color.copy(HEMI_C);overlay(0,0);bigMSpot();
