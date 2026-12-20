@@ -64,13 +64,13 @@
     <!-- JUGADOR / RIG -->
     <a-entity id="rig" position="0 0 1.9">
       <a-camera id="camera" position="0 1.6 0" look-controls="pointerLockEnabled: false" wasd-controls="enabled: false">
-        <a-cursor
+        <a-entity
           id="pcCursor"
           raycaster="objects: .clickable, .grabbable; far: 5"
           material="color: #38bdf8; shader: flat; opacity: 0.92"
           geometry="primitive: ring; radiusInner: 0.008; radiusOuter: 0.015"
           position="0 0 -1">
-        </a-cursor>
+        </a-entity>
         <a-entity id="pcGrabAnchor" position="0.24 -0.20 -0.74"></a-entity>
         <a-sphere id="vrDamageHalo" radius="0.35" position="0 0 0" material="color: #ff2200; shader: flat; side: back; transparent: true; opacity: 0; depthTest: false" visible="false"></a-sphere>
       </a-camera>
@@ -1019,9 +1019,10 @@
         const rc = this.pcCursor && this.pcCursor.components.raycaster;
         const hitEl = rc && rc.intersectedEls && rc.intersectedEls.length > 0 ? rc.intersectedEls[0] : null;
 
-        if (hitEl && hitEl.classList.contains('clickable')) {
+        const clickEl = hitEl && hitEl.closest('.clickable');
+        if (clickEl) {
           SoundFX.click();
-          hitEl.emit('click');
+          clickEl.emit('click');
           return;
         }
 
