@@ -210,12 +210,11 @@
     const CAMARAS_NEXO = 1;
     const MAX_NIVELES = 0; // 0 = todas las salas disponibles de la selección
 
-    const ORDEN_CARPETAS = ['automocion', 'soldadura', 'electromecanica', 'sostenibilidad', 'pintura'];
+    const ORDEN_CARPETAS = ['automocion', 'soldadura', 'electromecanica', 'pintura'];
     const INFO_CARPETAS = {
       automocion: { nombre: 'Automoción', icono: '🚗', color: '#38bdf8' },
       soldadura: { nombre: 'Soldadura', icono: '🔥', color: '#fb923c' },
       electromecanica: { nombre: 'Electromecánica', icono: '⚡', color: '#4ade80' },
-      sostenibilidad: { nombre: 'Sostenibilidad', icono: '🌱', color: '#2dd4bf' },
       pintura: { nombre: 'Pintura', icono: '🎨', color: '#f472b6' }
     };
 
@@ -245,14 +244,7 @@
       { path: "soldadura/sala N.html", nombre: "Soldadura · sala N" },
       { path: "soldadura/sala U.html", nombre: "Soldadura · sala U" },
       { path: "soldadura/SALA.C.html", nombre: "Soldadura · SALA.C" },
-      { path: "soldadura/salaAA.html", nombre: "Soldadura · salaAA" },
-      { path: "Sostenibilidad/ RETO 4 Biodiversidad SALA G.html", nombre: "Sostenibilidad · RETO 4 Biodiversidad SALA G" },
-      { path: "Sostenibilidad/DESPERDICIO DE AGUA.html", nombre: "Sostenibilidad · DESPERDICIO DE AGUA" },
-      { path: "Sostenibilidad/reto 3 revertir.html", nombre: "Sostenibilidad · reto 3 revertir" },
-      { path: "Sostenibilidad/reto ciudades.html", nombre: "Sostenibilidad · reto ciudades" },
-      { path: "Sostenibilidad/RETO DESPERDICIO DE AGUA.html", nombre: "Sostenibilidad · RETO DESPERDICIO DE AGUA" },
-      { path: "Sostenibilidad/Reto2.html", nombre: "Sostenibilidad · Reto2" },
-      { path: "Sostenibilidad/Reto4 limpiar el mar.html", nombre: "Sostenibilidad · Reto4 limpiar el mar" }
+      { path: "soldadura/salaAA.html", nombre: "Soldadura · salaAA" }
     ];
 
     const CACHE_KEY = 'egibide_salas_cache_v2';
@@ -521,7 +513,7 @@
       estadoEl.textContent = forzar ? '🔄 Actualizando lista desde GitHub...' : '🔎 Buscando salas disponibles...';
 
       const { salas, origen } = await obtenerSalas(forzar);
-      todasLasSalas = salas;
+      todasLasSalas = salas.filter((sala) => obtenerClaveCarpeta(sala.path) !== 'sostenibilidad');
       pintarSelector(todasLasSalas);
       btnRefrescar.disabled = false;
 
