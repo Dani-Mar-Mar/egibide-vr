@@ -1600,8 +1600,9 @@
           const rc = this.cursorEl ? this.cursorEl.components.raycaster : null;
           const hit = rc && rc.intersectedEls && rc.intersectedEls.length > 0 ? rc.intersectedEls[0] : null;
 
-          if (hit && hit.classList.contains('clickable')) {
-            hit.emit('click');
+          const button = hit && hit.closest('.clickable');
+          if (button) {
+            button.emit('click');
             return;
           }
 
@@ -1629,6 +1630,13 @@
             target = target.parentElement;
           }
         });
+        window.addEventListener('wheel', (e) => {
+          if (!this.heldItem || this.el.sceneEl.is('vr-mode')) return;
+          this.holdAnchor.object3D.position.z = THREE.MathUtils.clamp(
+            this.holdAnchor.object3D.position.z + Math.sign(e.deltaY) * 0.12, -1.8, -0.4
+          );
+          e.preventDefault();
+        }, { passive: false });
       }
     });
 
@@ -1647,7 +1655,7 @@
 </head>
 <body>
   <div id="pc-hud">
-    <strong>Modo PC:</strong> WASD mover · Arrastrar ratón mirar · Clic izq. coger / soltar / responder acertijos y puzzle
+    <strong>Modo PC:</strong> WASD mover · Arrastrar ratón mirar · Clic izq. coger / soltar / responder · Rueda acercar / alejar objeto
   </div>
 
   <a-scene
@@ -1667,12 +1675,9 @@
     <!-- ==================== JUGADOR RIG ==================== -->
     <a-entity id="rig" position="0 0 2.25" pico-player-rig>
       <a-entity id="camera" camera position="0 1.6 0" look-controls="pointerLockEnabled: false">
-        <a-cursor id="pc-cursor"
-          fuse="false"
-          raycaster="objects: .grabbable, .clickable; far: 6.0"
-          material="color: #38bdf8; shader: flat; opacity: 0.9"
-          geometry="primitive: ring; radiusInner: 0.008; radiusOuter: 0.015">
-        </a-cursor>
+        <a-entity id="pc-cursor" raycaster="objects: .grabbable, .clickable; far: 6.0">
+          <a-ring position="0 0 -0.6" radius-inner="0.008" radius-outer="0.015" material="color: #38bdf8; shader: flat; opacity: 0.9"></a-ring>
+        </a-entity>
         <a-entity id="pc-hold-anchor" position="0.24 -0.18 -0.62"></a-entity>
       </a-entity>
 
@@ -1940,4 +1945,40 @@
 
     <a-entity id="item-gas-torch" class="grabbable" grabbable-item="category: torch-gas; radius: 0.055"
               position="0.18 0.905 -2.02" rotation="0 -20 0">
-      <a-cylinder position="0 0.07 0" radius="0.05
+      <a-cylinder position="0 0.07 0" radius="0.052" height="0.22" color="#0284c7" material="metalness: 0.45; roughness: 0.35"></a-cylinder>
+      <a-cylinder position="0 0.19 0" radius="0.016" height="0.06" color="#d97706"></a-cylinder>
+      <a-cylinder position="0 0.22 -0.06" rotation="75 0 0" radius="0.011" height="0.14" color="#b45309"></a-cylinder>
+      <a-cone id="gas-torch-flame" visible="false" position="0 0.24 -0.17" rotation="-105 0 0" radius-bottom="0.024" radius-top="0.002" height="0.13" material="color: #60a5fa; emissive: #38bdf8; emissiveIntensity: 2"></a-cone>
+    </a-entity>
+
+    <a-entity id="item-plate-1" class="grabbable" grabbable-item="category: plate-1; radius: 0.018" position="0.54 0.87 -1.78">
+      <a-box class="tex-steel" width="0.22" height="0.022" depth="0.08"></a-box>
+    </a-entity>
+    <a-entity id="item-plate-2" class="grabbable" grabbable-item="category: plate-2; radius: 0.018" position="0.86 0.87 -2.02">
+      <a-box class="tex-steel" width="0.22" height="0.022" depth="0.08"></a-box>
+    </a-entity>
+    <a-entity id="item-square" class="grabbable" grabbable-item="category: square; radius: 0.02" position="1.18 0.88 -1.78" rotation="-90 18 0">
+      <a-box position="-0.045 0 0" width="0.032" height="0.13" depth="0.026" color="#dc2626"></a-box>
+      <a-box position="0 -0.05 0" width="0.12" height="0.032" depth="0.026" color="#dc2626"></a-box>
+      <a-box position="0.01 0.005 0" rotation="0 0 -45" width="0.028" height="0.13" depth="0.024" color="#b91c1c"></a-box>
+    </a-entity>
+    <a-entity id="item-bolt" class="grabbable" grabbable-item="category: bolt; radius: 0.025" position="1.48 0.88 -2.02" rotation="90 0 0">
+      <a-cylinder radius="0.015" height="0.16" color="#94a3b8"></a-cylinder>
+      <a-cylinder position="0 0.09 0" radius="0.03" height="0.025" color="#475569"></a-cylinder>
+    </a-entity>
+    <a-entity id="item-mig-torch" class="grabbable" grabbable-item="category: torch-mig; radius: 0.04" position="1.78 0.89 -1.78" rotation="0 -25 0">
+      <a-cylinder position="0 0.02 0.07" rotation="75 0 0" radius="0.024" height="0.20" color="#1e293b"></a-cylinder>
+      <a-cylinder position="0 0.055 -0.06" rotation="55 0 0" radius="0.011" height="0.14" class="tex-steel"></a-cylinder>
+      <a-sphere id="mig-torch-arc" visible="false" position="0 0.105 -0.165" radius="0.028" material="color: #ffffff; emissive: #60a5fa; emissiveIntensity: 3"></a-sphere>
+    </a-entity>
+
+    <a-entity id="weld-sparks" weld-spark-fx></a-entity>
+    <a-entity id="victory-panel" visible="false" position="0 -10 0">
+      <a-box class="tex-dark-steel" width="1.56" height="1.06" depth="0.05"></a-box>
+      <a-plane id="vic-title" position="0 0.28 0.032" width="1.44" height="0.40"></a-plane>
+      <a-plane id="vic-btn-main" position="0 -0.06 0.035" width="1.32" height="0.24"></a-plane>
+      <a-plane id="vic-btn-menu" position="0 -0.34 0.035" width="0.95" height="0.18"></a-plane>
+    </a-entity>
+  </a-scene>
+</body>
+</html>
