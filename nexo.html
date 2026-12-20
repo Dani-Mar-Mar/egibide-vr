@@ -3654,6 +3654,7 @@
         let vrSnapReady = true;
 
         function triggerInteract() {
+          if (window.__egModalOpen) return;
           if (hovered && hovered.onInteract) hovered.onInteract();
           else if (STATE.heldCube) dropHeldCube();
         }
@@ -3692,6 +3693,7 @@
         let lastT = performance.now() + STATE.clockOffsetMs;
 
         function step(forcedDt) {
+          if (window.__egModalOpen) return;
           const nowMs = performance.now() + STATE.clockOffsetMs;
           const dt = forcedDt !== undefined ? forcedDt : Math.min(0.05, Math.max(0, (nowMs - lastT) / 1000));
           lastT = nowMs;
