@@ -169,7 +169,7 @@
           <a-plane id="reset-label-1" position="0 -0.13 0.045" width="0.28" height="0.1" material="shader: flat"></a-plane>
         </a-entity>
 
-        <!-- CÁMARA FRIGORÍFICA SABOTEADA (-40 °C) -->
+        <!-- CÁMARA FRIGORÍFICA CON AVERÍA DE TEMPERATURA -->
         <a-entity position="-2.72 1.2 -1.35" rotation="0 90 0">
           <a-box width="1.45" height="2.4" depth="0.5" class="steel-mat" material="metalness: 0.75; roughness: 0.3"></a-box>
           <a-box position="0 0 0.26" width="1.25" height="2.15" depth="0.05" material="color: #b4cde0; metalness: 0.65; roughness: 0.25"></a-box>
@@ -1415,7 +1415,7 @@
           b.ctx.textAlign = 'center';
           b.ctx.fillText(`${temp > 0 ? '+' : ''}${temp} °C`, 128, 72);
           b.ctx.font = '18px sans-serif';
-          b.ctx.fillText(temp < 0 ? '¡SABOTEADO!' : 'TEMPERATURA OK', 128, 108);
+          b.ctx.fillText(temp < 0 ? '¡AVERÍA!' : 'TEMPERATURA OK', 128, 108);
           b.tex.needsUpdate = true;
         },
 

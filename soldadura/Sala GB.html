@@ -94,47 +94,9 @@
     .a-enter-vr-button {
       display: block !important;
     }
-    #danger-vignette {
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      z-index: 15;
-      opacity: 0;
-      transition: opacity 0.2s ease;
-      background: radial-gradient(circle, transparent 46%, rgba(220, 15, 15, 0.72) 100%);
-    }
-    #safe-vignette {
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      z-index: 14;
-      opacity: 0;
-      transition: opacity 0.2s ease;
-      background: radial-gradient(circle, transparent 60%, rgba(20, 200, 90, 0.38) 100%);
-    }
-    #jumpscare-flash {
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      z-index: 40;
-      opacity: 0;
-      background: radial-gradient(circle, rgba(255,30,30,0.45) 20%, rgba(120,0,0,0.88) 100%);
-    }
-    #blackout-overlay {
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      z-index: 50;
-      opacity: 0;
-      background: #000000;
-    }
   </style>
 </head>
 <body>
-  <div id="danger-vignette"></div>
-  <div id="safe-vignette"></div>
-  <div id="jumpscare-flash"></div>
-  <div id="blackout-overlay"></div>
   <div id="pc-status">EGIBIDE · Taller Navideño de Soldadura · Linterna: ON</div>
   <div id="top-controls">
     <button id="btn-fullscreen" class="top-btn" type="button">⛶ Pantalla Completa (PC)</button>
@@ -171,13 +133,7 @@
           position="0 0 -1"
         ></a-cursor>
         <a-entity id="pc-hold-anchor" position="0.24 -0.18 -0.62"></a-entity>
-        <a-entity id="vr-hud-banner" position="0 0.34 -0.85" visible="false">
-          <a-plane width="0.68" height="0.09" material="color: #071018; opacity: 0.88; shader: flat"></a-plane>
-          <a-text id="vr-hud-text" value="" align="center" width="1.2" color="#66ffaa" position="0 0 0.01"></a-text>
-        </a-entity>
         <a-entity id="flashlight-rig" position="0.24 -0.20 -0.30"></a-entity>
-        <a-entity id="krampus-jumpscare-rig" position="0 -0.04 -0.56" visible="false"></a-entity>
-        <a-sphere id="vr-blackout" radius="0.32" position="0 0 0" material="color: #000000; shader: flat; side: back; transparent: true; opacity: 0; depthTest: false; depthWrite: false" visible="false"></a-sphere>
       </a-camera>
 
       <a-entity
@@ -206,7 +162,7 @@
     <a-entity id="snap-root"></a-entity>
     <a-entity id="weld-seams-root"></a-entity>
     <a-entity id="sparks-root"></a-entity>
-    <a-entity id="krampus-root"></a-entity>
+    <a-entity id="workshop-assistant-root"></a-entity>
     <a-entity id="victory-panel-root"></a-entity>
   </a-scene>
 
@@ -215,19 +171,13 @@
     'use strict';
 
     // =========================================================================
-    // 1. SINTETIZADOR DE AUDIO WEB AUDIO API + MÚSICA DE TENSIÓN
+    // 1. SINTETIZADOR DE AUDIO WEB AUDIO API
     // =========================================================================
     const SFX = (() => {
       let ctx = null;
       let lastWeldTick = 0;
 
       // Estado de la música de tensión
-      let tensionActive = false;
-      let tensionTimer = null;
-      let tensionGain = null;
-      let tensionOsc1 = null;
-      let tensionOsc2 = null;
-      let beatStep = 0;
 
       function ensureCtx() {
         if (!ctx) {
@@ -278,80 +228,8 @@
         src.start(now);
       }
 
-      function startTensionMusic() {
-        if (tensionActive) return;
-        const c = ensureCtx();
-        if (!c) return;
-        tensionActive = true;
-        beatStep = 0;
-
-        // Drone disonante continuo de fondo
-        tensionGain = c.createGain();
-        tensionGain.gain.setValueAtTime(0.001, c.currentTime);
-        tensionGain.gain.linearRampToValueAtTime(0.09, c.currentTime + 0.6);
-
-        const filter = c.createBiquadFilter();
-        filter.type = 'lowpass';
-        filter.frequency.value = 420;
-
-        tensionOsc1 = c.createOscillator();
-        tensionOsc1.type = 'sawtooth';
-        tensionOsc1.frequency.value = 55; // A1
-
-        tensionOsc2 = c.createOscillator();
-        tensionOsc2.type = 'sawtooth';
-        tensionOsc2.frequency.value = 58.27; // Bb1 (disonancia tensa)
-
-        tensionOsc1.connect(filter);
-        tensionOsc2.connect(filter);
-        filter.connect(tensionGain);
-        tensionGain.connect(c.destination);
-
-        tensionOsc1.start();
-        tensionOsc2.start();
-
-        // Latido / pulso metálico de persecución
-        tensionTimer = setInterval(() => {
-          if (!tensionActive) return;
-          const step = beatStep++ % 4;
-          if (step === 0 || step === 2) {
-            tone(step === 0 ? 78 : 65, 0.22, 'triangle', 0.18, 42);
-            noise(0.06, 900, 0.05);
-          } else {
-            tone(196 + (step === 3 ? 18 : 0), 0.11, 'sawtooth', 0.05, 140);
-          }
-        }, 320);
-      }
-
-      function stopTensionMusic() {
-        if (!tensionActive) return;
-        tensionActive = false;
-        if (tensionTimer) {
-          clearInterval(tensionTimer);
-          tensionTimer = null;
-        }
-        const c = ctx;
-        if (c && tensionGain) {
-          try {
-            const now = c.currentTime;
-            tensionGain.gain.cancelScheduledValues(now);
-            tensionGain.gain.setValueAtTime(tensionGain.gain.value, now);
-            tensionGain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
-            const o1 = tensionOsc1, o2 = tensionOsc2;
-            setTimeout(() => {
-              try { if (o1) o1.stop(); if (o2) o2.stop(); } catch (e) {}
-            }, 500);
-          } catch (e) {}
-        }
-        tensionGain = null;
-        tensionOsc1 = null;
-        tensionOsc2 = null;
-      }
-
       return {
         unlock: ensureCtx,
-        startTensionMusic,
-        stopTensionMusic,
         flashlight: (on) => tone(on ? 920 : 620, 0.045, 'square', 0.08, on ? 1200 : 420),
         grab: () => tone(240, 0.07, 'triangle', 0.11, 380),
         drop: () => tone(190, 0.06, 'sine', 0.08, 110),
@@ -383,21 +261,6 @@
         seamDone: () => {
           tone(587.33, 0.12, 'triangle', 0.14);
           setTimeout(() => tone(880, 0.22, 'sine', 0.16), 90);
-        },
-        alert: () => {
-          tone(165, 0.22, 'sawtooth', 0.14, 95);
-          setTimeout(() => tone(210, 0.25, 'sawtooth', 0.12, 110), 120);
-        },
-        krampusReset: () => tone(95, 0.28, 'triangle', 0.08, 60),
-        jumpscare: () => {
-          tone(410, 0.55, 'sawtooth', 0.34, 115);
-          tone(438, 0.55, 'square', 0.28, 95);
-          tone(95, 0.65, 'sawtooth', 0.36, 42);
-          noise(0.55, 1150, 0.32);
-          setTimeout(() => {
-            tone(520, 0.28, 'sawtooth', 0.22, 180);
-            noise(0.30, 1800, 0.22);
-          }, 90);
         },
         victory: () => {
           [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((n, idx) => {
@@ -679,7 +542,6 @@
       flashlightOn: true,
       flashlightHand: 'right',
       inBooth: false,
-      caught: false,
       won: false,
       pcHeldEl: null,
       loopFn: null
@@ -812,7 +674,6 @@
 
     let lastFlashToggleAt = 0;
     function toggleFlashlight(side) {
-      if (GAME.caught) return;
       const now = performance.now();
       if (now - lastFlashToggleAt < 180) return;
       lastFlashToggleAt = now;
@@ -833,7 +694,7 @@
     // =========================================================================
     function updateStatusHUD() {
       const pcStatus = document.getElementById('pc-status');
-      if (pcStatus && !GAME.won && !GAME.caught) {
+      if (pcStatus && !GAME.won) {
         const fl = GAME.flashlightOn ? 'ON' : 'OFF';
         pcStatus.textContent = `Linterna: ${fl} · Progreso: ${GAME.stepProgress}/3 · Trineo ${GAME.sleighSnapped}/7 · Regalos ${GAME.giftsOpened}/5 · MIG ${GAME.welderSnapped}/4 · Soldadura ${GAME.seamsWelded}/4`;
       }
@@ -1004,7 +865,6 @@
     }
 
     function vrTriggerInteract(handState) {
-      if (GAME.caught) return;
       const now = performance.now();
       if (now - handState.lastTrigAt < 180) return;
       handState.lastTrigAt = now;
@@ -2322,7 +2182,7 @@
 
     function updateWelding(dt) {
       const arcLight = document.getElementById('weld-arc-light');
-      if (GAME.won || GAME.caught || GAME.sleighSnapped < 7 || GAME.giftsOpened < 5 || GAME.welderSnapped < 4) {
+      if (GAME.won || GAME.sleighSnapped < 7 || GAME.giftsOpened < 5 || GAME.welderSnapped < 4) {
         arcLight.setAttribute('intensity', '0');
         return;
       }
@@ -2373,106 +2233,14 @@
     }
 
     // =========================================================================
-    // 14. CRAMPUS (RADAR 60s -> 40s, SIN MENSAJE, CON MÚSICA DE TENSIÓN)
+    // 14. ASISTENTE AMIGABLE DEL TALLER
     // =========================================================================
-    const KRAMPUS = {
-      el: null,
-      pos: new THREE.Vector3(0, 0, 0),
-      yaw: 0,
-      targetCell: { c: 4, r: 4 },
-      prevCell: { c: 4, r: 4 },
-      chasing: false,
-      loseSightTimer: 0,
-      timeSinceSeen: 0,   // Contador de 60 segundos sin cruzarse con el jugador
-      radarTimer: 0,      // Temporizador de 40 segundos sabiendo la posición del jugador
-      walkPhase: 0,
-      stuckTimer: 0,
-      lastCheckPos: new THREE.Vector3()
+    const WORKSHOP_ASSISTANT = {
+      el: null
     };
 
-    function getOpenNeighbors(c, r) {
-      const cell = MAZE.cells[r][c];
-      const list = [];
-      if (cell.n !== 'wall' && r > 0) list.push({ c, r: r - 1 });
-      if (cell.s !== 'wall' && r < MAZE.ROWS - 1) list.push({ c, r: r + 1 });
-      if (cell.e !== 'wall' && c < MAZE.COLS - 1) list.push({ c: c + 1, r });
-      if (cell.w !== 'wall' && c > 0) list.push({ c: c - 1, r });
-      return list;
-    }
-
-    function bfsNextCell(fromC, fromR, toC, toR) {
-      if (fromC === toC && fromR === toR) return { c: toC, r: toR };
-      const visited = Array.from({ length: MAZE.ROWS }, () => Array(MAZE.COLS).fill(false));
-      const parent = Array.from({ length: MAZE.ROWS }, () => Array(MAZE.COLS).fill(null));
-      const queue = [{ c: fromC, r: fromR }];
-      visited[fromR][fromC] = true;
-
-      let found = false;
-      while (queue.length > 0) {
-        const cur = queue.shift();
-        if (cur.c === toC && cur.r === toR) { found = true; break; }
-        const neigh = getOpenNeighbors(cur.c, cur.r);
-        for (let i = 0; i < neigh.length; i++) {
-          const nb = neigh[i];
-          if (!visited[nb.r][nb.c]) {
-            visited[nb.r][nb.c] = true;
-            parent[nb.r][nb.c] = cur;
-            queue.push(nb);
-          }
-        }
-      }
-      if (!found) return null;
-      let step = { c: toC, r: toR };
-      while (parent[step.r][step.c] && (parent[step.r][step.c].c !== fromC || parent[step.r][step.c].r !== fromR)) {
-        step = parent[step.r][step.c];
-      }
-      return step;
-    }
-
-    function respawnKrampusRandom(playFx) {
-      const rig = document.getElementById('rig');
-      const px = rig ? rig.object3D.position.x : 0;
-      const pz = rig ? rig.object3D.position.z : 29;
-      const candidates = MAZE.safeRooms.filter(rc => {
-        const p = cellCenter(rc.c, rc.r);
-        return Math.hypot(p.x - px, p.z - pz) > 16;
-      });
-      const pool = candidates.length > 0 ? candidates : MAZE.safeRooms;
-      const pick = pool[Math.floor(Math.random() * pool.length)];
-      const pos = cellCenter(pick.c, pick.r);
-      KRAMPUS.pos.set(pos.x, 0, pos.z);
-      KRAMPUS.lastCheckPos.copy(KRAMPUS.pos);
-      KRAMPUS.stuckTimer = 0;
-      KRAMPUS.chasing = false;
-      KRAMPUS.timeSinceSeen = 0;
-      KRAMPUS.radarTimer = 0;
-      SFX.stopTensionMusic();
-      KRAMPUS.prevCell = { c: pick.c, r: pick.r };
-      const neigh = getOpenNeighbors(pick.c, pick.r);
-      KRAMPUS.targetCell = neigh.length > 0 ? neigh[Math.floor(Math.random() * neigh.length)] : { c: pick.c, r: pick.r };
-      if (KRAMPUS.el) KRAMPUS.el.object3D.position.copy(KRAMPUS.pos);
-      if (playFx) SFX.krampusReset();
-    }
-
-    function buildCurvedHornHTML(sideSign) {
-      return `
-        <a-entity position="${sideSign * 0.12} 2.52 0.02" rotation="12 0 ${-sideSign * 22}">
-          <a-cylinder radius="0.055" height="0.22" position="0 0.10 0" material="color: #161416; roughness: 0.48"></a-cylinder>
-          <a-entity position="0 0.20 0" rotation="34 0 ${-sideSign * 8}">
-            <a-cylinder radius="0.044" height="0.24" position="0 0.11 0" material="color: #1c191c; roughness: 0.46"></a-cylinder>
-            <a-entity position="0 0.22 0" rotation="38 0 ${-sideSign * 5}">
-              <a-cylinder radius="0.032" height="0.24" position="0 0.11 0" material="color: #242024; roughness: 0.44"></a-cylinder>
-              <a-entity position="0 0.22 0" rotation="26 0 0">
-                <a-cone radius-bottom="0.030" radius-top="0.004" height="0.28" position="0 0.13 0" material="color: #2e292c; roughness: 0.4"></a-cone>
-              </a-entity>
-            </a-entity>
-          </a-entity>
-        </a-entity>
-      `;
-    }
-
-    function buildKrampus() {
-      const root = document.getElementById('krampus-root');
+    function buildWorkshopAssistant() {
+      const root = document.getElementById('workshop-assistant-root');
       const k = document.createElement('a-entity');
       k.innerHTML = `
         <a-cylinder radius="0.07" height="1.26" position="-0.13 0.63 0" material="color: #0f766e; roughness: 0.7"></a-cylinder>
@@ -2488,331 +2256,15 @@
       `;
 
       root.appendChild(k);
-      KRAMPUS.el = k;
-      respawnKrampusRandom(false);
-
-      const jsRig = document.getElementById('krampus-jumpscare-rig');
-      jsRig.innerHTML = '';
+      WORKSHOP_ASSISTANT.el = k;
+      const pos = cellCenter(MAZE.safeRooms[0].c, MAZE.safeRooms[0].r);
+      k.object3D.position.set(pos.x, 0, pos.z);
     }
 
-    function setBlackoutOpacity(val) {
-      const htmlBlack = document.getElementById('blackout-overlay');
-      const vrBlack = document.getElementById('vr-blackout');
-      if (htmlBlack) htmlBlack.style.opacity = String(val);
-      if (vrBlack) {
-        vrBlack.setAttribute('visible', val > 0.01 ? 'true' : 'false');
-        vrBlack.setAttribute('material', `color: #000000; shader: flat; side: back; transparent: true; opacity: ${val.toFixed(3)}; depthTest: false; depthWrite: false`);
-      }
-    }
-
-    function resetGameStateToStart() {
-      GAME.grabbables.forEach(item => {
-        if (item.el && item.el.object3D && item.el.object3D.parent) {
-          item.el.object3D.parent.remove(item.el.object3D);
-        }
-      });
-
-      ['items-root', 'snap-root', 'weld-seams-root', 'victory-panel-root'].forEach(id => {
-        const node = document.getElementById(id);
-        while (node.firstChild) node.removeChild(node.firstChild);
-      });
-
-      if (GAME.drawerSlots) {
-        Object.values(GAME.drawerSlots).forEach(slot => {
-          if (!slot) return;
-          while (slot.firstChild) slot.removeChild(slot.firstChild);
-        });
-      }
-
-      GAME.drawers.forEach(d => {
-        d.open = false;
-        d.targetOffset = 0;
-        d.slideEl.object3D.position.z = 0;
-      });
-
-      GAME.cabinets.forEach(c => {
-        c.open = false;
-        c.targetAngle = 0;
-        c.leftHingeEl.object3D.rotation.y = 0;
-        c.rightHingeEl.object3D.rotation.y = 0;
-      });
-
-      SPARKS.forEach(s => { s.active = false; s.el.object3D.visible = false; });
-
-      GAME.grabbables = [];
-      GAME.snapZones = [];
-      GAME.weldSeams = [];
-      GAME.sleighSnapped = 0;
-      GAME.giftsOpened = 0;
-      GAME.welderSnapped = 0;
-      GAME.seamsWelded = 0;
-      GAME.stepProgress = 0;
-      GAME.won = false;
+    function updateWorkshopAssistant() {
+      if (!WORKSHOP_ASSISTANT.el) return;
+      WORKSHOP_ASSISTANT.el.object3D.rotation.y = Math.sin(performance.now() * 0.0004) * 0.12;
       GAME.inBooth = false;
-      GAME.pcHeldEl = null;
-      pcWeldingActive = false;
-
-      HAND_STATE.left.held = null;
-      HAND_STATE.left.triggerHeld = false;
-      HAND_STATE.left.gripHeld = false;
-      HAND_STATE.right.held = null;
-      HAND_STATE.right.triggerHeld = false;
-      HAND_STATE.right.gripHeld = false;
-
-      XR_POLL.sprintHeld = false;
-      XR_POLL.sprintToggle = false;
-
-      setFlashlightState(true, true);
-      document.getElementById('ambient-light').setAttribute('color', '#243142');
-      document.getElementById('ambient-light').setAttribute('intensity', '0.08');
-      document.getElementById('sleigh-hall-light-1').setAttribute('color', '#fff0d8');
-      document.getElementById('sleigh-hall-light-1').setAttribute('intensity', '1.45');
-      document.getElementById('sleigh-hall-light-2').setAttribute('color', '#ffe4bd');
-      document.getElementById('sleigh-hall-light-2').setAttribute('intensity', '1.05');
-      document.getElementById('weld-arc-light').setAttribute('intensity', '0');
-
-      const badge = document.getElementById('welder-ready-light');
-      if (badge) badge.setAttribute('material', 'color: #ff5252; emissive: #aa1111; emissiveIntensity: 1');
-
-      buildGameplayEntities(GAME.drawerSlots);
-      updateMonitor();
-
-      const rig = document.getElementById('rig');
-      rig.object3D.position.set(0, 0, 29.2);
-      rig.object3D.rotation.set(0, 0, 0);
-
-      const camEl = document.getElementById('camera');
-      const lc = camEl.components['look-controls'];
-      if (lc) {
-        if (lc.pitchObject) lc.pitchObject.rotation.x = 0;
-        if (lc.yawObject) lc.yawObject.rotation.y = 0;
-      }
-
-      if (KRAMPUS.el) KRAMPUS.el.setAttribute('visible', 'true');
-      respawnKrampusRandom(false);
-
-      document.getElementById('danger-vignette').style.opacity = '0';
-      document.getElementById('safe-vignette').style.opacity = '0';
-      document.getElementById('vr-hud-banner').setAttribute('visible', 'false');
-    }
-
-    const CATCH_ANIM = {
-      active: false,
-      elapsed: 0,
-      didReset: false
-    };
-
-    function triggerKrampusJumpscareAndReset() {
-      if (GAME.caught) return;
-      GAME.caught = true;
-      KRAMPUS.chasing = false;
-      KRAMPUS.radarTimer = 0;
-      KRAMPUS.timeSinceSeen = 0;
-      SFX.stopTensionMusic();
-      pcWeldingActive = false;
-
-      if (KRAMPUS.el) KRAMPUS.el.setAttribute('visible', 'false');
-      document.getElementById('vr-hud-banner').setAttribute('visible', 'false');
-      document.getElementById('krampus-jumpscare-rig').setAttribute('visible', 'true');
-      SFX.jumpscare();
-
-      CATCH_ANIM.active = true;
-      CATCH_ANIM.elapsed = 0;
-      CATCH_ANIM.didReset = false;
-    }
-
-    function updateCatchAnimation(dt) {
-      if (!CATCH_ANIM.active) return;
-      CATCH_ANIM.elapsed += dt * 1000;
-      const elapsed = CATCH_ANIM.elapsed;
-      const jsRig = document.getElementById('krampus-jumpscare-rig');
-      const flashEl = document.getElementById('jumpscare-flash');
-
-      const JUMPSCARE_DUR = 650;
-      const FADE_OUT_DUR = 750;
-      const HOLD_BLACK_DUR = 320;
-      const FADE_IN_DUR = 1100;
-
-      if (elapsed < JUMPSCARE_DUR) {
-        const shakeX = (Math.random() - 0.5) * 0.08;
-        const shakeY = -0.04 + (Math.random() - 0.5) * 0.08;
-        const shakeZ = -0.48 + (Math.random() - 0.5) * 0.06;
-        jsRig.object3D.position.set(shakeX, shakeY, shakeZ);
-        jsRig.object3D.rotation.z = (Math.random() - 0.5) * 0.25;
-        flashEl.style.opacity = (0.55 + Math.random() * 0.45).toFixed(2);
-      } else if (elapsed < JUMPSCARE_DUR + FADE_OUT_DUR) {
-        const t = (elapsed - JUMPSCARE_DUR) / FADE_OUT_DUR;
-        flashEl.style.opacity = String(Math.max(0, 1 - t * 1.4));
-        setBlackoutOpacity(t);
-      } else if (elapsed < JUMPSCARE_DUR + FADE_OUT_DUR + HOLD_BLACK_DUR) {
-        setBlackoutOpacity(1);
-        flashEl.style.opacity = '0';
-        jsRig.setAttribute('visible', 'false');
-        if (!CATCH_ANIM.didReset) {
-          CATCH_ANIM.didReset = true;
-          resetGameStateToStart();
-        }
-      } else if (elapsed < JUMPSCARE_DUR + FADE_OUT_DUR + HOLD_BLACK_DUR + FADE_IN_DUR) {
-        const t = (elapsed - (JUMPSCARE_DUR + FADE_OUT_DUR + HOLD_BLACK_DUR)) / FADE_IN_DUR;
-        setBlackoutOpacity(1 - t);
-      } else {
-        setBlackoutOpacity(0);
-        CATCH_ANIM.active = false;
-        GAME.caught = false;
-      }
-    }
-
-    function updateKrampus(dt) {
-      if (!KRAMPUS.el) return;
-      KRAMPUS.chasing = false;
-      KRAMPUS.radarTimer = 0;
-      KRAMPUS.el.object3D.rotation.y = Math.sin(performance.now() * 0.0004) * 0.12;
-      GAME.inBooth = false;
-      document.getElementById('danger-vignette').style.opacity = '0';
-      document.getElementById('safe-vignette').style.opacity = '0';
-      document.getElementById('vr-hud-banner').setAttribute('visible', 'false');
-      return;
-
-      const rig = document.getElementById('rig');
-      const px = rig.object3D.position.x;
-      const pz = rig.object3D.position.z;
-
-      let hiddenInBooth = false;
-      for (let i = 0; i < GAME.booths.length; i++) {
-        const b = GAME.booths[i];
-        if (px >= b.minX && px <= b.maxX && pz >= b.minZ && pz <= b.maxZ) {
-          hiddenInBooth = true;
-          break;
-        }
-      }
-      GAME.inBooth = hiddenInBooth;
-
-      const safeVig = document.getElementById('safe-vignette');
-      const vrBanner = document.getElementById('vr-hud-banner');
-      const vrText = document.getElementById('vr-hud-text');
-      if (hiddenInBooth) {
-        safeVig.style.opacity = '1';
-        vrBanner.setAttribute('visible', 'true');
-        vrText.setAttribute('value', 'CABINA DE SOLDAR: OCULTO DEL CRAMPUS');
-        vrText.setAttribute('color', '#69ff9c');
-      } else {
-        safeVig.style.opacity = '0';
-        vrBanner.setAttribute('visible', 'false');
-      }
-
-      const toPlayerX = px - KRAMPUS.pos.x;
-      const toPlayerZ = pz - KRAMPUS.pos.z;
-      const distPlayer = Math.hypot(toPlayerX, toPlayerZ);
-
-      const fwdX = -Math.sin(KRAMPUS.yaw);
-      const fwdZ = -Math.cos(KRAMPUS.yaw);
-      const dot = distPlayer > 0.01 ? (toPlayerX * fwdX + toPlayerZ * fwdZ) / distPlayer : 1;
-
-      const sightRange = GAME.flashlightOn ? 15.0 : 6.8;
-      const canSeePlayer = !hiddenInBooth && distPlayer < sightRange && (dot > 0.56 || distPlayer < 2.4) && !segmentHitsWalls(KRAMPUS.pos.x, KRAMPUS.pos.z, px, pz);
-
-      // Si no te cruzas con el Crampus en 60 segundos, sabe dónde estás durante 40 segundos
-      if (canSeePlayer) {
-        KRAMPUS.timeSinceSeen = 0;
-        if (!KRAMPUS.chasing) {
-          KRAMPUS.chasing = true;
-          SFX.alert();
-        }
-        KRAMPUS.loseSightTimer = 3.2;
-      } else if (KRAMPUS.radarTimer > 0) {
-        KRAMPUS.radarTimer -= dt;
-        KRAMPUS.timeSinceSeen = 0;
-        if (!hiddenInBooth) {
-          if (!KRAMPUS.chasing) {
-            KRAMPUS.chasing = true;
-            SFX.alert();
-          }
-        } else {
-          KRAMPUS.chasing = false;
-        }
-      } else {
-        KRAMPUS.timeSinceSeen += dt;
-        if (KRAMPUS.timeSinceSeen >= 60.0) {
-          KRAMPUS.radarTimer = 40.0;
-          KRAMPUS.timeSinceSeen = 0;
-        }
-        if (KRAMPUS.chasing) {
-          KRAMPUS.loseSightTimer -= dt;
-          if (KRAMPUS.loseSightTimer <= 0 || hiddenInBooth) {
-            KRAMPUS.chasing = false;
-          }
-        }
-      }
-
-      const dangerVig = document.getElementById('danger-vignette');
-      if (KRAMPUS.chasing) {
-        dangerVig.style.opacity = '1';
-        SFX.startTensionMusic();
-      } else {
-        dangerVig.style.opacity = '0';
-        SFX.stopTensionMusic();
-      }
-
-      const kCell = worldToCell(KRAMPUS.pos.x, KRAMPUS.pos.z);
-      let targetX, targetZ, speed;
-
-      if (KRAMPUS.chasing) {
-        speed = 6.55;
-        if (!segmentHitsWalls(KRAMPUS.pos.x, KRAMPUS.pos.z, px, pz)) {
-          targetX = px; targetZ = pz;
-        } else {
-          const pCell = worldToCell(px, pz);
-          const nextStep = bfsNextCell(kCell.c, kCell.r, pCell.c, pCell.r);
-          const dest = nextStep ? cellCenter(nextStep.c, nextStep.r) : { x: px, z: pz };
-          targetX = dest.x; targetZ = dest.z;
-        }
-      } else {
-        speed = 4.10;
-        const tc = cellCenter(KRAMPUS.targetCell.c, KRAMPUS.targetCell.r);
-        targetX = tc.x; targetZ = tc.z;
-        if (Math.hypot(targetX - KRAMPUS.pos.x, targetZ - KRAMPUS.pos.z) < 0.75) {
-          const neigh = getOpenNeighbors(KRAMPUS.targetCell.c, KRAMPUS.targetCell.r);
-          const nonBack = neigh.filter(n => n.c !== KRAMPUS.prevCell.c || n.r !== KRAMPUS.prevCell.r);
-          const pool = nonBack.length > 0 ? nonBack : neigh;
-          KRAMPUS.prevCell = { ...KRAMPUS.targetCell };
-          if (pool.length > 0) KRAMPUS.targetCell = pool[Math.floor(Math.random() * pool.length)];
-        }
-      }
-
-      const dx = targetX - KRAMPUS.pos.x;
-      const dz = targetZ - KRAMPUS.pos.z;
-      const len = Math.hypot(dx, dz);
-      if (len > 0.05) {
-        const desiredYaw = Math.atan2(-dx, -dz);
-        let diff = desiredYaw - KRAMPUS.yaw;
-        while (diff > Math.PI) diff -= Math.PI * 2;
-        while (diff < -Math.PI) diff += Math.PI * 2;
-        KRAMPUS.yaw += diff * Math.min(1, dt * 8.5);
-
-        const step = Math.min(len, speed * dt);
-        const nextPos = resolveXZCollision(KRAMPUS.pos.x + (dx / len) * step, KRAMPUS.pos.z + (dz / len) * step, 0.32);
-        KRAMPUS.pos.x = nextPos.x;
-        KRAMPUS.pos.z = nextPos.z;
-
-        KRAMPUS.walkPhase += dt * speed * 3.8;
-        KRAMPUS.el.object3D.position.set(KRAMPUS.pos.x, Math.abs(Math.sin(KRAMPUS.walkPhase)) * 0.06, KRAMPUS.pos.z);
-        KRAMPUS.el.object3D.rotation.y = KRAMPUS.yaw;
-      }
-
-      KRAMPUS.stuckTimer += dt;
-      if (KRAMPUS.stuckTimer >= 1.5) {
-        const moved = KRAMPUS.pos.distanceTo(KRAMPUS.lastCheckPos);
-        if (moved < 0.45 || Number.isNaN(KRAMPUS.pos.x)) {
-          respawnKrampusRandom(true);
-        } else {
-          KRAMPUS.lastCheckPos.copy(KRAMPUS.pos);
-          KRAMPUS.stuckTimer = 0;
-        }
-      }
-
-      if (!hiddenInBooth && distPlayer < 1.02) {
-        triggerKrampusJumpscareAndReset();
-      }
     }
 
     // =========================================================================
@@ -2821,10 +2273,6 @@
     function triggerVictory() {
       if (GAME.won) return;
       GAME.won = true;
-      KRAMPUS.chasing = false;
-      KRAMPUS.radarTimer = 0;
-      SFX.stopTensionMusic();
-      document.getElementById('danger-vignette').style.opacity = '0';
       document.getElementById('weld-arc-light').setAttribute('intensity', '0');
 
       document.getElementById('ambient-light').setAttribute('color', '#44ff88');
@@ -3038,7 +2486,7 @@
         ids.forEach(id => { KEYS[id] = true; });
         if (e.key === 'Shift') KEYS['shift'] = true;
 
-        if (GAME.caught || sceneEl.is('vr-mode')) return;
+        if (sceneEl.is('vr-mode')) return;
 
         if (ids.includes('f')) {
           e.preventDefault();
@@ -3069,7 +2517,7 @@
 
       document.addEventListener('mousedown', (e) => {
         SFX.unlock();
-        if (GAME.caught || sceneEl.is('vr-mode')) return;
+        if (sceneEl.is('vr-mode')) return;
         if (e.target && e.target.closest && e.target.closest('#top-controls, .a-enter-vr')) return;
 
         focusGameCanvas();
@@ -3229,12 +2677,6 @@
       }
 
       GAME.loopFn = function tickFrame(dt) {
-        if (GAME.caught) {
-          updateCatchAnimation(dt);
-          updateSparks(dt);
-          return;
-        }
-
         pollWebXRGamepads();
 
         const stickLX = XR_POLL.active ? XR_POLL.lx : VR_AXES.lx;
@@ -3283,7 +2725,7 @@
         updateItemPhysics(dt);
         updateWelding(dt);
         updateSparks(dt);
-        updateKrampus(dt);
+        updateWorkshopAssistant();
       };
 
       sceneEl.setAttribute('game-loop', '');
@@ -3299,7 +2741,7 @@
       buildFlashlight();
       GAME.drawerSlots = buildWorld();
       buildGameplayEntities(GAME.drawerSlots);
-      buildKrampus();
+      buildWorkshopAssistant();
       updateMonitor();
       initPCAndVRLocomotion();
     }
