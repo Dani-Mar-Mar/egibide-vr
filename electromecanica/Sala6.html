@@ -553,9 +553,7 @@
       [
         { x: -0.76, id: 'snap-ring-dinamo', txt: 'DINAMOMETRICA' },
         { x: -0.38, id: 'snap-ring-polimetro', txt: 'POLIMETRO' },
-        { x: 0, id: 'snap-ring-impacto', txt: 'IMPACTO' },
-        { x: 0.38, id: 'snap-ring-aire', txt: 'PIST. AIRE' },
-        { x: 0.76, id: 'snap-ring-martillo', txt: 'MARTILLO' }
+        { x: 0, id: 'snap-ring-impacto', txt: 'IMPACTO' }
       ].forEach(s => {
         const wrap = el('a-entity', { position: `${s.x} 1.56 -0.13` });
         wrap.appendChild(el('a-plane', { width: 0.34, height: 0.72, color: '#1e293b' }));
@@ -1214,14 +1212,12 @@
           batBench.setAttribute('visible', 'false');
           document.getElementById('room3-props').setAttribute('visible', 'false');
           doorLabel.setAttribute('value', 'PUERTA SALA 2');
-          MonitorDisplay.update('SALA 1 · ORDEN DEL TALLER', 'Recoge las 5 herramientas iluminadas', 'y colocalas en el armario de la pared', '0 / 5', '#38bdf8');
+          MonitorDisplay.update('SALA 1 · ORDEN DEL TALLER', 'Recoge las 3 herramientas iluminadas', 'y colocalas en el armario de la pared', '0 / 3', '#38bdf8');
 
           [
             createToolEntity('tool-dinamo', 'dinamo', 'Llave Dinamométrica', '-4.25 1.11 -2.20', '0 90 0'),
             createToolEntity('tool-polimetro', 'polimetro', 'Polímetro Digital', '-2.95 0.91 -4.35', '0 15 0'),
-            createToolEntity('tool-impacto', 'impacto', 'Pistola de Impacto', '-0.30 0.58 1.80', '0 -25 0'),
-            createToolEntity('tool-aire', 'aire', 'Pistola de Aire', '-4.25 1.12 1.15', '0 85 0'),
-            createToolEntity('tool-martillo', 'martillo', 'Martillo Normal', '-1.75 0.90 -4.35', '0 -20 0')
+            createToolEntity('tool-impacto', 'impacto', 'Pistola de Impacto', '-0.30 0.58 1.80', '0 -25 0')
           ].forEach(t => { worldItems.appendChild(t); if (t.id === 'tool-polimetro') this.polimetroEl = t; });
           setTimeout(() => { applyTexture('#polimetro-lcd', PolimetroLCD.tex); refreshAllRaycasters(); }, 100);
           setTimeout(refreshAllRaycasters, 350);
@@ -1229,9 +1225,7 @@
           [
             { type: 'dinamo', ring: '#snap-ring-dinamo', euler: { x: 0, y: 0, z: Math.PI / 2 } },
             { type: 'polimetro', ring: '#snap-ring-polimetro', euler: { x: -Math.PI / 2, y: 0, z: 0 } },
-            { type: 'impacto', ring: '#snap-ring-impacto', euler: { x: 0, y: Math.PI / 2, z: 0 } },
-            { type: 'aire', ring: '#snap-ring-aire', euler: { x: 0, y: Math.PI / 2, z: 0 } },
-            { type: 'martillo', ring: '#snap-ring-martillo', euler: { x: 0, y: 0, z: Math.PI / 2 } }
+            { type: 'impacto', ring: '#snap-ring-impacto', euler: { x: 0, y: Math.PI / 2, z: 0 } }
           ].forEach(s => {
             const ringEl = document.querySelector(s.ring), wp = new THREE.Vector3();
             ringEl.object3D.getWorldPosition(wp);
@@ -1239,10 +1233,10 @@
               id: `r1-${s.type}`, acceptTypes: [s.type], worldPos: wp, worldEuler: s.euler, radius: 0.45, ringEl, active: true, filled: false,
               onSnap: () => {
                 this.room1Placed++;
-                if (this.room1Placed < 5) {
-                  MonitorDisplay.update('SALA 1 · ORDEN DEL TALLER', 'Coloca cada herramienta en su hueco', 'del armario iluminado', `${this.room1Placed} / 5`, '#38bdf8');
+                if (this.room1Placed < 3) {
+                  MonitorDisplay.update('SALA 1 · ORDEN DEL TALLER', 'Coloca cada herramienta en su hueco', 'del armario iluminado', `${this.room1Placed} / 3`, '#38bdf8');
                 } else {
-                  MonitorDisplay.update('SALA 1 · ¡COMPLETADA!', 'Coge la llave del Duende Rockero', 'y abre la PUERTA SALA 2', '5 / 5', '#22c55e');
+                  MonitorDisplay.update('SALA 1 · ¡COMPLETADA!', 'Coge la llave del Duende Rockero', 'y abre la PUERTA SALA 2', '3 / 3', '#22c55e');
                   this.extendDuendeWithKey('key-room-1', 'Llave Sala 2', 'key-room-1', '#facc15');
                   this.registerDoorSnap('key-room-1', 2, 'SALA 2 · DIAGNOSIS DE BATERÍAS');
                 }
@@ -1254,13 +1248,13 @@
           batBench.setAttribute('visible', 'true');
           document.getElementById('room3-props').setAttribute('visible', 'false');
           doorLabel.setAttribute('value', 'PUERTA SALA 3');
-          MonitorDisplay.update('SALA 2 · DIAGNOSIS DE BATERÍAS', 'Mide las 7 baterías con el polímetro', 'e instala la de 12.60 V en el coche', '0 / 1 OK', '#facc15');
+          MonitorDisplay.update('SALA 2 · DIAGNOSIS DE BATERÍAS', 'Mide las 5 baterías con el polímetro', 'e instala la de 12.60 V en el coche', '0 / 1 OK', '#facc15');
 
           this.polimetroEl = createToolEntity('tool-polimetro', 'polimetro', 'Polímetro Digital', '3.95 0.90 0.52', '0 -75 0');
           worldItems.appendChild(this.polimetroEl);
 
-          const goodIdx = Math.floor(Math.random() * 7), badV = [8.40, 9.85, 10.20, 7.60, 11.10, 9.15, 10.65];
-          for (let i = 0; i < 7; i++) {
+          const goodIdx = Math.floor(Math.random() * 5), badV = [8.40, 9.85, 10.20, 7.60, 11.10];
+          for (let i = 0; i < 5; i++) {
             const good = i === goodIdx, v = good ? 12.60 : badV[i];
             worldItems.appendChild(createBatteryEntity(`bat-${i}`, `B${i + 1}`, v, good, `${(i % 2 === 0) ? 4.02 : 4.30} 0.95 ${(0.86 + i * 0.29).toFixed(2)}`));
           }

@@ -166,7 +166,7 @@
     <div class="hud-top">
       <div class="hud-card">
         <div class="hud-title" id="hud-phase-label">EGIBIDE AUTOMOCIÓN · FASE 1 / 3</div>
-        <div class="hud-obj" id="hud-objective">Inspecciona el árbol de piñones, abre la cajonera y ensambla las 9 piezas en el pedestal.</div>
+        <div class="hud-obj" id="hud-objective">Inspecciona el árbol de piñones, abre la cajonera y ensambla las 6 piezas en el pedestal.</div>
       </div>
       <div class="hud-timer-box">
         <div class="hud-time" id="hud-timer">00:00</div>
@@ -767,12 +767,9 @@
       { id: 'part-1-bloque',    name: '1. Bloque Base V8',          color: '#94a3b8', shape: 'block',   home: { x: -2.8, y: 1.04, z: -1.4 }, slot: { x:  0.00, y: 1.04, z: -1.60 }, inCabinet: false },
       { id: 'part-2-ciguenal',  name: '2. Cigüeñal Aluminio',       color: '#cbd5e1', shape: 'shaft',   home: { x: -4.7, y: 1.04, z: -2.7 }, slot: { x:  0.00, y: 1.15, z: -1.60 }, inCabinet: false },
       { id: 'part-3-biela1',    name: '3. Biela Forjada Izq.',      color: '#e2e8f0', shape: 'rod',     home: { x:  3.6, y: 1.04, z: -1.2 }, slot: { x: -0.16, y: 1.24, z: -1.60 }, inCabinet: false },
-      { id: 'part-4-biela2',    name: '4. Biela Forjada Der.',      color: '#e2e8f0', shape: 'rod',     home: { x:  4.4, y: 1.04, z: -3.4 }, slot: { x:  0.16, y: 1.24, z: -1.60 }, inCabinet: false },
       { id: 'part-5-piston1',   name: '5. Pistón Cabezal N.º 1',    color: '#f8fafc', shape: 'piston',  home: { x: -2.2, y: 1.04, z: -4.3 }, slot: { x: -0.18, y: 1.36, z: -1.60 }, inCabinet: false },
-      { id: 'part-6-piston2',   name: '6. Pistón Cabezal N.º 2',    color: '#f8fafc', shape: 'piston',  home: { x:  2.3, y: 1.04, z: -4.3 }, slot: { x:  0.18, y: 1.36, z: -1.60 }, inCabinet: false },
       { id: 'part-7-engranaje', name: '7. Engranaje Distribución',  color: '#f59e0b', shape: 'gear',    home: { x: -4.65, y: 0.92, z: -0.05 }, slot: { x:  0.00, y: 1.24, z: -1.42 }, inCabinet: true },
-      { id: 'part-8-colector',  name: '8. Colector Escape Cromado', color: '#38bdf8', shape: 'manifold',home: { x: -4.65, y: 0.92, z:  0.22 }, slot: { x:  0.00, y: 1.34, z: -1.78 }, inCabinet: true },
-      { id: 'part-9-polea',     name: '9. Polea y Pasador Rápido',  color: '#ef4444', shape: 'pulley',  home: { x: -4.65, y: 0.92, z:  0.48 }, slot: { x:  0.00, y: 1.46, z: -1.60 }, inCabinet: true }
+      { id: 'part-8-colector',  name: '8. Colector Escape Cromado', color: '#38bdf8', shape: 'manifold',home: { x: -4.65, y: 0.92, z:  0.22 }, slot: { x:  0.00, y: 1.34, z: -1.78 }, inCabinet: true }
     ];
 
     const SNOW_GLOBES_DEF = [
@@ -830,7 +827,7 @@
       }
 
       const progress = GameState.phase === 4 ? 1 : ((GameState.phase - 1) / 3) +
-        (GameState.phase === 1 ? (Object.keys(GameState.snappedParts).length / 9) * (1 / 3) : 0);
+        (GameState.phase === 1 ? (Object.keys(GameState.snappedParts).length / MACHINED_PARTS_DEF.length) * (1 / 3) : 0);
       ctx.fillStyle = '#1e293b';
       ctx.fillRect(40, 106, 620, 26);
       ctx.fillStyle = '#22c55e';
@@ -869,12 +866,12 @@
 
       if (GameState.phase === 1) {
         const count = Object.keys(GameState.snappedParts).length;
-        ctx.fillText(`FASE 1: MECANIZADO Y AJUSTE DE PRECISIÓN (${count}/9 PIEZAS)`, 62, 226);
+        ctx.fillText(`FASE 1: MECANIZADO Y AJUSTE DE PRECISIÓN (${count}/${MACHINED_PARTS_DEF.length} PIEZAS)`, 62, 226);
         ctx.fillStyle = '#e2e8f0';
         ctx.font = '21px sans-serif';
         ctx.fillText('• Recoge las piezas dispersas en los bancos y llévalas al pedestal central.', 62, 268);
         ctx.fillText('• Descifra el código de 4 dígitos en los piñones del Árbol de Navidad', 62, 304);
-        ctx.fillText('  para abrir la cajonera roja y liberar las 3 piezas finales.', 62, 334);
+        ctx.fillText('  para abrir la cajonera roja y liberar las 2 piezas finales.', 62, 334);
         ctx.fillStyle = '#fde047';
         ctx.fillText(`Estado cajonera: ${GameState.cabinetUnlocked ? 'ABIERTA' : 'BLOQUEADA (' + GameState.cabinetDigits.join('-') + ')'}`, 62, 376);
       } else if (GameState.phase === 2) {
@@ -1288,7 +1285,7 @@
 
       el('a-text', {
         id: 'pedestal-counter-text',
-        value: 'PEDESTAL DE ENSAMBLAJE\n0 / 9 PIEZAS ACOPLADAS',
+        value: 'PEDESTAL DE ENSAMBLAJE\n0 / 6 PIEZAS ACOPLADAS',
         position: '0 1.78 0', align: 'center', width: 3.2, color: '#38bdf8'
       }, pedestal);
 
@@ -1331,7 +1328,7 @@
         material: 'color: #ef4444; opacity: 0.55; transparent: true; metalness: 0.3'
       }, cab);
       el('a-text', {
-        value: 'CAJONERA PIEZAS 7, 8, 9\nCÓDIGO DE PIÑONES',
+        value: 'CAJONERA PIEZAS 7 Y 8\nCÓDIGO DE PIÑONES',
         position: '0 1.56 0.28', align: 'center', width: 2.2, color: '#fde047'
       }, cab);
 
@@ -1352,7 +1349,7 @@
         }, wheel);
       }
 
-      // 8) CREACIÓN DE LAS 9 PIEZAS MODULARES DE MECANIZADO
+      // 8) CREACIÓN DE LAS PIEZAS MODULARES DE MECANIZADO
       MACHINED_PARTS_DEF.forEach((pDef) => {
         const mesh = createPartMesh(z1, pDef);
         PhysicsWorld.registerBody({
@@ -1685,7 +1682,7 @@
       GameState.cabinetUnlocked = true;
       SoundFX.unlock();
       emitMPEvent('cabinet_unlocked', { code: '4729' });
-      showToast('¡Código 4-7-2-9 correcto! Cajonera desbloqueada: piezas 7, 8 y 9 disponibles.');
+      showToast('¡Código 4-7-2-9 correcto! Cajonera desbloqueada: piezas 7 y 8 disponibles.');
       const cabDoor = document.getElementById('cabinet-door');
       if (cabDoor) {
         cabDoor.setAttribute('position', '0.52 1.12 0.56');
@@ -1716,12 +1713,12 @@
       emitMPEvent('part_snapped', { partId, count });
       const counterTxt = document.getElementById('pedestal-counter-text');
       if (counterTxt) {
-        counterTxt.setAttribute('value', `PEDESTAL DE ENSAMBLAJE\n${count} / 9 PIEZAS ACOPLADAS`);
+        counterTxt.setAttribute('value', `PEDESTAL DE ENSAMBLAJE\n${count} / ${MACHINED_PARTS_DEF.length} PIEZAS ACOPLADAS`);
       }
-      showToast(`Pieza acoplada (${count}/9): ${pDef.name}`, 2200);
+      showToast(`Pieza acoplada (${count}/${MACHINED_PARTS_DEF.length}): ${pDef.name}`, 2200);
       renderMainMonitor();
 
-      if (count >= 9 && !GameState.door12Open) {
+      if (count >= MACHINED_PARTS_DEF.length && !GameState.door12Open) {
         completePhase1();
       }
     }
@@ -2697,8 +2694,8 @@
       if (lbl && obj) {
         if (GameState.phase === 1) {
           const c = Object.keys(GameState.snappedParts).length;
-          lbl.textContent = `EGIBIDE AUTOMOCIÓN · FASE 1 / 3 (${c}/9 PIEZAS)`;
-          obj.textContent = 'Ensambla las 9 piezas en el pedestal. Usa el código de los piñones del árbol (4-7-2-9) en la cajonera.';
+          lbl.textContent = `EGIBIDE AUTOMOCIÓN · FASE 1 / 3 (${c}/${MACHINED_PARTS_DEF.length} PIEZAS)`;
+          obj.textContent = `Ensambla las ${MACHINED_PARTS_DEF.length} piezas en el pedestal. Usa el código de los piñones del árbol (4-7-2-9) en la cajonera.`;
         } else if (GameState.phase === 2) {
           lbl.textContent = 'EGIBIDE AUTOMOCIÓN · FASE 2 / 3 (CHAPA Y LIJADO)';
           obj.textContent = 'Ilumina el capó con la Lámpara UV, acciona Oeste -> Este -> Frontal y pulsa el botón rojo de emergencia.';

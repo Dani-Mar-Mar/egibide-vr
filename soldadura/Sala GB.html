@@ -696,7 +696,7 @@
       const pcStatus = document.getElementById('pc-status');
       if (pcStatus && !GAME.won) {
         const fl = GAME.flashlightOn ? 'ON' : 'OFF';
-        pcStatus.textContent = `Linterna: ${fl} · Progreso: ${GAME.stepProgress}/3 · Trineo ${GAME.sleighSnapped}/7 · Regalos ${GAME.giftsOpened}/5 · MIG ${GAME.welderSnapped}/4 · Soldadura ${GAME.seamsWelded}/4`;
+        pcStatus.textContent = `Linterna: ${fl} · Progreso: ${GAME.stepProgress}/3 · Trineo ${GAME.sleighSnapped}/4 · Regalo ${GAME.giftsOpened}/1 · MIG ${GAME.welderSnapped}/4 · Soldadura ${GAME.seamsWelded}/4`;
       }
     }
 
@@ -704,8 +704,8 @@
       const ctx = TEX.monitorCtx;
       if (!ctx) return;
 
-      const step1Done = GAME.sleighSnapped >= 7;
-      const step2Done = GAME.giftsOpened >= 5 && GAME.welderSnapped >= 4;
+      const step1Done = GAME.sleighSnapped >= 4;
+      const step2Done = GAME.giftsOpened >= 1 && GAME.welderSnapped >= 4;
       const step3Done = GAME.seamsWelded >= 4;
       GAME.stepProgress = (step1Done ? 1 : 0) + (step2Done ? 1 : 0) + (step3Done ? 1 : 0);
 
@@ -727,10 +727,10 @@
       ctx.fillText(`Progreso: ${GAME.stepProgress}/3`, 734, 57);
       ctx.textAlign = 'left';
 
-      let line1 = '1. Busca 7 piezas y 5 regalos en el laberinto (E / Gatillos VR).';
-      let line2 = '2. Apaga linterna (F / Gatillo Interno VR) o entra en Cabinas.';
+      let line1 = '1. Busca 4 piezas y el regalo junto al taller (E / Gatillos VR).';
+      let line2 = '2. Monta el trineo y prepara la máquina MIG.';
       if (step1Done && !step2Done) {
-        line1 = '1. ¡Trineo armado! Abre los 5 regalos y equipa la máquina MIG.';
+        line1 = '1. ¡Trineo armado! Abre el regalo y equipa la máquina MIG.';
         line2 = '2. Coloca Bombona, Carrete, Pinza y Máscara (Clic Der / Gatillo VR).';
       } else if (step1Done && step2Done && !step3Done) {
         line1 = '1. ¡Máquina lista! Coge la PISTOLA MIG/MAG y acércala';
@@ -748,8 +748,8 @@
       ctx.fillText(line2, 30, 162);
 
       const cards = [
-        { label: 'PIEZAS TRINEO', val: `${GAME.sleighSnapped}/7`, ok: step1Done, x: 30 },
-        { label: 'REGALOS / MIG', val: `${GAME.giftsOpened}/5 · ${GAME.welderSnapped}/4`, ok: step2Done, x: 274 },
+        { label: 'PIEZAS TRINEO', val: `${GAME.sleighSnapped}/4`, ok: step1Done, x: 30 },
+        { label: 'REGALO / MIG', val: `${GAME.giftsOpened}/1 · ${GAME.welderSnapped}/4`, ok: step2Done, x: 274 },
         { label: 'SOLDADURA', val: `${GAME.seamsWelded}/4`, ok: step3Done, x: 518 }
       ];
       cards.forEach(c => {
@@ -1158,7 +1158,7 @@
     }
 
     function checkSeamUnlock() {
-      if (GAME.sleighSnapped >= 7 && GAME.giftsOpened >= 5 && GAME.welderSnapped >= 4) {
+      if (GAME.sleighSnapped >= 4 && GAME.giftsOpened >= 1 && GAME.welderSnapped >= 4) {
         GAME.weldSeams.forEach(s => { if (!s.welded) s.el.setAttribute('visible', 'true'); });
       }
     }
@@ -1948,6 +1948,7 @@
       buildToolCabinet(root, -1.6, 30.9, 0, '#b71c1c');
       buildGasRack(root, 1.6, 30.9, 0);
       buildWeldingTable(root, 2.55, 25.0, -90);
+      buildWorkbench(root, -2.55, 25.8, 90, false, 'd_parts');
 
       const welderStation = document.createElement('a-entity');
       welderStation.setAttribute('position', '1.65 0 26.0');
@@ -2065,14 +2066,11 @@
       });
     }
 
-    function buildGameplayEntities(drawerSlots) {
+    function buildGameplayEntities() {
       createSnapZone({ id: 'snap_cuchilla_izq', category: 'sleigh', x: -0.58, y: 0.15, z: 26.5, w: 0.16, h: 0.22, d: 1.7 });
       createSnapZone({ id: 'snap_cuchilla_der', category: 'sleigh', x: 0.58, y: 0.15, z: 26.5, w: 0.16, h: 0.22, d: 1.7 });
       createSnapZone({ id: 'snap_eje_del', category: 'sleigh', x: 0, y: 0.29, z: 26.02, w: 1.25, h: 0.14, d: 0.18 });
-      createSnapZone({ id: 'snap_eje_tras', category: 'sleigh', x: 0, y: 0.29, z: 26.98, w: 1.25, h: 0.14, d: 0.18 });
       createSnapZone({ id: 'snap_base', category: 'sleigh', x: 0, y: 0.39, z: 26.5, w: 1.15, h: 0.16, d: 1.65 });
-      createSnapZone({ id: 'snap_lateral_izq', category: 'sleigh', x: -0.56, y: 0.60, z: 26.5, w: 0.16, h: 0.34, d: 1.52 });
-      createSnapZone({ id: 'snap_lateral_der', category: 'sleigh', x: 0.56, y: 0.60, z: 26.5, w: 0.16, h: 0.34, d: 1.52 });
 
       createSnapZone({ id: 'snap_bombona', category: 'welder', x: 1.88, y: 0.46, z: 25.70, rot: '0 -35 0', w: 0.28, h: 0.65, d: 0.28 });
       createSnapZone({ id: 'snap_carrete', category: 'welder', x: 1.42, y: 0.55, z: 26.05, rot: '0 -35 0', w: 0.24, h: 0.28, d: 0.24 });
@@ -2086,58 +2084,39 @@
       });
       createGrabbableItem({
         id: 'cuchilla_izq', snapId: 'snap_cuchilla_izq',
-        x: cellCenter(2, 6).x, y: 1.12, z: cellCenter(2, 6).z, halfH: 0.12, radius: 0.35,
+        x: -2.55, y: 0.97, z: 25.2, halfH: 0.12, radius: 0.35,
         buildMesh: () => buildSleighPartMesh('cuchilla')
       });
       createGrabbableItem({
         id: 'cuchilla_der', snapId: 'snap_cuchilla_der',
-        x: cellCenter(6, 5).x, y: 1.12, z: cellCenter(6, 5).z, halfH: 0.12, radius: 0.35,
+        x: -2.55, y: 0.97, z: 25.8, halfH: 0.12, radius: 0.35,
         buildMesh: () => buildSleighPartMesh('cuchilla')
       });
       createGrabbableItem({
         id: 'eje_del', snapId: 'snap_eje_del',
-        x: 0, y: 0.04, z: 0, halfH: 0.08, radius: 0.28,
-        parent: drawerSlots.drawerW1, inDrawer: true,
+        x: -2.55, y: 0.93, z: 26.4, halfH: 0.08, radius: 0.28,
         buildMesh: () => buildSleighPartMesh('eje')
-      });
-      createGrabbableItem({
-        id: 'eje_tras', snapId: 'snap_eje_tras',
-        x: cellCenter(3, 3).x, y: 1.12, z: cellCenter(3, 3).z, halfH: 0.08, radius: 0.28,
-        buildMesh: () => buildSleighPartMesh('eje')
-      });
-      createGrabbableItem({
-        id: 'lateral_izq', snapId: 'snap_lateral_izq',
-        x: cellCenter(1, 1).x, y: 1.18, z: cellCenter(1, 1).z, halfH: 0.18, radius: 0.35,
-        buildMesh: () => buildSleighPartMesh('lateral')
-      });
-      createGrabbableItem({
-        id: 'lateral_der', snapId: 'snap_lateral_der',
-        x: cellCenter(7, 2).x + 0.8, y: 0.18, z: cellCenter(7, 2).z - 0.8, halfH: 0.18, radius: 0.35,
-        buildMesh: () => buildSleighPartMesh('lateral')
       });
 
       createGiftBox({
-        id: 'regalo_pistola', x: cellCenter(5, 7).x + 1.2, y: 0.14, z: cellCenter(5, 7).z - 1.0,
+        id: 'regalo_pistola', x: -1.6, y: 0.14, z: 23.9,
         revealCfg: { id: 'pistola_mig', snapId: null, kind: 'pistola', halfH: 0.1, radius: 0.14 }
       });
-      createGiftBox({
-        id: 'regalo_pinza', x: 0, y: 0.04, z: 0,
-        parent: drawerSlots.drawerMain, inDrawer: true,
-        revealCfg: { id: 'pinza_masa', snapId: 'snap_pinza', kind: 'pinza', halfH: 0.06, radius: 0.14 }
+      createGrabbableItem({
+        id: 'pinza_masa', snapId: 'snap_pinza', x: 2.55, y: 0.96, z: 24.5,
+        halfH: 0.06, radius: 0.14, buildMesh: () => buildWelderPartMesh('pinza')
       });
-      createGiftBox({
-        id: 'regalo_bombona', x: cellCenter(0, 8).x + 1.1, y: 0.14, z: cellCenter(0, 8).z + 1.1,
-        revealCfg: { id: 'bombona_argon', snapId: 'snap_bombona', kind: 'bombona', halfH: 0.34, radius: 0.14 }
+      createGrabbableItem({
+        id: 'bombona_argon', snapId: 'snap_bombona', x: 2.55, y: 1.24, z: 24.85,
+        halfH: 0.34, radius: 0.14, buildMesh: () => buildWelderPartMesh('bombona')
       });
-      createGiftBox({
-        id: 'regalo_carrete', x: 0, y: 0.04, z: 0,
-        parent: drawerSlots.drawerN1, inDrawer: true,
-        revealCfg: { id: 'carrete_hilo', snapId: 'snap_carrete', kind: 'carrete', halfH: 0.14, radius: 0.15 }
+      createGrabbableItem({
+        id: 'carrete_hilo', snapId: 'snap_carrete', x: 2.55, y: 1.04, z: 25.2,
+        halfH: 0.14, radius: 0.15, buildMesh: () => buildWelderPartMesh('carrete')
       });
-      createGiftBox({
-        id: 'regalo_mascara', x: 0, y: 0.04, z: 0,
-        parent: drawerSlots.drawerE1, inDrawer: true,
-        revealCfg: { id: 'mascara_soldar', snapId: 'snap_mascara', kind: 'mascara', halfH: 0.14, radius: 0.15 }
+      createGrabbableItem({
+        id: 'mascara_soldar', snapId: 'snap_mascara', x: 2.55, y: 1.04, z: 25.55,
+        halfH: 0.14, radius: 0.15, buildMesh: () => buildWelderPartMesh('mascara')
       });
 
       const seamsRoot = document.getElementById('weld-seams-root');
@@ -2182,7 +2161,7 @@
 
     function updateWelding(dt) {
       const arcLight = document.getElementById('weld-arc-light');
-      if (GAME.won || GAME.sleighSnapped < 7 || GAME.giftsOpened < 5 || GAME.welderSnapped < 4) {
+      if (GAME.won || GAME.sleighSnapped < 4 || GAME.giftsOpened < 1 || GAME.welderSnapped < 4) {
         arcLight.setAttribute('intensity', '0');
         return;
       }
@@ -2740,7 +2719,7 @@
       initSparks();
       buildFlashlight();
       GAME.drawerSlots = buildWorld();
-      buildGameplayEntities(GAME.drawerSlots);
+      buildGameplayEntities();
       buildWorkshopAssistant();
       updateMonitor();
       initPCAndVRLocomotion();
