@@ -99,14 +99,26 @@ function createHarness(options = {}) {
     .replace('renderRankingInto(rankListEl, null);', 'void 0;')
     .replace('renderRankingInto(rankListEl, savedId);', 'void 0;')
     .replace('  /* ---------- Auto-arranque ---------- */',
-      '  window.__test = { activateTeacherControllers, loadFinishedRun, saveFinishedRun, loadRun, showTimeUpModal };\n  /* ---------- Auto-arranque ---------- */');
+      '  window.__test = { activateTeacherControllers, loadFinishedRun, saveFinishedRun, loadRun, showTimeUpModal, markCurrentRoomFinished };\n  /* ---------- Auto-arranque ---------- */');
   vm.runInNewContext(source, context);
   return {
     api: window.__test, left, right, handlers, location, roomObject, hiddenObject, storage,
-    status: { textContent: '' }, button: { disabled: false }, backdrop, children, savedRanks,
+    status: { textContent: '' }, button: { disabled: false }, backdrop, children, savedRanks, window,
     frame(time) { assert(nextFrame, 'se esperaba un fotograma XR'); const fn = nextFrame; nextFrame = null; fn(time); }
   };
 }
+
+test('al completar o saltar la sala retira la presencia antes de mostrar la valoración', () => {
+  for (const skipped of [false, true]) {
+    const h = createHarness();
+    let left = 0;
+    h.window.EgibideMP = { leaveRoom() { left++; } };
+    h.api.markCurrentRoomFinished({ skipped });
+    assert.equal(left, 1);
+    assert.equal(h.window.__egibideRoomFinished, true);
+    assert.equal(h.window.__egModalOpen, true);
+  }
+});
 
 function press(pad, value) {
   pad.buttons.forEach((button) => { button.pressed = value; });

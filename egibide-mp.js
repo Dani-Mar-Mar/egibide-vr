@@ -15,6 +15,7 @@
   };
 
   const COLORS = ['#5af5c8', '#facc15', '#38bdf8', '#f472b6', '#fb923c', '#a78bfa'];
+  const PEER_TIMEOUT_MS = 25000;
   const SYNC_TAGS = new Set([
     'a-entity', 'a-box', 'a-sphere', 'a-cylinder', 'a-plane', 'a-cone',
     'a-torus', 'a-ring', 'a-octahedron', 'a-dodecahedron', 'a-circle',
@@ -50,8 +51,82 @@
     rafStarted: false,
     lastPoseSent: '',
     lastClickSig: '',
-    lastClickTime: 0
+    lastClickTime: 0,
+    serverTimeOffset: 0,
+    connected: false,
+    pageHidden: false,
+    roomLeft: false,
+    presenceReady: false,
+    presenceGeneration: 0,
+    lastPresenceAttempt: 0
   };
+
+  function serverNow() {
+    return Date.now() + state.serverTimeOffset;
+  }
+
+  function isRecentPlayer(data) {
+    return !!data && typeof data.lastSeen === 'number' &&
+      Number.isFinite(data.lastSeen) && serverNow() - data.lastSeen <= PEER_TIMEOUT_MS;
+  }
+
+  function currentPose() {
+    const camObj = getActiveCameraObject();
+    if (!camObj) return null;
+    const wp = new THREE.Vector3();
+    const wq = new THREE.Quaternion();
+    const euler = new THREE.Euler(0, 0, 0, 'YXZ');
+    camObj.updateMatrixWorld(true);
+    camObj.getWorldPosition(wp);
+    camObj.getWorldQuaternion(wq);
+    euler.setFromQuaternion(wq, 'YXZ');
+    return {
+      x: +wp.x.toFixed(2), y: +wp.y.toFixed(2), z: +wp.z.toFixed(2),
+      yaw: +euler.y.toFixed(2), pitch: +euler.x.toFixed(2),
+      lastSeen: firebase.database.ServerValue.TIMESTAMP
+    };
+  }
+
+  async function publishPresence() {
+    if (!state.connected || state.pageHidden || !state.myPlayerRef) return;
+    const generation = ++state.presenceGeneration;
+    state.lastPresenceAttempt = Date.now();
+    state.presenceReady = false;
+    try {
+      await state.myPlayerRef.onDisconnect().remove();
+      if (generation !== state.presenceGeneration || !state.connected || state.pageHidden) return;
+      const pose = currentPose();
+      if (!pose) {
+        console.warn('[EgibideMP] No se puede publicar la presencia sin una cámara activa.');
+        return;
+      }
+      await state.myPlayerRef.set({ name: state.myName, color: state.myColor, ...pose });
+      if (generation !== state.presenceGeneration || !state.connected || state.pageHidden) return;
+      state.lastPoseSent = '';
+      state.presenceReady = true;
+    } catch (err) {
+      console.warn('[EgibideMP] No se pudo publicar la presencia:', err);
+      updateRoomBadge('⚠️ No se pudo conectar al multijugador');
+    }
+  }
+
+  function leavePresence() {
+    if (state.pageHidden) return;
+    state.pageHidden = true;
+    state.presenceReady = false;
+    state.presenceGeneration++;
+    if (state.localHeldUid && state.heldRef) {
+      state.heldRef.child(state.localHeldUid).remove().catch((err) => {
+        console.warn('[EgibideMP] No se pudo liberar el objeto al salir:', err);
+      });
+      state.localHeldUid = null;
+    }
+    if (state.myPlayerRef) {
+      state.myPlayerRef.remove().catch((err) => {
+        console.warn('[EgibideMP] No se pudo retirar la presencia al salir:', err);
+      });
+    }
+  }
 
   function loadScriptOnce(src) {
     return new Promise((resolve, reject) => {
@@ -230,7 +305,7 @@
 
   function createPeerAvatar(id, data) {
     if (state.peers.has(id) || !state.avatarsRoot) return;
-    if (data.lastSeen && Date.now() - data.lastSeen > 22000) return;
+    if (!isRecentPlayer(data)) return;
 
     const color = data.color || '#5af5c8';
     const name = data.name || 'Explorador';
@@ -268,7 +343,7 @@
       headEl: root.querySelector('.mp-head'),
       handEl: root.querySelector('.mp-hand'),
       tagMesh,
-      lastSeen: data.lastSeen || Date.now(),
+      lastSeen: data.lastSeen,
       targetPos: new THREE.Vector3(sx, sy, sz),
       targetYaw: data.yaw || 0,
       targetPitch: data.pitch || 0
@@ -279,13 +354,17 @@
 
   function updatePeerPose(id, data) {
     if (!data) return;
+    if (!isRecentPlayer(data)) {
+      removePeerAvatar(id);
+      return;
+    }
     let peer = state.peers.get(id);
     if (!peer) {
       createPeerAvatar(id, data);
       peer = state.peers.get(id);
       if (!peer) return;
     }
-    peer.lastSeen = data.lastSeen || Date.now();
+    peer.lastSeen = data.lastSeen;
     if (typeof data.x === 'number') peer.targetPos.set(data.x, data.y, data.z);
     if (typeof data.yaw === 'number') peer.targetYaw = data.yaw;
     if (typeof data.pitch === 'number') peer.targetPitch = data.pitch;
@@ -417,7 +496,7 @@
       }
 
       state.peers.forEach((peer, id) => {
-        if (Date.now() - peer.lastSeen > 25000) {
+        if (!isRecentPlayer(peer)) {
           removePeerAvatar(id);
           return;
         }
@@ -471,7 +550,11 @@
     let lastCheckedObjPos = new THREE.Vector3();
 
     state.poseTimer = setInterval(() => {
-      if (!state.myPlayerRef) return;
+      if (!state.myPlayerRef || state.pageHidden) return;
+      if (!state.presenceReady) {
+        if (state.connected && Date.now() - state.lastPresenceAttempt >= 5000) publishPresence();
+        return;
+      }
       const now = Date.now();
       const camObj = getActiveCameraObject();
       if (!camObj) return;
@@ -520,7 +603,9 @@
       if (state.peers.size === 0) {
         if (now - lastHeartbeat > 5000) {
           lastHeartbeat = now;
-          state.myPlayerRef.update({ lastSeen: now }).catch(() => {});
+          state.myPlayerRef.update({ lastSeen: firebase.database.ServerValue.TIMESTAMP }).catch((err) => {
+            console.warn('[EgibideMP] No se pudo actualizar la presencia:', err);
+          });
         }
         return;
       }
@@ -531,7 +616,7 @@
         z: +wp.z.toFixed(2),
         yaw: +euler.y.toFixed(2),
         pitch: +euler.x.toFixed(2),
-        lastSeen: now
+        lastSeen: firebase.database.ServerValue.TIMESTAMP
       };
 
       const sig = `${pose.x},${pose.y},${pose.z},${pose.yaw},${pose.pitch}`;
@@ -539,7 +624,9 @@
       state.lastPoseSent = sig;
       lastHeartbeat = now;
 
-      state.myPlayerRef.update(pose).catch(() => {});
+      state.myPlayerRef.update(pose).catch((err) => {
+        console.warn('[EgibideMP] No se pudo actualizar la posición:', err);
+      });
     }, 100);
   }
 
@@ -625,7 +712,7 @@
 
   window.EgibideMP = {
     async init(options = {}) {
-      if (state.started) return;
+      if (state.started || window.__egibideRoomFinished) return;
 
       const sceneEl = document.querySelector('a-scene');
       if (!sceneEl) return;
@@ -666,15 +753,28 @@
         state.modulesRef = state.roomRef.child('modulos');
         state.myPlayerRef = state.playersRef.child(state.myId);
 
-        state.playersRef.once('value').then((snap) => {
+        const serverOffsetRef = state.db.ref('.info/serverTimeOffset');
+        const updateServerOffset = (snap) => {
+          const offset = snap.val();
+          if (typeof offset === 'number' && Number.isFinite(offset)) state.serverTimeOffset = offset;
+        };
+        serverOffsetRef.on('value', updateServerOffset);
+
+        Promise.all([state.playersRef.once('value'), serverOffsetRef.once('value')]).then(([snap, offsetSnap]) => {
+          updateServerOffset(offsetSnap);
           let activeOthers = 0;
-          const now = Date.now();
           snap.forEach((child) => {
             const v = child.val() || {};
-            if (v.lastSeen && now - v.lastSeen > 25000) {
-              child.ref.remove().catch(() => {});
+            if (typeof v.lastSeen === 'number' && !isRecentPlayer(v)) {
+              const lastSeen = v.lastSeen;
+              child.ref.transaction((current) => {
+                if (current && current.lastSeen === lastSeen && !isRecentPlayer(current)) return null;
+                return;
+              }).catch((err) => {
+                console.warn('[EgibideMP] No se pudo limpiar una presencia antigua:', err);
+              });
             } else if (child.key !== state.myId) {
-              activeOthers++;
+              if (isRecentPlayer(v)) activeOthers++;
             }
           });
 
@@ -685,32 +785,20 @@
             state.modulesRef.remove().catch(() => {});
           }
 
-          const camObj = getActiveCameraObject();
-          const wp = new THREE.Vector3(0, 1.6, 0);
-          if (camObj) {
-            camObj.updateMatrixWorld(true);
-            camObj.getWorldPosition(wp);
-          }
-
           const connectedRef = state.db.ref('.info/connected');
           connectedRef.on('value', (connSnap) => {
-            if (connSnap.val() !== true) return;
-            state.myPlayerRef.onDisconnect().remove();
-            if (state.localHeldUid) {
-              state.heldRef.child(state.localHeldUid).onDisconnect().remove();
+            state.connected = connSnap.val() === true;
+            if (!state.connected) {
+              state.presenceReady = false;
+              state.presenceGeneration++;
+              return;
             }
-            state.myPlayerRef.set({
-              name: state.myName,
-              color: state.myColor,
-              x: +wp.x.toFixed(2),
-              y: +wp.y.toFixed(2),
-              z: +wp.z.toFixed(2),
-              yaw: 0,
-              pitch: 0,
-              lastSeen: Date.now()
-            }).catch(() => {
-              updateRoomBadge('⚠️ Revisa Reglas en Firebase');
-            });
+            if (state.localHeldUid) {
+              state.heldRef.child(state.localHeldUid).onDisconnect().remove().catch((err) => {
+                console.warn('[EgibideMP] No se pudo registrar la liberación del objeto:', err);
+              });
+            }
+            publishPresence();
           });
 
           state.playersRef.on('child_added', (child) => {
@@ -783,13 +871,16 @@
           attachAutoModuleSync(sceneEl);
           startRenderLoop();
           startPoseAndHoldLoop();
+        }).catch((err) => {
+          console.warn('[EgibideMP] No se pudo consultar la sala:', err);
+          updateRoomBadge('⚠️ No se pudo conectar al multijugador');
         });
 
-        window.addEventListener('beforeunload', () => {
-          if (state.localHeldUid && state.heldRef) {
-            state.heldRef.child(state.localHeldUid).remove();
-          }
-          if (state.myPlayerRef) state.myPlayerRef.remove();
+        window.addEventListener('pagehide', leavePresence);
+        window.addEventListener('pageshow', (event) => {
+          if (!event.persisted || !state.pageHidden || state.roomLeft) return;
+          state.pageHidden = false;
+          publishPresence();
         });
       };
 
@@ -798,6 +889,11 @@
       } else {
         sceneEl.addEventListener('loaded', startInScene, { once: true });
       }
+    },
+
+    leaveRoom() {
+      state.roomLeft = true;
+      leavePresence();
     },
 
     emitAction(moduleId, data = {}, targetPos = null) {

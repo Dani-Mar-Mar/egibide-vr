@@ -1471,6 +1471,11 @@
       return;
     }
 
+    window.__egibideRoomFinished = true;
+    if (window.EgibideMP && typeof window.EgibideMP.leaveRoom === 'function') {
+      window.EgibideMP.leaveRoom();
+    }
+
     const skipped = Boolean(opts && opts.skipped);
     const run = loadRun();
     if (run && run.active) {
