@@ -46,6 +46,29 @@
     .sub strong {
       color: #5af5c8;
     }
+    .estreno {
+      margin: 0 0 20px;
+      padding: 14px;
+      border: 1px solid #5af5c8;
+      border-radius: 14px;
+      background: rgba(90, 245, 200, 0.08);
+    }
+    .estreno-titulo {
+      margin: 0 0 4px;
+      color: #5af5c8;
+      font-weight: 800;
+    }
+    .estreno-fecha {
+      margin: 0;
+      color: #cbd5e1;
+      font-size: 0.85rem;
+    }
+    .estreno-cuenta {
+      margin: 8px 0 0;
+      font-size: clamp(1.1rem, 4vw, 1.5rem);
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
     .estado {
       min-height: 24px;
       margin: 0 0 14px;
@@ -192,6 +215,12 @@
     <h1>¿Qué salas quieres probar?</h1>
     <p class="sub" id="subtitulo">Elige un recorrido aleatorio con <strong>5 minutos</strong> para superar el máximo de salas posible.</p>
 
+    <section class="estreno" aria-label="Cuenta atrás para el estreno">
+      <p class="estreno-titulo" id="estreno-titulo" aria-live="polite">Cuenta atrás para el estreno</p>
+      <p class="estreno-fecha">22 de diciembre de 2026 · 8:30 h (hora peninsular española)</p>
+      <p class="estreno-cuenta" id="estreno-cuenta">El estreno está previsto para las 8:30 h.</p>
+    </section>
+
     <div class="estado" id="estado">🔎 Buscando salas disponibles...</div>
     <div id="selector"></div>
 
@@ -201,6 +230,35 @@
       <a class="link-pie" href="./ranking.html">🏆 Ver ranking</a>
     </div>
   </main>
+
+  <script id="cuenta-atras-estreno">
+    (() => {
+      const estreno = Date.parse('2026-12-22T08:30:00+01:00');
+      const titulo = document.getElementById('estreno-titulo');
+      const cuenta = document.getElementById('estreno-cuenta');
+
+      function actualizar() {
+        const segundos = Math.ceil((estreno - Date.now()) / 1000);
+        if (segundos <= 0) {
+          titulo.textContent = '¡Ya ha comenzado el estreno!';
+          cuenta.textContent = '';
+          return false;
+        }
+        const dias = Math.floor(segundos / 86400);
+        const horas = Math.floor(segundos % 86400 / 3600);
+        const minutos = Math.floor(segundos % 3600 / 60);
+        const resto = segundos % 60;
+        cuenta.textContent = `${dias} ${dias === 1 ? 'día' : 'días'} · ${horas} h · ${minutos} min · ${resto} s`;
+        return true;
+      }
+
+      if (actualizar()) {
+        const intervalo = setInterval(() => {
+          if (!actualizar()) clearInterval(intervalo);
+        }, 1000);
+      }
+    })();
+  </script>
 
   <script>
     const REPO = 'dani-mar-mar/egibide-vr';
