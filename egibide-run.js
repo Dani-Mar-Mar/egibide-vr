@@ -987,7 +987,7 @@
       ctx.fillText('Espera al docente para continuar', 512, 280);
       ctx.fillStyle = '#cbd5e1';
       ctx.font = '30px sans-serif';
-      ctx.fillText('Puedes quitarte las gafas cuando te indique', 512, 360);
+      ctx.fillText('Sin mandos: sal con X y mantén 3 dedos 5 segundos', 512, 360);
       texture = new THREE.CanvasTexture(canvas);
       texture.colorSpace = THREE.SRGBColorSpace;
       geometry = new THREE.PlaneGeometry(1.6, 0.8);
@@ -1037,7 +1037,7 @@
           ctx.fillRect(20, 395, 984, 85);
           ctx.fillStyle = valid ? '#5af5c8' : '#fca5a5';
           ctx.font = '28px sans-serif';
-          ctx.fillText(valid ? 'Mandos conectados' : 'Conecta ambos mandos compatibles', 512, 445);
+          ctx.fillText(valid ? 'Mandos conectados' : 'Sin mandos: X + 3 dedos durante 5 segundos', 512, 445);
           texture.needsUpdate = true;
         }
         const allPressed = valid && [left, right].every((pad) => pad.buttons[0].pressed && pad.buttons[1].pressed);
@@ -1097,19 +1097,12 @@
 
   function enableTeacherTouchReset(statusEl, isSaving) {
     let timer = null;
-    function cancel() {
-      if (timer !== null) clearTimeout(timer);
-      timer = null;
-    }
-    document.addEventListener('touchstart', (event) => {
-      if (event.touches.length !== 3) {
-        cancel();
-        return;
-      }
+    const activeTouchPointers = new Set();
+    function start() {
       if (timer !== null) return;
       timer = setTimeout(() => {
         timer = null;
-        if (document.hidden || isSaving()) {
+        if (isSaving()) {
           statusEl.textContent = 'Espera a que termine el guardado antes de cambiar de partida.';
           return;
         }
@@ -1119,10 +1112,35 @@
         }
         location.href = new URL('jugar.html', BASE_URL).href;
       }, 5000);
+    }
+    function cancel() {
+      if (timer !== null) clearTimeout(timer);
+      timer = null;
+    }
+    document.addEventListener('touchstart', (event) => {
+      if (event.touches.length !== 3) {
+        cancel();
+        return;
+      }
+      start();
     }, { capture: true, passive: true });
-    document.addEventListener('touchend', cancel, true);
+    document.addEventListener('touchend', (event) => {
+      if (event.touches.length < 3) cancel();
+    }, true);
     document.addEventListener('touchcancel', cancel, true);
-    document.addEventListener('visibilitychange', () => { if (document.hidden) cancel(); });
+    document.addEventListener('pointerdown', (event) => {
+      if (event.pointerType !== 'touch') return;
+      activeTouchPointers.add(event.pointerId);
+      if (activeTouchPointers.size === 3) start();
+      else if (activeTouchPointers.size > 3) cancel();
+    }, true);
+    const releasePointer = (event) => {
+      if (event.pointerType !== 'touch') return;
+      activeTouchPointers.delete(event.pointerId);
+      if (activeTouchPointers.size !== 3) cancel();
+    };
+    document.addEventListener('pointerup', releasePointer, true);
+    document.addEventListener('pointercancel', releasePointer, true);
     window.addEventListener('blur', cancel);
     window.addEventListener('pagehide', cancel);
   }

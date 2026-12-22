@@ -252,20 +252,40 @@ test('el reinicio táctil requiere tres dedos durante cinco segundos sin interru
   h.documentHandlers.touchstart({ touches: [1, 2] });
   assert.equal(h.fireResetTimer(), false);
   h.documentHandlers.touchstart({ touches: [1, 2, 3] });
-  h.documentHandlers.touchend();
+  h.documentHandlers.touchend({ touches: [] });
   assert.equal(h.fireResetTimer(), false);
   h.documentHandlers.touchstart({ touches: [1, 2, 3] });
   h.documentHandlers.touchstart({ touches: [1, 2, 3, 4] });
   assert.equal(h.fireResetTimer(), false);
   h.documentHandlers.touchstart({ touches: [1, 2, 3] });
-  h.document.hidden = true;
-  h.documentHandlers.visibilitychange();
+  h.documentHandlers.touchstart({ touches: [1, 2] });
   assert.equal(h.fireResetTimer(), false);
-  h.document.hidden = false;
   h.documentHandlers.touchstart({ touches: [1, 2, 3] });
   assert.equal(h.fireResetTimer(), true);
   assert.match(h.location.href, /jugar\.html$/);
   assert.equal(h.api.loadFinishedRun(), null);
+});
+
+test('el reinicio táctil también admite punteros del navegador y tres dedos simultáneos', () => {
+  const h = createHarness();
+  h.api.showTimeUpModal(false);
+  for (const pointerId of [1, 2, 3]) {
+    h.documentHandlers.pointerdown({ pointerType: 'touch', pointerId });
+  }
+  assert.equal(h.fireResetTimer(), true);
+  assert.match(h.location.href, /jugar\.html$/);
+  assert.equal(h.api.loadFinishedRun(), null);
+});
+
+test('soltar un dedo antes de los cinco segundos cancela el reinicio por punteros', () => {
+  const h = createHarness();
+  h.api.showTimeUpModal(false);
+  for (const pointerId of [1, 2, 3]) {
+    h.documentHandlers.pointerdown({ pointerType: 'touch', pointerId });
+  }
+  h.documentHandlers.pointerup({ pointerType: 'touch', pointerId: 2 });
+  assert.equal(h.fireResetTimer(), false);
+  assert.match(h.location.href, /sala\.html$/);
 });
 
 test('no reinicia por toque mientras se guarda el ranking', async () => {
