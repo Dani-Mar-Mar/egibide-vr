@@ -76,7 +76,7 @@ function createHarness(options = {}) {
     head: { appendChild() {} },
     createElement: (tag) => tag === 'canvas' ? { getContext: () => ctx2d } : tag === 'div' ? backdrop : fakeElement(),
     getElementById: () => null,
-    querySelector: (selector) => selector === 'a-scene' ? scene : null,
+    querySelector: (selector) => selector === 'a-scene' && !options.noScene ? scene : null,
     querySelectorAll: () => [],
     addEventListener() {}
   };
@@ -99,7 +99,7 @@ function createHarness(options = {}) {
     .replace('renderRankingInto(rankListEl, null);', 'void 0;')
     .replace('renderRankingInto(rankListEl, savedId);', 'void 0;')
     .replace('  /* ---------- Auto-arranque ---------- */',
-      '  window.__test = { activateTeacherControllers, loadFinishedRun, saveFinishedRun, loadRun, showTimeUpModal, markCurrentRoomFinished };\n  /* ---------- Auto-arranque ---------- */');
+      '  window.__test = { activateTeacherControllers, loadFinishedRun, saveFinishedRun, loadRun, showTimeUpModal, markCurrentRoomFinished, computePoints };\n  /* ---------- Auto-arranque ---------- */');
   vm.runInNewContext(source, context);
   return {
     api: window.__test, left, right, handlers, location, roomObject, hiddenObject, storage,
@@ -118,6 +118,27 @@ test('al completar o saltar la sala retira la presencia antes de mostrar la valo
     assert.equal(h.window.__egibideRoomFinished, true);
     assert.equal(h.window.__egModalOpen, true);
   }
+});
+
+test('otorga 200 puntos por sala y descuenta 50 por cada salto', () => {
+  const h = createHarness();
+  assert.equal(h.api.computePoints({ completed: [{}, {}], skipped: [{}] }), 350);
+});
+
+test('sin escena VR abre el Nexo conservando el resultado pendiente', () => {
+  const h = createHarness({ noScene: true });
+  h.api.saveFinishedRun({ run: { completed: [{}] }, rankSaved: false });
+  h.api.activateTeacherControllers(h.status, h.button);
+  assert.match(h.location.href, /nexo\.html$/);
+  assert.equal(h.api.loadFinishedRun().run.completed.length, 1);
+  assert.equal(h.button.disabled, true);
+});
+
+test('sin escena VR ni resultado guardado no abandona la pantalla', () => {
+  const h = createHarness({ noScene: true });
+  h.api.activateTeacherControllers(h.status, h.button);
+  assert.match(h.location.href, /sala\.html$/);
+  assert.match(h.status.textContent, /No se ha podido recuperar/);
 });
 
 function press(pad, value) {

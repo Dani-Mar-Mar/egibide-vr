@@ -2,7 +2,7 @@
  * egibide-run.js (v10)
  * - Bloqueo seguro de escena 3D, pointerLock, fullscreen y sesión WebXR al abrir modales (PC y gafas VR).
  * - Temporizador en modo aleatorio (visible en todas las salas y el Nexo).
- * - Sistema de puntos: +100 pts por sala superada, -50 pts por saltar sala con penalización.
+ * - Sistema de puntos: +200 pts por sala superada, -50 pts por saltar sala con penalización.
  * - Botón "Saltar sala (-50 pts)" en HUD 2D y en pared 3D junto a "Reiniciar objetos".
  * - Filtro anti-insultos (castellano, euskera e inglés + variantes camufladas) en nombre y comentarios.
  * - Cuadrícula con iconos de las 13 familias profesionales de EGIBIDE.
@@ -45,9 +45,9 @@
 
   const FAMILIA_LABEL_MAP = Object.fromEntries(FAMILIAS_EGIBIDE.map((f) => [f.value, f.label]));
 
-  const DEFAULT_MINUTOS = 5;
+  const DEFAULT_MINUTOS = 10;
   const NEXO_CAMARAS_TRANSICION = 1;
-  const PUNTOS_COMPLETAR = 100;
+  const PUNTOS_COMPLETAR = 200;
   const PENALIZACION_SALTAR = 50;
   const STORAGE_KEY = 'egibide_random_run_v2';
   const FINISHED_KEY = 'egibide_finished_run_v1';
@@ -881,7 +881,7 @@
         if (v) items.push({ id: ch.key, ...v });
       });
 
-      const getPts = (it) => (typeof it.puntos === 'number' ? it.puntos : (it.salasSuperadas || 0) * PUNTOS_COMPLETAR);
+      const getPts = (it) => (typeof it.puntos === 'number' ? it.puntos : (it.salasSuperadas || 0) * 100 - (it.salasSaltadas || 0) * 50);
       items.sort((a, b) =>
         (getPts(b) - getPts(a)) ||
         ((b.salasSuperadas || 0) - (a.salasSuperadas || 0)) ||
@@ -912,8 +912,18 @@
 
   function activateTeacherControllers(statusEl, buttonEl) {
     const scene = document.querySelector('a-scene');
-    if (!scene || !scene.renderer || !scene.renderer.xr || typeof scene.enterVR !== 'function' || typeof THREE === 'undefined') {
-      statusEl.textContent = 'No se pueden activar los mandos en esta página. Usa las gafas en una sala compatible con VR.';
+    if (!scene) {
+      if (!loadFinishedRun()) {
+        statusEl.textContent = 'No se ha podido recuperar el resultado. No salgas de esta página; guarda la puntuación primero.';
+        return;
+      }
+      buttonEl.disabled = true;
+      statusEl.textContent = 'Abriendo una pantalla compatible con VR. El resultado se conservará.';
+      location.href = new URL('nexo.html', BASE_URL).href;
+      return;
+    }
+    if (!scene.renderer || !scene.renderer.xr || typeof scene.enterVR !== 'function' || typeof THREE === 'undefined') {
+      statusEl.textContent = 'La escena VR aún no está lista. Espera unos segundos y vuelve a intentarlo; si sigue igual, recarga la página.';
       return;
     }
 
