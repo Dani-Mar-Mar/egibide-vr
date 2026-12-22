@@ -2232,31 +2232,69 @@
           }
         }
 
+        function isInterfaceTarget(target) {
+          return target && target.closest && target.closest('#victory-panel, .a-enter-vr, .eg-modal-backdrop, #eg-timer-hud');
+        }
+
         let pointerDownPos = null;
         let pointerMoved = false;
 
         window.addEventListener('pointerdown', (e) => {
-          if (e.target.closest && (e.target.closest('#victory-panel') || e.target.closest('.a-enter-vr'))) return;
+          if (e.pointerType === 'touch' || isInterfaceTarget(e.target) || window.__egModalOpen) return;
           window.SFX.ensure();
           pointerDownPos = { x: e.clientX, y: e.clientY };
           pointerMoved = false;
         });
 
         window.addEventListener('pointermove', (e) => {
-          if (!pointerDownPos) return;
+          if (e.pointerType === 'touch' || !pointerDownPos) return;
           if (Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y) > 14) {
             pointerMoved = true;
           }
         });
 
         window.addEventListener('pointerup', (e) => {
-          if (e.target.closest && (e.target.closest('#victory-panel') || e.target.closest('.a-enter-vr'))) return;
+          if (e.pointerType === 'touch') return;
+          if (isInterfaceTarget(e.target) || window.__egModalOpen) {
+            pointerDownPos = null;
+            return;
+          }
           if (pointerDownPos && !pointerMoved) {
             executePrimaryAction();
           }
           pointerDownPos = null;
           pointerMoved = false;
         });
+
+        let touchStart = null;
+        window.addEventListener('touchstart', (e) => {
+          if (e.touches.length !== 1 || isInterfaceTarget(e.target) || window.__egModalOpen) {
+            touchStart = null;
+            return;
+          }
+          const touch = e.touches[0];
+          touchStart = { id: touch.identifier, x: touch.clientX, y: touch.clientY };
+          window.SFX.ensure();
+        }, { capture: true, passive: true });
+
+        window.addEventListener('touchmove', (e) => {
+          if (!touchStart) return;
+          const touch = Array.from(e.touches).find((item) => item.identifier === touchStart.id);
+          if (e.touches.length !== 1 || !touch ||
+              Math.hypot(touch.clientX - touchStart.x, touch.clientY - touchStart.y) > 14) {
+            touchStart = null;
+          }
+        }, { capture: true, passive: true });
+
+        window.addEventListener('touchend', (e) => {
+          if (touchStart && e.touches.length === 0 && !window.__egModalOpen &&
+              !isInterfaceTarget(e.target) &&
+              Array.from(e.changedTouches).some((touch) => touch.identifier === touchStart.id)) {
+            executePrimaryAction();
+          }
+          touchStart = null;
+        }, { capture: true, passive: true });
+        window.addEventListener('touchcancel', () => { touchStart = null; }, { capture: true, passive: true });
 
         let boundSession = null;
         function attachXRInput(session) {

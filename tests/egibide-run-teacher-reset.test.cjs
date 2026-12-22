@@ -69,6 +69,10 @@ function createHarness(options = {}) {
     };
   }
   const backdrop = fakeElement();
+  const documentHandlers = {};
+  const windowHandlers = {};
+  const timers = new Map();
+  let nextTimer = 0;
   const document = {
     currentScript: { src: 'https://example.test/egibide-run.js' },
     readyState: 'loading',
@@ -78,10 +82,10 @@ function createHarness(options = {}) {
     getElementById: () => null,
     querySelector: (selector) => selector === 'a-scene' && !options.noScene ? scene : null,
     querySelectorAll: () => [],
-    addEventListener() {}
+    addEventListener(name, callback) { documentHandlers[name] = callback; }
   };
   const location = { href: 'https://example.test/sala.html', pathname: '/sala.html' };
-  const window = { addEventListener() {} };
+  const window = { addEventListener(name, callback) { windowHandlers[name] = callback; } };
   const savedRanks = [];
   const firebase = {
     apps: [{}],
@@ -92,8 +96,10 @@ function createHarness(options = {}) {
   window.__egibideAuthPromise = Promise.resolve({});
   const context = {
     window, document, location, THREE, URL, URLSearchParams, firebase, localStorage: storage,
-    sessionStorage: storage, console, setTimeout: () => 1, setInterval: () => 1,
-    clearInterval() {}, Date, Promise
+    sessionStorage: storage, console,
+    setTimeout(fn, delay) { const id = ++nextTimer; timers.set(id, { fn, delay }); return id; },
+    clearTimeout(id) { timers.delete(id); },
+    setInterval: () => 1, clearInterval() {}, Date, Promise
   };
   const source = fs.readFileSync(path.join(__dirname, '..', 'egibide-run.js'), 'utf8')
     .replace('renderRankingInto(rankListEl, null);', 'void 0;')
@@ -104,6 +110,12 @@ function createHarness(options = {}) {
   return {
     api: window.__test, left, right, handlers, location, roomObject, hiddenObject, storage,
     status: { textContent: '' }, button: { disabled: false }, backdrop, children, savedRanks, window,
+    documentHandlers, windowHandlers, document,
+    fireResetTimer() {
+      const entry = [...timers.entries()].find(([, timer]) => timer.delay === 5000);
+      if (!entry) return false;
+      timers.delete(entry[0]); entry[1].fn(); return true;
+    },
     frame(time) { assert(nextFrame, 'se esperaba un fotograma XR'); const fn = nextFrame; nextFrame = null; fn(time); }
   };
 }
@@ -232,6 +244,41 @@ test('guardar el ranking conserva el bloqueo y marca el resultado como guardado'
   assert.equal(h.savedRanks[0].nombre, 'A*a');
   assert.equal(h.api.loadFinishedRun().rankSaved, true);
   assert.match(h.location.href, /sala\.html$/);
+});
+
+test('el reinicio táctil requiere tres dedos durante cinco segundos sin interrupción', () => {
+  const h = createHarness();
+  h.api.showTimeUpModal(false);
+  h.documentHandlers.touchstart({ touches: [1, 2] });
+  assert.equal(h.fireResetTimer(), false);
+  h.documentHandlers.touchstart({ touches: [1, 2, 3] });
+  h.documentHandlers.touchend();
+  assert.equal(h.fireResetTimer(), false);
+  h.documentHandlers.touchstart({ touches: [1, 2, 3] });
+  h.documentHandlers.touchstart({ touches: [1, 2, 3, 4] });
+  assert.equal(h.fireResetTimer(), false);
+  h.documentHandlers.touchstart({ touches: [1, 2, 3] });
+  h.document.hidden = true;
+  h.documentHandlers.visibilitychange();
+  assert.equal(h.fireResetTimer(), false);
+  h.document.hidden = false;
+  h.documentHandlers.touchstart({ touches: [1, 2, 3] });
+  assert.equal(h.fireResetTimer(), true);
+  assert.match(h.location.href, /jugar\.html$/);
+  assert.equal(h.api.loadFinishedRun(), null);
+});
+
+test('no reinicia por toque mientras se guarda el ranking', async () => {
+  const h = createHarness();
+  h.api.showTimeUpModal(false);
+  h.children.get('#eg-player-name').value = 'Ana';
+  const saving = h.children.get('#eg-save-rank').click();
+  h.documentHandlers.touchstart({ touches: [1, 2, 3] });
+  h.fireResetTimer();
+  assert.match(h.location.href, /sala\.html$/);
+  assert.match(h.children.get('#eg-controller-status').textContent, /guardado/);
+  await saving;
+  assert.equal(h.savedRanks.length, 1);
 });
 
 test('comunica un fallo al activar VR sin perder el resultado', async () => {

@@ -1095,6 +1095,38 @@
     }
   }
 
+  function enableTeacherTouchReset(statusEl, isSaving) {
+    let timer = null;
+    function cancel() {
+      if (timer !== null) clearTimeout(timer);
+      timer = null;
+    }
+    document.addEventListener('touchstart', (event) => {
+      if (event.touches.length !== 3) {
+        cancel();
+        return;
+      }
+      if (timer !== null) return;
+      timer = setTimeout(() => {
+        timer = null;
+        if (document.hidden || isSaving()) {
+          statusEl.textContent = 'Espera a que termine el guardado antes de cambiar de partida.';
+          return;
+        }
+        if (!loadFinishedRun() || !saveFinishedRun(null)) {
+          statusEl.textContent = 'No se pudo preparar la siguiente partida. Comprueba el almacenamiento del navegador.';
+          return;
+        }
+        location.href = new URL('jugar.html', BASE_URL).href;
+      }, 5000);
+    }, { capture: true, passive: true });
+    document.addEventListener('touchend', cancel, true);
+    document.addEventListener('touchcancel', cancel, true);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) cancel(); });
+    window.addEventListener('blur', cancel);
+    window.addEventListener('pagehide', cancel);
+  }
+
   function showTimeUpModal(allCleared = false, previousResult = null) {
     if (timeUpShown) return;
     timeUpShown = true;
@@ -1205,6 +1237,8 @@
     const saveBtn = backdrop.querySelector('#eg-save-rank');
     const controllerStatus = backdrop.querySelector('#eg-controller-status');
     const controllerBtn = backdrop.querySelector('#eg-activate-controllers');
+    let savingRank = false;
+    enableTeacherTouchReset(controllerStatus, () => savingRank);
     if (!resultPersisted) controllerStatus.textContent = 'No se ha podido guardar el estado del resultado en este navegador.';
 
     function showSavedResult() {
@@ -1255,6 +1289,7 @@
       saveBtn.disabled = true;
       saveBtn.textContent = 'Guardando...';
       controllerBtn.disabled = true;
+      savingRank = true;
 
       let savedId = null;
       try {
@@ -1282,6 +1317,7 @@
         nameErr.textContent = '⚠️ Error al guardar en Firebase (revisa las reglas de Realtime Database).';
         console.warn('[EgibideRun] Error guardando ranking:', err);
       }
+      savingRank = false;
       controllerBtn.disabled = false;
       renderRankingInto(rankListEl, savedId);
     });
