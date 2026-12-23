@@ -1,7 +1,7 @@
 /**
  * egibide-run.js (v10)
  * - Bloqueo seguro de escena 3D, pointerLock, fullscreen y sesión WebXR al abrir modales (PC y gafas VR).
- * - Temporizador en modo aleatorio (visible en todas las salas y el Nexo).
+ * - Recorrido aleatorio sin límite de tiempo.
  * - Sistema de puntos: +200 pts por sala superada, -50 pts por saltar sala con penalización.
  * - Botón "Saltar sala (-50 pts)" en HUD 2D y en pared 3D junto a "Reiniciar objetos".
  * - Filtro anti-insultos (castellano, euskera e inglés + variantes camufladas) en nombre y comentarios.
@@ -45,7 +45,6 @@
 
   const FAMILIA_LABEL_MAP = Object.fromEntries(FAMILIAS_EGIBIDE.map((f) => [f.value, f.label]));
 
-  const DEFAULT_MINUTOS = 10;
   const NEXO_CAMARAS_TRANSICION = 1;
   const PUNTOS_COMPLETAR = 200;
   const PENALIZACION_SALTAR = 50;
@@ -330,8 +329,6 @@
           const adopted = {
             active: true,
             startedAt: now,
-            durationSec: DEFAULT_MINUTOS * 60,
-            endAt: now + DEFAULT_MINUTOS * 60 * 1000,
             completed: [],
             skipped: [],
             queue,
@@ -779,7 +776,6 @@
       if (pauseStartMs > 0) {
         const cur = loadRun();
         if (cur && cur.active) {
-          cur.endAt += (Date.now() - pauseStartMs);
           saveRun(cur);
         }
         pauseStartMs = 0;
@@ -852,7 +848,6 @@
       if (pauseStartMs > 0) {
         const cur = loadRun();
         if (cur && cur.active) {
-          cur.endAt += (Date.now() - pauseStartMs);
           saveRun(cur);
         }
         pauseStartMs = 0;
@@ -910,241 +905,6 @@
     }
   }
 
-  function activateTeacherControllers(statusEl, buttonEl) {
-    const scene = document.querySelector('a-scene');
-    if (!scene) {
-      if (!loadFinishedRun()) {
-        statusEl.textContent = 'No se ha podido recuperar el resultado. No salgas de esta página; guarda la puntuación primero.';
-        return;
-      }
-      buttonEl.disabled = true;
-      statusEl.textContent = 'Abriendo una pantalla compatible con VR. El resultado se conservará.';
-      location.href = new URL('nexo.html', BASE_URL).href;
-      return;
-    }
-    if (!scene.renderer || !scene.renderer.xr || typeof scene.enterVR !== 'function' || typeof THREE === 'undefined') {
-      statusEl.textContent = 'La escena VR aún no está lista. Espera unos segundos y vuelve a intentarlo; si sigue igual, recarga la página.';
-      return;
-    }
-
-    buttonEl.disabled = true;
-    statusEl.textContent = 'Activando las gafas y los mandos...';
-    let attempts = 0;
-    let stopped = false;
-    let enteredSession = null;
-    let panel = null;
-    let texture = null;
-    let material = null;
-    let geometry = null;
-    let hidden = [];
-    let blockedControllers = [];
-    const blockRoomInteraction = (event) => event.stopImmediatePropagation();
-    const blockedEvents = ['triggerdown', 'triggerup', 'gripdown', 'gripup', 'selectstart', 'selectend', 'squeezestart', 'squeezeend'];
-    const blockedSessionEvents = ['selectstart', 'selectend', 'squeezestart', 'squeezeend'];
-
-    function cleanUp() {
-      if (stopped) return;
-      stopped = true;
-      hidden.forEach(({ object, visible }) => { object.visible = visible; });
-      blockedControllers.forEach((controller) => {
-        blockedEvents.forEach((name) => controller.removeEventListener(name, blockRoomInteraction, true));
-      });
-      if (enteredSession) {
-        blockedSessionEvents.forEach((name) => enteredSession.removeEventListener(name, blockRoomInteraction, true));
-      }
-      if (panel && panel.parent) panel.parent.remove(panel);
-      if (geometry) geometry.dispose();
-      if (material) material.dispose();
-      if (texture) texture.dispose();
-      buttonEl.disabled = false;
-    }
-
-    function startMonitoring(session) {
-      if (stopped || enteredSession) return;
-      enteredSession = session;
-      const camera = scene.camera;
-      if (!camera || !scene.object3D) {
-        cleanUp();
-        statusEl.textContent = 'No se pudo preparar la pantalla VR. Vuelve a intentarlo.';
-        return;
-      }
-
-      const canvas = document.createElement('canvas');
-      canvas.width = 1024;
-      canvas.height = 512;
-      const ctx = canvas.getContext('2d');
-      ctx.fillStyle = '#071421';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.strokeStyle = '#5af5c8';
-      ctx.lineWidth = 12;
-      ctx.strokeRect(10, 10, canvas.width - 20, canvas.height - 20);
-      ctx.textAlign = 'center';
-      ctx.fillStyle = '#5af5c8';
-      ctx.font = 'bold 70px sans-serif';
-      ctx.fillText('TIEMPO FINALIZADO', 512, 170);
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '42px sans-serif';
-      ctx.fillText('Espera al docente para continuar', 512, 280);
-      ctx.fillStyle = '#cbd5e1';
-      ctx.font = '30px sans-serif';
-      ctx.fillText('Sin mandos: sal con X y mantén 3 dedos 5 segundos', 512, 360);
-      texture = new THREE.CanvasTexture(canvas);
-      texture.colorSpace = THREE.SRGBColorSpace;
-      geometry = new THREE.PlaneGeometry(1.6, 0.8);
-      material = new THREE.MeshBasicMaterial({ map: texture, depthTest: false, depthWrite: false });
-      panel = new THREE.Mesh(geometry, material);
-      panel.renderOrder = 10000;
-      hidden = scene.object3D.children.map((object) => ({ object, visible: object.visible }));
-      hidden.forEach(({ object }) => { object.visible = false; });
-      scene.object3D.add(panel);
-      blockedControllers = Array.from(scene.querySelectorAll('[hand-controls], [laser-controls], [tracked-controls]'));
-      blockedControllers.forEach((controller) => {
-        blockedEvents.forEach((name) => controller.addEventListener(name, blockRoomInteraction, true));
-      });
-      blockedSessionEvents.forEach((name) => session.addEventListener(name, blockRoomInteraction, true));
-
-      const position = new THREE.Vector3();
-      const direction = new THREE.Vector3();
-      const orientation = new THREE.Quaternion();
-      let heldSince = null;
-      let neutralSeen = false;
-      let controllersReady = null;
-      session.addEventListener('end', () => {
-        cleanUp();
-        statusEl.textContent = 'Se desconectaron las gafas. Pulsa «Activar mandos» para intentarlo de nuevo.';
-      }, { once: true });
-
-      function frame(time) {
-        if (stopped) return;
-        camera.getWorldPosition(position);
-        camera.getWorldQuaternion(orientation);
-        direction.set(0, 0, -1.5).applyQuaternion(orientation);
-        panel.position.copy(position).add(direction);
-        panel.quaternion.copy(orientation);
-
-        const hands = {};
-        for (const source of session.inputSources) {
-          if ((source.handedness === 'left' || source.handedness === 'right') && source.gamepad) {
-            hands[source.handedness] = source.gamepad;
-          }
-        }
-        const left = hands.left;
-        const right = hands.right;
-        const valid = [left, right].every((pad) => pad && pad.mapping === 'xr-standard' && pad.buttons.length >= 2);
-        if (valid !== controllersReady) {
-          controllersReady = valid;
-          ctx.fillStyle = '#071421';
-          ctx.fillRect(20, 395, 984, 85);
-          ctx.fillStyle = valid ? '#5af5c8' : '#fca5a5';
-          ctx.font = '28px sans-serif';
-          ctx.fillText(valid ? 'Mandos conectados' : 'Sin mandos: X + 3 dedos durante 5 segundos', 512, 445);
-          texture.needsUpdate = true;
-        }
-        const allPressed = valid && [left, right].every((pad) => pad.buttons[0].pressed && pad.buttons[1].pressed);
-        const allReleased = valid && [left, right].every((pad) => !pad.buttons[0].pressed && !pad.buttons[1].pressed);
-        if (!valid) neutralSeen = false;
-        if (allReleased) neutralSeen = true;
-        if (neutralSeen && allPressed) {
-          if (heldSince === null) heldSince = time;
-          if (time - heldSince >= 3000) {
-            if (!saveFinishedRun(null)) {
-              statusEl.textContent = 'No se pudo preparar la siguiente partida. Comprueba el almacenamiento del navegador.';
-              heldSince = null;
-              neutralSeen = false;
-            } else {
-              cleanUp();
-              location.href = new URL('jugar.html', BASE_URL).href;
-              return;
-            }
-          }
-        } else {
-          heldSince = null;
-        }
-        session.requestAnimationFrame(frame);
-      }
-      session.requestAnimationFrame(frame);
-    }
-
-    function waitForSession() {
-      if (stopped) return;
-      const session = scene.renderer.xr.getSession();
-      if (session) {
-        startMonitoring(session);
-      } else if (++attempts < 50) {
-        setTimeout(waitForSession, 100);
-      } else {
-        cleanUp();
-        statusEl.textContent = 'No se inició VR. Comprueba las gafas y vuelve a intentarlo.';
-      }
-    }
-
-    try {
-      const request = scene.enterVR();
-      if (request && typeof request.catch === 'function') {
-        request.catch((error) => {
-          console.warn('[EgibideRun] No se pudo activar VR:', error);
-          cleanUp();
-          statusEl.textContent = 'No se pudo activar VR. Comprueba las gafas y vuelve a intentarlo.';
-        });
-      }
-      waitForSession();
-    } catch (error) {
-      console.warn('[EgibideRun] No se pudo activar VR:', error);
-      cleanUp();
-      statusEl.textContent = 'No se pudo activar VR. Comprueba las gafas y vuelve a intentarlo.';
-    }
-  }
-
-  function enableTeacherTouchReset(statusEl, isSaving) {
-    let timer = null;
-    const activeTouchPointers = new Set();
-    function start() {
-      if (timer !== null) return;
-      timer = setTimeout(() => {
-        timer = null;
-        if (isSaving()) {
-          statusEl.textContent = 'Espera a que termine el guardado antes de cambiar de partida.';
-          return;
-        }
-        if (!loadFinishedRun() || !saveFinishedRun(null)) {
-          statusEl.textContent = 'No se pudo preparar la siguiente partida. Comprueba el almacenamiento del navegador.';
-          return;
-        }
-        location.href = new URL('jugar.html', BASE_URL).href;
-      }, 5000);
-    }
-    function cancel() {
-      if (timer !== null) clearTimeout(timer);
-      timer = null;
-    }
-    document.addEventListener('touchstart', (event) => {
-      if (event.touches.length !== 3) {
-        cancel();
-        return;
-      }
-      start();
-    }, { capture: true, passive: true });
-    document.addEventListener('touchend', (event) => {
-      if (event.touches.length < 3) cancel();
-    }, true);
-    document.addEventListener('touchcancel', cancel, true);
-    document.addEventListener('pointerdown', (event) => {
-      if (event.pointerType !== 'touch') return;
-      activeTouchPointers.add(event.pointerId);
-      if (activeTouchPointers.size === 3) start();
-      else if (activeTouchPointers.size > 3) cancel();
-    }, true);
-    const releasePointer = (event) => {
-      if (event.pointerType !== 'touch') return;
-      activeTouchPointers.delete(event.pointerId);
-      if (activeTouchPointers.size !== 3) cancel();
-    };
-    document.addEventListener('pointerup', releasePointer, true);
-    document.addEventListener('pointercancel', releasePointer, true);
-    window.addEventListener('blur', cancel);
-    window.addEventListener('pagehide', cancel);
-  }
-
   function showTimeUpModal(allCleared = false, previousResult = null) {
     if (timeUpShown) return;
     timeUpShown = true;
@@ -1154,14 +914,10 @@
 
     if (timerInterval) clearInterval(timerInterval);
 
-    const run = (previousResult && previousResult.run) || loadRun() || { completed: [], skipped: [], startedAt: Date.now(), durationSec: DEFAULT_MINUTOS * 60 };
+    const run = (previousResult && previousResult.run) || loadRun() || { completed: [], skipped: [], startedAt: Date.now() };
     const finished = previousResult || { run, allCleared, rankSaved: false, finishedAt: Date.now() };
     const resultPersisted = saveFinishedRun(finished);
-    const minutosPartida = Math.max(1, Math.round((run.durationSec || DEFAULT_MINUTOS * 60) / 60));
-    const segundosUsados = Math.min(
-      run.durationSec || DEFAULT_MINUTOS * 60,
-      Math.max(1, Math.round(((finished.finishedAt || Date.now()) - (run.startedAt || Date.now())) / 1000))
-    );
+    const segundosUsados = Math.max(1, Math.round(((finished.finishedAt || Date.now()) - (run.startedAt || Date.now())) / 1000));
     const totalSalas = (run.completed || []).length;
     const totalSaltadas = (run.skipped || []).length;
     const puntosTotales = computePoints(run);
@@ -1185,8 +941,8 @@
     backdrop.className = 'eg-modal-backdrop';
     backdrop.innerHTML = `
       <div class="eg-modal-card">
-        <h2>${allCleared ? '🎉 ¡Circuito completado!' : '⏱️ ¡Tiempo finalizado!'}</h2>
-        <p>${allCleared ? 'Has recorrido todas las salas disponibles.' : `Se agotaron los ${minutosPartida} minutos de la partida aleatoria. Guarda tu puntuación en el ranking.`}</p>
+        <h2>${allCleared ? '🎉 ¡Circuito completado!' : '🏆 Resultado de la partida'}</h2>
+        <p>Guarda tu puntuación en el ranking si lo deseas.</p>
 
         <div class="eg-stat-grid">
           <div class="eg-stat-box">
@@ -1219,8 +975,8 @@
         <div class="eg-rank-list" id="eg-rank-list"></div>
 
         <div style="margin-top:14px;">
-          <p>Para comenzar otra partida, avisa al docente.</p>
-          <button id="eg-activate-controllers" class="eg-btn eg-btn-secondary">🥽 Activar mandos</button>
+          ${!allCleared && run.active ? '<button id="eg-continue-run" class="eg-btn eg-btn-secondary">Continuar partida</button>' : ''}
+          <button id="eg-play-again" class="eg-btn eg-btn-secondary">Elegir salas</button>
           <div id="eg-controller-status" class="eg-error-msg" role="status"></div>
         </div>
       </div>
@@ -1254,9 +1010,8 @@
     const previewEl = backdrop.querySelector('#eg-privacy-preview');
     const saveBtn = backdrop.querySelector('#eg-save-rank');
     const controllerStatus = backdrop.querySelector('#eg-controller-status');
-    const controllerBtn = backdrop.querySelector('#eg-activate-controllers');
-    let savingRank = false;
-    enableTeacherTouchReset(controllerStatus, () => savingRank);
+    const playAgainBtn = backdrop.querySelector('#eg-play-again');
+    const continueBtn = backdrop.querySelector('#eg-continue-run');
     if (!resultPersisted) controllerStatus.textContent = 'No se ha podido guardar el estado del resultado en este navegador.';
 
     function showSavedResult() {
@@ -1306,8 +1061,8 @@
       const nombreOculto = anonimizarNombre(nombreReal).slice(0, 38);
       saveBtn.disabled = true;
       saveBtn.textContent = 'Guardando...';
-      controllerBtn.disabled = true;
-      savingRank = true;
+      playAgainBtn.disabled = true;
+      if (continueBtn) continueBtn.disabled = true;
 
       let savedId = null;
       try {
@@ -1335,12 +1090,27 @@
         nameErr.textContent = '⚠️ Error al guardar en Firebase (revisa las reglas de Realtime Database).';
         console.warn('[EgibideRun] Error guardando ranking:', err);
       }
-      savingRank = false;
-      controllerBtn.disabled = false;
+      playAgainBtn.disabled = false;
+      if (continueBtn) continueBtn.disabled = false;
       renderRankingInto(rankListEl, savedId);
     });
 
-    controllerBtn.addEventListener('click', () => activateTeacherControllers(controllerStatus, controllerBtn));
+    playAgainBtn.addEventListener('click', () => {
+      if (!saveFinishedRun(null)) {
+        controllerStatus.textContent = 'No se pudo preparar la siguiente partida. Comprueba el almacenamiento del navegador.';
+        return;
+      }
+      saveRun(null);
+      location.href = new URL('jugar.html', BASE_URL).href;
+    });
+    if (continueBtn) continueBtn.addEventListener('click', () => {
+      saveRun(run);
+      if (!saveFinishedRun(null)) {
+        controllerStatus.textContent = 'No se pudo recuperar la partida. Comprueba el almacenamiento del navegador.';
+        return;
+      }
+      location.reload();
+    });
   }
 
   /* ---------- 3. CRONÓMETRO PERSISTENTE Y BOTÓN HUD ---------- */
@@ -1361,7 +1131,7 @@
     if (run && run.active) {
       hud.innerHTML = `
         <div class="eg-hud-row">
-          <span class="eg-hud-clock" id="eg-hud-clock">⏱️ ${DEFAULT_MINUTOS}:00</span>
+          <span class="eg-hud-clock" id="eg-hud-clock">⏱️ 0:00</span>
           <span class="eg-hud-pts" id="eg-hud-pts">⭐ 0 pts</span>
           <span id="eg-hud-rooms">🏆 0</span>
         </div>
@@ -1387,19 +1157,14 @@
 
       const cur = loadRun();
       if (cur && cur.active) {
-        const remSec = Math.max(0, Math.ceil((cur.endAt - Date.now()) / 1000));
-        const m = Math.floor(remSec / 60);
-        const s = String(remSec % 60).padStart(2, '0');
+        const elapsed = Math.max(0, Math.floor((Date.now() - cur.startedAt) / 1000));
+        const m = Math.floor(elapsed / 60);
+        const s = String(elapsed % 60).padStart(2, '0');
         clockEl.textContent = `⏱️ ${m}:${s}`;
         const ptsEl = document.getElementById('eg-hud-pts');
         const roomsEl = document.getElementById('eg-hud-rooms');
         if (ptsEl) ptsEl.textContent = `⭐ ${computePoints(cur)} pts`;
         if (roomsEl) roomsEl.textContent = `🏆 ${(cur.completed || []).length}`;
-        hud.classList.toggle('urgent', remSec <= 60);
-
-        if (remSec <= 0) {
-          showTimeUpModal(false);
-        }
       } else {
         const elapSec = Math.max(0, Math.floor((Date.now() - freeStartMs) / 1000));
         const m = Math.floor(elapSec / 60);
@@ -1757,15 +1522,12 @@
         showTimeUpModal(Boolean(finished.allCleared), finished);
         return;
       }
-      const minutos = Number(opciones.minutos) || DEFAULT_MINUTOS;
       const lista = Array.isArray(opciones.salas) && opciones.salas.length ? opciones.salas : SALAS_RESPALDO;
       const cola = shuffle(lista);
       const now = Date.now();
       const run = {
         active: true,
         startedAt: now,
-        durationSec: minutos * 60,
-        endAt: now + minutos * 60 * 1000,
         completed: [],
         skipped: [],
         queue: cola,
@@ -1810,8 +1572,7 @@
 
     const params = new URLSearchParams(location.search);
     if (params.get('modo') === 'aleatorio') {
-      const mins = Number(params.get('minutos')) || DEFAULT_MINUTOS;
-      window.EgibideRun.iniciarModoAleatorio({ minutos: mins });
+      window.EgibideRun.iniciarModoAleatorio();
     }
   }
 
