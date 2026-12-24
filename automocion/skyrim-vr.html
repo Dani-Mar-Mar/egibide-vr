@@ -3752,7 +3752,8 @@
       const esJoyCon = (id) => /joy-?con|057e/i.test(id || '');
       const ladoDe = (id) => (/\(L\)|\bleft\b|izq|2006/i.test(id || '') ? 'L' : (/\(R\)|\bright\b|der|2007/i.test(id || '') ? 'R' : ''));
       const nombreCorto = (id) => U.recortar(String(id || 'Mando').replace(/\s*\((STANDARD GAMEPAD\s*)?Vendor:[^)]*\)/ig, '').trim() || 'Mando', 30);
-      function listaPads() { try { return navigator.getGamepads ? navigator.getGamepads() : []; } catch (e) { return []; } }
+      // Los mandos XR (Quest) también salen aquí con mapping 'xr-standard': se leen solo en leerXR para no duplicar ni calibrarlos
+      function listaPads() { try { const l = navigator.getGamepads ? Array.from(navigator.getGamepads()) : []; return l.map((g) => (g && g.mapping === 'xr-standard' ? null : g)); } catch (e) { return []; } }
 
       /* ---------------- Calibraciones guardadas (localStorage por gamepad.id, siempre con try/catch) ---------------- */
       const esIdx = (v) => typeof v === 'number' && isFinite(v) && v >= 0 && v < 64;
@@ -3989,9 +3990,12 @@
             const gp = src && src.gamepad; if (!gp || !gp.buttons || gp.buttons.length < 2) continue;
             hay = true;
             const mano = src.handedness || 'none', prev = M.xr.prev[mano] || (M.xr.prev[mano] = []);
-            const conStick = gp.axes.length >= 4, sx = zonaMuerta1((conStick ? gp.axes[2] : gp.axes[0]) || 0), sy = -zonaMuerta1((conStick ? gp.axes[3] : gp.axes[1]) || 0);
-            if (n >= 2 && mano === 'right') F.giro += sx;
-            else if (n >= 2) { F.mx += sx; F.my += sy; }
+            // xr-standard: ejes 0/1 = touchpad (casi siempre a 0), 2/3 = stick; se usa el par que se mueva
+            const sig = (i) => { const v = gp.axes[i]; return typeof v === 'number' && isFinite(v) ? v : 0; };
+            const usaPad = gp.axes.length >= 4 && !sig(2) && !sig(3) && (sig(0) || sig(1));
+            const ix = gp.axes.length >= 4 && !usaPad ? 2 : 0, sx = zonaMuerta1(sig(ix)), sy = -zonaMuerta1(sig(ix + 1));
+            // Izquierda/único: adelante-atrás con Y y cámara con X. Derecha: solo cámara
+            if (mano === 'right' && n >= 2) F.giro += sx;
             else { F.giro += sx; F.my += sy; }
             if (sx || sy) M.tUso = SK.estado.t;
             for (let i = 0; i < gp.buttons.length && i < 8; i++) {
@@ -4119,7 +4123,7 @@
       M.iniciar = function () {
         escena = document.getElementById('eg-skyrim-escena');
         try { const o = JSON.parse(localStorage.getItem(CLAVE + 'opciones') || 'null'); if (o) { if (o.lateral === 'gira' || o.lateral === 'desplaza') M.lateral = o.lateral; if (typeof o.giroSuave === 'boolean') Ct.giroSuave = o.giroSuave; } } catch (e) {}
-        window.addEventListener('gamepadconnected', (e) => { if (e.gamepad) conectar(e.gamepad); });
+        window.addEventListener('gamepadconnected', (e) => { if (e.gamepad && e.gamepad.mapping !== 'xr-standard') conectar(e.gamepad); });
         window.addEventListener('gamepaddisconnected', (e) => { if (e.gamepad) desconectar(e.gamepad.index); });
         const bc = document.getElementById('eg-skyrim-mando-calibrar'), bo = document.getElementById('eg-skyrim-mando-olvidar');
         if (bc) bc.addEventListener('click', () => { if (M.cal) finCal(false, 'Calibración cancelada.'); M.calibrar(); });
