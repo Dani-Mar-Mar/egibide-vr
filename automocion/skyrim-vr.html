@@ -117,6 +117,7 @@
       background: #14273a; color: #dbeafe; font-size: 11.5px; font-weight: 700; cursor: pointer;
     }
     #eg-skyrim-aviso-carga { margin-top: 8px; min-height: 16px; font-size: 11.5px; color: #fcd34d; }
+    #eg-skyrim-version { white-space: nowrap; font-size: 0.85em; color: #8fd3ff; opacity: 0.9; }
     #eg-skyrim-mando-msg {
       display: none; margin: 0 0 6px 0; padding: 9px 10px; border-radius: 10px; text-align: center;
       background: rgba(180, 120, 20, 0.22); border: 1px solid #fcd34d; color: #fff7d6;
@@ -133,7 +134,7 @@
     /* ---------- Ayuda discreta de teclado (arriba-izquierda; deja libres top-centro y top-derecha).
        Se desvanece sola a los 30 s para no tapar el paisaje. ---------- */
     #eg-skyrim-ayuda {
-      position: fixed; left: 10px; top: 10px; z-index: 880; max-width: min(300px, 30vw);
+      position: fixed; left: 10px; top: 56px; z-index: 880; max-width: min(300px, 30vw);
       background: rgba(8, 16, 28, 0.72); color: #cbd5e1;
       border: 1px solid rgba(143, 211, 255, 0.35); border-radius: 10px;
       padding: 6px 9px; font-size: 10.5px; line-height: 1.45; pointer-events: none;
@@ -141,6 +142,16 @@
     }
     @keyframes eg-skyrim-desvanecer { to { opacity: 0; visibility: hidden; } }
     #eg-skyrim-ayuda b { color: #fde68a; }
+
+    /* ---------- Botón «VR» de A-Frame: arriba a la izquierda y por debajo de la pantalla de entrada.
+       En su sitio de fábrica (abajo a la derecha, por encima de todo) tapaba la barra de aguante con el
+       móvil en vertical y, en la pantalla de entrada, el botón «Borrar clave». ---------- */
+    .a-enter-vr, .a-enter-ar {
+      left: 12px !important; top: 12px !important; right: auto !important; bottom: auto !important;
+      width: 58px !important; height: 34px !important; z-index: 870 !important;
+    }
+    .a-enter-ar { left: 78px !important; }
+    .a-enter-vr-button, .a-enter-ar-button { z-index: 870 !important; }
 
     /* ---------- Entrada de texto opcional para hablar con aldeanos (PC, tecla T) ---------- */
     #eg-skyrim-chat {
@@ -171,7 +182,7 @@
     (function () {
       'use strict';
       if (window.SKY) return;
-      const SK = window.SKY = { VERSION: '1.0.0' };
+      const SK = window.SKY = { VERSION: '2.2' };
 
       /* ---------------------------------------------------------------------------------------
          1.1 CONFIGURACIÓN GENERAL (todo lo ajustable está aquí)
@@ -212,7 +223,11 @@
           MAX_LINEAS: 40,             // poda de skyrim/dialogos/lineas
           RELEVO_VOZ: true,           // reenviar voz IA comprimida por skyrim/dialogos/voz
           RTC: true, RTC_MAX_PARES: 6,
-          ICE: [{ urls: 'stun:stun.l.google.com:19302' }]
+          ICE: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }],
+          // Voz entre jugadores por la sala cuando la conexión directa no cuaja (redes móviles): 'auto', 'siempre' (?vozj=sala,
+          // o elegido en Menú > Opciones, que se recuerda en este equipo) o 'nunca' (?vozj=directa)
+          VOZ_SALA: params.get('vozj') === 'sala' ? 'siempre' : (params.get('vozj') === 'directa' ? 'nunca' : (params.get('vozj') === 'auto' ? 'auto' : (function () { try { return localStorage.getItem('eg-skyrim-vozj') === 'siempre' ? 'siempre' : 'auto'; } catch (e) { return 'auto'; } })())),
+          VOZ_SALA_ESPERA_MS: 7000
         },
         IA: {
           // Puerta 1 · Firebase AI Logic: Gemini Live a través del proyecto de Firebase que ya carga la plataforma.
@@ -772,10 +787,12 @@
           return Math.max(1.2, dur);
         },
         /* ---- Reproductor de voz PCM en flujo (Gemini Live 24 kHz / relevo µ-law 12 kHz) con PannerNode ---- */
-        flujoPCM(pos, tono) {
+        flujoPCM(pos, tono, base) {
           const ctx = this.ctx; if (!ctx) return null;
           const p = this.en(pos.x, pos.y, pos.z, 'voz', 0);
           const g = ctx.createGain(); g.gain.value = 1.6; g.connect(p);
+          // `base`: parte de la voz que suena siempre, sin atenuar por la distancia (voz de los compañeros de sala)
+          let gb = null; if (base) { gb = ctx.createGain(); gb.gain.value = base; g.connect(gb); gb.connect(this.buses.voz); }
           const st = {
             sigT: 0, panner: p, total: 0, vivos: [],
             push(f32, rate) {
@@ -797,7 +814,7 @@
             restante() { return Math.max(0, st.sigT - ctx.currentTime); },
             sonando() { return st.sigT > 0 && ctx.currentTime < st.sigT + Math.min(0.5, (ctx.outputLatency || 0) + 0.12); },   // cuenta el retardo del altavoz
             mover(x, y, z) { A.mover(p, x, y, z); },
-            cerrar() { setTimeout(() => { try { g.disconnect(); p.disconnect(); } catch (e) {} }, (st.restante() + 0.5) * 1000); }
+            cerrar() { setTimeout(() => { try { g.disconnect(); p.disconnect(); if (gb) gb.disconnect(); } catch (e) {} }, (st.restante() + 0.5) * 1000); }
           };
           return st;
         },
@@ -1299,7 +1316,7 @@
   <div id="eg-skyrim-inicio" class="eg-skyrim-ui">
     <div class="eg-skyrim-tarjeta eg-skyrim-ui">
       <h1 class="eg-skyrim-ui">Brisahelada</h1>
-      <p class="eg-skyrim-sub eg-skyrim-ui">Mundo abierto nórdico en realidad virtual. Explora el valle, habla con los aldeanos con tu voz y enfréntate al Dragón de las Cumbres.</p>
+      <p class="eg-skyrim-sub eg-skyrim-ui">Mundo abierto nórdico en realidad virtual. Explora el valle, habla con los aldeanos con tu voz y enfréntate al Dragón de las Cumbres. <span id="eg-skyrim-version" class="eg-skyrim-ui">Versión 2.2 · 24 dic 2026</span></p>
       <ul class="eg-skyrim-estados eg-skyrim-ui">
         <li><strong>Mando</strong><span id="eg-skyrim-st-mando">Pulsa un botón del mando para activarlo</span></li>
         <li><strong>Micrófono</strong><span id="eg-skyrim-st-mic">pendiente</span></li>
@@ -4070,10 +4087,11 @@
       /* ---------------- Menú del juego (botón de menú, tecla M) ---------------- */
       M.abrirMenu = function () {
         if (SK.bloqueado() || J.muerto) return;
-        H.menu('Menú', [{ t: 'Continuar', k: 'seguir' }, { t: 'Diario de gestas', k: 'diario' }, { t: 'IA de los aldeanos', k: 'ia' }, { t: 'Recentrar la vista', k: 'recentrar' }, { t: 'Opciones de mando y giro', k: 'opciones' }], (o) => {
+        H.menu('Menú', [{ t: 'Continuar', k: 'seguir' }, { t: 'Diario de gestas', k: 'diario' }, { t: 'IA de los aldeanos', k: 'ia' }, { t: 'Sala y voz entre jugadores', k: 'sala' }, { t: 'Recentrar la vista', k: 'recentrar' }, { t: 'Opciones de mando y giro', k: 'opciones' }], (o) => {
           if (!o) return;
           if (o.k === 'diario') { if (SK.rpg && SK.rpg.mostrarDiario) SK.rpg.mostrarDiario(); }
           else if (o.k === 'ia') { if (SK.ia && SK.ia.mostrarEstado) SK.ia.mostrarEstado(); }
+          else if (o.k === 'sala') { if (SK.rtc && SK.rtc.mostrarEstado) SK.rtc.mostrarEstado(); }
           else if (o.k === 'recentrar') Ct.recentrar();
           else if (o.k === 'opciones') menuOpciones();
         });
@@ -4085,9 +4103,11 @@
           { t: M.lateral === 'gira' ? 'Stick a los lados: girar (cambiar a paso lateral)' : 'Stick a los lados: paso lateral (cambiar a girar)', k: 'lateral' },
           { t: 'Calibrar el mando', k: 'calibrar' },
           { t: M.diag ? 'Apagar el diagnóstico del mando' : 'Encender el diagnóstico del mando', k: 'diag' },
+          { t: SK.cfg.RED.VOZ_SALA === 'siempre' ? 'Voz entre jugadores: siempre por la sala (cambiar a automática)' : 'Voz entre jugadores: automática (cambiar a siempre por la sala)', k: 'vozj' },
           { t: 'Volver', k: 'volver' }
         ], (o) => {
           if (!o) return;
+          if (o.k === 'vozj') { if (SK.rtc && SK.rtc.modo) SK.rtc.modo(SK.cfg.RED.VOZ_SALA === 'siempre' ? 'auto' : 'siempre'); return; }
           if (o.k === 'giro') { Ct.giroSuave = !suave; guardarOpciones(); H.nota(Ct.giroSuave ? 'Giro suave' : 'Giro por pasos de 30°', '#67e8f9'); }
           else if (o.k === 'lateral') { M.lateral = M.lateral === 'gira' ? 'desplaza' : 'gira'; guardarOpciones(); H.nota(M.lateral === 'gira' ? 'El stick a los lados gira' : 'El stick a los lados da pasos laterales', '#67e8f9'); }
           else if (o.k === 'calibrar') M.calibrar();
@@ -5848,13 +5868,15 @@
          el murmullo del aula se sustituye por silencio para que el servidor no lo tome por una frase.
          Al abrirse la puerta se envían antes los 3 trozos previos (el arranque de la palabra). */
       const TROZO = 1280, SILENCIO = new Int16Array(TROZO);
-      const MIC = V.mic = { listo: false, prep: null, nodo: null, sp: null, activo: false, piso: 0.012, abierto: 0, cola: [], tSil: 0, nivel: 0, trozos: 0 };
+      const MIC = V.mic = { listo: false, prep: null, nodo: null, sp: null, activo: false, sala: false, puesto: false, piso: 0.012, abierto: 0, cola: [], tSil: 0, nivel: 0, trozos: 0 };
       function alTrozo(i16) {
-        const ia = SK.ia;
-        if (!MIC.activo || !ia || !ia.conv || !i16 || !i16.length) return;
+        if (!i16 || !i16.length || (!MIC.activo && !MIC.sala)) return;
         let s = 0, c = 0; for (let i = 0; i < i16.length; i += 4) { const v = i16[i] / 32768; s += v * v; c++; }
         const rms = Math.sqrt(s / c), ahora = Date.now();
         MIC.nivel = rms; MIC.trozos++;
+        if (MIC.sala && SK.rtc && SK.rtc.trozoMic) SK.rtc.trozoMic(i16, rms, ahora);        // voz para los compañeros, por la sala
+        const ia = SK.ia;
+        if (!MIC.activo || !ia || !ia.conv) return;
         // Suelo de ruido: baja deprisa y sube despacio; mientras se oye voz casi no sube, para no cortar a quien habla largo
         MIC.piso = U.clamp(U.lerp(MIC.piso, rms, rms < MIC.piso ? 0.2 : (ahora < MIC.abierto ? 0.0005 : 0.004)), 0.004, 0.08);
         if (rms > Math.max(0.018, MIC.piso * 2.6)) {
@@ -5892,7 +5914,7 @@
               const sp = ctx.createScriptProcessor(4096, 1, 1), mudo = ctx.createGain(); mudo.gain.value = 0;
               const r = ctx.sampleRate / 16000, b = new Int16Array(TROZO); let ac = 0, su = 0, nu = 0, nn = 0;
               sp.onaudioprocess = (ev) => {
-                if (!MIC.activo) return;
+                if (!MIC.activo && !MIC.sala) return;
                 const c = ev.inputBuffer.getChannelData(0);
                 for (let k = 0; k < c.length; k++) {
                   su += c[k]; nu++; ac += 1;
@@ -5907,12 +5929,26 @@
         })();
         return MIC.prep.then((ok) => { if (!ok) MIC.prep = null; return ok; });
       };
+      /* El mismo micrófono en flujo sirve a dos usos: la charla directa con un aldeano («activo») y la voz para los
+         compañeros por la sala («sala»). El nodo solo está enganchado mientras alguno de los dos lo necesita. */
+      function engancharMic() {
+        const nodo = MIC.nodo || MIC.sp, quiere = MIC.activo || MIC.sala;
+        if (!nodo || !V._src || quiere === MIC.puesto) return;
+        MIC.puesto = quiere;
+        try { if (quiere) V._src.connect(nodo); else V._src.disconnect(nodo); } catch (e) { /* ya estaba así */ }
+      }
       V.microActivo = function (on) {
         const nodo = MIC.nodo || MIC.sp; on = !!on;
         if (!nodo || !V._src) { MIC.activo = false; return; }
         if (on === MIC.activo) return;
         MIC.activo = on; MIC.cola.length = 0; MIC.abierto = 0; MIC.tSil = 0;
-        try { if (on) V._src.connect(nodo); else V._src.disconnect(nodo); } catch (e) { /* ya estaba así */ }
+        engancharMic();
+      };
+      V.microSala = function (on) {
+        const nodo = MIC.nodo || MIC.sp; on = !!on;
+        if (!nodo || !V._src) { MIC.sala = false; return; }
+        if (on === MIC.sala) return;
+        MIC.sala = on; engancharMic();
       };
       // Lo dicho por voz directa también cuenta para el juego (experiencia, multa, encargos)
       V.efectos = function (n, texto) { R.xp('elocuencia', 5); accionLocal(n, U.normalizar(texto)); };
@@ -6136,7 +6172,7 @@
 
       /* ================= HERRAMIENTAS (Function Calling) ================= */
       const S = (d) => ({ type: 'string', description: d });
-      const OBJ = (props, req) => ({ type: 'object', properties: props, required: req });
+      const OBJ = (props, req) => (req && req.length ? { type: 'object', properties: props, required: req } : { type: 'object', properties: props });
       const HERR = {
         caminar_hacia: { name: 'caminar_hacia', description: 'Camina hasta un lugar de la aldea, hasta otro aldeano o hasta el viajero. Úsala antes de hablar con alguien que no está a tu lado y siempre que te pidan ir a algún sitio.',
           parameters: OBJ({ destino_o_npc_id: S('Id de un aldeano (bram, toren, helga, orin, sven, eldrin, rolf), "jugador", "su_puesto" o un lugar de la aldea.') }, ['destino_o_npc_id']) },
@@ -6412,10 +6448,51 @@
       }
       function topeToken(n, parte) { return gastaToken(n) && tokensHora() >= C.MAX_TOKENS_HORA * (parte || 1); }
       /* Función de token (segunda vía). Entiende dos estilos:
-           · función propia (la del profesor virtual): se le pide el modelo y devuelve la dirección completa del
-             WebSocket (…BidiGenerateContentConstrained?access_token=…) o el token, en cualquier campo de la respuesta;
+           · función propia (la del profesor virtual): se le pide el modelo y devuelve la dirección del WebSocket
+             (…BidiGenerateContentConstrained?access_token=…), el token, o las dos cosas, en cualquier campo;
            · Cloud Function «callable» de Firebase (functions/index.js): { result: { token: 'auth_tokens/…' } }.
-         Solo se abre el WebSocket si la dirección devuelta es de generativelanguage.googleapis.com. */
+         Solo se abren direcciones de generativelanguage.googleapis.com. Como la forma exacta de la respuesta no se
+         conoce, se recogen todas las direcciones y tokens que traiga y se preparan, por orden, las maneras de presentar
+         ese mismo token a Google. Un token rechazado por venir mal presentado no se gasta, así que probar otra manera
+         no cuesta otra petición a la función. */
+      function formasToken(j, crudo) {
+        const urls = [], toks = []; let mod = '', sinPrefijo = false;
+        const mira = (o, prof) => {
+          if (!o || typeof o !== 'object' || prof > 3) return;
+          for (const k in o) {
+            const v = o[k];
+            if (typeof v === 'string') {
+              const t = v.trim();
+              if (/^wss:\/\/generativelanguage\.googleapis\.com\//.test(t)) { if (urls.indexOf(t) < 0) urls.push(t); }
+              else if (/^auth_tokens\/[^\s"'<>&#?]+$/.test(t)) { if (toks.indexOf(t) < 0) toks.push(t); }
+              else if (/^(model|modelo)$/i.test(k) && /^(models\/)?gemini-[\w.-]+$/.test(t)) mod = mod || t.replace(/^models\//, '');
+              else if (/^(token|access_?token|auth_?token|ephemeral_?token|name)$/i.test(k) && /^[\w.~-]{20,}$/.test(t)) { const tp = 'auth_tokens/' + t; if (toks.indexOf(tp) < 0) { toks.push(tp); sinPrefijo = true; } }
+              else { const m = /auth_tokens(?:\/|%2F)([\w.~-]{6,})/i.exec(t); if (m && toks.indexOf('auth_tokens/' + m[1]) < 0) toks.push('auth_tokens/' + m[1]); }   // token dentro de otra cadena (p. ej. una dirección con puerto)
+            } else mira(v, prof + 1);
+          }
+        };
+        mira(j, 0);
+        if (!j && crudo) {
+          const mu = /wss:\/\/generativelanguage\.googleapis\.com\/[^\s"'<>\\]+/.exec(crudo), mt = /auth_tokens\/[^\s"'<>&#?\\]+/.exec(crudo);
+          if (mu) urls.push(mu[0]);
+          if (mt) toks.push(mt[0]);
+        }
+        const conToken = (u) => { const m = /[?&]access_token=([^&#]*)/.exec(u); if (!m || !m[1] || /^(undefined|null|%5Bobject|\[object)/i.test(m[1])) return ''; let t = m[1]; try { t = decodeURIComponent(t); } catch (e) { /* se deja como viene */ } return /^auth_tokens\//.test(t) ? t : 'auth_tokens/' + t; };
+        let tk = ''; for (const u of urls) { tk = conToken(u); if (tk) break; }
+        tk = tk || toks[0] || '';
+        const formas = [], pon = (url, forma) => { if (url && !formas.some((f) => f.url === url)) formas.push({ url, forma }); };
+        for (const u of urls) if (conToken(u)) pon(u, 'la dirección que da la función');
+        if (tk) {
+          for (const u of urls) if (!/[?&]access_token=/.test(u)) pon(u + (u.indexOf('?') < 0 ? '?' : '&') + 'access_token=' + tk, 'la dirección de la función con el token añadido');
+          pon(WS_BASE + 'BidiGenerateContentConstrained?access_token=' + tk, 'v1beta con el token tal cual');
+          pon(WS_BASE.replace('.v1beta.', '.v1alpha.') + 'BidiGenerateContentConstrained?access_token=' + tk, 'v1alpha con el token tal cual');
+          pon(WS_BASE + 'BidiGenerateContentConstrained?access_token=' + encodeURIComponent(tk), 'v1beta con el token codificado');
+        }
+        const campos = j && typeof j === 'object' ? Object.keys(j).slice(0, 8).join(', ') : (crudo ? 'texto sin formato' : 'nada');
+        const dir = urls.length ? (urls.some((u) => conToken(u)) ? 'dirección con token' : (/[?&]access_token=/.test(urls[0]) ? 'dirección con el token vacío' : 'dirección sin token')) : 'sin dirección';
+        return { formas: formas.slice(0, 6), modelo: mod, diag: 'la función responde {' + campos + '}: ' + dir + (tk ? ', token de ' + tk.length + ' caracteres' + (sinPrefijo && tk === toks[0] ? ' (venía sin «auth_tokens/» delante)' : '') : ', ningún token reconocible') };
+      }
+      IA._formasToken = formasToken;                                         // a la vista para las pruebas
       async function pedirToken(modelo) {
         const cab = { 'Content-Type': 'application/json' };
         // El ID token de Firebase solo se envía a funciones de Google (Cloud Functions / Cloud Run), nunca a otros servidores
@@ -6432,31 +6509,14 @@
           if (!r.ok) { const e = new Error('función de token: HTTP ' + r.status); e.razon = 'HTTP ' + r.status; e.http = r.status; throw e; }
           const crudo = await r.text();
           let j = null; try { j = JSON.parse(crudo); } catch (e) { /* respuesta en texto plano: se busca la dirección tal cual */ }
-          let url = '', tk = '', mod = '';
-          const mira = (o, prof) => {
-            if (!o || typeof o !== 'object' || prof > 3) return;
-            for (const k in o) {
-              const v = o[k];
-              if (typeof v === 'string') {
-                if (/^wss:\/\/generativelanguage\.googleapis\.com\//.test(v)) url = url || v;
-                else if (/^auth_tokens\//.test(v)) tk = tk || v;
-                else if (/^(model|modelo)$/i.test(k) && /^(models\/)?gemini-[\w.-]+$/.test(v)) mod = mod || v.replace(/^models\//, '');
-              } else mira(v, prof + 1);
-            }
-          };
-          mira(j, 0);
-          if (!url && !tk) { const d = (j && typeof j.result === 'object' && j.result) || j || {}; tk = typeof d.token === 'string' ? d.token : (typeof d.access_token === 'string' ? d.access_token : ''); }
-          if (!url && !tk && !j) {
-            const mu = /wss:\/\/generativelanguage\.googleapis\.com\/[^\s"'<>\\]+/.exec(crudo), mt = /auth_tokens\/[\w-]+/.exec(crudo);
-            if (mu) url = mu[0]; else if (mt) tk = mt[0];
-          }
-          if (!url && !tk) throw new Error('función de token: respuesta sin token');
-          return { url: url || (WS_BASE + 'BidiGenerateContentConstrained?access_token=' + encodeURIComponent(tk)), modelo: mod || modelo };
+          const f = formasToken(j, crudo);
+          if (!f.formas.length) { const e = new Error('función de token: respuesta sin token'); e.sinToken = true; e.diag = f.diag; throw e; }
+          return { formas: f.formas, modelo: f.modelo || modelo, diag: f.diag };
         } finally { clearTimeout(tm); }
       }
       async function urlPuerta(p, modelo) {
-        if (p.id === 'clave') return { url: WS_BASE + 'BidiGenerateContent?key=' + encodeURIComponent(p.cl), modelo };
-        if (p.id === 'firebase') return { url: C.AI_LOGIC_WS + '?key=' + encodeURIComponent(p.fb.apiKey), modelo };
+        if (p.id === 'clave') return { formas: [{ url: WS_BASE + 'BidiGenerateContent?key=' + encodeURIComponent(p.cl), forma: '' }], modelo };
+        if (p.id === 'firebase') return { formas: [{ url: C.AI_LOGIC_WS + '?key=' + encodeURIComponent(p.fb.apiKey), forma: '' }], modelo };
         return pedirToken(modelo);
       }
       function setupLive(n, p, modelo, quita) {
@@ -6522,6 +6582,7 @@
       function clasificar(e) {                                              // qué ha fallado, para decidir qué se reintenta
         const r = U.normalizar(String((e && e.razon) || (e && e.message) || ''));
         if (/app ?check/.test(r)) return 'appcheck';
+        if (/auth.?token|access.?token|createauthtoken|ephemeral/.test(r)) return 'token';   // Google no reconoce el token efímero
         if (/quota|exhaust|rate limit|too many|429/.test(r)) return 'cuota';
         if (/api key|api_key|referer|referrer|permission|unregistered|not been used|is disabled|not enabled|forbidden|unauthenticated|http 40[134]/.test(r)) return 'permiso';
         if (/model|not found|not supported|unsupported|no longer|deprecated/.test(r)) return 'modelo';
@@ -6530,7 +6591,9 @@
       }
       function explicar(id, e, c) {
         const quien = NOMBRE_PUERTA[id], rz = e && e.razon ? ' «' + U.recortar(e.razon, 160) + '»' : '';
-        if (c === 'appcheck') return quien + ': Firebase exige App Check para esta web.' + rz;
+        if (c === 'appcheck') return quien + ': Firebase exige App Check y la voz en web todavía no puede enviarlo (fallo conocido del kit de Firebase). Solo se abre en la consola de Firebase: App Check, APIs, Firebase AI Logic, «Unenforced».' + rz;
+        if (e && e.sinToken) return quien + ': la respuesta no trae ninguna dirección ni token que el juego reconozca.';
+        if (c === 'token') return quien + ': Google no acepta el token que entrega la función' + (e && e.probadas > 1 ? ', presentado de ' + e.probadas + ' maneras' : '') + '.' + rz;
         if (e && e.sinRespuesta) return quien + ': no responde (sin red o dirección no permitida desde esta web).';
         if (e && e.http === 429) return quien + ': ha llegado a su límite de peticiones por hora.' + rz;
         if (c === 'cuota') return quien + ': cuota de Gemini agotada por ahora.' + rz;
@@ -6538,6 +6601,19 @@
         if (c === 'modelo') return quien + ': ningún modelo de voz disponible (' + (id === 'token' ? C.MODELOS_TOKEN : C.MODELOS_LIVE).join(', ') + ').' + rz;
         if (c === 'peticion') return quien + ': el servidor no acepta la configuración.' + rz;
         return quien + ': ' + (e && e.fase === 'abrir' ? 'no se pudo abrir la conexión' : 'la conexión se cerró') + (e && e.codigo ? ' (código ' + e.codigo + ')' : '') + '.' + (rz || (e && e.message && !e.codigo ? ' ' + U.recortar(e.message, 90) : ''));
+      }
+      function resumir(id, e, c) {                                           // lo mismo, en una línea, para el panel del juego
+        const quien = NOMBRE_PUERTA[id];
+        if (c === 'appcheck') return quien + ': exige App Check, que la voz en web aún no puede enviar. Se abre en la consola de Firebase.';
+        if (e && e.sinRespuesta) return quien + ': no responde.';
+        if (e && e.sinToken) return quien + ': la respuesta no trae token.';
+        if (c === 'token') return quien + ': Google no acepta el token de la función.';
+        if (e && e.http === 429) return quien + ': límite de peticiones por hora.';
+        if (c === 'cuota') return quien + ': cuota de Gemini agotada por ahora.';
+        if (c === 'permiso') return quien + ': el proyecto no admite la conexión.';
+        if (c === 'modelo') return quien + ': ningún modelo de voz disponible.';
+        if (c === 'peticion') return quien + ': el servidor no acepta la configuración.';
+        return quien + ': no se pudo conectar' + (e && e.codigo ? ' (código ' + e.codigo + ')' : '') + '.';
       }
       async function abrirPorPuerta(n, p) {
         const pe = puertaEst(p.id), ahora = U.ahora(), base = p.id === 'token' ? C.MODELOS_TOKEN : C.MODELOS_LIVE;
@@ -6549,27 +6625,42 @@
           let d;
           try { d = await urlPuerta(p, modelos[im]); }
           catch (e) {
-            ult = e;
+            ult = e; if (e && e.diag) pe.diag = e.diag;
             if (e && (e.http === 400 || e.http === 404 || e.http === 422)) { pe.vetoM[modelos[im]] = U.ahora() + 30000; im++; continue; }   // la función no conoce ese modelo
             break;
           }
-          try {
-            const ses = await intentoLive(n, p, d.modelo, d.url);
-            pe.ok = true; pe.modelo = modelos[im]; pe.motivo = ''; pe.veto = 0; pe.fallos = 0;
-            return ses;
-          } catch (e) {
-            ult = e; const c = clasificar(e);
-            // Modelo no disponible, cuota agotada u «ocupado» (1011): ese modelo descansa 30 s y se prueba otro
-            if (c === 'modelo' || c === 'cuota' || e.codigo === 1011) { pe.vetoM[modelos[im]] = U.ahora() + 30000; im++; continue; }
-            if (c === 'peticion') {                                         // se quita un campo opcional y se reintenta
-              const rz = String(e.razon || ''), campo = OPCIONALES.find((f) => !pe.quita[f] && rz.indexOf(f) >= 0) || OPCIONALES.find((f) => !pe.quita[f]);
-              if (campo) { pe.quita[campo] = true; continue; }
+          if (d.diag) pe.diag = d.diag;
+          // Varias maneras de presentar el mismo token (solo la vía de token trae más de una): primero la que ya funcionó
+          const fs = d.formas.slice(); if (pe.forma) fs.sort((a, b) => (b.forma === pe.forma ? 1 : 0) - (a.forma === pe.forma ? 1 : 0));
+          let ses = null, err = null, probadas = 0; const prb = [];
+          for (const f of fs) {
+            const t0 = Date.now(); probadas++;
+            try { ses = await intentoLive(n, p, d.modelo, f.url); pe.forma = f.forma; break; }
+            catch (e) {
+              err = e;
+              if (f.forma) prb.push({ f: f.forma, r: (e && e.codigo ? 'cierre ' + e.codigo : 'sin conexión') + (e && e.razon ? ' «' + U.recortar(e.razon, 64) + '»' : '') });
+              // Token mal presentado, o dirección que no existe (cierre inmediato sin motivo): se prueba la otra manera
+              if (fs.length > 1 && (clasificar(e) === 'token' || (e && e.codigo === 1006 && !e.razon && e.fase === 'abrir' && Date.now() - t0 < 4000))) continue;
+              break;
             }
-            break;
           }
+          if (ses) { pe.ok = true; pe.modelo = modelos[im]; pe.motivo = ''; pe.corto = ''; pe.veto = 0; pe.fallos = 0; return ses; }
+          ult = err || new Error('sin dirección que abrir'); ult.probadas = probadas;
+          // Si todas las maneras acabaron igual se dice una vez; si no, cada una con su final
+          pe.pruebas = !prb.length ? '' : (prb.length > 1 && prb.every((q) => q.r === prb[0].r) ? prb.map((q) => q.f).join(' · ') + '; todas con el mismo final: ' + prb[0].r : prb.map((q) => q.f + ': ' + q.r).join(' · '));
+          const c = clasificar(ult);
+          // Modelo no disponible, cuota agotada u «ocupado» (1011): ese modelo descansa 30 s y se prueba otro
+          if (c === 'modelo' || c === 'cuota' || ult.codigo === 1011) { pe.vetoM[modelos[im]] = U.ahora() + 30000; im++; continue; }
+          if (c === 'peticion') {                                           // se quita un campo opcional y se reintenta
+            const rz = String(ult.razon || ''), campo = OPCIONALES.find((f) => !pe.quita[f] && rz.indexOf(f) >= 0) || OPCIONALES.find((f) => !pe.quita[f]);
+            if (campo) { pe.quita[campo] = true; continue; }
+          }
+          break;
         }
         const c = clasificar(ult);
-        pe.ok = false; pe.motivo = explicar(p.id, ult, c);
+        pe.ok = false; pe.corto = resumir(p.id, ult, c);
+        // Por la vía de token se enseña además qué devolvió la función y cómo acabó cada manera de presentar el token
+        pe.motivo = explicar(p.id, ult, c) + (p.id === 'token' && pe.diag && !(ult && (ult.sinRespuesta || ult.http)) ? ' Detalle: ' + pe.diag + '.' + (pe.pruebas ? ' Probado: ' + pe.pruebas + '.' : '') : '');
         const pausa = ult && ult.http === 429 ? 300000 : (c === 'cuota' || (ult && ult.codigo === 1011) ? 30000 : (c === 'red' ? 45000 : 600000));
         pe.fallos = (pe.fallos || 0) + 1;
         // Cada intento por la vía de token gasta peticiones a la función: los reintentos se espacian (2, 4, 6 y 8 minutos)
@@ -6695,6 +6786,9 @@
           }
         }
         if (m.toolCallCancellation && Array.isArray(m.toolCallCancellation.ids) && tu) for (const id of m.toolCallCancellation.ids) tu.cancel[id] = true;
+        // Cuenta de lo recibido en esta sesión: si llega voz y nunca su transcripción, Google no está aplicando la configuración del juego
+        if (partes) ses.nAudio = (ses.nAudio || 0) + 1;
+        if (llamadas || (sc && sc.outputTranscription && sc.outputTranscription.text)) ses.nTrans = (ses.nTrans || 0) + 1;
         const t = tu || tardio;
         if (!sc || !t) return;
         t.tAct = Date.now();
@@ -6716,6 +6810,15 @@
         const tu = ses.turno; if (!tu) return;
         vaciarSub(tu); relevo(tu, true);
         ses.turno = null; tu.tFin = Date.now(); ses.previo = tu;
+        ses.nTurnos = (ses.nTurnos || 0) + 1;
+        const pe = puertaEst(ses.puerta);
+        if (ses.nTrans) pe.aviso = '';
+        else if (ses.nTurnos >= 2 && ses.nAudio >= 4 && !pe.quita.outputAudioTranscription) {
+          // Solo por la vía de token cabe culpar al token: un token creado con la configuración fijada hace que Google ignore la del juego
+          const porToken = ses.puerta === 'token';
+          if (porToken && !pe.aviso && E.enJuego) SK.hud.estandarte('Gemini contesta sin el papel del aldeano', 'Parece que el token fija la configuración · detalle en Menú > IA de los aldeanos', '#fcd34d', 8);
+          pe.aviso = 'Ojo: llega voz pero no su transcripción ni acciones.' + (porToken ? ' Puede que el token de la función fije la configuración y Google ignore el papel y las herramientas del aldeano.' : '');
+        }
         if (tu.espontaneo) cierreEspontaneo(ses, tu);
         if (err) tu.falla(err); else tu.fin();
         if (ses.adios && !ses.conv) cerrarLive(ses);
@@ -6829,7 +6932,7 @@
       IA.estado = function () {
         if (C.TRANSPORTE === 'local') return { ok: false, clase: 'med', texto: 'IA desactivada: guion sin conexión' };
         const ps = puertas(), viva = ps.find((p) => puertaEst(p.id).ok);
-        if (viva) return { ok: true, clase: 'ok', texto: 'Gemini conectado (' + NOMBRE_PUERTA[viva.id] + ' · ' + puertaEst(viva.id).modelo + ')', extra: IA.motivoPuertas() };
+        if (viva) { const pv = puertaEst(viva.id); return { ok: true, clase: 'ok', texto: 'Gemini conectado (' + NOMBRE_PUERTA[viva.id] + ' · ' + pv.modelo + ')' + (viva.id === 'token' && pv.forma ? ' Token aceptado como: ' + pv.forma + '.' : ''), extra: IA.motivoPuertas() }; }
         const mot = IA.motivoPuertas();
         if (mot) return { ok: false, clase: 'mal', texto: 'Gemini no conecta. ' + mot };
         if (!ps.length) return { ok: false, clase: 'med', texto: 'Gemini: esperando a que la plataforma cargue Firebase' };
@@ -6838,7 +6941,7 @@
       /* Abre una sesión de prueba y cuenta qué ha pasado. En partida y siendo anfitrión, la sesión se queda abierta para usarla. */
       IA.probar = async function (forzar) {
         if (C.TRANSPORTE === 'local' || !window.WebSocket) return IA.estado();
-        if (forzar) for (const p of puertas()) { const pe = puertaEst(p.id); pe.veto = 0; pe.motivo = ''; }
+        if (forzar) for (const p of puertas()) { const pe = puertaEst(p.id); pe.veto = 0; pe.motivo = ''; pe.corto = ''; }
         const n = N.porId.helga || N.lista[0];
         if (!n) return IA.estado();
         if (sesionUtil(IA.live[n.id])) return IA.estado();
@@ -7349,21 +7452,32 @@
       /* Panel «IA de los aldeanos» del menú: qué está pasando con Gemini, dicho con palabras */
       IA.lineasEstado = function () {
         const st = IA.estado(), u = IA.uso, L = [];
-        L.push(st.texto);
-        if (st.ok && st.extra) L.push('La otra vía no conectó. ' + U.recortar(st.extra, 230));
+        if (st.ok || st.clase !== 'mal') {
+          L.push(st.texto);
+          const viva = puertas().find((p) => puertaEst(p.id).ok);
+          if (viva && puertaEst(viva.id).aviso) L.push(puertaEst(viva.id).aviso);
+          if (st.ok && st.extra) L.push('La otra vía no conectó. ' + U.recortar(st.extra, 150));
+        }
+        else {                                                             // una línea corta por vía; el detalle completo está en la pantalla de entrada
+          L.push('Gemini no conecta.');
+          for (const p of puertas()) { const pe = puertaEst(p.id); if (pe.corto || pe.motivo) L.push(pe.corto || U.recortar(pe.motivo, 150)); }
+          L.push('El detalle sale en la pantalla de entrada, en «Probar la conexión con Gemini».');
+        }
         if (!esAnfitrion()) L.push('En esta sala la IA la lleva otro jugador (el anfitrión). Tú oyes las voces que él recibe.');
         else if (st.ok) L.push(IA.puedeVozDirecta() ? 'Habla con un aldeano y te contestará con su voz. Tu micrófono va directo a Gemini.' : (E.micOK ? 'Voz directa en pausa: ' + (IA.motivo || 'límite de uso de la sesión') + '.' : 'Sin micrófono: usa las frases del menú de hablar.'));
         else L.push('Mientras tanto los aldeanos usan un guion sin conexión y la voz del navegador.');
-        if (IA.motivo && !st.ok && st.texto.indexOf(IA.motivo) < 0) L.push('Último error: ' + U.recortar(IA.motivo, 200));
+        if (IA.motivo && !st.ok && st.clase !== 'mal' && st.texto.indexOf(IA.motivo) < 0) L.push('Último error: ' + U.recortar(IA.motivo, 200));
         L.push('Uso de esta sesión: ' + u.total + ' de ' + C.MAX_LLAMADAS_SESION + ' turnos · ' + Math.round(u.msLive / 60000) + ' de ' + C.MAX_MINUTOS_SESION + ' min de voz.');
         const tk = tokensHora();
         if (tk) L.push('Función de token: ' + tk + ' peticiones en la última hora (el juego para en ' + C.MAX_TOKENS_HORA + ').');
         return L;
       };
       IA.mostrarEstado = function () {
-        const pintar = () => { SK.hud.panel({ titulo: 'IA de los aldeanos', lineas: IA.lineasEstado(), pie: 'Se cierra solo · también con el botón de esquivar o volver', color: IA.estado().ok ? '#86efac' : '#fca5a5' }); R._diario = E.t + 14; };
+        const pintar = () => { SK.hud.panel({ titulo: 'IA de los aldeanos', lineas: IA.lineasEstado(), pie: 'Versión ' + SK.VERSION + ' · se cierra solo o con esquivar o volver', color: IA.estado().ok ? '#86efac' : '#fca5a5' }); R._diario = E.t + 14; };
         pintar();
-        if (esAnfitrion() && !IA.estado().ok && C.TRANSPORTE !== 'local') IA.probar(true).then(() => { if (R._diario) pintar(); });   // se vuelve a intentar al abrir el panel
+        const hace = Date.now() - (IA._tPanel || 0);
+        if (hace > 20000) IA._tPanel = Date.now();                              // abrir el panel varias veces seguidas no repite la prueba (por la vía de token cada una gasta una petición)
+        if (hace > 20000 && esAnfitrion() && !IA.estado().ok && C.TRANSPORTE !== 'local') IA.probar(true).then(() => { if (R._diario && String(SK.hud._panelClave || '').indexOf('IA de los aldeanos|') === 0) pintar(); });   // se vuelve a intentar al abrir el panel
       };
       IA.actualizar = function (dt, t) {
         const real = Date.now(), dtReal = IA._tReal ? Math.min(2000, real - IA._tReal) : 0; IA._tReal = real;
@@ -7429,7 +7543,7 @@
       'use strict';
       const SK = window.SKY, U = SK.util, J = SK.jugador, CFG = SK.cfg, E = SK.estado, K = SK.clima, En = SK.enemigos, N = SK.npcs, Ob = SK.objetos, R = SK.rpg, D = SK.dialogos, FX = SK.fx, A = SK.audio;
       const Rd = SK.red = { miId: '', fase: 'local', estado: 'conectando…', db: null, raiz: null, sk: null, pares: {}, anfitrion: '', denegado: false, oculto: false,
-        _act: [], _cola: {}, _lineas: [], _voces: [], _evs: [], _tHost: 0, _tClima: 0, _tAcc: 0, _nAcc: 0, _t0: 0, _memCargada: false, _tUi: 0 };
+        _act: [], _cola: {}, _lineas: [], _voces: [], _vozj: [], _evs: [], _tHost: 0, _tClima: 0, _tAcc: 0, _nAcc: 0, _t0: 0, _memCargada: false, _tUi: 0 };
       const T_PAR = CFG.RED.PEER_TIMEOUT_MS;
 
       // Con la pestaña oculta (o las gafas quitadas) este equipo deja de decidir: otro jugador puede heredar la sala
@@ -7443,12 +7557,20 @@
         const p = Rd.pares[id];
         return p && U.ahora() - p.ls <= T_PAR ? p : null;
       };
+      /* La sala, dicha con palabras (panel del menú) */
+      Rd.lineaEstado = function () {
+        if (Rd.denegado) return 'Sala: Firebase no deja usar ' + CFG.roomRoot + '/skyrim (reglas de la base de datos). Cada jugador está en su propio mundo y no hay voz entre jugadores.';
+        if (Rd.fase !== 'lista') return 'Sala: ' + Rd.estado + '. De momento juegas en local.';
+        const n = Rd._act.length;
+        return 'Sala «' + CFG.roomSlug + '»: ' + (n ? 'con ' + n + (n === 1 ? ' jugador más' : ' jugadores más') : 'nadie más por ahora') + ' · ' + (Rd.esAnfitrion() ? 'este equipo es el anfitrión (lleva la IA de los aldeanos)' : 'invitado (la IA la lleva el anfitrión)') + '.';
+      };
       Rd.resumen = () => 'sala ' + Rd.estado + ' · ' + (Rd.esAnfitrion() ? 'anfitrión' : 'invitado de ' + Rd.anfitrion) + ' · ' + (Rd._act.length + 1) + ' jugador(es)' + (SK.ia ? ' · ' + SK.ia.resumen() : '');
 
       function fallo(e) {
         const c = String((e && (e.code || e.message)) || e || '');
         if (/permission/i.test(c) && !Rd.denegado) {
           Rd.denegado = true; Rd.estado = 'sin permiso para skyrim/ (juego en local)';
+          if (E.enJuego && SK.hud && SK.hud.nota) SK.hud.nota('Firebase no deja compartir la sala: juegas en local. Detalle en Menú, «Sala y voz entre jugadores».', '#fca5a5');
           console.warn('[Brisahelada] Las reglas de Realtime Database no permiten leer o escribir en ' + CFG.roomRoot + '/skyrim. El juego sigue en local.');
           pintarEstado();
         }
@@ -7484,6 +7606,10 @@
       Rd.cronica = (lista) => { if (Rd.esAnfitrion()) poner('meta/cronica', (lista || []).slice(0, 4).map((c) => ({ t: c.t, d: c.d })), false); };
       Rd.linea = (l) => { if (Rd.esAnfitrion()) empujar('dialogos/lineas', Object.assign({ de: Rd.miId }, l), Rd._lineas, CFG.RED.MAX_LINEAS); };
       Rd.vozTrozo = (v) => { if (Rd.esAnfitrion()) empujar('dialogos/voz', Object.assign({ de: Rd.miId, t: U.ahora() }, v), Rd._voces, 24); };
+      // Voz de este jugador por la sala (cuando la conexión directa con algún compañero no cuaja): solo se guardan los últimos trozos
+      // Voz de los jugadores por la sala: va dentro de skyrim/rtc (junto a la señalización), en el buzón común «_voz»
+      Rd.vozJugador = (v) => empujar('rtc/_voz', Object.assign({ de: Rd.miId, t: U.ahora() }, v), Rd._vozj, 8);
+      Rd.vozJugadorFin = () => { if (!puede()) return; for (const k of Rd._vozj.splice(0)) Rd.sk.child('rtc/_voz/' + k).remove().catch(() => {}); };
       Rd.senal = (para, datos) => { if (puede()) { try { Rd.sk.child('rtc/' + para).push(Object.assign({ de: Rd.miId, ts: U.ahora() }, datos)).catch(fallo); } catch (e) { fallo(e); } } };
       // Acciones del jugador (tajos, flechas, hechizos…): por el canal de la plataforma, que además dibuja su haz
       Rd.accion = function (tipo, datos, destino) {
@@ -7574,6 +7700,7 @@
         cola.on('child_removed', (s) => { delete Rd._cola[s.key]; });
         sk.child('dialogos/lineas').limitToLast(3).on('child_added', (s) => { const v = s.val(); if (v && v.de !== Rd.miId && U.ahora() - (+v.t || 0) < 20000) D.linea(v); }, fallo);
         sk.child('dialogos/voz').limitToLast(4).on('child_added', (s) => { const v = s.val(); if (v && v.de !== Rd.miId && U.ahora() - (+v.t || 0) < 8000) D.vozRemota(v); }, fallo);
+        sk.child('rtc/_voz').limitToLast(3).on('child_added', (s) => { const v = s.val(); if (v && v.de !== Rd.miId && U.ahora() - (+v.t || 0) < 8000 && SK.rtc && SK.rtc.vozSala) SK.rtc.vozSala(v, s.key); }, fallo);
         const buzon = sk.child('rtc/' + Rd.miId);
         buzon.on('child_added', (s) => { const v = s.val(); s.ref.remove().catch(() => {}); if (v && SK.rtc && SK.rtc.recibir && U.ahora() - (+v.ts || 0) < 30000) SK.rtc.recibir(v); }, fallo);
         try { buzon.onDisconnect().remove(); } catch (e) { /* sin onDisconnect */ }
@@ -7667,36 +7794,50 @@
 
   <script>
     /* -----------------------------------------------------------------------------------------
-       5.2 VOZ ENTRE JUGADORES POR WebRTC (malla P2P), señalizada por skyrim/rtc/{destinatario}
-           · Cada pareja la inicia el jugador de menor id (así nunca hay dos ofertas cruzadas).
-           · La voz de cada compañero sale por un PannerNode colocado en su avatar (audio posicional).
-           · Solo viaja audio entre navegadores; por Firebase solo pasan la oferta, la respuesta y los
-             candidatos ICE. Sin servidor TURN: en redes muy cerradas puede no conectar (el juego sigue).
+       5.2 VOZ ENTRE JUGADORES
+           · Vía directa: WebRTC (malla P2P), señalizada por skyrim/rtc/{destinatario}. Cada pareja la inicia el
+             jugador de menor id (así nunca hay dos ofertas cruzadas). Sin servidor TURN.
+           · Vía de la sala: cuando la directa no cuaja con algún compañero (pasa entre dos móviles con datos,
+             porque las redes de los operadores no dejan entrar conexiones), el micrófono de este jugador viaja
+             por la propia sala: trozos de 160 ms en µ-law de 16 kHz bajo skyrim/rtc/_voz, solo mientras habla y solo
+             mientras haga falta. Quien ya oye a un compañero por la vía directa ignora sus trozos de la sala.
+           · La voz de cada compañero sale de su avatar (audio posicional) y, además, una parte suena siempre,
+             esté donde esté, para que el grupo no se pierda al separarse por el valle.
        ----------------------------------------------------------------------------------------- */
     (function () {
       'use strict';
       const SK = window.SKY, U = SK.util, CFG = SK.cfg, E = SK.estado, A = SK.audio;
-      const Rt = SK.rtc = { pares: {}, activo: false, silencio: false, _t: 0, _aviso: false };
+      const BASE = 0.32;                                                   // parte de la voz que no se atenúa con la distancia
+      const Rt = SK.rtc = { pares: {}, activo: false, silencio: false, _t: 0, _aviso: false, _panel: 0, _panelT: 0, visto: {}, reint: {},
+        sala: { envia: false, de: {}, buf: [], cola: [], piso: 0.012, abierto: 0, enviados: 0, recibidos: 0, sonados: 0 } };
       const RTCPeer = window.RTCPeerConnection || window.webkitRTCPeerConnection;
       const red = () => SK.red;
+      const S = Rt.sala;
 
       function cerrar(id) {
         const p = Rt.pares[id]; if (!p) return;
         delete Rt.pares[id];
         try { p.pc.onicecandidate = null; p.pc.ontrack = null; p.pc.onconnectionstatechange = null; p.pc.close(); } catch (e) { /* ya cerrada */ }
-        try { if (p.fuente) p.fuente.disconnect(); if (p.gan) p.gan.disconnect(); if (p.pan) p.pan.disconnect(); } catch (e) { /* nodos ya sueltos */ }
+        try { if (p.fuente) p.fuente.disconnect(); if (p.gan) p.gan.disconnect(); if (p.pan) p.pan.disconnect(); if (p.base) p.base.disconnect(); } catch (e) { /* nodos ya sueltos */ }
         if (p.audio) { try { p.audio.srcObject = null; } catch (e) { /* sin elemento */ } }
       }
-      Rt.baja = cerrar;
+      Rt.baja = function (id) { cerrar(id); delete Rt.visto[id]; delete Rt.reint[id]; const r = S.de[id]; if (r) { r.st.cerrar(); delete S.de[id]; } };
+      /* La directa con ese compañero no ha cuajado: el próximo intento espera cada vez más (15 s, 30 s… hasta 2 min) */
+      function noCuaja(id) { const r = Rt.reint[id] || (Rt.reint[id] = { n: 0, t: 0 }); r.n++; r.t = Date.now() + Math.min(120000, 15000 * r.n); }
       function crear(id, inicio) {
         cerrar(id);
         let pc; try { pc = new RTCPeer({ iceServers: CFG.RED.ICE }); } catch (e) { return null; }
-        const p = Rt.pares[id] = { id, pc, inicio, t0: Date.now(), cola: [], remota: false, fuente: null, pan: null, gan: null, audio: null, estado: 'nueva' };
+        const p = Rt.pares[id] = { id, pc, inicio, t0: Date.now(), cola: [], remota: false, fuente: null, pan: null, gan: null, base: null, audio: null, estado: 'nueva' };
         const mic = SK.permisos.flujoMic;
         if (mic) for (const tr of mic.getAudioTracks()) { try { pc.addTrack(tr, mic); } catch (e) { /* pista no válida */ } }
         else { try { pc.addTransceiver('audio', { direction: 'recvonly' }); } catch (e) { /* navegador antiguo */ } }
         pc.onicecandidate = (ev) => { if (ev.candidate && red()) red().senal(id, { k: 'c', d: JSON.stringify(ev.candidate.toJSON ? ev.candidate.toJSON() : ev.candidate) }); };
-        pc.onconnectionstatechange = () => { p.estado = pc.connectionState; if (pc.connectionState === 'failed' || pc.connectionState === 'closed') cerrar(id); };
+        pc.onconnectionstatechange = () => {
+          p.estado = pc.connectionState;
+          if (pc.connectionState === 'connected') delete Rt.reint[id];
+          else if (pc.connectionState === 'failed') { noCuaja(id); cerrar(id); }
+          else if (pc.connectionState === 'closed') cerrar(id);
+        };
         pc.ontrack = (ev) => {
           const flujo = ev.streams && ev.streams[0] ? ev.streams[0] : new MediaStream([ev.track]);
           const ctx = A.ctx; if (!ctx || p.fuente) return;
@@ -7707,7 +7848,8 @@
             p.fuente = ctx.createMediaStreamSource(flujo);
             p.gan = ctx.createGain(); p.gan.gain.value = Rt.silencio ? 0 : 1.5;
             p.pan = A.en(0, 1.6, 0, 'voz', 0);
-            p.fuente.connect(p.gan); p.gan.connect(p.pan);
+            p.base = ctx.createGain(); p.base.gain.value = BASE;
+            p.fuente.connect(p.gan); p.gan.connect(p.pan); p.gan.connect(p.base); p.base.connect(A.buses.voz);
           } catch (e) { console.warn('[Brisahelada] voz de compañero', e); }
         };
         return p;
@@ -7723,9 +7865,11 @@
       async function candidatos(p) { const l = p.cola; p.cola = []; for (const c of l) { try { await p.pc.addIceCandidate(c); } catch (e) { /* candidato inválido */ } } }
       /* Señales que llegan a mi buzón (skyrim/rtc/{miId}) */
       Rt.recibir = async function (v) {
-        if (!Rt.activo || !RTCPeer || !v || typeof v.de !== 'string' || typeof v.d !== 'string' || v.d.length > 20000) return;
+        if (!Rt.activo || !RTCPeer || CFG.RED.VOZ_SALA === 'siempre' || !v || typeof v.de !== 'string' || typeof v.d !== 'string' || v.d.length > 20000) return;
         const id = v.de, yo = red() && red().miId; if (!yo || id === yo) return;
         try {
+          if (v.k === 'x') { cerrar(id); Rt.reint[id] = { n: 8, t: Date.now() + 120000 }; return; }   // ese compañero ha pasado a hablar solo por la sala
+          if (v.k === 'r') { delete Rt.reint[id]; Rt.visto[id] = Date.now(); Rt._t = 0; return; }      // vuelve a admitir la directa
           if (v.k === 'o') {
             if (yo < id) return;                                          // las ofertas solo las hace el de menor id
             const p = crear(id, false); if (!p) return;
@@ -7745,25 +7889,151 @@
         } catch (e) { console.warn('[Brisahelada] señal de voz', e); cerrar(id); }
       };
       Rt.silenciar = function (s) { Rt.silencio = !!s; for (const id in Rt.pares) if (Rt.pares[id].gan) Rt.pares[id].gan.gain.value = Rt.silencio ? 0 : 1.5; };
-      Rt.resumen = function () { const ids = Object.keys(Rt.pares); return ids.length ? ids.map((id) => id.slice(-4) + ':' + Rt.pares[id].estado).join(' ') : 'sin compañeros'; };
+
+      /* ---------------- Vía de la sala ---------------- */
+      const directa = (id) => { const p = Rt.pares[id]; return !!(p && p.estado === 'connected'); };            // la conexión directa con ese compañero funciona
+      const leOigo = (id) => { const p = Rt.pares[id]; return !!(p && p.estado === 'connected' && p.fuente); };  // y además me llega su voz por ella
+      Rt.directa = directa;
+      /* Cambia la vía desde Menú > Opciones: 'auto' (directa y, si no pasa, la sala) o 'siempre' (solo la sala). Se recuerda en este equipo. */
+      Rt.modo = function (m) {
+        m = m === 'siempre' ? 'siempre' : 'auto';
+        CFG.RED.VOZ_SALA = m; Rt._t = 0; Rt._aviso = true;
+        try { localStorage.setItem('eg-skyrim-vozj', m); } catch (e) { /* sin almacenamiento: vale para esta partida */ }
+        const otros = red() && red().conectado() ? red().jugadores() : [];
+        for (const q of otros) red().senal(q.id, { k: m === 'siempre' ? 'x' : 'r', d: '' });                   // los demás cierran (o reabren) la directa conmigo al momento
+        if (m === 'siempre') for (const id in Rt.pares) cerrar(id);
+        else { Rt.reint = {}; for (const id in Rt.visto) Rt.visto[id] = Date.now(); }                          // se da otra oportunidad a la directa
+        SK.hud.nota(m === 'siempre' ? 'Voz entre jugadores: siempre por la sala' : 'Voz entre jugadores: automática (directa y, si no pasa, por la sala)', '#93c5fd');
+      };
+      /* ¿Suena ahora alguna voz por el altavoz? Entonces el micrófono pide más volumen para abrirse (así el eco no vuelve a la sala) */
+      function suenaAlgo() {
+        for (const id in S.de) if (S.de[id].st.sonando()) return true;
+        const D = SK.dialogos; if (D && D.flujos) for (const k in D.flujos) { const f = D.flujos[k]; if (f.st && f.st.sonando()) return true; }
+        return false;
+      }
+      function vaciar() {
+        if (!S.buf.length || !red()) { S.buf.length = 0; return; }
+        let n = 0; for (const b of S.buf) n += b.length;
+        const f = new Float32Array(n); let o = 0;
+        for (const b of S.buf) { for (let i = 0; i < b.length; i++) f[o + i] = b[i] / 32768; o += b.length; }
+        S.buf.length = 0;
+        red().vozJugador({ d: U.bytesAB64(A.mulawCod(f, 1)) });
+        S.enviados++;
+      }
+      function mandar(i16) { S.buf.push(i16); if (S.buf.length >= 2) vaciar(); }
+      /* Un trozo del micrófono (Int16, 16 kHz, 80 ms) con su volumen: puerta de ruido propia y envío en pares de trozos */
+      Rt.trozoMic = function (i16, rms, ahora) {
+        if (!S.envia || Rt.silencio) return;
+        S.piso = U.clamp(U.lerp(S.piso, rms, rms < S.piso ? 0.2 : 0.004), 0.004, 0.08);         // el suelo sube aunque se esté hablando: un ruido continuo acaba cerrando la puerta
+        const umbral = Math.max(0.02, S.piso * 2.6) * (suenaAlgo() ? 2.5 : 1);
+        if (rms > umbral) {
+          if (ahora > S.abierto) for (const q of S.cola) mandar(q);                           // el arranque de la palabra
+          S.cola.length = 0; S.abierto = ahora + 500; mandar(i16);
+        } else if (ahora < S.abierto) mandar(i16);
+        else { vaciar(); S.cola.push(i16); if (S.cola.length > 2) S.cola.shift(); }
+      };
+      /* Un trozo de voz de un compañero que llega por la sala */
+      Rt.vozSala = function (v, clave) {
+        if (!Rt.activo || !v || typeof v.de !== 'string' || typeof v.d !== 'string' || v.d.length > 12000) return;
+        const yo = red() && red().miId; if (!yo || v.de === yo) return;
+        S.recibidos++;
+        if (Rt.silencio || (CFG.RED.VOZ_SALA !== 'siempre' && leOigo(v.de))) return;          // a ese compañero ya se le oye por la vía directa
+        const q = red().pares[v.de]; if (!q) return;
+        let r = S.de[v.de];
+        if (!r) { const st = A.flujoPCM({ x: q.x, y: q.y + 1.6, z: q.z }, 1, BASE); if (!st) return; r = S.de[v.de] = { st, t: 0, n: 0, clave: '' }; }
+        clave = String(clave || '');
+        if (clave && r.clave && clave <= r.clave && Date.now() - r.t < 10000) return;         // repetido o fuera de orden (las claves de la sala crecen con el tiempo)
+        r.clave = clave;
+        if (r.st.restante() > 1.2) return;                                                    // atasco de red: se descarta para no acumular retraso
+        let u8; try { u8 = U.b64ABytes(v.d); } catch (e) { return; }
+        if (r.st.restante() <= 0.02 && A.ctx) r.st.sigT = A.ctx.currentTime + 0.22;         // colchón al arrancar la frase: absorbe los altibajos de la red
+        r.st.push(A.mulawDec(u8), 16000); r.t = Date.now(); r.n++; S.sonados++;
+      };
+      /* Cómo va la voz con los demás, dicho con palabras */
+      Rt.lineaEstado = function () {
+        if (!red() || !red().conectado()) return 'Voz entre jugadores: sin sala compartida no hay voz.';
+        const act = red().jugadores();
+        if (!act.length) return 'Voz entre jugadores: estás solo en la sala.';
+        if (!Rt.activo) return 'Voz entre jugadores: desactivada.';
+        let nd = 0, ns = 0, ne = 0;
+        for (const q of act) { if (CFG.RED.VOZ_SALA !== 'siempre' && directa(q.id)) nd++; else if (S.envia || S.de[q.id]) ns++; else ne++; }
+        const partes = [];
+        if (nd) partes.push('directa con ' + nd);
+        if (ns) partes.push('por la sala con ' + ns);
+        if (ne) partes.push('conectando con ' + ne);
+        return 'Voz entre jugadores: ' + partes.join(' · ') + (E.micOK ? '' : ' · sin micrófono: oyes, pero no te oyen') + '.';
+      };
+      /* Panel «Sala y voz» del menú: lo que hace falta ver (o fotografiar) cuando dos jugadores no se oyen */
+      const DIRECTA = { nueva: 'empezando', 'new': 'empezando', connecting: 'intentándolo', connected: 'conectada', disconnected: 'cortada', failed: 'fallida', closed: 'cerrada' };
+      Rt.lineasEstado = function () {
+        const L = [red() && red().lineaEstado ? red().lineaEstado() : 'Sala: sin conexión.', Rt.lineaEstado()];
+        if (!red() || !red().conectado() || !Rt.activo) return L;
+        const det = [];
+        for (const q of red().jugadores().slice(0, 4)) {
+          const p = Rt.pares[q.id], r = S.de[q.id];
+          det.push('…' + q.id.slice(-4) + ': directa ' + (CFG.RED.VOZ_SALA === 'siempre' ? 'desactivada' : (p ? (DIRECTA[p.estado] || p.estado) + (p.estado === 'connected' && !p.fuente ? ' sin audio' : '') : 'sin empezar')) + (r ? ', le oyes por la sala' : ''));
+        }
+        if (det.length) L.push('Compañeros: ' + det.join(' | ') + '.');
+        const m = SK.voz && SK.voz.mic;
+        L.push('Tu micrófono: ' + (!E.micOK ? 'sin permiso' : (S.envia ? 'va por la sala cuando hablas' + (m ? ' (nivel ahora ' + m.nivel.toFixed(3) + ', se abre con ' + Math.max(0.02, S.piso * 2.6).toFixed(3) + ')' : '') : 'va por la conexión directa')) + '.');
+        L.push('Trozos de voz por la sala: enviados ' + S.enviados + ' · recibidos ' + S.recibidos + ' · sonados ' + S.sonados + '.');
+        return L;
+      };
+      Rt.mostrarEstado = function () {
+        Rt._panel = E.t + 40; Rt._panelT = 0;
+        SK.hud.panel({ titulo: 'Sala y voz', lineas: Rt.lineasEstado(), pie: 'Versión ' + SK.VERSION + ' · se actualiza solo · se cierra con esquivar o volver', color: '#93c5fd' });
+        SK.rpg._diario = E.t + 40;
+      };
+      Rt.resumen = function () {
+        const ids = Object.keys(Rt.pares);
+        return (ids.length ? ids.map((id) => id.slice(-4) + ':' + Rt.pares[id].estado).join(' ') : 'sin compañeros') + (S.envia ? ' · por la sala (env ' + S.enviados + ', rec ' + S.recibidos + ')' : '');
+      };
       Rt.iniciar = function () {
-        SK.bus.on('entrar', () => { Rt.activo = !!(CFG.RED.RTC && RTCPeer && A.ctx); });
-        window.addEventListener('pagehide', () => { for (const id in Rt.pares) cerrar(id); });
+        SK.bus.on('entrar', () => { Rt.activo = !!(CFG.RED.RTC && A.ctx && (RTCPeer || CFG.RED.VOZ_SALA !== 'nunca')); });
+        window.addEventListener('pagehide', () => { for (const id in Rt.pares) cerrar(id); try { if (red() && red().vozJugadorFin) red().vozJugadorFin(); } catch (e) { /* cerrando */ } });
       };
       Rt.actualizar = function (dt, t) {
+        // El panel «Sala y voz» se repinta cada segundo mientras siga abierto
+        if (Rt._panel) {
+          if (!SK.rpg._diario || t > Rt._panel || String(SK.hud._panelClave || '').indexOf('Sala y voz|') !== 0) Rt._panel = 0;
+          else if (t - Rt._panelT > 1) { Rt._panelT = t; SK.hud.panel({ titulo: 'Sala y voz', lineas: Rt.lineasEstado(), pie: 'Versión ' + SK.VERSION + ' · se actualiza solo · se cierra con esquivar o volver', color: '#93c5fd' }); }
+        }
         if (!Rt.activo || !red() || !red().conectado()) return;
         // La voz de cada compañero sigue a su avatar
-        for (const id in Rt.pares) { const p = Rt.pares[id], q = red().pares[id]; if (p.pan && q) A.mover(p.pan, q.x, q.y, q.z); }
+        for (const id in Rt.pares) { const p = Rt.pares[id], q = red().pares[id]; if (p.pan && q) A.mover(p.pan, q.x, q.y + 1.6, q.z); }
+        for (const id in S.de) { const r = S.de[id], q = red().pares[id]; if (q) r.st.mover(q.x, q.y + 1.6, q.z); }
         if (t - Rt._t < 2) return; Rt._t = t;
-        const yo = red().miId, act = red().jugadores().slice().sort((a, b) => Math.hypot(a.x - SK.jugador.pos.x, a.z - SK.jugador.pos.z) - Math.hypot(b.x - SK.jugador.pos.x, b.z - SK.jugador.pos.z)).slice(0, CFG.RED.RTC_MAX_PARES);
+        const ahora = Date.now(), yo = red().miId, modo = CFG.RED.VOZ_SALA;
+        const todos = red().jugadores().slice().sort((a, b) => Math.hypot(a.x - SK.jugador.pos.x, a.z - SK.jugador.pos.z) - Math.hypot(b.x - SK.jugador.pos.x, b.z - SK.jugador.pos.z));
+        const act = todos.slice(0, CFG.RED.RTC_MAX_PARES);
         const vivos = {};
-        for (const q of act) {
-          vivos[q.id] = true;
-          const p = Rt.pares[q.id];
-          if (!p) { if (yo < q.id) ofrecer(q.id); }
-          else if (p.estado !== 'connected' && Date.now() - p.t0 > 20000) { cerrar(q.id); }      // no cuajó: se reintenta en la próxima pasada
+        if (RTCPeer && modo !== 'siempre') {
+          for (const q of act) {
+            vivos[q.id] = true;
+            const p = Rt.pares[q.id];
+            if (!p) { const r = Rt.reint[q.id]; if (yo < q.id && (!r || ahora >= r.t)) ofrecer(q.id); }
+            else if (p.estado !== 'connected' && ahora - p.t0 > 20000) { noCuaja(q.id); cerrar(q.id); }   // no cuajó: se reintenta más tarde, cada vez con más espera
+          }
         }
         for (const id in Rt.pares) if (!vivos[id]) cerrar(id);
+        // ¿Hace falta la vía de la sala? Sí cuando a algún compañero no se llega por la directa pasado un rato
+        let falta = false; const presentes = {};
+        for (const q of todos) {
+          presentes[q.id] = true;
+          if (!Rt.visto[q.id]) Rt.visto[q.id] = ahora;
+          if (modo === 'siempre' || (!directa(q.id) && ahora - Rt.visto[q.id] > CFG.RED.VOZ_SALA_ESPERA_MS)) falta = true;
+        }
+        for (const id in Rt.visto) if (!presentes[id]) delete Rt.visto[id];
+        const quiere = falta && modo !== 'nunca' && !!E.micOK && !!SK.voz && !!SK.voz.microListo;
+        if (quiere !== S.envia) {
+          S.envia = quiere;
+          if (quiere) {
+            SK.voz.microListo().then((ok) => { if (ok && S.envia) SK.voz.microSala(true); else if (!ok) S.envia = false; });
+            if (!Rt._aviso && modo === 'auto') { Rt._aviso = true; SK.hud.nota('Voz por la sala: la conexión directa con otro jugador no pasa por esta red.', '#93c5fd'); }
+          } else { S.buf.length = 0; S.cola.length = 0; if (SK.voz.microSala) SK.voz.microSala(false); red().vozJugadorFin(); }
+        }
+        // Voces de la sala que llevan un rato calladas: se sueltan sus nodos de audio
+        for (const id in S.de) { const r = S.de[id]; if ((ahora - r.t > 8000 && r.st.restante() <= 0) || !presentes[id]) { r.st.cerrar(); delete S.de[id]; } }
       };
     })();
   </script>
