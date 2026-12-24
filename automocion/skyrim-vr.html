@@ -235,10 +235,9 @@
           // (firebase.app().options), que es pública por diseño, y la clave de Gemini se queda en los servidores de Google.
           AI_LOGIC: true,
           AI_LOGIC_WS: 'wss://firebasevertexai.googleapis.com/ws/google.firebase.vertexai.v1beta.GenerativeService/BidiGenerateContent',
-          // Puerta 2 (opcional) · Cloud Function de token efímero (código completo al final del fichero y en functions/).
-          // Ejemplo: 'https://europe-west1-escape-room-vr-34ee1.cloudfunctions.net/skyrimGeminiToken'. Vacío = no se usa.
-          TOKEN_URL: 'https://zqolydvotuujzpxmvwsd.supabase.co/functions/v1/profesor-token',   // segunda vía: la función de token del profesor virtual (devuelve la dirección del WebSocket con un token de un solo uso)
-          MODELOS_TOKEN: ['gemini-3.8-live', 'gemini-3.1-flash-live-preview'],                   // los dos modelos que usa el profesor, por su orden
+          // Puerta 2 · función de token efímero para Skyrim; vacío = no se usa.
+          TOKEN_URL: 'https://zqolydvotuujzpxmvwsd.supabase.co/functions/v1/skyrim-token',
+          MODELOS_TOKEN: ['gemini-3.8-live', 'gemini-3.1-flash-live-preview'],                   // modelos admitidos por la función de token
           MODELOS_LIVE: ['gemini-3.8-live', 'gemini-4-live', 'gemini-3.1-flash-live-preview'],   // se prueban por orden: si el servidor rechaza uno o no le queda cuota, se pasa a otro
           MODELO_TEXTO: 'gemini-3.8-flash',    // generateContent (solo modo clave local de pruebas)
           TRANSPORTE: params.get('ia') || 'auto',   // auto | live | rest | local
@@ -6418,9 +6417,9 @@
            · clave    → clave de pruebas de sessionStorage, directa a Google AI (solo pruebas locales).
            · firebase → Firebase AI Logic: el WebSocket entra por el proyecto de Firebase de la plataforma.
                         No hay clave de Gemini en el HTML ni función que desplegar.
-           · token    → token de un solo uso que entrega una función (la del profesor virtual, ver C.TOKEN_URL).
+           · token    → token de un solo uso que entrega una función (ver C.TOKEN_URL).
          Por cada puerta se prueba la lista de modelos hasta dar con uno que el servidor acepte. */
-      const NOMBRE_PUERTA = { clave: 'clave de pruebas', firebase: 'Firebase AI Logic', token: /profesor-token/.test(C.TOKEN_URL) ? 'función profesor-token' : 'función de token' };
+      const NOMBRE_PUERTA = { clave: 'clave de pruebas', firebase: 'Firebase AI Logic', token: /skyrim-token/.test(C.TOKEN_URL) ? 'función skyrim-token' : 'función de token' };
       const OPCIONALES = ['inputAudioTranscription', 'speechConfig', 'outputAudioTranscription'];
       function datosFirebase() {
         try {
@@ -6437,8 +6436,8 @@
         return l;
       }
       function puertasVivas() { const a = U.ahora(); return puertas().filter((p) => a > puertaEst(p.id).veto); }
-      /* La vía de token gasta una petición a la función por cada sesión de voz que se abre, y la función del profesor
-         virtual admite 40 por IP y hora, que comparte con el propio profesor. El juego se raciona solo: lleva la cuenta
+      /* La vía de token gasta una petición a la función por cada sesión de voz que se abre; la función de Skyrim
+         limita las peticiones por IP. El juego se raciona solo: lleva la cuenta
          de la última hora y deja de pedir antes de llegar a ese tope. */
       const CLAVE_TK = 'eg-skyrim-tk-v1';                                   // la cuenta se guarda en el navegador: recargar la página no la pone a cero
       try { const g = JSON.parse(window.localStorage.getItem(CLAVE_TK) || '[]'); if (Array.isArray(g)) IA.uso.tokens = g.filter((m) => typeof m === 'number' && m <= Date.now() + 60000).slice(-60); } catch (e) { /* sin almacenamiento: se cuenta solo esta carga */ }
@@ -6452,7 +6451,7 @@
       }
       function topeToken(n, parte) { return gastaToken(n) && tokensHora() >= C.MAX_TOKENS_HORA * (parte || 1); }
       /* Función de token (segunda vía). Entiende dos estilos:
-           · función propia (la del profesor virtual): se le pide el modelo y devuelve la dirección del WebSocket
+           · función propia: se le pide el modelo y devuelve la dirección del WebSocket
              (…BidiGenerateContentConstrained?access_token=…), el token, o las dos cosas, en cualquier campo;
            · Cloud Function «callable» de Firebase (functions/index.js): { result: { token: 'auth_tokens/…' } }.
          Solo se abren direcciones de generativelanguage.googleapis.com. Como la forma exacta de la respuesta no se
@@ -7412,10 +7411,15 @@
         }
         // 2) Bucle autónomo entre aldeanos: padres e hijos cruzan dos frases si hay alguien cerca para oírlo
         if (ahora - IA._tCharla > 150000 && K.noche < 0.6) {
-          IA._tCharla = ahora - Math.random() * 40000;
-          const c = azar(CHARLAS), a = N.porId[c[0]], b = N.porId[c[1]];
-          if (a && b && !IA.ocupado[a.id] && !IA.ocupado[b.id] && ahora > a.ocupado && ahora > b.ocupado && !N.andando(a) && !N.andando(b) && Math.hypot(a.x - b.x, a.z - b.z) < 7 && js.some((q) => Math.hypot(q.x - a.x, q.z - a.z) < 14))
+          const posibles = CHARLAS.filter((c) => {
+            const a = N.porId[c[0]], b = N.porId[c[1]];
+            return a && b && !IA.ocupado[a.id] && !IA.ocupado[b.id] && !IA.cola.some((q) => q.para === a.id || q.para === b.id) && ahora > a.ocupado && ahora > b.ocupado && !N.andando(a) && !N.andando(b) && Math.hypot(a.x - b.x, a.z - b.z) < 7 && js.some((q) => Math.hypot(q.x - a.x, q.z - a.z) < 14);
+          });
+          if (posibles.length) {
+            const c = azar(posibles), a = N.porId[c[0]], b = N.porId[c[1]];
+            IA._tCharla = ahora - Math.random() * 40000;
             IA.estimulo({ para: a.id, tipo: 'charla', de: b.id, texto: c[2], barato: true, max: 2 });
+          }
         }
         // 3) Ataques cerca del pueblo
         vigiaAtaques(ahora, js);
